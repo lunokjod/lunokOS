@@ -1,5 +1,5 @@
 {
-  "image": "peaceful_npcs_eink_v3_redrawn.png",
+  "image": "peaceful_npcs_eink_v3_redrawn_scale_checked.png",
   "size": {
     "w": 2048,
     "h": 1196
@@ -72,11 +72,17 @@
     255
   ],
   "compatible_with": [
+    "dungeon_base_eink_v3_scale_checked.json",
+    "dungeon_props_eink_v3_scale_checked.json",
+    "knight_eink_v3_scale_checked.json",
+    "outdoor_eink_v3_detailed_scale_checked.json",
+    "skeleton_eink_v3_scale_checked.json",
+    "castle_decor_eink_v3_scale_checked.json",
     "dungeon_base_eink_v3.json",
     "dungeon_props_eink_v3.json",
     "knight_eink_v3.json",
-    "skeleton_eink_v3.json",
     "outdoor_eink_v3_detailed.json",
+    "skeleton_eink_v3.json",
     "castle_decor_eink_v3.json"
   ],
   "directions": [
@@ -153597,5 +153603,35 @@
     "intentional_or_projected_separate_components": 0
   },
   "art_style": "native_resolution_hand_designed_pixel_art",
-  "revision": "redrawn"
+  "revision": "redrawn",
+  "scale_standard": {
+    "standard": "V3_consistent_scale_2026_12",
+    "floor_tile_screen_px": [
+      64,
+      32
+    ],
+    "model_horizontal_px_per_world_unit": 32,
+    "vertical_px_per_height_unit": 1,
+    "adult_reference_nominal_height_px": 38,
+    "adult_reference_height_m_approx": 1.8,
+    "world_tile_side_m_approx": 1.5157894736842106,
+    "standard_dungeon_wall_height_px": 48,
+    "standard_clear_door_height_px": 42,
+    "standard_clear_door_width_world": 0.75,
+    "design_note": "Physical scale relative to the 38 pixel player; meters are explanatory approximate values, tile units and screen pixels are authoritative. Large natural landforms are stylized; no atlas-level rescaling."
+  },
+  "scale_revision": "scale_checked",
+  "scale_review": {
+    "changed_frame_count": 0,
+    "unchanged_frame_count": 1560,
+    "summary": "The 28 humans preserve nominal heights 34-39px relative to the 38px knight; the 11 animals retain species-dependent dimensions. Hats, equipment and tails naturally extend beyond the nominal body height. All 1560 frames retain their exact cropped pixels, coordinates, pivots, directions and actions.",
+    "preserved_sprite_names": true,
+    "all_rectangles_validated": true,
+    "original_sprite_ids_preserved": true,
+    "unmodified_source_rectangles_preserved": true,
+    "unmodified_pivots_preserved": true,
+    "modified_sprite_components_connected": true,
+    "exact_binary_rgba_palette_verified": true,
+    "png_sha256": "6cd7c0558c8dac32a6ad8e8799d89b8096f95cf4f5e979434067cd7879881ebf"
+  }
 }

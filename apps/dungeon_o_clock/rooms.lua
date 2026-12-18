@@ -1413,7 +1413,8 @@ function M.decorate(E)
     local name = ((edge == 'ne') and E.cell_wall_ne[idx] or E.cell_wall_nw[idx]) or ''
     if name:sub(-#edge - 1) ~= '_' .. edge then return false end
     return (name:find('^wall_straight_edge_') or name:find('^wall_cracked_edge_') or
-            name:find('^wall_reinforced_edge_') or name:find('^castle_wall_')) ~= nil
+            name:find('^wall_reinforced_edge_') or name:find('^wall_ruined_edge_') or
+            name:find('^wall_low_edge_') or name:find('^castle_wall_')) ~= nil
   end
 
   local function wall_put(edge, r, c, name)

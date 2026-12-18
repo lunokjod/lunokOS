@@ -1,14 +1,14 @@
 {
-  "image": "outdoor_eink_v3_clean.png",
+  "image": "outdoor_eink_v3_detailed_scale_checked.png",
   "size": {
     "w": 1536,
-    "h": 911
+    "h": 2369
   },
   "cell_size": {
     "w": 128,
     "h": 128
   },
-  "count": 249,
+  "count": 269,
   "projection": {
     "type": "isometric_2_1",
     "tile_w": 64,
@@ -71,14 +71,22 @@
     255
   ],
   "compatible_with": [
+    "dungeon_base_eink_v3_scale_checked.json",
+    "dungeon_props_eink_v3_scale_checked.json",
+    "knight_eink_v3_scale_checked.json",
+    "peaceful_npcs_eink_v3_redrawn_scale_checked.json",
+    "skeleton_eink_v3_scale_checked.json",
+    "castle_decor_eink_v3_scale_checked.json",
     "dungeon_base_eink_v3.json",
     "dungeon_props_eink_v3.json",
     "knight_eink_v3.json",
-    "skeleton_eink_v3.json"
+    "peaceful_npcs_eink_v3_redrawn.json",
+    "skeleton_eink_v3.json",
+    "castle_decor_eink_v3.json"
   ],
   "groups": {
     "floors": {
-      "count": 102,
+      "count": 122,
       "names": [
         "ground_grass_01",
         "ground_grass_02",
@@ -181,7 +189,27 @@
         "ground_pit_cracked",
         "ground_pressure_plate",
         "ground_trapdoor_closed",
-        "ground_trapdoor_open"
+        "ground_trapdoor_open",
+        "ground_forest_leaf_litter_01",
+        "ground_forest_roots_01",
+        "ground_sand_01",
+        "ground_forest_leaf_litter_02",
+        "ground_forest_roots_02",
+        "ground_sand_02",
+        "ground_forest_leaf_litter_03",
+        "ground_forest_roots_03",
+        "ground_sand_03",
+        "ground_forest_leaf_litter_04",
+        "ground_forest_roots_04",
+        "ground_sand_04",
+        "ground_farmland_plowed_nw_se_01",
+        "ground_farmland_crops_nw_se_01",
+        "ground_farmland_plowed_nw_se_02",
+        "ground_farmland_crops_nw_se_02",
+        "ground_farmland_plowed_ne_sw_01",
+        "ground_farmland_crops_ne_sw_01",
+        "ground_farmland_plowed_ne_sw_02",
+        "ground_farmland_crops_ne_sw_02"
       ]
     },
     "props_floor": {
@@ -4654,46 +4682,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.1271,
-        1.1271
+        1.989,
+        1.989
       ],
       "footprint_bounds_world": [
-        -0.56355,
-        -0.56355,
-        0.56355,
-        0.56355
+        -0.9945,
+        -0.9945,
+        0.9945,
+        0.9945
       ],
-      "height_px": 59,
+      "height_px": 106,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.576,
+        0.576
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.288,
+        -0.288,
+        0.288,
+        0.288
       ],
       "occlusion": "canopy",
       "tree_type": "oak",
       "frame": {
-        "x": 798,
-        "y": 789,
-        "w": 51,
-        "h": 63
+        "x": 250,
+        "y": 2246,
+        "w": 90,
+        "h": 112
       },
       "cell_pivot_px": {
-        "x": 25,
-        "y": 59
+        "x": 45,
+        "y": 106
       },
       "pivot_px": {
-        "x": 25,
-        "y": 59
+        "x": 45,
+        "y": 106
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -4702,7 +4730,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_oak_02": {
       "category": "props_floor",
@@ -4710,46 +4739,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.4807,
-        1.4807
+        2.674,
+        2.674
       ],
       "footprint_bounds_world": [
-        -0.74035,
-        -0.74035,
-        0.74035,
-        0.74035
+        -1.337,
+        -1.337,
+        1.337,
+        1.337
       ],
-      "height_px": 64,
+      "height_px": 115,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.576,
+        0.576
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.288,
+        -0.288,
+        0.288,
+        0.288
       ],
       "occlusion": "canopy",
       "tree_type": "oak",
       "frame": {
-        "x": 441,
-        "y": 789,
-        "w": 67,
-        "h": 68
+        "x": 2,
+        "y": 2246,
+        "w": 121,
+        "h": 121
       },
       "cell_pivot_px": {
-        "x": 34,
-        "y": 64
+        "x": 62,
+        "y": 115
       },
       "pivot_px": {
-        "x": 34,
-        "y": 64
+        "x": 62,
+        "y": 115
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -4758,7 +4787,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_oak_03": {
       "category": "props_floor",
@@ -4766,46 +4796,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.1271,
-        1.1271
+        2.011,
+        2.011
       ],
       "footprint_bounds_world": [
-        -0.56355,
-        -0.56355,
-        0.56355,
-        0.56355
+        -1.0055,
+        -1.0055,
+        1.0055,
+        1.0055
       ],
-      "height_px": 80,
+      "height_px": 144,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.576,
+        0.576
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.288,
+        -0.288,
+        0.288,
+        0.288
       ],
       "occlusion": "canopy",
       "tree_type": "oak",
       "frame": {
-        "x": 2,
-        "y": 789,
-        "w": 51,
-        "h": 84
+        "x": 853,
+        "y": 2081,
+        "w": 91,
+        "h": 150
       },
       "cell_pivot_px": {
-        "x": 26,
-        "y": 80
+        "x": 47,
+        "y": 144
       },
       "pivot_px": {
-        "x": 26,
-        "y": 80
+        "x": 47,
+        "y": 144
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -4814,7 +4844,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_oak_04": {
       "category": "props_floor",
@@ -4822,46 +4853,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.3923,
-        1.3923
+        2.4972,
+        2.4972
       ],
       "footprint_bounds_world": [
-        -0.69615,
-        -0.69615,
-        0.69615,
-        0.69615
+        -1.2486,
+        -1.2486,
+        1.2486,
+        1.2486
       ],
-      "height_px": 74,
+      "height_px": 134,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.576,
+        0.576
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.288,
+        -0.288,
+        0.288,
+        0.288
       ],
       "occlusion": "canopy",
       "tree_type": "oak",
       "frame": {
-        "x": 164,
-        "y": 789,
-        "w": 63,
-        "h": 78
+        "x": 1388,
+        "y": 2081,
+        "w": 113,
+        "h": 140
       },
       "cell_pivot_px": {
-        "x": 31,
-        "y": 74
+        "x": 56,
+        "y": 134
       },
       "pivot_px": {
-        "x": 31,
-        "y": 74
+        "x": 56,
+        "y": 134
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -4870,11 +4901,240 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_oak_05": {
       "category": "props_floor",
       "name": "tree_oak_05",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        2.7182,
+        2.7182
+      ],
+      "footprint_bounds_world": [
+        -1.3591,
+        -1.3591,
+        1.3591,
+        1.3591
+      ],
+      "height_px": 149,
+      "anchor_type": "ground_center",
+      "render_layer": "floor_prop",
+      "geometry": "hand_drawn_pixel_silhouette",
+      "walkable": false,
+      "blocks_movement": true,
+      "collision_footprint_world": [
+        0.576,
+        0.576
+      ],
+      "collision_bounds_world": [
+        -0.288,
+        -0.288,
+        0.288,
+        0.288
+      ],
+      "occlusion": "canopy",
+      "tree_type": "oak",
+      "frame": {
+        "x": 529,
+        "y": 2081,
+        "w": 123,
+        "h": 155
+      },
+      "cell_pivot_px": {
+        "x": 62,
+        "y": 149
+      },
+      "pivot_px": {
+        "x": 62,
+        "y": 149
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "scale_review": "native_redraw"
+    },
+    "tree_birch_01": {
+      "category": "props_floor",
+      "name": "tree_birch_01",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1.4586,
+        1.4586
+      ],
+      "footprint_bounds_world": [
+        -0.7293,
+        -0.7293,
+        0.7293,
+        0.7293
+      ],
+      "height_px": 134,
+      "anchor_type": "ground_center",
+      "render_layer": "floor_prop",
+      "geometry": "hand_drawn_pixel_silhouette",
+      "walkable": false,
+      "blocks_movement": true,
+      "collision_footprint_world": [
+        0.598,
+        0.598
+      ],
+      "collision_bounds_world": [
+        -0.299,
+        -0.299,
+        0.299,
+        0.299
+      ],
+      "occlusion": "canopy",
+      "tree_type": "birch",
+      "frame": {
+        "x": 1318,
+        "y": 2081,
+        "w": 66,
+        "h": 141
+      },
+      "cell_pivot_px": {
+        "x": 33,
+        "y": 134
+      },
+      "pivot_px": {
+        "x": 33,
+        "y": 134
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "scale_review": "native_redraw"
+    },
+    "tree_birch_02": {
+      "category": "props_floor",
+      "name": "tree_birch_02",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1.7238,
+        1.7238
+      ],
+      "footprint_bounds_world": [
+        -0.8619,
+        -0.8619,
+        0.8619,
+        0.8619
+      ],
+      "height_px": 146,
+      "anchor_type": "ground_center",
+      "render_layer": "floor_prop",
+      "geometry": "hand_drawn_pixel_silhouette",
+      "walkable": false,
+      "blocks_movement": true,
+      "collision_footprint_world": [
+        0.598,
+        0.598
+      ],
+      "collision_bounds_world": [
+        -0.299,
+        -0.299,
+        0.299,
+        0.299
+      ],
+      "occlusion": "canopy",
+      "tree_type": "birch",
+      "frame": {
+        "x": 771,
+        "y": 2081,
+        "w": 78,
+        "h": 153
+      },
+      "cell_pivot_px": {
+        "x": 39,
+        "y": 146
+      },
+      "pivot_px": {
+        "x": 39,
+        "y": 146
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "scale_review": "native_redraw"
+    },
+    "tree_birch_03": {
+      "category": "props_floor",
+      "name": "tree_birch_03",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1.3702,
+        1.3702
+      ],
+      "footprint_bounds_world": [
+        -0.6851,
+        -0.6851,
+        0.6851,
+        0.6851
+      ],
+      "height_px": 165,
+      "anchor_type": "ground_center",
+      "render_layer": "floor_prop",
+      "geometry": "hand_drawn_pixel_silhouette",
+      "walkable": false,
+      "blocks_movement": true,
+      "collision_footprint_world": [
+        0.598,
+        0.598
+      ],
+      "collision_bounds_world": [
+        -0.299,
+        -0.299,
+        0.299,
+        0.299
+      ],
+      "occlusion": "canopy",
+      "tree_type": "birch",
+      "frame": {
+        "x": 892,
+        "y": 1898,
+        "w": 62,
+        "h": 172
+      },
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 165
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 165
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "scale_review": "native_redraw"
+    },
+    "tree_birch_04": {
+      "category": "props_floor",
+      "name": "tree_birch_04",
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
@@ -4887,37 +5147,37 @@
         0.76245,
         0.76245
       ],
-      "height_px": 83,
+      "height_px": 156,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.598,
+        0.598
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.299,
+        -0.299,
+        0.299,
+        0.299
       ],
       "occlusion": "canopy",
-      "tree_type": "oak",
+      "tree_type": "birch",
       "frame": {
-        "x": 1419,
-        "y": 657,
+        "x": 1285,
+        "y": 1898,
         "w": 69,
-        "h": 87
+        "h": 163
       },
       "cell_pivot_px": {
-        "x": 35,
-        "y": 83
+        "x": 36,
+        "y": 156
       },
       "pivot_px": {
-        "x": 35,
-        "y": 83
+        "x": 36,
+        "y": 156
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -4926,231 +5186,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
-    },
-    "tree_birch_01": {
-      "category": "props_floor",
-      "name": "tree_birch_01",
-      "orientation": "none",
-      "orientation_type": "none",
-      "footprint": [
-        0.7735,
-        0.7735
-      ],
-      "footprint_bounds_world": [
-        -0.38675,
-        -0.38675,
-        0.38675,
-        0.38675
-      ],
-      "height_px": 72,
-      "anchor_type": "ground_center",
-      "render_layer": "floor_prop",
-      "geometry": "hand_drawn_pixel_silhouette",
-      "walkable": false,
-      "blocks_movement": true,
-      "collision_footprint_world": [
-        0.32,
-        0.32
-      ],
-      "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
-      ],
-      "occlusion": "canopy",
-      "tree_type": "birch",
-      "frame": {
-        "x": 290,
-        "y": 789,
-        "w": 35,
-        "h": 76
       },
-      "cell_pivot_px": {
-        "x": 17,
-        "y": 72
-      },
-      "pivot_px": {
-        "x": 17,
-        "y": 72
-      },
-      "virtual_cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      },
-      "cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      }
-    },
-    "tree_birch_02": {
-      "category": "props_floor",
-      "name": "tree_birch_02",
-      "orientation": "none",
-      "orientation_type": "none",
-      "footprint": [
-        0.9282,
-        0.9282
-      ],
-      "footprint_bounds_world": [
-        -0.4641,
-        -0.4641,
-        0.4641,
-        0.4641
-      ],
-      "height_px": 78,
-      "anchor_type": "ground_center",
-      "render_layer": "floor_prop",
-      "geometry": "hand_drawn_pixel_silhouette",
-      "walkable": false,
-      "blocks_movement": true,
-      "collision_footprint_world": [
-        0.32,
-        0.32
-      ],
-      "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
-      ],
-      "occlusion": "canopy",
-      "tree_type": "birch",
-      "frame": {
-        "x": 57,
-        "y": 789,
-        "w": 42,
-        "h": 82
-      },
-      "cell_pivot_px": {
-        "x": 21,
-        "y": 78
-      },
-      "pivot_px": {
-        "x": 21,
-        "y": 78
-      },
-      "virtual_cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      },
-      "cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      }
-    },
-    "tree_birch_03": {
-      "category": "props_floor",
-      "name": "tree_birch_03",
-      "orientation": "none",
-      "orientation_type": "none",
-      "footprint": [
-        0.7514,
-        0.7514
-      ],
-      "footprint_bounds_world": [
-        -0.3757,
-        -0.3757,
-        0.3757,
-        0.3757
-      ],
-      "height_px": 88,
-      "anchor_type": "ground_center",
-      "render_layer": "floor_prop",
-      "geometry": "hand_drawn_pixel_silhouette",
-      "walkable": false,
-      "blocks_movement": true,
-      "collision_footprint_world": [
-        0.32,
-        0.32
-      ],
-      "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
-      ],
-      "occlusion": "canopy",
-      "tree_type": "birch",
-      "frame": {
-        "x": 1198,
-        "y": 657,
-        "w": 34,
-        "h": 92
-      },
-      "cell_pivot_px": {
-        "x": 17,
-        "y": 88
-      },
-      "pivot_px": {
-        "x": 17,
-        "y": 88
-      },
-      "virtual_cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      },
-      "cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      }
-    },
-    "tree_birch_04": {
-      "category": "props_floor",
-      "name": "tree_birch_04",
-      "orientation": "none",
-      "orientation_type": "none",
-      "footprint": [
-        0.8177,
-        0.8177
-      ],
-      "footprint_bounds_world": [
-        -0.40885,
-        -0.40885,
-        0.40885,
-        0.40885
-      ],
-      "height_px": 83,
-      "anchor_type": "ground_center",
-      "render_layer": "floor_prop",
-      "geometry": "hand_drawn_pixel_silhouette",
-      "walkable": false,
-      "blocks_movement": true,
-      "collision_footprint_world": [
-        0.32,
-        0.32
-      ],
-      "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
-      ],
-      "occlusion": "canopy",
-      "tree_type": "birch",
-      "frame": {
-        "x": 1492,
-        "y": 657,
-        "w": 37,
-        "h": 87
-      },
-      "cell_pivot_px": {
-        "x": 19,
-        "y": 83
-      },
-      "pivot_px": {
-        "x": 19,
-        "y": 83
-      },
-      "virtual_cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      },
-      "cell_anchor_px": {
-        "x": 64,
-        "y": 96
-      }
+      "scale_review": "native_redraw"
     },
     "tree_birch_05": {
       "category": "props_floor",
@@ -5158,46 +5195,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        0.9945,
-        0.9945
+        1.8343,
+        1.8343
       ],
       "footprint_bounds_world": [
-        -0.49725,
-        -0.49725,
-        0.49725,
-        0.49725
+        -0.91715,
+        -0.91715,
+        0.91715,
+        0.91715
       ],
-      "height_px": 93,
+      "height_px": 173,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.598,
+        0.598
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.299,
+        -0.299,
+        0.299,
+        0.299
       ],
       "occlusion": "canopy",
       "tree_type": "birch",
       "frame": {
-        "x": 1149,
-        "y": 657,
-        "w": 45,
-        "h": 97
+        "x": 1366,
+        "y": 1694,
+        "w": 83,
+        "h": 180
       },
       "cell_pivot_px": {
-        "x": 22,
-        "y": 93
+        "x": 40,
+        "y": 173
       },
       "pivot_px": {
-        "x": 22,
-        "y": 93
+        "x": 40,
+        "y": 173
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5206,7 +5243,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_pine_01": {
       "category": "props_floor",
@@ -5214,46 +5252,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.0829,
-        1.0829
+        2.2762,
+        2.2762
       ],
       "footprint_bounds_world": [
-        -0.54145,
-        -0.54145,
-        0.54145,
-        0.54145
+        -1.1381,
+        -1.1381,
+        1.1381,
+        1.1381
       ],
-      "height_px": 63,
+      "height_px": 134,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.678,
+        0.678
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.339,
+        -0.339,
+        0.339,
+        0.339
       ],
       "occlusion": "canopy",
       "tree_type": "pine",
       "frame": {
-        "x": 512,
-        "y": 789,
-        "w": 49,
-        "h": 67
+        "x": 1211,
+        "y": 2081,
+        "w": 103,
+        "h": 141
       },
       "cell_pivot_px": {
-        "x": 26,
-        "y": 63
+        "x": 55,
+        "y": 134
       },
       "pivot_px": {
-        "x": 26,
-        "y": 63
+        "x": 55,
+        "y": 134
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5262,7 +5300,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_pine_02": {
       "category": "props_floor",
@@ -5270,46 +5309,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.1271,
-        1.1271
+        2.3646,
+        2.3646
       ],
       "footprint_bounds_world": [
-        -0.56355,
-        -0.56355,
-        0.56355,
-        0.56355
+        -1.1823,
+        -1.1823,
+        1.1823,
+        1.1823
       ],
-      "height_px": 66,
+      "height_px": 140,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.678,
+        0.678
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.339,
+        -0.339,
+        0.339,
+        0.339
       ],
       "occlusion": "canopy",
       "tree_type": "pine",
       "frame": {
-        "x": 386,
-        "y": 789,
-        "w": 51,
-        "h": 70
+        "x": 1100,
+        "y": 2081,
+        "w": 107,
+        "h": 147
       },
       "cell_pivot_px": {
-        "x": 26,
-        "y": 66
+        "x": 55,
+        "y": 140
       },
       "pivot_px": {
-        "x": 26,
-        "y": 66
+        "x": 55,
+        "y": 140
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5318,7 +5357,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_pine_03": {
       "category": "props_floor",
@@ -5326,46 +5366,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.1713,
-        1.1713
+        2.453,
+        2.453
       ],
       "footprint_bounds_world": [
-        -0.58565,
-        -0.58565,
-        0.58565,
-        0.58565
+        -1.2265,
+        -1.2265,
+        1.2265,
+        1.2265
       ],
-      "height_px": 69,
+      "height_px": 146,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.678,
+        0.678
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.339,
+        -0.339,
+        0.339,
+        0.339
       ],
       "occlusion": "canopy",
       "tree_type": "pine",
       "frame": {
-        "x": 329,
-        "y": 789,
-        "w": 53,
-        "h": 73
+        "x": 656,
+        "y": 2081,
+        "w": 111,
+        "h": 153
       },
       "cell_pivot_px": {
-        "x": 25,
-        "y": 69
+        "x": 53,
+        "y": 146
       },
       "pivot_px": {
-        "x": 25,
-        "y": 69
+        "x": 53,
+        "y": 146
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5374,7 +5414,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_pine_04": {
       "category": "props_floor",
@@ -5382,46 +5423,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.2155,
-        1.2155
+        2.5414,
+        2.5414
       ],
       "footprint_bounds_world": [
-        -0.60775,
-        -0.60775,
-        0.60775,
-        0.60775
+        -1.2707,
+        -1.2707,
+        1.2707,
+        1.2707
       ],
-      "height_px": 72,
+      "height_px": 153,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.678,
+        0.678
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.339,
+        -0.339,
+        0.339,
+        0.339
       ],
       "occlusion": "canopy",
       "tree_type": "pine",
       "frame": {
-        "x": 231,
-        "y": 789,
-        "w": 55,
-        "h": 76
+        "x": 410,
+        "y": 2081,
+        "w": 115,
+        "h": 160
       },
       "cell_pivot_px": {
-        "x": 25,
-        "y": 72
+        "x": 53,
+        "y": 153
       },
       "pivot_px": {
-        "x": 25,
-        "y": 72
+        "x": 53,
+        "y": 153
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5430,7 +5471,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_pine_05": {
       "category": "props_floor",
@@ -5438,46 +5480,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.2597,
-        1.2597
+        2.6298,
+        2.6298
       ],
       "footprint_bounds_world": [
-        -0.62985,
-        -0.62985,
-        0.62985,
-        0.62985
+        -1.3149,
+        -1.3149,
+        1.3149,
+        1.3149
       ],
-      "height_px": 75,
+      "height_px": 159,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.678,
+        0.678
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.339,
+        -0.339,
+        0.339,
+        0.339
       ],
       "occlusion": "canopy",
       "tree_type": "pine",
       "frame": {
-        "x": 103,
-        "y": 789,
-        "w": 57,
-        "h": 79
+        "x": 958,
+        "y": 1898,
+        "w": 119,
+        "h": 166
       },
       "cell_pivot_px": {
-        "x": 29,
-        "y": 75
+        "x": 61,
+        "y": 159
       },
       "pivot_px": {
-        "x": 29,
-        "y": 75
+        "x": 61,
+        "y": 159
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5486,7 +5528,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_dead_01": {
       "category": "props_floor",
@@ -5494,46 +5537,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.0166,
-        1.0166
+        1.6354,
+        1.6354
       ],
       "footprint_bounds_world": [
-        -0.5083,
-        -0.5083,
-        0.5083,
-        0.5083
+        -0.8177,
+        -0.8177,
+        0.8177,
+        0.8177
       ],
-      "height_px": 56,
+      "height_px": 91,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.518,
+        0.518
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.259,
+        -0.259,
+        0.259,
+        0.259
       ],
       "occlusion": "solid",
       "tree_type": "dead",
       "frame": {
-        "x": 1005,
-        "y": 789,
-        "w": 46,
-        "h": 60
+        "x": 680,
+        "y": 2246,
+        "w": 74,
+        "h": 97
       },
       "cell_pivot_px": {
-        "x": 22,
-        "y": 56
+        "x": 36,
+        "y": 91
       },
       "pivot_px": {
-        "x": 22,
-        "y": 56
+        "x": 36,
+        "y": 91
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5542,7 +5585,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_dead_02": {
       "category": "props_floor",
@@ -5550,46 +5594,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        0.9282,
-        0.9282
+        1.4807,
+        1.4807
       ],
       "footprint_bounds_world": [
-        -0.4641,
-        -0.4641,
-        0.4641,
-        0.4641
+        -0.74035,
+        -0.74035,
+        0.74035,
+        0.74035
       ],
-      "height_px": 59,
+      "height_px": 96,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.518,
+        0.518
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.259,
+        -0.259,
+        0.259,
+        0.259
       ],
       "occlusion": "solid",
       "tree_type": "dead",
       "frame": {
-        "x": 853,
-        "y": 789,
-        "w": 42,
-        "h": 63
+        "x": 609,
+        "y": 2246,
+        "w": 67,
+        "h": 102
       },
       "cell_pivot_px": {
-        "x": 20,
-        "y": 59
+        "x": 32,
+        "y": 96
       },
       "pivot_px": {
-        "x": 20,
-        "y": 59
+        "x": 32,
+        "y": 96
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5598,7 +5642,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "tree_dead_03": {
       "category": "props_floor",
@@ -5606,46 +5651,46 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        0.884,
-        0.884
+        1.4365,
+        1.4365
       ],
       "footprint_bounds_world": [
-        -0.442,
-        -0.442,
-        0.442,
-        0.442
+        -0.71825,
+        -0.71825,
+        0.71825,
+        0.71825
       ],
-      "height_px": 62,
+      "height_px": 100,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "hand_drawn_pixel_silhouette",
       "walkable": false,
       "blocks_movement": true,
       "collision_footprint_world": [
-        0.32,
-        0.32
+        0.518,
+        0.518
       ],
       "collision_bounds_world": [
-        -0.16,
-        -0.16,
-        0.16,
-        0.16
+        -0.259,
+        -0.259,
+        0.259,
+        0.259
       ],
       "occlusion": "solid",
       "tree_type": "dead",
       "frame": {
-        "x": 634,
-        "y": 789,
-        "w": 40,
-        "h": 66
+        "x": 344,
+        "y": 2246,
+        "w": 65,
+        "h": 106
       },
       "cell_pivot_px": {
-        "x": 17,
-        "y": 62
+        "x": 28,
+        "y": 100
       },
       "pivot_px": {
-        "x": 17,
-        "y": 62
+        "x": 28,
+        "y": 100
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -5654,7 +5699,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "rock_boulder_01": {
       "category": "props_floor",
@@ -6856,16 +6902,16 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.396,
-        1.073
+        3.1409,
+        2.4142
       ],
       "footprint_bounds_world": [
-        -0.6134,
-        -0.5479,
-        0.7826,
-        0.5251
+        -1.3801,
+        -1.2327,
+        1.7608,
+        1.1814
       ],
-      "height_px": 37.0,
+      "height_px": 83.25,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -6874,18 +6920,18 @@
       "terrain": "mountain",
       "occlusion": "solid",
       "frame": {
-        "x": 1103,
-        "y": 789,
-        "w": 52,
-        "h": 52
+        "x": 127,
+        "y": 2246,
+        "w": 119,
+        "h": 118
       },
       "cell_pivot_px": {
-        "x": 26,
-        "y": 40
+        "x": 59,
+        "y": 91
       },
       "pivot_px": {
-        "x": 26,
-        "y": 40
+        "x": 59,
+        "y": 91
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -6894,7 +6940,9 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw",
+      "landform_scale": "stylized_rocky_formation"
     },
     "mountain_peak_02": {
       "category": "props_floor",
@@ -6902,16 +6950,16 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.7971,
-        1.1197
+        4.0434,
+        2.5193
       ],
       "footprint_bounds_world": [
-        -0.8076,
-        -0.5703,
-        0.9894,
-        0.5494
+        -1.8172,
+        -1.2832,
+        2.2262,
+        1.2361
       ],
-      "height_px": 49.0,
+      "height_px": 110.25,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -6920,18 +6968,18 @@
       "terrain": "mountain",
       "occlusion": "solid",
       "frame": {
-        "x": 565,
-        "y": 789,
-        "w": 65,
-        "h": 66
+        "x": 948,
+        "y": 2081,
+        "w": 148,
+        "h": 149
       },
       "cell_pivot_px": {
-        "x": 34,
-        "y": 47
+        "x": 77,
+        "y": 106
       },
       "pivot_px": {
-        "x": 34,
-        "y": 47
+        "x": 77,
+        "y": 106
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -6940,7 +6988,9 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw",
+      "landform_scale": "stylized_rocky_formation"
     },
     "mountain_peak_03": {
       "category": "props_floor",
@@ -6948,16 +6998,16 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        1.8948,
-        1.5755
+        4.2632,
+        3.5448
       ],
       "footprint_bounds_world": [
-        -1.1101,
-        -0.8859,
-        0.7846,
-        0.6895
+        -2.4978,
+        -1.9934,
+        1.7655,
+        1.5514
       ],
-      "height_px": 61.0,
+      "height_px": 137.25,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -6966,18 +7016,18 @@
       "terrain": "mountain",
       "occlusion": "solid",
       "frame": {
-        "x": 1336,
-        "y": 657,
-        "w": 79,
-        "h": 87
+        "x": 452,
+        "y": 1694,
+        "w": 178,
+        "h": 195
       },
       "cell_pivot_px": {
-        "x": 42,
-        "y": 65
+        "x": 95,
+        "y": 146
       },
       "pivot_px": {
-        "x": 42,
-        "y": 65
+        "x": 95,
+        "y": 146
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -6986,7 +7036,9 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw",
+      "landform_scale": "stylized_rocky_formation"
     },
     "mountain_peak_04": {
       "category": "props_floor",
@@ -6994,16 +7046,16 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        2.3433,
-        1.8704
+        5.2724,
+        4.2085
       ],
       "footprint_bounds_world": [
-        -1.1583,
-        -0.88,
-        1.185,
-        0.9905
+        -2.6061,
+        -1.9799,
+        2.6663,
+        2.2286
       ],
-      "height_px": 73.0,
+      "height_px": 164.25,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -7012,18 +7064,18 @@
       "terrain": "mountain",
       "occlusion": "solid",
       "frame": {
-        "x": 1236,
-        "y": 657,
-        "w": 96,
-        "h": 89
+        "x": 2,
+        "y": 1694,
+        "w": 218,
+        "h": 200
       },
       "cell_pivot_px": {
-        "x": 52,
-        "y": 70
+        "x": 118,
+        "y": 157
       },
       "pivot_px": {
-        "x": 52,
-        "y": 70
+        "x": 118,
+        "y": 157
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -7032,7 +7084,9 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw",
+      "landform_scale": "stylized_rocky_formation"
     },
     "mountain_peak_05": {
       "category": "props_floor",
@@ -7040,16 +7094,16 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        2.9209,
-        2.0961
+        6.5721,
+        4.7161
       ],
       "footprint_bounds_world": [
-        -1.3958,
-        -1.1324,
-        1.5252,
-        0.9636
+        -3.1405,
+        -2.5479,
+        3.4316,
+        2.1682
       ],
-      "height_px": 85.0,
+      "height_px": 191.25,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -7058,18 +7112,18 @@
       "terrain": "mountain",
       "occlusion": "solid",
       "frame": {
-        "x": 1022,
-        "y": 657,
-        "w": 123,
-        "h": 123
+        "x": 303,
+        "y": 949,
+        "w": 279,
+        "h": 276
       },
       "cell_pivot_px": {
-        "x": 61,
-        "y": 92
+        "x": 139,
+        "y": 207
       },
       "pivot_px": {
-        "x": 61,
-        "y": 92
+        "x": 139,
+        "y": 207
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -7078,7 +7132,9 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw",
+      "landform_scale": "stylized_rocky_formation"
     },
     "mountain_peak_06": {
       "category": "props_floor",
@@ -7086,16 +7142,16 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        3.3157,
-        2.2953
+        7.4603,
+        5.1645
       ],
       "footprint_bounds_world": [
-        -1.6515,
-        -1.104,
-        1.6642,
-        1.1913
+        -3.7158,
+        -2.4841,
+        3.7445,
+        2.6805
       ],
-      "height_px": 97.0,
+      "height_px": 218.25,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -7104,18 +7160,18 @@
       "terrain": "mountain",
       "occlusion": "solid",
       "frame": {
-        "x": 886,
-        "y": 657,
-        "w": 132,
-        "h": 128
+        "x": 2,
+        "y": 949,
+        "w": 297,
+        "h": 288
       },
       "cell_pivot_px": {
-        "x": 64,
-        "y": 96
+        "x": 144,
+        "y": 216
       },
       "pivot_px": {
-        "x": 64,
-        "y": 96
+        "x": 144,
+        "y": 216
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -7124,7 +7180,9 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw",
+      "landform_scale": "stylized_rocky_formation"
     },
     "cliff_plateau_height_16": {
       "category": "architecture",
@@ -8460,16 +8518,16 @@
       "category": "buildings",
       "name": "building_cottage_timber_facing_sw",
       "footprint": [
-        1.98,
-        1.656
+        3.34,
+        3.046
       ],
       "footprint_bounds_world": [
-        -0.99,
-        -0.795,
-        0.99,
-        0.861
+        -1.67,
+        -1.47,
+        1.67,
+        1.576
       ],
-      "height_px": 84.0,
+      "height_px": 106.28,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8477,38 +8535,38 @@
       "blocks_movement": true,
       "orientation": "sw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 58,
+      "door_height_px": 44,
       "entry_local": {
         "world_x": 0,
-        "world_y": 0.675,
+        "world_y": 1.3,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.8,
-        1.35
+        3.0,
+        2.6
       ],
       "interior": false,
       "building_type": "cottage_timber",
       "collision_bounds_world": [
-        -0.9,
-        -0.675,
-        0.9,
-        0.675
+        -1.5,
+        -1.3,
+        1.5,
+        1.3
       ],
       "frame": {
-        "x": 1258,
-        "y": 241,
-        "w": 114,
-        "h": 126
+        "x": 2,
+        "y": 1898,
+        "w": 200,
+        "h": 179
       },
       "cell_pivot_px": {
-        "x": 57,
-        "y": 100
+        "x": 100,
+        "y": 133
       },
       "pivot_px": {
-        "x": 57,
-        "y": 100
+        "x": 100,
+        "y": 133
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8517,22 +8575,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.82,
+      "storeys": 1,
+      "door_clearance_px": 44,
+      "scale_review": "native_redraw"
     },
     "building_cottage_timber_facing_se": {
       "category": "buildings",
       "name": "building_cottage_timber_facing_se",
       "footprint": [
-        1.656,
-        1.98
+        3.046,
+        3.34
       ],
       "footprint_bounds_world": [
-        -0.795,
-        -0.99,
-        0.861,
-        0.99
+        -1.47,
+        -1.67,
+        1.576,
+        1.67
       ],
-      "height_px": 84.0,
+      "height_px": 106.28,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8540,38 +8602,38 @@
       "blocks_movement": true,
       "orientation": "se",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 58,
+      "door_height_px": 44,
       "entry_local": {
-        "world_x": 0.675,
+        "world_x": 1.3,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.35,
-        1.8
+        2.6,
+        3.0
       ],
       "interior": false,
       "building_type": "cottage_timber",
       "collision_bounds_world": [
-        -0.675,
-        -0.9,
-        0.675,
-        0.9
+        -1.3,
+        -1.5,
+        1.3,
+        1.5
       ],
       "frame": {
-        "x": 1054,
-        "y": 384,
-        "w": 114,
-        "h": 112
+        "x": 206,
+        "y": 2081,
+        "w": 200,
+        "h": 161
       },
       "cell_pivot_px": {
-        "x": 57,
-        "y": 86
+        "x": 100,
+        "y": 115
       },
       "pivot_px": {
-        "x": 57,
-        "y": 86
+        "x": 100,
+        "y": 115
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8580,22 +8642,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.82,
+      "storeys": 1,
+      "door_clearance_px": 44,
+      "scale_review": "native_redraw"
     },
     "building_cottage_timber_facing_ne": {
       "category": "buildings",
       "name": "building_cottage_timber_facing_ne",
       "footprint": [
-        1.98,
-        1.656
+        3.34,
+        3.046
       ],
       "footprint_bounds_world": [
-        -0.99,
-        -0.861,
-        0.99,
-        0.795
+        -1.67,
+        -1.576,
+        1.67,
+        1.47
       ],
-      "height_px": 84.0,
+      "height_px": 106.28,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8603,38 +8669,38 @@
       "blocks_movement": true,
       "orientation": "ne",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 58,
+      "door_height_px": 44,
       "entry_local": {
         "world_x": 0,
-        "world_y": -0.675,
+        "world_y": -1.3,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.8,
-        1.35
+        3.0,
+        2.6
       ],
       "interior": false,
       "building_type": "cottage_timber",
       "collision_bounds_world": [
-        -0.9,
-        -0.675,
-        0.9,
-        0.675
+        -1.5,
+        -1.3,
+        1.5,
+        1.3
       ],
       "frame": {
-        "x": 936,
-        "y": 384,
-        "w": 114,
-        "h": 112
+        "x": 2,
+        "y": 2081,
+        "w": 200,
+        "h": 161
       },
       "cell_pivot_px": {
-        "x": 57,
-        "y": 86
+        "x": 100,
+        "y": 115
       },
       "pivot_px": {
-        "x": 57,
-        "y": 86
+        "x": 100,
+        "y": 115
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8643,22 +8709,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.82,
+      "storeys": 1,
+      "door_clearance_px": 44,
+      "scale_review": "native_redraw"
     },
     "building_cottage_timber_facing_nw": {
       "category": "buildings",
       "name": "building_cottage_timber_facing_nw",
       "footprint": [
-        1.656,
-        1.98
+        3.046,
+        3.34
       ],
       "footprint_bounds_world": [
-        -0.861,
-        -0.99,
-        0.795,
-        0.99
+        -1.576,
+        -1.67,
+        1.47,
+        1.67
       ],
-      "height_px": 84.0,
+      "height_px": 106.28,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8666,38 +8736,38 @@
       "blocks_movement": true,
       "orientation": "nw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 58,
+      "door_height_px": 44,
       "entry_local": {
-        "world_x": -0.675,
+        "world_x": -1.3,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.35,
-        1.8
+        2.6,
+        3.0
       ],
       "interior": false,
       "building_type": "cottage_timber",
       "collision_bounds_world": [
-        -0.675,
-        -0.9,
-        0.675,
-        0.9
+        -1.3,
+        -1.5,
+        1.3,
+        1.5
       ],
       "frame": {
-        "x": 694,
-        "y": 384,
-        "w": 114,
-        "h": 120
+        "x": 1081,
+        "y": 1898,
+        "w": 200,
+        "h": 163
       },
       "cell_pivot_px": {
-        "x": 57,
-        "y": 94
+        "x": 100,
+        "y": 117
       },
       "pivot_px": {
-        "x": 57,
-        "y": 94
+        "x": 100,
+        "y": 117
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8706,22 +8776,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.82,
+      "storeys": 1,
+      "door_clearance_px": 44,
+      "scale_review": "native_redraw"
     },
     "building_farmhouse_facing_sw": {
       "category": "buildings",
       "name": "building_farmhouse_facing_sw",
       "footprint": [
-        2.38,
-        1.806
+        4.14,
+        3.446
       ],
       "footprint_bounds_world": [
-        -1.19,
-        -0.87,
-        1.19,
-        0.936
+        -2.07,
+        -1.67,
+        2.07,
+        1.776
       ],
-      "height_px": 86.2,
+      "height_px": 113.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8729,38 +8803,38 @@
       "blocks_movement": true,
       "orientation": "sw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
         "world_x": 0,
-        "world_y": 0.75,
+        "world_y": 1.5,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.2,
-        1.5
+        3.8,
+        3.0
       ],
       "interior": false,
       "building_type": "farmhouse",
       "collision_bounds_world": [
-        -1.1,
-        -0.75,
-        1.1,
-        0.75
+        -1.9,
+        -1.5,
+        1.9,
+        1.5
       ],
       "frame": {
-        "x": 418,
-        "y": 241,
-        "w": 132,
-        "h": 134
+        "x": 1122,
+        "y": 1487,
+        "w": 240,
+        "h": 200
       },
       "cell_pivot_px": {
-        "x": 66,
-        "y": 104
+        "x": 120,
+        "y": 145
       },
       "pivot_px": {
-        "x": 66,
-        "y": 104
+        "x": 120,
+        "y": 145
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8769,22 +8843,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.88,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_farmhouse_facing_se": {
       "category": "buildings",
       "name": "building_farmhouse_facing_se",
       "footprint": [
-        1.806,
-        2.38
+        3.446,
+        4.14
       ],
       "footprint_bounds_world": [
-        -0.87,
-        -1.19,
-        0.936,
-        1.19
+        -1.67,
+        -2.07,
+        1.776,
+        2.07
       ],
-      "height_px": 86.2,
+      "height_px": 113.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8792,38 +8870,38 @@
       "blocks_movement": true,
       "orientation": "se",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
-        "world_x": 0.75,
+        "world_x": 1.5,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.5,
-        2.2
+        3.0,
+        3.8
       ],
       "interior": false,
       "building_type": "farmhouse",
       "collision_bounds_world": [
-        -0.75,
-        -1.1,
-        0.75,
-        1.1
+        -1.5,
+        -1.9,
+        1.5,
+        1.9
       ],
       "frame": {
-        "x": 558,
-        "y": 384,
-        "w": 132,
-        "h": 123
+        "x": 1122,
+        "y": 1694,
+        "w": 240,
+        "h": 187
       },
       "cell_pivot_px": {
-        "x": 66,
-        "y": 93
+        "x": 120,
+        "y": 132
       },
       "pivot_px": {
-        "x": 66,
-        "y": 93
+        "x": 120,
+        "y": 132
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8832,22 +8910,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.88,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_farmhouse_facing_ne": {
       "category": "buildings",
       "name": "building_farmhouse_facing_ne",
       "footprint": [
-        2.38,
-        1.806
+        4.14,
+        3.446
       ],
       "footprint_bounds_world": [
-        -1.19,
-        -0.936,
-        1.19,
-        0.87
+        -2.07,
+        -1.776,
+        2.07,
+        1.67
       ],
-      "height_px": 86.2,
+      "height_px": 113.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8855,38 +8937,38 @@
       "blocks_movement": true,
       "orientation": "ne",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
         "world_x": 0,
-        "world_y": -0.75,
+        "world_y": -1.5,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.2,
-        1.5
+        3.8,
+        3.0
       ],
       "interior": false,
       "building_type": "farmhouse",
       "collision_bounds_world": [
-        -1.1,
-        -0.75,
-        1.1,
-        0.75
+        -1.9,
+        -1.5,
+        1.9,
+        1.5
       ],
       "frame": {
-        "x": 422,
-        "y": 384,
-        "w": 132,
-        "h": 123
+        "x": 634,
+        "y": 1694,
+        "w": 240,
+        "h": 187
       },
       "cell_pivot_px": {
-        "x": 66,
-        "y": 93
+        "x": 120,
+        "y": 132
       },
       "pivot_px": {
-        "x": 66,
-        "y": 93
+        "x": 120,
+        "y": 132
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8895,22 +8977,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.88,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_farmhouse_facing_nw": {
       "category": "buildings",
       "name": "building_farmhouse_facing_nw",
       "footprint": [
-        1.806,
-        2.38
+        3.446,
+        4.14
       ],
       "footprint_bounds_world": [
-        -0.936,
-        -1.19,
-        0.87,
-        1.19
+        -1.776,
+        -2.07,
+        1.67,
+        2.07
       ],
-      "height_px": 86.2,
+      "height_px": 113.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8918,38 +9004,38 @@
       "blocks_movement": true,
       "orientation": "nw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
-        "world_x": -0.75,
+        "world_x": -1.5,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.5,
-        2.2
+        3.0,
+        3.8
       ],
       "interior": false,
       "building_type": "farmhouse",
       "collision_bounds_world": [
-        -0.75,
-        -1.1,
-        0.75,
-        1.1
+        -1.5,
+        -1.9,
+        1.5,
+        1.9
       ],
       "frame": {
-        "x": 998,
-        "y": 241,
-        "w": 132,
-        "h": 128
+        "x": 878,
+        "y": 1694,
+        "w": 240,
+        "h": 187
       },
       "cell_pivot_px": {
-        "x": 66,
-        "y": 98
+        "x": 120,
+        "y": 132
       },
       "pivot_px": {
-        "x": 66,
-        "y": 98
+        "x": 120,
+        "y": 132
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -8958,22 +9044,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.88,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_tavern_facing_sw": {
       "category": "buildings",
       "name": "building_tavern_facing_sw",
       "footprint": [
-        2.63,
-        2.225
+        4.94,
+        4.41
       ],
       "footprint_bounds_world": [
-        -1.315,
-        -0.945,
-        1.315,
-        1.28
+        -2.47,
+        -1.92,
+        2.47,
+        2.49
       ],
-      "height_px": 86.75,
+      "height_px": 151.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -8981,38 +9071,38 @@
       "blocks_movement": true,
       "orientation": "sw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 100,
+      "door_height_px": 46,
       "entry_local": {
         "world_x": 0,
-        "world_y": 0.825,
+        "world_y": 1.75,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.45,
-        1.65
+        4.6,
+        3.5
       ],
       "interior": false,
       "building_type": "tavern",
       "collision_bounds_world": [
-        -1.225,
-        -0.825,
-        1.225,
-        0.825
+        -2.3,
+        -1.75,
+        2.3,
+        1.75
       ],
       "frame": {
-        "x": 2,
-        "y": 241,
-        "w": 144,
-        "h": 139
+        "x": 1126,
+        "y": 949,
+        "w": 280,
+        "h": 254
       },
       "cell_pivot_px": {
-        "x": 72,
-        "y": 106
+        "x": 140,
+        "y": 188
       },
       "pivot_px": {
-        "x": 72,
-        "y": 106
+        "x": 140,
+        "y": 188
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9021,22 +9111,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.0,
+      "storeys": 2,
+      "door_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "building_tavern_facing_se": {
       "category": "buildings",
       "name": "building_tavern_facing_se",
       "footprint": [
-        2.225,
-        2.63
+        4.41,
+        4.94
       ],
       "footprint_bounds_world": [
-        -0.945,
-        -1.315,
-        1.28,
-        1.315
+        -1.92,
+        -2.47,
+        2.49,
+        2.47
       ],
-      "height_px": 86.75,
+      "height_px": 151.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9044,38 +9138,38 @@
       "blocks_movement": true,
       "orientation": "se",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 100,
+      "door_height_px": 46,
       "entry_local": {
-        "world_x": 0.825,
+        "world_x": 1.75,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.65,
-        2.45
+        3.5,
+        4.6
       ],
       "interior": false,
       "building_type": "tavern",
       "collision_bounds_world": [
-        -0.825,
-        -1.225,
-        0.825,
-        1.225
+        -1.75,
+        -2.3,
+        1.75,
+        2.3
       ],
       "frame": {
-        "x": 850,
-        "y": 241,
-        "w": 144,
-        "h": 129
+        "x": 570,
+        "y": 1241,
+        "w": 280,
+        "h": 242
       },
       "cell_pivot_px": {
-        "x": 72,
-        "y": 96
+        "x": 140,
+        "y": 176
       },
       "pivot_px": {
-        "x": 72,
-        "y": 96
+        "x": 140,
+        "y": 176
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9084,22 +9178,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.0,
+      "storeys": 2,
+      "door_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "building_tavern_facing_ne": {
       "category": "buildings",
       "name": "building_tavern_facing_ne",
       "footprint": [
-        2.63,
-        2.225
+        4.94,
+        4.41
       ],
       "footprint_bounds_world": [
-        -1.315,
-        -1.28,
-        1.315,
-        0.945
+        -2.47,
+        -2.49,
+        2.47,
+        1.92
       ],
-      "height_px": 86.75,
+      "height_px": 151.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9107,38 +9205,38 @@
       "blocks_movement": true,
       "orientation": "ne",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 100,
+      "door_height_px": 46,
       "entry_local": {
         "world_x": 0,
-        "world_y": -0.825,
+        "world_y": -1.75,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.45,
-        1.65
+        4.6,
+        3.5
       ],
       "interior": false,
       "building_type": "tavern",
       "collision_bounds_world": [
-        -1.225,
-        -0.825,
-        1.225,
-        0.825
+        -2.3,
+        -1.75,
+        2.3,
+        1.75
       ],
       "frame": {
-        "x": 702,
-        "y": 241,
-        "w": 144,
-        "h": 129
+        "x": 2,
+        "y": 1241,
+        "w": 280,
+        "h": 242
       },
       "cell_pivot_px": {
-        "x": 72,
-        "y": 96
+        "x": 140,
+        "y": 176
       },
       "pivot_px": {
-        "x": 72,
-        "y": 96
+        "x": 140,
+        "y": 176
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9147,22 +9245,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.0,
+      "storeys": 2,
+      "door_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "building_tavern_facing_nw": {
       "category": "buildings",
       "name": "building_tavern_facing_nw",
       "footprint": [
-        2.225,
-        2.63
+        4.41,
+        4.94
       ],
       "footprint_bounds_world": [
-        -1.28,
-        -1.315,
-        0.945,
-        1.315
+        -2.49,
+        -2.47,
+        1.92,
+        2.47
       ],
-      "height_px": 86.75,
+      "height_px": 151.34,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9170,38 +9272,38 @@
       "blocks_movement": true,
       "orientation": "nw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 100,
+      "door_height_px": 46,
       "entry_local": {
-        "world_x": -0.825,
+        "world_x": -1.75,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.65,
-        2.45
+        3.5,
+        4.6
       ],
       "interior": false,
       "building_type": "tavern",
       "collision_bounds_world": [
-        -0.825,
-        -1.225,
-        0.825,
-        1.225
+        -1.75,
+        -2.3,
+        1.75,
+        2.3
       ],
       "frame": {
-        "x": 554,
-        "y": 241,
-        "w": 144,
-        "h": 132
+        "x": 286,
+        "y": 1241,
+        "w": 280,
+        "h": 242
       },
       "cell_pivot_px": {
-        "x": 72,
-        "y": 99
+        "x": 140,
+        "y": 176
       },
       "pivot_px": {
-        "x": 72,
-        "y": 99
+        "x": 140,
+        "y": 176
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9210,22 +9312,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.0,
+      "storeys": 2,
+      "door_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "building_smithy_facing_sw": {
       "category": "buildings",
       "name": "building_smithy_facing_sw",
       "footprint": [
-        2.13,
-        1.83
+        3.84,
+        3.63
       ],
       "footprint_bounds_world": [
-        -1.065,
-        -0.82,
-        1.065,
-        1.01
+        -1.92,
+        -1.595,
+        1.92,
+        2.035
       ],
-      "height_px": 81.8,
+      "height_px": 108.75,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9233,38 +9339,38 @@
       "blocks_movement": true,
       "orientation": "sw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
         "world_x": 0,
-        "world_y": 0.7,
+        "world_y": 1.425,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.95,
-        1.4
+        3.5,
+        2.85
       ],
       "interior": false,
       "building_type": "smithy",
       "collision_bounds_world": [
-        -0.975,
-        -0.7,
-        0.975,
-        0.7
+        -1.75,
+        -1.425,
+        1.75,
+        1.425
       ],
       "frame": {
-        "x": 1134,
-        "y": 241,
-        "w": 120,
-        "h": 127
+        "x": 224,
+        "y": 1694,
+        "w": 224,
+        "h": 195
       },
       "cell_pivot_px": {
-        "x": 60,
-        "y": 98
+        "x": 112,
+        "y": 139
       },
       "pivot_px": {
-        "x": 60,
-        "y": 98
+        "x": 112,
+        "y": 139
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9273,22 +9379,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.9,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_smithy_facing_se": {
       "category": "buildings",
       "name": "building_smithy_facing_se",
       "footprint": [
-        1.83,
-        2.13
+        3.63,
+        3.84
       ],
       "footprint_bounds_world": [
-        -0.82,
-        -1.065,
-        1.01,
-        1.065
+        -1.595,
+        -1.92,
+        2.035,
+        1.92
       ],
-      "height_px": 81.8,
+      "height_px": 108.75,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9296,38 +9406,38 @@
       "blocks_movement": true,
       "orientation": "se",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
-        "world_x": 0.7,
+        "world_x": 1.425,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.4,
-        1.95
+        2.85,
+        3.5
       ],
       "interior": false,
       "building_type": "smithy",
       "collision_bounds_world": [
-        -0.7,
-        -0.975,
-        0.7,
-        0.975
+        -1.425,
+        -1.75,
+        1.425,
+        1.75
       ],
       "frame": {
-        "x": 1296,
-        "y": 384,
-        "w": 120,
-        "h": 110
+        "x": 435,
+        "y": 1898,
+        "w": 225,
+        "h": 172
       },
       "cell_pivot_px": {
-        "x": 60,
-        "y": 83
+        "x": 112,
+        "y": 120
       },
       "pivot_px": {
-        "x": 60,
-        "y": 83
+        "x": 112,
+        "y": 120
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9336,22 +9446,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.9,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_smithy_facing_ne": {
       "category": "buildings",
       "name": "building_smithy_facing_ne",
       "footprint": [
-        2.13,
-        1.83
+        3.84,
+        3.63
       ],
       "footprint_bounds_world": [
-        -1.065,
-        -1.01,
-        1.065,
-        0.82
+        -1.92,
+        -2.035,
+        1.92,
+        1.595
       ],
-      "height_px": 81.8,
+      "height_px": 108.75,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9359,38 +9473,38 @@
       "blocks_movement": true,
       "orientation": "ne",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
         "world_x": 0,
-        "world_y": -0.7,
+        "world_y": -1.425,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.95,
-        1.4
+        3.5,
+        2.85
       ],
       "interior": false,
       "building_type": "smithy",
       "collision_bounds_world": [
-        -0.975,
-        -0.7,
-        0.975,
-        0.7
+        -1.75,
+        -1.425,
+        1.75,
+        1.425
       ],
       "frame": {
-        "x": 1172,
-        "y": 384,
-        "w": 120,
-        "h": 110
+        "x": 664,
+        "y": 1898,
+        "w": 224,
+        "h": 172
       },
       "cell_pivot_px": {
-        "x": 60,
-        "y": 83
+        "x": 112,
+        "y": 120
       },
       "pivot_px": {
-        "x": 60,
-        "y": 83
+        "x": 112,
+        "y": 120
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9399,22 +9513,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.9,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_smithy_facing_nw": {
       "category": "buildings",
       "name": "building_smithy_facing_nw",
       "footprint": [
-        1.83,
-        2.13
+        3.63,
+        3.84
       ],
       "footprint_bounds_world": [
-        -1.01,
-        -1.065,
-        0.82,
-        1.065
+        -2.035,
+        -1.92,
+        1.595,
+        1.92
       ],
-      "height_px": 81.8,
+      "height_px": 108.75,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9422,38 +9540,38 @@
       "blocks_movement": true,
       "orientation": "nw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 62,
+      "door_height_px": 45,
       "entry_local": {
-        "world_x": -0.7,
+        "world_x": -1.425,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.4,
-        1.95
+        2.85,
+        3.5
       ],
       "interior": false,
       "building_type": "smithy",
       "collision_bounds_world": [
-        -0.7,
-        -0.975,
-        0.7,
-        0.975
+        -1.425,
+        -1.75,
+        1.425,
+        1.75
       ],
       "frame": {
-        "x": 812,
-        "y": 384,
-        "w": 120,
-        "h": 119
+        "x": 206,
+        "y": 1898,
+        "w": 225,
+        "h": 172
       },
       "cell_pivot_px": {
-        "x": 60,
-        "y": 92
+        "x": 113,
+        "y": 120
       },
       "pivot_px": {
-        "x": 60,
-        "y": 92
+        "x": 113,
+        "y": 120
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9462,22 +9580,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.9,
+      "storeys": 1,
+      "door_clearance_px": 45,
+      "scale_review": "native_redraw"
     },
     "building_barn_facing_sw": {
       "category": "buildings",
       "name": "building_barn_facing_sw",
       "footprint": [
-        2.38,
-        1.855
+        4.84,
+        3.896
       ],
       "footprint_bounds_world": [
-        -1.19,
-        -0.92,
-        1.19,
-        0.935
+        -2.42,
+        -1.895,
+        2.42,
+        2.001
       ],
-      "height_px": 74.7,
+      "height_px": 100.2,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9485,38 +9607,38 @@
       "blocks_movement": true,
       "orientation": "sw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 37,
+      "wall_height_px": 64,
+      "door_height_px": 54,
       "entry_local": {
         "world_x": 0,
-        "world_y": 0.8,
+        "world_y": 1.725,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.2,
-        1.6
+        4.5,
+        3.45
       ],
       "interior": false,
       "building_type": "barn",
       "collision_bounds_world": [
-        -1.1,
-        -0.8,
-        1.1,
-        0.8
+        -2.25,
+        -1.725,
+        2.25,
+        1.725
       ],
       "frame": {
-        "x": 282,
-        "y": 384,
-        "w": 136,
-        "h": 125
+        "x": 842,
+        "y": 1487,
+        "w": 276,
+        "h": 203
       },
       "cell_pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9525,22 +9647,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.65,
+      "storeys": 1,
+      "door_clearance_px": 54,
+      "scale_review": "native_redraw"
     },
     "building_barn_facing_se": {
       "category": "buildings",
       "name": "building_barn_facing_se",
       "footprint": [
-        1.855,
-        2.38
+        3.896,
+        4.84
       ],
       "footprint_bounds_world": [
-        -0.92,
-        -1.19,
-        0.935,
-        1.19
+        -1.895,
+        -2.42,
+        2.001,
+        2.42
       ],
-      "height_px": 74.7,
+      "height_px": 100.2,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9548,38 +9674,38 @@
       "blocks_movement": true,
       "orientation": "se",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 37,
+      "wall_height_px": 64,
+      "door_height_px": 54,
       "entry_local": {
-        "world_x": 0.8,
+        "world_x": 1.725,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.6,
-        2.2
+        3.45,
+        4.5
       ],
       "interior": false,
       "building_type": "barn",
       "collision_bounds_world": [
-        -0.8,
-        -1.1,
-        0.8,
-        1.1
+        -1.725,
+        -2.25,
+        1.725,
+        2.25
       ],
       "frame": {
-        "x": 142,
-        "y": 384,
-        "w": 136,
-        "h": 125
+        "x": 562,
+        "y": 1487,
+        "w": 276,
+        "h": 203
       },
       "cell_pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9588,22 +9714,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.65,
+      "storeys": 1,
+      "door_clearance_px": 54,
+      "scale_review": "native_redraw"
     },
     "building_barn_facing_ne": {
       "category": "buildings",
       "name": "building_barn_facing_ne",
       "footprint": [
-        2.38,
-        1.855
+        4.84,
+        3.896
       ],
       "footprint_bounds_world": [
-        -1.19,
-        -0.935,
-        1.19,
-        0.92
+        -2.42,
+        -2.001,
+        2.42,
+        1.895
       ],
-      "height_px": 74.7,
+      "height_px": 100.2,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9611,38 +9741,38 @@
       "blocks_movement": true,
       "orientation": "ne",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 37,
+      "wall_height_px": 64,
+      "door_height_px": 54,
       "entry_local": {
         "world_x": 0,
-        "world_y": -0.8,
+        "world_y": -1.725,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.2,
-        1.6
+        4.5,
+        3.45
       ],
       "interior": false,
       "building_type": "barn",
       "collision_bounds_world": [
-        -1.1,
-        -0.8,
-        1.1,
-        0.8
+        -2.25,
+        -1.725,
+        2.25,
+        1.725
       ],
       "frame": {
-        "x": 1376,
-        "y": 241,
-        "w": 136,
-        "h": 125
+        "x": 2,
+        "y": 1487,
+        "w": 276,
+        "h": 203
       },
       "cell_pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9651,22 +9781,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.65,
+      "storeys": 1,
+      "door_clearance_px": 54,
+      "scale_review": "native_redraw"
     },
     "building_barn_facing_nw": {
       "category": "buildings",
       "name": "building_barn_facing_nw",
       "footprint": [
-        1.855,
-        2.38
+        3.896,
+        4.84
       ],
       "footprint_bounds_world": [
-        -0.935,
-        -1.19,
-        0.92,
-        1.19
+        -2.001,
+        -2.42,
+        1.895,
+        2.42
       ],
-      "height_px": 74.7,
+      "height_px": 100.2,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9674,38 +9808,38 @@
       "blocks_movement": true,
       "orientation": "nw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 37,
+      "wall_height_px": 64,
+      "door_height_px": 54,
       "entry_local": {
-        "world_x": -0.8,
+        "world_x": -1.725,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.6,
-        2.2
+        3.45,
+        4.5
       ],
       "interior": false,
       "building_type": "barn",
       "collision_bounds_world": [
-        -0.8,
-        -1.1,
-        0.8,
-        1.1
+        -1.725,
+        -2.25,
+        1.725,
+        2.25
       ],
       "frame": {
-        "x": 2,
-        "y": 384,
-        "w": 136,
-        "h": 125
+        "x": 282,
+        "y": 1487,
+        "w": 276,
+        "h": 203
       },
       "cell_pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "pivot_px": {
-        "x": 68,
-        "y": 94
+        "x": 138,
+        "y": 139
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9714,22 +9848,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 1.65,
+      "storeys": 1,
+      "door_clearance_px": 54,
+      "scale_review": "native_redraw"
     },
     "building_chapel_facing_sw": {
       "category": "buildings",
       "name": "building_chapel_facing_sw",
       "footprint": [
-        1.83,
-        2.306
+        3.64,
+        4.796
       ],
       "footprint_bounds_world": [
-        -0.915,
-        -1.12,
-        0.915,
-        1.186
+        -1.82,
+        -2.345,
+        1.82,
+        2.451
       ],
-      "height_px": 114.0,
+      "height_px": 184.0,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9737,38 +9875,38 @@
       "blocks_movement": true,
       "orientation": "sw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 76,
+      "door_height_px": 48,
       "entry_local": {
         "world_x": 0,
-        "world_y": 1.0,
+        "world_y": 2.175,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.65,
-        2.0
+        3.3,
+        4.35
       ],
       "interior": false,
       "building_type": "chapel",
       "collision_bounds_world": [
-        -0.825,
-        -1.0,
-        0.825,
-        1.0
+        -1.65,
+        -2.175,
+        1.65,
+        2.175
       ],
       "frame": {
-        "x": 1380,
-        "y": 86,
-        "w": 130,
-        "h": 151
+        "x": 856,
+        "y": 949,
+        "w": 266,
+        "h": 264
       },
       "cell_pivot_px": {
-        "x": 65,
-        "y": 122
+        "x": 133,
+        "y": 202
       },
       "pivot_px": {
-        "x": 65,
-        "y": 122
+        "x": 133,
+        "y": 202
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9777,22 +9915,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.94,
+      "storeys": 1,
+      "door_clearance_px": 48,
+      "scale_review": "native_redraw"
     },
     "building_chapel_facing_se": {
       "category": "buildings",
       "name": "building_chapel_facing_se",
       "footprint": [
-        2.306,
-        1.83
+        4.796,
+        3.64
       ],
       "footprint_bounds_world": [
-        -1.12,
-        -0.915,
-        1.186,
-        0.915
+        -2.345,
+        -1.82,
+        2.451,
+        1.82
       ],
-      "height_px": 114.0,
+      "height_px": 184.0,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9800,38 +9942,38 @@
       "blocks_movement": true,
       "orientation": "se",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 76,
+      "door_height_px": 48,
       "entry_local": {
-        "world_x": 1.0,
+        "world_x": 2.175,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.0,
-        1.65
+        4.35,
+        3.3
       ],
       "interior": false,
       "building_type": "chapel",
       "collision_bounds_world": [
-        -1.0,
-        -0.825,
-        1.0,
-        0.825
+        -2.175,
+        -1.65,
+        2.175,
+        1.65
       ],
       "frame": {
-        "x": 1246,
-        "y": 86,
-        "w": 130,
-        "h": 151
+        "x": 586,
+        "y": 949,
+        "w": 266,
+        "h": 264
       },
       "cell_pivot_px": {
-        "x": 65,
-        "y": 122
+        "x": 133,
+        "y": 202
       },
       "pivot_px": {
-        "x": 65,
-        "y": 122
+        "x": 133,
+        "y": 202
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9840,22 +9982,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.94,
+      "storeys": 1,
+      "door_clearance_px": 48,
+      "scale_review": "native_redraw"
     },
     "building_chapel_facing_ne": {
       "category": "buildings",
       "name": "building_chapel_facing_ne",
       "footprint": [
-        1.83,
-        2.306
+        3.64,
+        4.796
       ],
       "footprint_bounds_world": [
-        -0.915,
-        -1.186,
-        0.915,
-        1.12
+        -1.82,
+        -2.451,
+        1.82,
+        2.345
       ],
-      "height_px": 114.0,
+      "height_px": 184.0,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9863,38 +10009,38 @@
       "blocks_movement": true,
       "orientation": "ne",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 76,
+      "door_height_px": 48,
       "entry_local": {
         "world_x": 0,
-        "world_y": -1.0,
+        "world_y": -2.175,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        1.65,
-        2.0
+        3.3,
+        4.35
       ],
       "interior": false,
       "building_type": "chapel",
       "collision_bounds_world": [
-        -0.825,
-        -1.0,
-        0.825,
-        1.0
+        -1.65,
+        -2.175,
+        1.65,
+        2.175
       ],
       "frame": {
-        "x": 150,
-        "y": 241,
-        "w": 130,
-        "h": 137
+        "x": 854,
+        "y": 1241,
+        "w": 266,
+        "h": 230
       },
       "cell_pivot_px": {
-        "x": 65,
-        "y": 108
+        "x": 133,
+        "y": 168
       },
       "pivot_px": {
-        "x": 65,
-        "y": 108
+        "x": 133,
+        "y": 168
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9903,22 +10049,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.94,
+      "storeys": 1,
+      "door_clearance_px": 48,
+      "scale_review": "native_redraw"
     },
     "building_chapel_facing_nw": {
       "category": "buildings",
       "name": "building_chapel_facing_nw",
       "footprint": [
-        2.306,
-        1.83
+        4.796,
+        3.64
       ],
       "footprint_bounds_world": [
-        -1.186,
-        -0.915,
-        1.12,
-        0.915
+        -2.451,
+        -1.82,
+        2.345,
+        1.82
       ],
-      "height_px": 114.0,
+      "height_px": 184.0,
       "anchor_type": "ground_center",
       "render_layer": "building",
       "geometry": "orthographic_projected_solid_model",
@@ -9926,38 +10076,38 @@
       "blocks_movement": true,
       "orientation": "nw",
       "orientation_type": "facing",
-      "wall_height_px": 48,
-      "door_height_px": 35,
+      "wall_height_px": 76,
+      "door_height_px": 48,
       "entry_local": {
-        "world_x": -1.0,
+        "world_x": -2.175,
         "world_y": 0,
         "elevation_px": 0
       },
       "collision_footprint_world": [
-        2.0,
-        1.65
+        4.35,
+        3.3
       ],
       "interior": false,
       "building_type": "chapel",
       "collision_bounds_world": [
-        -1.0,
-        -0.825,
-        1.0,
-        0.825
+        -2.175,
+        -1.65,
+        2.175,
+        1.65
       ],
       "frame": {
-        "x": 284,
-        "y": 241,
-        "w": 130,
-        "h": 137
+        "x": 1124,
+        "y": 1241,
+        "w": 266,
+        "h": 230
       },
       "cell_pivot_px": {
-        "x": 65,
-        "y": 108
+        "x": 133,
+        "y": 168
       },
       "pivot_px": {
-        "x": 65,
-        "y": 108
+        "x": 133,
+        "y": 168
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -9966,22 +10116,26 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "door_width_world": 0.94,
+      "storeys": 1,
+      "door_clearance_px": 48,
+      "scale_review": "native_redraw"
     },
     "well_stone_open": {
       "category": "props_floor",
       "name": "well_stone_open",
       "footprint": [
-        0.9,
-        0.9
+        1.16,
+        1.16
       ],
       "footprint_bounds_world": [
-        -0.45,
-        -0.45,
-        0.45,
-        0.45
+        -0.58,
+        -0.58,
+        0.58,
+        0.58
       ],
-      "height_px": 36.0,
+      "height_px": 48.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -9990,28 +10144,28 @@
       "orientation": "none",
       "orientation_type": "none",
       "collision_footprint_world": [
-        0.85,
-        0.85
+        1.16,
+        1.16
       ],
       "collision_bounds_world": [
-        -0.425,
-        -0.425,
-        0.425,
-        0.425
+        -0.58,
+        -0.58,
+        0.58,
+        0.58
       ],
       "frame": {
-        "x": 1055,
-        "y": 789,
-        "w": 44,
-        "h": 54
+        "x": 896,
+        "y": 2246,
+        "w": 56,
+        "h": 72
       },
       "cell_pivot_px": {
-        "x": 22,
-        "y": 43
+        "x": 28,
+        "y": 58
       },
       "pivot_px": {
-        "x": 22,
-        "y": 43
+        "x": 28,
+        "y": 58
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -10020,22 +10174,25 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "rim_height_px": 19,
+      "canopy_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "well_stone_roof_nw_se": {
       "category": "props_floor",
       "name": "well_stone_roof_nw_se",
       "footprint": [
-        0.96,
-        0.9
+        1.28,
+        1.16
       ],
       "footprint_bounds_world": [
-        -0.48,
-        -0.45,
-        0.48,
-        0.45
+        -0.64,
+        -0.58,
+        0.64,
+        0.58
       ],
-      "height_px": 44.0,
+      "height_px": 62.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -10044,28 +10201,28 @@
       "orientation": "nw_se",
       "orientation_type": "axis",
       "collision_footprint_world": [
-        0.85,
-        0.85
+        1.16,
+        1.16
       ],
       "collision_bounds_world": [
-        -0.425,
-        -0.425,
-        0.425,
-        0.425
+        -0.58,
+        -0.58,
+        0.58,
+        0.58
       ],
       "frame": {
-        "x": 952,
-        "y": 789,
-        "w": 49,
-        "h": 62
+        "x": 827,
+        "y": 2246,
+        "w": 65,
+        "h": 86
       },
       "cell_pivot_px": {
-        "x": 27,
-        "y": 51
+        "x": 37,
+        "y": 72
       },
       "pivot_px": {
-        "x": 27,
-        "y": 51
+        "x": 37,
+        "y": 72
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -10074,22 +10231,25 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "rim_height_px": 19,
+      "canopy_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "well_stone_roof_ne_sw": {
       "category": "props_floor",
       "name": "well_stone_roof_ne_sw",
       "footprint": [
-        0.9,
-        0.96
+        1.16,
+        1.28
       ],
       "footprint_bounds_world": [
-        -0.45,
-        -0.48,
-        0.45,
-        0.48
+        -0.58,
+        -0.64,
+        0.58,
+        0.64
       ],
-      "height_px": 44.0,
+      "height_px": 62.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -10098,28 +10258,28 @@
       "orientation": "ne_sw",
       "orientation_type": "axis",
       "collision_footprint_world": [
-        0.85,
-        0.85
+        1.16,
+        1.16
       ],
       "collision_bounds_world": [
-        -0.425,
-        -0.425,
-        0.425,
-        0.425
+        -0.58,
+        -0.58,
+        0.58,
+        0.58
       ],
       "frame": {
-        "x": 899,
-        "y": 789,
-        "w": 49,
-        "h": 62
+        "x": 758,
+        "y": 2246,
+        "w": 65,
+        "h": 86
       },
       "cell_pivot_px": {
-        "x": 22,
-        "y": 51
+        "x": 28,
+        "y": 72
       },
       "pivot_px": {
-        "x": 22,
-        "y": 51
+        "x": 28,
+        "y": 72
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -10128,7 +10288,10 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "rim_height_px": 19,
+      "canopy_clearance_px": 46,
+      "scale_review": "native_redraw"
     },
     "fence_wood_straight_edge_sw": {
       "category": "architecture",
@@ -11238,16 +11401,16 @@
       "category": "props_floor",
       "name": "village_market_stall_nw_se",
       "footprint": [
-        1.1,
-        0.68
+        1.8,
+        1.18
       ],
       "footprint_bounds_world": [
-        -0.55,
-        -0.34,
-        0.55,
-        0.34
+        -0.9,
+        -0.59,
+        0.9,
+        0.59
       ],
-      "height_px": 39.0,
+      "height_px": 58.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -11256,18 +11419,18 @@
       "orientation": "nw_se",
       "orientation_type": "axis",
       "frame": {
-        "x": 738,
-        "y": 789,
-        "w": 56,
-        "h": 65
+        "x": 511,
+        "y": 2246,
+        "w": 94,
+        "h": 104
       },
       "cell_pivot_px": {
-        "x": 28,
-        "y": 53
+        "x": 47,
+        "y": 82
       },
       "pivot_px": {
-        "x": 28,
-        "y": 53
+        "x": 47,
+        "y": 82
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -11276,7 +11439,17 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "surface_height_px": 22,
+      "surface_local": {
+        "world_x": 0,
+        "world_y": 0,
+        "elevation_px": 22,
+        "w_world": 1.58,
+        "d_world": 0.91
+      },
+      "canopy_clearance_px": 49,
+      "scale_review": "native_redraw"
     },
     "village_cart_nw_se": {
       "category": "props_floor",
@@ -11502,16 +11675,16 @@
       "category": "props_floor",
       "name": "village_market_stall_ne_sw",
       "footprint": [
-        0.68,
-        1.1
+        1.18,
+        1.8
       ],
       "footprint_bounds_world": [
-        -0.34,
-        -0.55,
-        0.34,
-        0.55
+        -0.59,
+        -0.9,
+        0.59,
+        0.9
       ],
-      "height_px": 39.0,
+      "height_px": 58.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
@@ -11520,18 +11693,18 @@
       "orientation": "ne_sw",
       "orientation_type": "axis",
       "frame": {
-        "x": 678,
-        "y": 789,
-        "w": 56,
-        "h": 65
+        "x": 413,
+        "y": 2246,
+        "w": 94,
+        "h": 104
       },
       "cell_pivot_px": {
-        "x": 28,
-        "y": 53
+        "x": 47,
+        "y": 82
       },
       "pivot_px": {
-        "x": 28,
-        "y": 53
+        "x": 47,
+        "y": 82
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -11540,7 +11713,17 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "surface_height_px": 22,
+      "surface_local": {
+        "world_x": 0,
+        "world_y": 0,
+        "elevation_px": 22,
+        "w_world": 0.91,
+        "d_world": 1.58
+      },
+      "canopy_clearance_px": 49,
+      "scale_review": "native_redraw"
     },
     "village_cart_ne_sw": {
       "category": "props_floor",
@@ -11952,34 +12135,34 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        0.3078,
-        0.2963
+        0.3489,
+        0.3358
       ],
       "footprint_bounds_world": [
-        -0.1441,
-        -0.1365,
-        0.1638,
-        0.1597
+        -0.1633,
+        -0.1547,
+        0.1856,
+        0.181
       ],
-      "height_px": 40.0,
+      "height_px": 62.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
       "walkable": false,
       "blocks_movement": true,
       "frame": {
-        "x": 1261,
-        "y": 789,
-        "w": 12,
-        "h": 42
+        "x": 996,
+        "y": 2246,
+        "w": 14,
+        "h": 65
       },
       "cell_pivot_px": {
-        "x": 6,
-        "y": 40
+        "x": 7,
+        "y": 62
       },
       "pivot_px": {
-        "x": 6,
-        "y": 40
+        "x": 7,
+        "y": 62
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -11988,7 +12171,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "village_lantern_post_02": {
       "category": "props_floor",
@@ -11996,34 +12180,34 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        0.41,
-        0.3003
+        0.4314,
+        0.3403
       ],
       "footprint_bounds_world": [
-        -0.16,
-        -0.1364,
+        -0.1814,
+        -0.1545,
         0.25,
-        0.1639
+        0.1858
       ],
-      "height_px": 40.0,
+      "height_px": 62.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
       "walkable": false,
       "blocks_movement": true,
       "frame": {
-        "x": 1223,
-        "y": 789,
-        "w": 15,
-        "h": 42
+        "x": 956,
+        "y": 2246,
+        "w": 16,
+        "h": 65
       },
       "cell_pivot_px": {
-        "x": 6,
-        "y": 40
+        "x": 7,
+        "y": 62
       },
       "pivot_px": {
-        "x": 6,
-        "y": 40
+        "x": 7,
+        "y": 62
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -12032,7 +12216,8 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
-      }
+      },
+      "scale_review": "native_redraw"
     },
     "village_lantern_post_03": {
       "category": "props_floor",
@@ -12040,34 +12225,34 @@
       "orientation": "none",
       "orientation_type": "none",
       "footprint": [
-        0.2961,
-        0.3784
+        0.3356,
+        0.3956
       ],
       "footprint_bounds_world": [
-        -0.1271,
-        -0.1284,
-        0.169,
+        -0.1441,
+        -0.1456,
+        0.1915,
         0.25
       ],
-      "height_px": 40.0,
+      "height_px": 62.0,
       "anchor_type": "ground_center",
       "render_layer": "floor_prop",
       "geometry": "orthographic_projected_solid_model",
       "walkable": false,
       "blocks_movement": true,
       "frame": {
-        "x": 1242,
-        "y": 789,
-        "w": 15,
-        "h": 42
+        "x": 976,
+        "y": 2246,
+        "w": 16,
+        "h": 65
       },
       "cell_pivot_px": {
         "x": 9,
-        "y": 40
+        "y": 62
       },
       "pivot_px": {
         "x": 9,
-        "y": 40
+        "y": 62
       },
       "virtual_cell_anchor_px": {
         "x": 64,
@@ -12076,6 +12261,747 @@
       "cell_anchor_px": {
         "x": 64,
         "y": 96
+      },
+      "scale_review": "native_redraw"
+    },
+    "ground_forest_leaf_litter_01": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_leaf_litter",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_leaf_litter_01",
+      "frame": {
+        "x": 2,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_roots_01": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_roots",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_roots_01",
+      "frame": {
+        "x": 70,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_sand_01": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "sand",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_sand_01",
+      "frame": {
+        "x": 138,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_leaf_litter_02": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_leaf_litter",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_leaf_litter_02",
+      "frame": {
+        "x": 206,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_roots_02": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_roots",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_roots_02",
+      "frame": {
+        "x": 274,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_sand_02": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "sand",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_sand_02",
+      "frame": {
+        "x": 342,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_leaf_litter_03": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_leaf_litter",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_leaf_litter_03",
+      "frame": {
+        "x": 410,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_roots_03": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_roots",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_roots_03",
+      "frame": {
+        "x": 478,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_sand_03": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "sand",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_sand_03",
+      "frame": {
+        "x": 546,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_leaf_litter_04": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_leaf_litter",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_leaf_litter_04",
+      "frame": {
+        "x": 614,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_forest_roots_04": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "forest_roots",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_forest_roots_04",
+      "frame": {
+        "x": 682,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_sand_04": {
+      "category": "floors",
+      "orientation": "none",
+      "orientation_type": "none",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "sand",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_sand_04",
+      "frame": {
+        "x": 750,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_plowed_nw_se_01": {
+      "category": "floors",
+      "orientation": "nw_se",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_plowed_nw_se_01",
+      "frame": {
+        "x": 818,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_crops_nw_se_01": {
+      "category": "floors",
+      "orientation": "nw_se",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland_crops",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_crops_nw_se_01",
+      "frame": {
+        "x": 886,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_plowed_nw_se_02": {
+      "category": "floors",
+      "orientation": "nw_se",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_plowed_nw_se_02",
+      "frame": {
+        "x": 954,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_crops_nw_se_02": {
+      "category": "floors",
+      "orientation": "nw_se",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland_crops",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_crops_nw_se_02",
+      "frame": {
+        "x": 1022,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_plowed_ne_sw_01": {
+      "category": "floors",
+      "orientation": "ne_sw",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_plowed_ne_sw_01",
+      "frame": {
+        "x": 1090,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_crops_ne_sw_01": {
+      "category": "floors",
+      "orientation": "ne_sw",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland_crops",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_crops_ne_sw_01",
+      "frame": {
+        "x": 1158,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_plowed_ne_sw_02": {
+      "category": "floors",
+      "orientation": "ne_sw",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_plowed_ne_sw_02",
+      "frame": {
+        "x": 1226,
+        "y": 913,
+        "w": 64,
+        "h": 32
+      }
+    },
+    "ground_farmland_crops_ne_sw_02": {
+      "category": "floors",
+      "orientation": "ne_sw",
+      "orientation_type": "axis",
+      "footprint": [
+        1,
+        1
+      ],
+      "walkable": true,
+      "anchor_type": "cell_center",
+      "render_layer": "floor",
+      "geometry": "exact_half_open_diamond",
+      "terrain": "farmland_crops",
+      "cell_pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "pivot_px": {
+        "x": 32,
+        "y": 16
+      },
+      "virtual_cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "cell_anchor_px": {
+        "x": 64,
+        "y": 96
+      },
+      "name": "ground_farmland_crops_ne_sw_02",
+      "frame": {
+        "x": 1294,
+        "y": 913,
+        "w": 64,
+        "h": 32
       }
     }
   },
@@ -12114,27 +13040,49 @@
     "bridge_rule": "Place deck over water, contiguous along named axis; ramp at each bank rises from 0 to 8 px and must meet deck at upper_edge. Use surface_height_px for actor placement. Bridges are one tile in length; repeat deck segments as needed."
   },
   "notes": [
-    "Clean redraw: original outdoor v3 sprite names preserved. Source rectangle coordinates have changed; replace the PNG and JSON together.",
     "All source rects are half-open integer pixels. Packed atlas, not a physical grid. Use frame and cell_pivot_px: draw at projected ground center minus cell_pivot_px, just like packed knight v3; never apply both pivots.",
-    "No automatic scaling. Houses and mountains can span multiple cells; their bounds and entry anchors are in world tile units. Building facades are exterior-only; interior/dynamic door animations not supplied. Doors are modeled on real 48px walls, with 35px clearance.",
+    "No automatic scaling. Houses and mountains can span multiple cells; their bounds and entry anchors are in world tile units. Building facades are exterior-only; interior/dynamic door animations not supplied. Buildings have role-specific wall heights and entrances with 44\u201354 px height clearance and 0.82\u20131.65 world tile width.",
     "Nearest-neighbor, opaque black/white only, binary alpha. Draw terrain, bridges/ground overlays, then depth-sort solid objects. For trees use collision_footprint_world instead of canopy footprint. For large objects use the footprint bounds for sorting/occlusion; full engine integration is not tested.",
     "Wall and fence edge labels refer to owning tile sides; orientation labels are screen directions. Fences occupy shared edge; avoid duplicates on opposite sides.",
     "Suggested collision flags and geometry dimensions are supplied. App logic for hazard triggers, bridge heights and corner-water masks is not provided."
   ],
-  "revision": "clean_artwork_02",
+  "revision": "detailed_ground_03",
   "validation": {
-    "exact_rgba_colors": true,
-    "all_source_rectangles_match": true,
-    "padded_rectangles_nonoverlapping": true,
-    "all_floor_masks_equal_v3": true,
-    "ground_6x6_tessellation_no_gaps_or_overlaps": true,
-    "path_masks_each_material": 16,
-    "river_masks": 16,
-    "lake_masks": 16,
-    "river_mouth_orientations": 4,
-    "visual_review": "clean artwork contact sheets and assembled outdoor scene",
-    "opaque_palette_colors": 2,
-    "translucent_pixels": 0,
-    "isolated_render_pixels_removed": true
+    "same_projection_v3": true,
+    "black_white_alpha": true,
+    "source_rectangles_verified": true,
+    "no_overlapping_rectangles": true,
+    "unchanged_frame_pixels_and_pivots_verified": true
+  },
+  "scale_standard": {
+    "standard": "V3_consistent_scale_2026_12",
+    "floor_tile_screen_px": [
+      64,
+      32
+    ],
+    "model_horizontal_px_per_world_unit": 32,
+    "vertical_px_per_height_unit": 1,
+    "adult_reference_nominal_height_px": 38,
+    "adult_reference_height_m_approx": 1.8,
+    "world_tile_side_m_approx": 1.5157894736842106,
+    "standard_dungeon_wall_height_px": 48,
+    "standard_clear_door_height_px": 42,
+    "standard_clear_door_width_world": 0.75,
+    "design_note": "Physical scale relative to the 38 pixel player; meters are explanatory approximate values, tile units and screen pixels are authoritative. Large natural landforms are stylized; no atlas-level rescaling."
+  },
+  "scale_revision": "scale_checked",
+  "scale_review": {
+    "changed_frame_count": 56,
+    "unchanged_frame_count": 213,
+    "summary": "All village buildings rebuilt at adult scale: 44-54 px door clearance, 0.82-1.65 tile door width and 3.0-4.6 tile width; mature trees, mountain rock formations, wells, market stalls and overhead lanterns enlarged with native-resolution art. Exact 64x32 floor tiles and modular terrain geometry retained.",
+    "preserved_sprite_names": true,
+    "all_rectangles_validated": true,
+    "original_sprite_ids_preserved": true,
+    "unmodified_source_rectangles_preserved": true,
+    "unmodified_pivots_preserved": true,
+    "modified_sprite_components_connected": true,
+    "exact_binary_rgba_palette_verified": true,
+    "png_sha256": "3b59f7a526e2ff45f9a07f3bcd226f87a33ff0d56ea4bc19ed9d36ee791f6e47",
+    "all_building_door_clearance_verified": true
   }
 }

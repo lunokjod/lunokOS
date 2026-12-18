@@ -4,14 +4,10 @@ local kLayout = 'v11'
 local kSaveFormat = 'dungeon_o_clock 14'
 local kGameFile = 'game.txt'
 local kStepX, kStepY = 64, 32
-local kSpriteW, kSpriteH = 128, 160
-local kAnchorX, kAnchorY = 64, 128
+-- Cell box of the walls: camera margins, the probe and the grid occlusion box use it.
+local kBoxLeft, kBoxTop, kBoxRight, kBoxBottom = -64, -128, 64, 32
 local kSurfaceLift = 44
 local kAltarLift = 46
-local kBoxLeft = -kAnchorX
-local kBoxTop = -kAnchorY
-local kBoxRight = kSpriteW - kAnchorX
-local kBoxBottom = kSpriteH - kAnchorY
 local kPaper, kInk = 15, 0
 local kMargin = 16
 local kMini = { size = 168, radius = 78, border = 4, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), dirty = false, clean = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, start_new = false, dialog_closed = false, swallow = false }
@@ -26,6 +22,7 @@ local kStepMs = 360
 local kAnimFrameMs = 100
 local kWalkFrameMs = 180
 local kRole = require('roles')
+local tile_anchors = require('tile_anchors')
 local rooms = require('rooms')
 local grid = require('grid')
 local enemy_ai = require('enemy')
@@ -60,7 +57,7 @@ local cam_x, cam_y = 0, 0
 local map_serial, map_base_serial = 0, -1
 local map_block, map_block_bytes = nil, 0
 local cache = {
-  version = 18, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 6,
+  version = 19, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 6,
   blocks = {}, keys = {}, seen = {}, index = nil, sig = '', hits = 0, misses = 0,
   fresh = false, blit = nil, ground = false,
 }
@@ -928,11 +925,13 @@ local function load_game()
   if candidate.rooms[room] == nil then return false end
   local pr_room = candidate.rooms[room]
   local rec = levels[tostring(sd) .. ':' .. tostring(room)]
-  local rw = (rec ~= nil) and rec.w or pr_room.w
-  local rh = (rec ~= nil) and rec.h or pr_room.h
+  if rec ~= nil and (rec.w ~= pr_room.w or rec.h ~= pr_room.h or
+                     rec.theme ~= pr_room.role or rec.room_seed ~= pr_room.seed) then
+    return false
+  end
   local doors = pr_room.doors or {}
-  local cols_new = rw + ((doors.left ~= nil) and 1 or 0) + ((doors.right ~= nil) and 1 or 0)
-  local rows_new = rh + ((doors.top ~= nil) and 1 or 0) + ((doors.bottom ~= nil) and 1 or 0)
+  local cols_new = pr_room.w + ((doors.left ~= nil) and 1 or 0) + ((doors.right ~= nil) and 1 or 0)
+  local rows_new = pr_room.h + ((doors.top ~= nil) and 1 or 0) + ((doors.bottom ~= nil) and 1 or 0)
   if sc ~= nil and (sc ~= cols_new or sr ~= rows_new) then return false end
   if pr > rows_new or pc > cols_new then return false end
   depth, steps, game_seed, cleared, kills = d, st, sd, cl, kl
@@ -1064,7 +1063,7 @@ local function sprite(canvas, x, y, name, w, h)
     path = kTiles .. name
     sprite_paths[name] = path
   end
-  local ok, why = canvas:image(x, y, path, w or kSpriteW, h or kSpriteH, nil, true)
+  local ok, why = canvas:image(x, y, path, w or 0, h or 0, nil, true)
   if ok == nil and not failed[path] then
     failed[path] = true
     local said = (type(why) == 'table') and (why.message or why.code) or why
@@ -1074,6 +1073,37 @@ end
 local function cell_in_view(cx, cy)
   return cx + kBoxRight > 0 and cx + kBoxLeft < map_w and
          cy + kBoxBottom > 0 and cy + kBoxTop < map_h
+end
+local tile_geom = {}
+local function tile_box(name)
+  local g = tile_geom[name]
+  if g == nil then
+    local v = tile_anchors[name]
+    if v == nil then return nil end
+    local h = v % 1024
+    v = (v - h) // 1024
+    local w = v % 1024
+    v = (v - w) // 1024
+    local ay = v % 1024 - 512
+    local ax = (v - (ay + 512)) // 1024 - 512
+    g = { w, h, ax, ay }
+    tile_geom[name] = g
+  end
+  return g
+end
+local function tile_place(cx, cy, name, ox, oy)
+  local g = tile_box(name)
+  if g == nil then return nil end
+  local x = cx + (ox or 0) - g[3]
+  local y = cy + (oy or 0) - g[4]
+  if x + g[1] <= 0 or x >= map_w or y + g[2] <= 0 or y >= map_h then return nil end
+  return x, y, g
+end
+local function draw_tile(canvas, cx, cy, name, ox, oy)
+  local x, y = tile_place(cx, cy, name, ox, oy)
+  if x == nil then return false end
+  sprite(canvas, x, y, name)
+  return true
 end
 local function draw_base(canvas)
   canvas:clear(kPaper)
@@ -1085,8 +1115,7 @@ local function draw_base(canvas)
       local c = (idx - 1) % cols + 1
       local cx = (c - r) * kStepX - cam_x
       local cy = (c + r - 2) * kStepY - cam_y
-      if cell_in_view(cx, cy) then
-        sprite(canvas, cx - kAnchorX, cy - kAnchorY, floor_at[idx])
+      if draw_tile(canvas, cx, cy, floor_at[idx]) then
         visible = visible + 1
       end
     end
@@ -1100,10 +1129,8 @@ local function draw_base(canvas)
       if room_at[idx] == view_room then
         local cx = (c - r) * kStepX - cam_x
         local cy = (c + r - 2) * kStepY - cam_y
-        if cell_in_view(cx, cy) then
-          local name = cell_rug[idx]
-          if name ~= nil then sprite(canvas, cx - kAnchorX, cy - kAnchorY, name) end
-        end
+        local name = cell_rug[idx]
+        if name ~= nil then draw_tile(canvas, cx, cy, name) end
       end
     end
   end
@@ -1684,7 +1711,7 @@ local function say_layout()
   console.print(string.format('[dungeon_o_clock] dungeon start=%d exit=%d reachable=%d',
     world.start or 0, world.exit or 0, world.exit_reachable and 1 or 0))
   console.print(string.format('[dungeon_o_clock] view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d',
-    map_x, map_y, map_w, map_h, cam_x, cam_y, kStepX, kStepY, kAnchorX, kAnchorY))
+    map_x, map_y, map_w, map_h, cam_x, cam_y, kStepX, kStepY, -kBoxLeft, -kBoxTop))
   local theme = (room_list[1] ~= nil) and room_list[1].role or 'none'
   console.print(string.format('[dungeon_o_clock] level depth=%d seed=%d room=%d theme=%s cols=%d rows=%d floor=%d visible=%d connected=%d',
     depth, game_seed, current_room, theme, cols, rows, floor_count, last_visible, map_connected and 1 or 0))
@@ -1850,6 +1877,7 @@ local function update_walk(now)
     local heart = combat.pickup_at[arrived_idx]
     if heart ~= nil and combat.hp < combat.max_hp then
       combat.hp = combat.hp + 1
+      combat.hurt = 0
       combat.pickup_at[arrived_idx] = nil
       for i = 1, #combat.pickups do
         if combat.pickups[i] == heart then
@@ -2021,16 +2049,18 @@ combat.draw = function(canvas, clip)
       first_wy, first_wx = wy, wx
     end
   end
-  local function add_static(wx, wy, rank, name, sx, sy, portal)
+  local function add_static(wx, wy, rank, name, ox, oy, portal)
     local wall = (rank == 10 or rank == 20 or rank == 110 or rank == 111)
     if wall and grid.hidden(wx, wy, rank, walk.draw_x, walk.draw_y) then return end
-    local cx, cy = wx - cam_x, wy - cam_y
-    if clip ~= nil then
-      local bx, by = cx + sx, cy + sy
-      if bx + 128 <= clip[1] or bx >= clip[3] or by + 160 <= clip[2] or by >= clip[4] then return end
+    local g = tile_box(name)
+    if g == nil then return end
+    local x = wx - cam_x + (ox or 0) - g[3]
+    local y = wy - cam_y + (oy or 0) - g[4]
+    if clip ~= nil and (x + g[1] <= clip[1] or x >= clip[3] or y + g[2] <= clip[2] or y >= clip[4]) then
+      return
     end
-    list[#list + 1] = { wx = wx, wy = wy, rank = rank, name = name, sx = sx, sy = sy,
-                        portal = portal }
+    list[#list + 1] = { wx = wx, wy = wy, rank = rank, name = name, sx = ox or 0,
+                        sy = oy or 0, g = g, portal = portal }
   end
   add_char(walk.draw_x, walk.draw_y, combat.player_sprite())
   for sum = 2, cols + rows do
@@ -2043,25 +2073,24 @@ combat.draw = function(canvas, clip)
         local wx, wy = (c - r) * kStepX, (c + r - 2) * kStepY
         local portal = portal_at[idx] ~= nil
         local name = cell_wall_ne[idx]
-        if name ~= nil then add_static(wx, wy, 10, name, -kAnchorX, -kAnchorY, portal) end
+        if name ~= nil then add_static(wx, wy, 10, name, 0, 0, portal) end
         name = cell_wall_nw[idx]
-        if name ~= nil then add_static(wx, wy, 20, name, -kAnchorX, -kAnchorY, portal) end
+        if name ~= nil then add_static(wx, wy, 20, name, 0, 0, portal) end
         name = cell_wallprop[idx]
-        if name ~= nil then add_static(wx, wy, 30, name, -kAnchorX, -kAnchorY, portal) end
+        if name ~= nil then add_static(wx, wy, 30, name, 0, 0, portal) end
         name = cell_obj[idx]
-        if name ~= nil then add_static(wx, wy, 40, name, -kAnchorX, -kAnchorY, portal) end
+        if name ~= nil then add_static(wx, wy, 40, name, 0, 0, portal) end
         local surface = cell_surf[idx]
         if surface ~= nil then
           for j = 1, #surface do
             local item = surface[j]
-            add_static(wx, wy, 50 + j, item.name, item.ox - kAnchorX,
-                       item.oy - item.lift - kAnchorY, portal)
+            add_static(wx, wy, 50 + j, item.name, item.ox, item.oy - item.lift, portal)
           end
         end
         name = cell_wall_se[idx]
-        if name ~= nil then add_static(wx, wy, 110, name, -kAnchorX, -kAnchorY, portal) end
+        if name ~= nil then add_static(wx, wy, 110, name, 0, 0, portal) end
         name = cell_wall_sw[idx]
-        if name ~= nil then add_static(wx, wy, 111, name, -kAnchorX, -kAnchorY, portal) end
+        if name ~= nil then add_static(wx, wy, 111, name, 0, 0, portal) end
       end
     end
   end
@@ -2082,8 +2111,13 @@ combat.draw = function(canvas, clip)
       if cx + char.x > 0 and cx - char.x < map_w and cy + (char.h - char.y) > 0 and cy - char.y < map_h then
         sprite(canvas, cx - char.x, cy - char.y, it.name, char.w, char.h)
       end
-    elseif cell_in_view(cx, cy) then
-      sprite(canvas, cx + it.sx, cy + it.sy, it.name)
+    elseif it.g ~= nil then
+      local g = it.g
+      local x = cx + it.sx - g[3]
+      local y = cy + it.sy - g[4]
+      if x + g[1] > 0 and x < map_w and y + g[2] > 0 and y < map_h then
+        sprite(canvas, x, y, it.name)
+      end
     end
   end
   for i = 1, #list do

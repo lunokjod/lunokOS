@@ -71,7 +71,9 @@ completes the dungeon, shows the counters of cleared dungeons, discovered rooms 
   baked variants — `skeleton_unarmed` (1 HP, 1 damage), `skeleton_sword` (2 HP, 1 damage) and `skeleton_axe` (3 HP,
   1 damage) — chosen by the seed. Every hostile interior room and castle-wing room holds two or three, corridors hold
   one or two, and the throne hall and the deepest catacombs add one more up to three; the outdoor zones, the village,
-  the farm, the interior gardens and the Royal Chapel, Royal Chamber and Treasury hold none. Skeletons in corridors and large rooms (fifty-six cells or more)
+  the farm, the interior gardens and the Royal Chapel, Royal Chamber and Treasury hold none. The outdoor-looking
+  catacombs fill rooms (`river`, `mountain` and `shrine`) are not peaceful zones and hold skeletons too. Skeletons in
+  corridors and large rooms (fifty-six cells or more)
   patrol a deterministic closed route of two to five free cells of the room: on each enemy turn before they are alerted
   they step one walk-animated cell along the shortest path towards the current waypoint, and the path always stays
   inside the room. Skeletons in smaller rooms wait in place. A skeleton in the knight's room sees him when the straight line between them is clear of solid props and carved walls; once alerted, by sight or by a hit, it abandons the patrol and chases him on the enemy turn after each
@@ -82,7 +84,8 @@ completes the dungeon, shows the counters of cleared dungeons, discovered rooms 
   the skeleton, plays its hit animation and removes it (as a death-frame corpse) at zero. The knight has 6 HP shown by
   the six hearts at the top; each skeleton hit deals one damage point and the knight loses one heart every two points, so two hits are needed to lose a heart. A hit plays the knight's hit animation and reaching zero plays the death animation and
   restarts the current dungeon at its forest start room with full health, clearing the saved rooms of that dungeon.
-  Hearts on the map restore one lost HP when the knight steps on them and stay untouched when he is at full health.
+  Hearts on the map restore one lost HP and clear any partial damage when the knight steps on them, and stay
+  untouched when he is at full health.
   Enemies act only after the knight finishes a walk or an attack, so a whole resolved path finishes before the
   skeletons move.
 - **Neutral townsfolk in the peaceful zones.** The peaceful rooms — forest, deep forest, garden, the castle and abbey
@@ -199,9 +202,10 @@ their shapes and the fill-only slots.
    footprint can be irregular: after portals and paths are placed, the layout cuts up to 30 % of the cells with
    chamfered corners (one large corner and up to two smaller ones), a recess from the bottom or right edge in larger
    rooms, and small notches along the side of corridors, always keeping every protected cell and a one-cell halo
-   around doors, stairs, paths and entrance. The open outdoor zones (forest, deep forest and garden) cut up to 34 %
-   with three to five side bays plus a jagged outer border, and their tree belt follows the actual carved boundary
-   instead of the bounding rectangle. Walls are then rebuilt on every exposed edge: NE/NW variants and inner
+   around doors, stairs, paths and entrance. The open rooms (`forest`, `forest_deep`, `garden`, `village`, `farm`,
+   `river`, `mountain` and `shrine`) cut up to 34 % with three to five side bays plus a jagged outer border, and the
+   three forest zones grow their tree belt along the actual carved boundary instead of the bounding rectangle.
+   Walls are then rebuilt on every exposed edge: NE/NW variants and inner
    `wall_corner_edges_ne_nw` corners on the back edges, and SE/SW front variants on every edge that is not the last
    row or column of the map grid, including the room's own bottom or right border when a door threshold extends the
    map, while preserving door and arch frames. The map adds one extra
@@ -363,12 +367,13 @@ their shapes and the fill-only slots.
    atlas marks `blocks_movement = false` — are walkable clutter: the knight and the skeletons walk over them.
    Furniture, trees, columns, coffins, sarcophagi, statues, wardrobes, chests and every other solid prop block the
    cell; a solid prop is added only if the breadth-first search still reaches every walkable cell for the knight and,
-   in a room with skeletons, every unprotected cell for them. Wall props mount only on straight, cracked, reinforced
-   or carved castle walls, never on protected cells, corners or openings. Surface props sit on tables, altars and
-   workbenches, and prisons keep their barred walls and floor if a cell is rolled back.
-8. **Skeletons, hearts and saved rooms.** Catacomb themed rooms, the castle-wing rooms and the interior gardens get
-   two or three skeletons, the throne hall and the deepest catacombs three, corridors one or two, and the outdoor zones
-   none. When a room level is created for the first time, its enemies are placed on free
+   in a room with skeletons, every unprotected cell for them. Wall props mount only on straight, cracked, reinforced,
+   ruined or low walls, or carved castle walls, never on protected cells, corners or openings. Surface props sit on
+   tables, altars and workbenches, and prisons keep their barred walls and floor if a cell is rolled back.
+8. **Skeletons, hearts and saved rooms.** Every non-peaceful room holds two or three skeletons, corridors hold one or
+   two, and the castle and the deepest catacombs add one more up to three; the peaceful rooms — forest, deep forest,
+   garden, the interior gardens, village, farm and the Royal Chapel, Royal Chamber and Treasury — hold none. When a
+   room level is created for the first time, its enemies are placed on free
    room cells away from entrance, stairs, portal cells, feet and floor props; each candidate is kept only if the
    whole room stays reachable for the knight and the skeleton movement graph. Two or three hearts lie in each outdoor
    area and ordinary room, four or five in the throne hall and the deepest catacombs, and one or two in a corridor;
@@ -393,29 +398,41 @@ their shapes and the fill-only slots.
 
 ## The drawing and the tileset
 
-The app reads its transparent sprites from one 2-bit RLE pack, `res/tiles/tiles.tpk` (513 320 bytes instead of 861
+The app reads its transparent sprites from one 2-bit RLE pack, `res/tiles/tiles.tpk` (513 285 bytes instead of 861
 PNG files, which did not fit the flash because each file costs a filesystem block), cut by
-`tools/make_dungeon_o_clock_tiles.py` from `res/source/dungeon_base_eink_v3.png/.json`,
-`res/source/dungeon_props_eink_v3.png/.json`, `res/source/outdoor_eink_v3_detailed.png/.json`,
-`res/source/castle_decor_eink_v3.png/.json`, `res/source/knight_eink_v3.png/.json`,
-`res/source/skeleton_eink_v3.png/.json` and `res/source/peaceful_npcs_eink_v3_redrawn.png/.json`. All sprites are two-colour (black ink on white paper, transparent
-elsewhere) and each frame is an `RLE2` image: two bits per pixel (0 transparent, 1 ink, 2 paper) with row runs, a
-transparent-row token and a repeated-row token. The pack is `TPK2`: a small FNV-1a hash table and a fixed directory
-of names, offsets and sizes. A path `/res/tiles/tiles.tpk#name` selects a sprite; the kernel caches decoded
-`/apps/` pictures in a bounded LRU (`canvas_image`, 64 entries, 1 MB), keeping `RLE2` frames at two bits a pixel,
-and reads the 400 KB pack once into memory when there is room. Within one app run each sprite is read and decoded
-once, and later draws use the cached rows without touching flash.
+`tools/make_dungeon_o_clock_tiles.py` from the `*_scale_checked` atlases under `res/source/`:
+`dungeon_base_eink_v3_scale_checked.png/.json`, `dungeon_props_eink_v3_scale_checked.png/.json`,
+`outdoor_eink_v3_detailed_scale_checked.png/.json`, `castle_decor_eink_v3_scale_checked.png/.json`,
+`knight_eink_v3_scale_checked.png/.json`, `skeleton_eink_v3_scale_checked.png/.json` and
+`peaceful_npcs_eink_v3_redrawn_scale_checked.png/.json`. All sprites are two-colour (black ink on white paper,
+transparent elsewhere) and each frame is an `RLE2` image: two bits per pixel (0 transparent, 1 ink, 2 paper) with
+row runs, a transparent-row token and a repeated-row token. The pack is `TPK2`: a small FNV-1a hash table and a
+fixed directory of names, offsets and sizes. A path `/res/tiles/tiles.tpk#name` selects a sprite; the kernel
+caches decoded `/apps/` pictures in a bounded LRU (`canvas_image`, 64 entries, 1 MB, at most 64 KB an entry),
+keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into memory when there is room (the
+513 285 bytes stay 11 003 bytes under the 512 KiB preload ceiling and the generator refuses a pack over it). The
+four largest frames (the chapel, the tavern and the two highest mountain peaks) exceed the 64 KB cache entry and
+are decoded from the preloaded pack on each draw without touching flash; every other sprite is decoded once per
+app run and later draws use the cached rows.
 
-- **All 279 castle decor frames** are extracted. Each frame uses its `frame` and `cell_pivot_px`; it is scaled 2x like
-  the v3 tiles when it fits the 128 x 160 box. The four-poster beds and the long hall/runner and round rugs, which
-  would exceed the box at 2x, are kept native at 1x so nothing is clipped. The carved wall replacements and wall props
-  use 2x and match the old wall geometry exactly; the four edge orientations are extracted, with the NE and NW edges
-  used for the back walls and the SE and SW edges for the front walls around interior cuts.
+- **All 279 castle decor frames** are extracted at the same 2x display scale as every other tile, each one its own
+  frame rectangle with `cell_pivot_px * 2` as its cell anchor; nothing is shrunk or kept at 1x, so the four-poster
+  beds (148 x 160), the long hall/runner rugs and the round rugs (up to 204 x 104) show at their true size. The four
+  edge orientations are extracted, with the NE and NW edges used for the back walls and the SE and SW edges for the
+  front walls around interior cuts.
 
-- **Normal box and anchor.** Every v3 frame is cropped by its `frame` rectangle and placed using `cell_pivot_px` at
-  the normal display scale 2 into a 128 x 160 transparent PNG whose cell anchor is `(64, 128)`. The frame geometry is
-  kept exact at that size: the floor diamond is 128 x 64, the cell-centre step is `(64, 32)`, walls rise up to 128 px
-  above the cell centre, and wall props and surface props carry the mount/elevation already baked by `cell_pivot_px`.
+- **Tight frames and per-sprite anchors.** Every tile sprite is its `frame` rectangle at the normal display scale 2
+  (the atlases' consistent 1x scale standard: a 64 x 32 floor diamond, an adult about 38 px tall, walls 48 px, a
+  tile side about 1.516 m), with no padding and no 128 x 160 box: buildings, mountains, trees and rugs are
+  multi-tile at that scale (the tavern is 560 x 484, the biggest mountain peak 594 x 576, an oak 242 x 242). The
+  generator writes each frame's width, height and cell anchor (`cell_pivot_px * 2`) into `tile_anchors.lua` as one
+  packed integer and the app draws the sprite native at `(cell anchor - sprite anchor)`, so the pivot stays exactly
+  on the cell centre. The floor diamond is 128 x 64, the cell-centre step is `(64, 32)`, walls still fit the cell box
+  `(64, 128, 64, 32)` used by the camera, the visibility bubble and the occlusion box (63 other frames — 5 props, 27
+  outdoor and 31 castle decor — now extend past that box and are drawn whole), and wall props and surface props
+  carry the mount/elevation baked by `cell_pivot_px`. A multi-tile sprite is still placed by its ground anchor on
+  one cell: collision blocks that cell and depth sorting uses its world position, so the new buildings, mountains
+  and tree canopies overlap their neighbours and do not use the footprints suggested by the atlases.
 - **The knight, the skeletons and the townsfolk** come from `knight_eink_v3`, `skeleton_eink_v3` and
   `peaceful_npcs_eink_v3_redrawn`: the knight's body and held equipment layers (heater shield in the left hand, longsword in
   the right hand) are composited in the animation's `equipment_draw_order`, and the three skeleton variants are used
@@ -424,8 +441,7 @@ once, and later draws use the cached rows without touching flash.
   south-east idle pose (`npc_<name>_idle_se_0`), the heading they keep. All characters use the four grid directions
   (`se`, `sw`, `ne`, `nw`), and the knight and skeletons also carry their attack, hit and death frames. Character
   sprites use a
-  240 x 180 box with the cell anchor at `(120, 128)` because attack swings and death poses do not fit the tighter
-  128 x 160 tile box; the tile sprites keep that 128 x 160 box and anchor `(64, 128)`.
+  240 x 180 box with the cell anchor at `(120, 128)` because attack swings and death poses do not fit a tile frame.
 - **Only the current section is drawn.** Floors and rugs of the current room and the doorway threshold cells are
   cached as the ground. Static layers and characters are merged on every draw in isometric order `(world y, world x,
   layer)`: all walls, wall props, floor props and surface props are drawn in a first depth pass, then pickups, then
@@ -434,8 +450,8 @@ once, and later draws use the cached rows without touching flash.
   character standing behind an interior cut. Portal cells keep the door frame or staircase in the first pass under
   every character, so a doorway never hides a character standing on its foot or crossing it, including arrival from a
   bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside the current section are never
-  handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite boxes are culled against the map
-  window and, on a partial redraw, against the dirty rectangle.
+  handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite bounds are the tight frame and
+  its anchor, culled against the map window and, on a partial redraw, against the dirty rectangle.
 - **Visibility bubble around the knight (posterior wall sheets only).** A 92 px screen-space circle centred on the
   knight's cell anchor hides only the posterior/front wall sheets (SE/SW) that sort after the knight (the cell
   immediately below him and the two side cells in front, plus the SE/SW sheets of his own cell). The top/back NE/NW
@@ -450,7 +466,7 @@ once, and later draws use the cached rows without touching flash.
   composed over that ground on every draw, so the visibility bubble can remove a static without rebuilding the cached
   ground. A later visit of the same room, a tram change back or a new open of the app reuses the ground block with
   one `canvas:blit` of the dirty rectangle. The session block key carries the room id and the camera, and is
-  registered in the small `cache` session with a signature of the tile version (18), dungeon seed and view size; a
+  registered in the small `cache` session with a signature of the tile version (19), dungeon seed and view size; a
   new dungeon or a resize destroys the registered blocks and writes a new signature, while entering another room
   keeps the blocks of the same dungeon up to the six-view LRU. Blocks use
   `alive()` and are re-requested when the allocator gives them back; without room for a block the app still draws the
@@ -491,6 +507,7 @@ room=12
 player=4,6
 size=6x6
 hp=6
+hurt=0
 cleared=0
 kills=0
 cleared_seeds=
@@ -498,9 +515,10 @@ cleared_seeds=
 
 `room` is the local room level id inside the current dungeon plan; `size` is the width x height of the single room
 map window, including a doorway threshold row or column when present. The loader rebuilds the room from the plan and
-its saved level record, checks the saved size and player cell, and falls back to a new game when they do not match.
-`hp` is restored from the save. `cleared_seeds` lists the seeds of dungeons already cleared so going up and down the
-same staircase does not count the same dungeon twice.
+its saved level record, checks that the saved level record matches the plan's room (width, height, theme and room
+seed), checks the saved size and player cell, and falls back to a new game when they do not match.
+`hp` and the partial damage `hurt` are restored from the save. `cleared_seeds` lists the seeds of dungeons already
+cleared so going up and down the same staircase does not count the same dungeon twice.
 
 The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 11`);
 each line is one room level:
@@ -576,6 +594,9 @@ again when a walk finishes and after changing room or dungeon.
 - `roles.lua`: the theme palettes, wall and rug lists and wall-name selector, loaded with `require('roles')` so the
   entry file stays under the source ceiling; its name-group lists carry the castle wall edges, wall props and
   rugs used by the per-theme layouts.
+- `tile_anchors.lua`: generated by `tools/make_dungeon_o_clock_tiles.py`; the 604 tile anchors (the 603 tile
+  sprites and the recessed down staircase) packed as one integer a name, decoded by the app into width, height and
+  anchor, loaded with `require('tile_anchors')`.
 - `minimap.lua`: the two-colour circular minimap and the full-page map view, loaded with `require('minimap')`; builds
   the contiguous proportional floorplan from the 5 x 5 room grid, draws the visited rooms from their saved irregular
   cell shapes, corridor connectors, door openings, stair marks, current-room hostile monsters and neutral townsfolk,
@@ -583,18 +604,20 @@ again when a walk finishes and after changing room or dungeon.
   ring and the full view inside the page area with the prominent knight target mark, and builds the frameless New
   game and Map buttons and the map-view close X.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
-- `res/tiles/tiles.tpk`: the single `TPK2` pack with all 861 sprites as `RLE2` frames: the v3 base (including the
-  NE/NW/SE/SW wall variants), props, outdoor and castle decor atlases including the cobblestone, farmland crops and
-  ploughed fields, leaf litter and roots, hay bales, well, 16 `path_dirt_edges_*` path masks, the 279 castle decor
-  sprites, the recessed down staircase (128 x 160), two hearts (36 x 36, full and empty), the new village buildings,
-  river, mountain, trap and workshop sprites, 44 knight sprites (240 x 180) from `knight_eink_v3`, 132 skeleton sprites
-  (240 x 180) from `skeleton_eink_v3` and 79 neutral townsperson sprites (240 x 180) from
-  `peaceful_npcs_eink_v3_redrawn` (72 mobile frames and 7 south-east idle frames).
-- `res/source/`: `dungeon_base_eink_v3.png/.json`, `dungeon_props_eink_v3.png/.json`,
-  `outdoor_eink_v3_detailed.png/.json`, `castle_decor_eink_v3.png/.json`, `knight_eink_v3.png/.json`,
-  `skeleton_eink_v3.png/.json`, `peaceful_npcs_eink_v3_redrawn.png/.json` and `disfunctional/` with the older atlases
-  (including the previous
-  `outdoor_eink_v3_clean.png/.json`); kept in git and left off the disk by `tools/make_disk.py`.
+- `res/tiles/tiles.tpk`: the single `TPK2` pack with all 861 sprites as `RLE2` frames: 603 tile sprites from
+  `dungeon_base_eink_v3`, `dungeon_props_eink_v3`, `outdoor_eink_v3_detailed` and `castle_decor_eink_v3` (the base
+  and its NE/NW/SE/SW wall variants, props, cobblestone, farmland, leaf litter, hay bales, wells, 16
+  `path_dirt_edges_*` path masks, the 279 castle decor frames, village buildings, river, mountain, trap and
+  workshop sprites), each at the 2x display scale cropped to its own frame (up to 594 x 576) with its anchor in
+  `tile_anchors.lua`; the recessed down staircase (128 x 160), two hearts (36 x 36, full and empty), 44 knight
+  sprites (240 x 180) from `knight_eink_v3`, 132 skeleton sprites (240 x 180) from `skeleton_eink_v3` and 79
+  neutral townsperson sprites (240 x 180) from `peaceful_npcs_eink_v3_redrawn` (72 mobile frames and 7 south-east
+  idle frames).
+- `res/source/`: `dungeon_base_eink_v3_scale_checked.png/.json`,
+  `dungeon_props_eink_v3_scale_checked.png/.json`, `outdoor_eink_v3_detailed_scale_checked.png/.json`,
+  `castle_decor_eink_v3_scale_checked.png/.json`, `knight_eink_v3_scale_checked.png/.json`,
+  `skeleton_eink_v3_scale_checked.png/.json` and `peaceful_npcs_eink_v3_redrawn_scale_checked.png/.json`; kept in
+  git and left off the disk by `tools/make_disk.py`.
 - `res/reload.ttf`: the one-glyph reload mark (Font Awesome Free 5.15.4 `sync`, U+F021, code 1) used by the
   frameless New game button; made by `tools/make_keys.py --marks sync=0x01 --drop 67 --family "lunokOS marks"`
   from the Font Awesome Free 5.15.4 solid face.
@@ -602,9 +625,9 @@ again when a walk finishes and after changing room or dungeon.
   button; made by `tools/make_keys.py --marks map=0x01 --drop 67 --family "lunokOS marks"` from the Font Awesome
   Free 5.15.4 solid face.
 - `res/icon.png`, `res/icon-source.png`: the launcher icon and its master.
-- `tools/make_dungeon_o_clock_tiles.py`: cuts the dungeon, outdoor, castle decor, knight, skeleton and curated
-  neutral townsperson sprites (all 279 castle source frames, with the 1x fallback for the frames too large for the
-  128 x 160 box), draws the full and empty hearts and the recessed down staircase, packs all sprites into
-  `res/tiles/tiles.tpk` as `RLE2` frames and writes the icon master.
+- `tools/make_dungeon_o_clock_tiles.py`: cuts the scale-checked dungeon, outdoor, castle decor, knight, skeleton
+  and curated neutral townsperson atlases into tight 2x frames with per-sprite anchors, writes `tile_anchors.lua`,
+  draws the full and empty hearts and the recessed down staircase, packs all 861 sprites into `res/tiles/tiles.tpk`
+  as `RLE2` frames (refusing a pack over the 512 KiB preload ceiling) and writes the icon master.
 - `/data/dungeon_o_clock/game.txt` (format 14), `/data/dungeon_o_clock/levels.txt` (format 11), the `cache` session
-  (version 18) and the `t...` view blocks: run data, not in the repository.
+  (version 19) and the `t...` view blocks: run data, not in the repository.

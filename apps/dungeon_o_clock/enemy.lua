@@ -133,7 +133,7 @@ function M.populate(E)
         end
       end
     end
-  elseif rec.theme ~= 'forest' and rec.theme ~= 'garden' and rec.theme ~= 'forest_deep' then
+  elseif not npcs.is_peaceful(rec.theme) then
     local variants = { 'skeleton_unarmed', 'skeleton_sword', 'skeleton_axe' }
     local cells = {}
     for r = oy + 1, oy + rh do
@@ -234,7 +234,7 @@ function M.step_toward(ctx, e, tr, tc)
   if not seen[target] then return nil end
   local here = target
   while parent[here] ~= nil and parent[here] ~= start do here = parent[here] end
-  if here == target or parent[here] ~= start then return nil end
+  if parent[here] ~= start then return nil end
   return (here - 1) // cols + 1, (here - 1) % cols + 1
 end
 

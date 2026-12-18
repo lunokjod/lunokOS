@@ -2674,6 +2674,8 @@ static void dungeon_install_app(hal::IStorage* storage) {
                                     "/apps/dungeon_o_clock/architect.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
                                     "/apps/dungeon_o_clock/layouts_extra.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/tile_anchors.lua",
+                                    "/apps/dungeon_o_clock/tile_anchors.lua"));
   TEST_ASSERT_TRUE(copy_a_host_folder(storage, "apps/dungeon_o_clock/res/tiles",
                                       "/apps/dungeon_o_clock/res/tiles"));
 }
@@ -2695,6 +2697,7 @@ static void dungeon_remove_installed_app(hal::IStorage* storage) {
   storage->remove("/apps/dungeon_o_clock/npcs.lua");
   storage->remove("/apps/dungeon_o_clock/architect.lua");
   storage->remove("/apps/dungeon_o_clock/layouts_extra.lua");
+  storage->remove("/apps/dungeon_o_clock/tile_anchors.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
   storage->remove("/apps/dungeon_o_clock");
 }
@@ -2734,6 +2737,8 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
                                     "/apps/dungeon_o_clock/architect.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
                                     "/apps/dungeon_o_clock/layouts_extra.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/tile_anchors.lua",
+                                    "/apps/dungeon_o_clock/tile_anchors.lua"));
   TEST_ASSERT_TRUE(copy_a_host_folder(storage, "apps/dungeon_o_clock/res/tiles",
                                       "/apps/dungeon_o_clock/res/tiles"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
@@ -3299,11 +3304,12 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   storage->remove("/apps/dungeon_o_clock/npcs.lua");
   storage->remove("/apps/dungeon_o_clock/architect.lua");
   storage->remove("/apps/dungeon_o_clock/layouts_extra.lua");
+  storage->remove("/apps/dungeon_o_clock/tile_anchors.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
   storage->remove("/apps/dungeon_o_clock");
 }
 
-// **The new room themes**: the pool contains all twelve new themes, and every new theme that the seed puts in
+// **The new room themes**: the pool contains all twelve new themes, and the first new theme that the seed puts in
 // the plan builds as a connected room with its own theme and no missing sprite.
 void test_the_dungeon_o_clock_generates_new_room_themes(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -3778,6 +3784,61 @@ void test_the_dungeon_o_clock_architect_fills_remaining_rooms(void) {
   }
   TEST_ASSERT_EQUAL_INT_MESSAGE(7, fills, "the architect must leave seven fill rooms");
 
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **A stale saved level record is rejected**: a save whose level record does not match the current plan's room
+// (different width, height, theme or room seed) must fall back to a new game instead of loading a mixed room.
+void test_the_dungeon_o_clock_rejects_a_stale_saved_room(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=11\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonPortal portals[16];
+  const int nportals = dungeon_read_portals(g_out, portals, 16);
+  int fr = 0, fc = 0;
+  for (int i = 0; i < nportals; ++i) {
+    if (strcmp(portals[i].kind, "door") == 0) {
+      fr = portals[i].fr;
+      fc = portals[i].fc;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(fr > 0 && fc > 0, g_out);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nsize=41x32\nhp=3\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n",
+           fr, fc);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt",
+                              "dungeon_o_clock_levels 11\n7|11|castle|40|30|1|||\n"));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, st.depth, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(12, st.room, "a stale saved room must fall back to a new game");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   dungeon_remove_installed_app(storage);
@@ -29567,6 +29628,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_peopled_peaceful_rooms_are_neutral);
   RUN_TEST(test_the_dungeon_o_clock_architect_designs_zones_and_shapes);
   RUN_TEST(test_the_dungeon_o_clock_architect_fills_remaining_rooms);
+  RUN_TEST(test_the_dungeon_o_clock_rejects_a_stale_saved_room);
   RUN_TEST(test_a_view3d_reads_a_large_texture_and_a_one_face_table);
   RUN_TEST(test_card_kingdom_swipes_a_card_and_dies_at_the_edge);
   RUN_TEST(test_star_travel_plays_with_its_values_and_endings);

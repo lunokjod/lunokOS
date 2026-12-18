@@ -1,5 +1,5 @@
 {
-  "image": "dungeon_base_eink_v3.png",
+  "image": "dungeon_base_eink_v3_scale_checked.png",
   "size": {
     "w": 1536,
     "h": 1024
@@ -1335,7 +1335,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 39,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_closed_edge_ne": {
       "edge": "ne",
@@ -1376,7 +1381,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_barred_edge_ne": {
       "edge": "ne",
@@ -1417,7 +1427,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_open_edge_ne": {
       "edge": "ne",
@@ -1458,7 +1473,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_straight_edge_sw": {
       "edge": "sw",
@@ -1704,7 +1724,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 39,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_closed_edge_sw": {
       "edge": "sw",
@@ -1745,7 +1770,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_barred_edge_sw": {
       "edge": "sw",
@@ -1786,7 +1816,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_open_edge_sw": {
       "edge": "sw",
@@ -1827,7 +1862,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_straight_edge_nw": {
       "edge": "nw",
@@ -2073,7 +2113,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 39,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_closed_edge_nw": {
       "edge": "nw",
@@ -2114,7 +2159,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_barred_edge_nw": {
       "edge": "nw",
@@ -2155,7 +2205,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_open_edge_nw": {
       "edge": "nw",
@@ -2196,7 +2251,12 @@
       "cell_pivot_px": {
         "x": 32,
         "y": 64
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_straight_edge_se": {
       "edge": "se",
@@ -2442,7 +2502,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 39,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_closed_edge_se": {
       "edge": "se",
@@ -2483,7 +2548,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_barred_edge_se": {
       "edge": "se",
@@ -2524,7 +2594,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_door_open_edge_se": {
       "edge": "se",
@@ -2565,7 +2640,12 @@
       "cell_pivot_px": {
         "x": 4,
         "y": 50
-      }
+      },
+      "opening_width_world": 0.75,
+      "opening_height_px": 42,
+      "minimum_clear_height_px": 42,
+      "central_clear_height_px": 42,
+      "scale_review": "doorway_redrawn"
     },
     "wall_corner_edges_ne_se": {
       "edges": [
@@ -3953,7 +4033,20 @@
       }
     }
   },
-  "compatible_with": "dungeon_props_eink_v3.json",
+  "compatible_with": [
+    "dungeon_props_eink_v3_scale_checked.json",
+    "knight_eink_v3_scale_checked.json",
+    "outdoor_eink_v3_detailed_scale_checked.json",
+    "peaceful_npcs_eink_v3_redrawn_scale_checked.json",
+    "skeleton_eink_v3_scale_checked.json",
+    "castle_decor_eink_v3_scale_checked.json",
+    "dungeon_props_eink_v3.json",
+    "knight_eink_v3.json",
+    "outdoor_eink_v3_detailed.json",
+    "peaceful_npcs_eink_v3_redrawn.json",
+    "skeleton_eink_v3.json",
+    "castle_decor_eink_v3.json"
+  ],
   "notes": [
     "All coordinates are integer pixels; rects are half-open [x,x+w),[y,y+h). The fixed cell pivot is (64,96), while trimmed pivot can be outside the sprite or negative. Never clamp it.",
     "Use frame for trimmed sprites or cell for full 128x128 sprites; never mix pivot conventions. Draw at native dimensions with nearest-neighbor filtering.",
@@ -3961,5 +4054,43 @@
     "Wall props are flat projected decorations on the visible interior face of NE/NW walls; select compatible_wall_edges. Do not mount on a low wall unless minimum_wall_height_px fits. The fireplace is a flat wall facade, mounted at floor height.",
     "For surface props, project the tabletop location using furniture surface_local.elevation_px and subtract cell_pivot_px. No extra offset. Place objects within usable tabletop area.",
     "Decorations are stylized; an orientation of none means no directional variant is supplied. Some decorative variants intentionally share a shape. No application-specific collision or occlusion integration has been tested."
-  ]
+  ],
+  "scale_standard": {
+    "standard": "V3_consistent_scale_2026_12",
+    "floor_tile_screen_px": [
+      64,
+      32
+    ],
+    "model_horizontal_px_per_world_unit": 32,
+    "vertical_px_per_height_unit": 1,
+    "adult_reference_nominal_height_px": 38,
+    "adult_reference_height_m_approx": 1.8,
+    "world_tile_side_m_approx": 1.5157894736842106,
+    "standard_dungeon_wall_height_px": 48,
+    "standard_clear_door_height_px": 42,
+    "standard_clear_door_width_world": 0.75,
+    "design_note": "Physical scale relative to the 38 pixel player; meters are explanatory approximate values, tile units and screen pixels are authoritative. Large natural landforms are stylized; no atlas-level rescaling."
+  },
+  "scale_revision": "scale_checked",
+  "scale_review": {
+    "changed_frame_count": 16,
+    "unchanged_frame_count": 76,
+    "summary": "All 16 open/closed/barred door and arch variants have a 0.75 tile-wide opening and 42px central clearance. Wall height, thickness, exact floor masks and all other original tiles are unchanged.",
+    "preserved_sprite_names": true,
+    "all_rectangles_validated": true,
+    "original_sprite_ids_preserved": true,
+    "unmodified_source_rectangles_preserved": true,
+    "unmodified_pivots_preserved": true,
+    "modified_sprite_components_connected": true,
+    "exact_binary_rgba_palette_verified": true,
+    "png_sha256": "5be92a53a83a0ded80e263e7f019ccbcae6567f890d5a545429adc041c2ec88f",
+    "central_door_passage_verified": true
+  },
+  "validation": {
+    "same_projection_v3": true,
+    "black_white_alpha": true,
+    "source_rectangles_verified": true,
+    "no_overlapping_rectangles": true,
+    "unchanged_frame_pixels_and_pivots_verified": true
+  }
 }
