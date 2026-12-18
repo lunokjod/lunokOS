@@ -2,6 +2,10 @@
 
 A book of the disk, read a page at a time: the shelf of every `.epub` of the flash and the card, the page composed by the system with the serif of the words and the sans of the titles, the foot with the chapter and how far in you are, and the position of each book kept as the chapter and the byte. The whole glass, a drag to turn the page and another upwards for the beginning of the chapter, a tap on the foot or a long press for the menu of the book, a tap on a word that is a link opens the note it points at, and a dark page for reading at night.
 
+Several things it does are inspired by **KOReader** (<https://github.com/koreader/koreader>): the
+configurable foot, the refresh every ten pages, the overlap of the page, the settings of each book,
+the footnotes as a popup and the CSS tweaks (docs/46).
+
 ## The page
 
 The controls it makes are the system's:

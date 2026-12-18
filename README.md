@@ -310,3 +310,8 @@ service has to publish the code behind it.
 icons under **CC BY 4.0**—, which is the same family PaperOS took its marks from. The
 credit is Font Awesome's (<https://fontawesome.com>) and the whole catalogue and the licence are in the
 package; `tools/iconart.py` only rasterises them.
+
+**The reader takes several ideas from KOReader** (<https://github.com/koreader/koreader>), the e-ink
+reader under the AGPL-3.0, the same licence as this project: the configurable foot, the refresh
+counter, the overlap of the page, the settings of each book, the footnotes as a popup and the CSS
+tweaks are cited in [46 · EPUB](docs/46-epub-engine-and-port.md).

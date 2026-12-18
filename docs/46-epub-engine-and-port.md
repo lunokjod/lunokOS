@@ -8,6 +8,13 @@ It is read like this: **§2** says what the paper has (file by file and with whi
 the numbered list —`A1`, `B3`, `C7`…— and it is the one that rules; **§4** compares the two hardware and
 the two Lua machines; **§5** is the order of the phases, one commit per phase.
 
+**The paper is not the only origin of the reader**: several features come from **KOReader**
+(<https://github.com/koreader/koreader>), the e-ink reader under the AGPL-3.0 like this project. It
+is the source of the **configurable foot** (C18), the **refresh counter** (C19), the **overlap of
+the page** (C20), the **settings of each book** (C21), the **footnotes as a popup** (C22) and the
+**CSS tweaks** (C23), and its **2 125 entities** are the reference for the 250 that the tokeniser
+knows (A2). The row that takes an idea from KOReader names the module it looks at.
+
 ## 1 · The two halves
 
 The paper's EPUB **lays out nothing**: it asks the system for the page already composed and draws it. The
