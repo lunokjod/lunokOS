@@ -610,10 +610,16 @@ class HostExtraMemory : public IExtraMemory {
   // run without ceilings —and the whole suite before `set_memory_bytes`— has none and the interpreter goes through the usual door (docs/75, docs/85).
   bool has_the_extra() const override { return g_home[kExtra].base != nullptr; }
 
-  void* allocate(size_t bytes, bool prefer_extra) override { return take_and_book(bytes, prefer_extra, false); }
+  void* allocate(size_t bytes, bool prefer_extra) override {
+    return take_and_book(bytes, prefer_extra, false, true);
+  }
+  void* try_allocate(size_t bytes, bool prefer_extra) override {
+    return take_and_book(bytes, prefer_extra, false, false);
+  }
 
   // **Only the extra memory** (0.192.94): no fallback to the board's RAM, which is all this door means (docs/75).
-  void* allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true); }
+  void* allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true, true); }
+  void* try_allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true, false); }
 
   void* resize(void* block, size_t bytes, bool prefer_extra) override {
     return resize_and_book(block, bytes, prefer_extra, false);
@@ -631,8 +637,8 @@ class HostExtraMemory : public IExtraMemory {
  private:
   // **One request and its row, one way or the other** (0.192.94): the four doors are two wishes —where a block may live and
   // whether the other home is allowed— and the books are written here so that no door can forget them (docs/75).
-  void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra) {
-    void* block = allocate_raw(bytes, prefer_extra, only_extra);
+  void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra, bool relieve_on_fail = true) {
+    void* block = allocate_raw(bytes, prefer_extra, only_extra, relieve_on_fail);
     if (block != nullptr) {
       pal::memory_book_taken(block, bytes);
       // **And the heap counter, here because on the host there are no IDF hooks** (0.200.72): this is the lowest point this
@@ -657,12 +663,13 @@ class HostExtraMemory : public IExtraMemory {
   // long as the run does and it is never given back (docs/85).
   void* books_ = nullptr;
 
-  void* allocate_raw(size_t bytes, bool prefer_extra, bool only_extra) {
+  void* allocate_raw(size_t bytes, bool prefer_extra, bool only_extra, bool relieve_on_fail = true) {
     if (bytes == 0) return nullptr;
     // **Only the big house** (0.192.94): a door that cannot fall back. What it does when the extra memory is full is what any other door
     // does when there is no room —the session memories of the apps are given back once and it is asked again— and nothing else (docs/75).
     if (only_extra) {
       if (void* block = take(kExtra, bytes)) return block;
+      if (!relieve_on_fail) return nullptr;
       relieve(nullptr, bytes);
       return take(kExtra, bytes);
     }
@@ -675,6 +682,7 @@ class HostExtraMemory : public IExtraMemory {
     // it lives. On the Paper this is what keeps a small font out of the PSRAM's way and a page of
     // canvas out of the chip's (docs/75).
     if (void* block = take((first == kExtra) ? kHome : kExtra, bytes)) return block;
+    if (!relieve_on_fail) return nullptr;
     // **And what can be made again goes before the refusal** (0.179.0): the session memories of the apps, once, and
     // the ask is tried again in the two homes in the same order. It is a *failed* ask and not a heap that looks full: a
     // block that fits is never paid for with somebody's cache (0.179.6, docs/75).
@@ -684,7 +692,7 @@ class HostExtraMemory : public IExtraMemory {
   }
 
   void* resize_raw(void* block, size_t bytes, bool prefer_extra, bool only_extra) {
-    if (block == nullptr) return allocate_raw(bytes, prefer_extra, only_extra);
+    if (block == nullptr) return allocate_raw(bytes, prefer_extra, only_extra, true);
     if (bytes == 0) {
       release_raw(block);
       return nullptr;
@@ -956,6 +964,7 @@ MemoryLeft memory_left(bool extra) {
   if (out.counted) {
     out.free_bytes = home_free(home);
     out.lowest_free_bytes = home_lowest(home);
+    out.largest_free_bytes = home_largest(home);
   }
   return out;
 }

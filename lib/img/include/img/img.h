@@ -92,6 +92,17 @@ float tone();
 Status decode(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
               const RowSink* mask = nullptr);
 
+// **A sprite cut out of an RLE2 atlas** (docs/30): the pack (`CRP2`) stores the trimmed sprites of a sheet packed
+// together in one RLE2 picture, and a sprite is its rectangle `x, y, w, h` inside that picture. The sink is called
+// once per row of the crop, from zero to `h - 1`, with the `w` pixels of the crop as `decode` would give them for
+// a picture of that size; the scratch block is the one `scratch_bytes` asks for the atlas. `erase` is a list of
+// `erase_count` rectangles, four `uint16_t` each (`x, y, w, h`, in the atlas's own pixels), of other sprites that
+// lie inside the crop and are cleared from it before the row is handed over — a sprite packed in the transparent
+// part of another leaves its ink there (docs/30).
+Status decode_rle2_crop(const uint8_t* data, uint32_t len, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
+                        const uint16_t* erase, uint8_t erase_count, const RowSink& sink, uint8_t* scratch,
+                        uint32_t cap, const RowSink* mask = nullptr);
+
 // **The cache of this system, written** (0.146.0, docs/46 C11): `ICS1`, the width and the height as two little-endian
 // words and the rows of a picture two pixels a byte, the left one in the high nibble — the same bytes `decode` reads
 // back, which is the whole point of a cache: one app writes the face of a book and the next one draws it (docs/30).

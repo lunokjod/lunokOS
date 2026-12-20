@@ -908,6 +908,26 @@ truncated stream, a fourth type of block that does not exist, a `stored` that li
 too small— and the two checksums with the usual values (`adler32("Wikipedia") = 0x11E60398`,
 `crc32("123456789") = 0xCBF43926`).
 
+## LZ4 for the compressed atlases
+
+The sprites of the tile packs are packed in RLE2 atlases, and an atlas is stored compressed with **LZ4** (the
+block format, not the frame) when that makes it smaller: the `LZ4A` container of docs/30. `lib/lz4` is the
+decompressor and it has nothing more: on a board that reads, compressing is of no use, and the compressor is
+`tools/lz4_block.py` on the host.
+
+| Call | What it does |
+|---|---|
+| `lz4::block(in, in_len, out, cap, written)` | A raw LZ4 block into the caller's output: the window is what has been written there |
+| Result | `kOk`, `kTruncated`, `kBadData`, `kNoRoom` |
+
+A block has no header and no checksum: the caller knows how many bytes it unpacks to (the `LZ4A` header of the
+atlas says it) and the output is a block of its own, so nothing here allocates and there is no table or window
+on the stack. **How an atlas is unpacked**: `img::decode_rle2_crop` and `img::decode` see the `LZ4A` magic, unpack
+at the start of the scratch and read the RLE2 picture in the piece after it (docs/30, docs/75). **How it is
+tested**: `test/test_lz4/` with blocks that `tools/lz4_block.py` wrote — literals, matches, an overlapping match
+and the 255-valued lengths — and the refused ones: a block cut short, a zero offset, an offset before the start,
+an output too small and no input at all.
+
 ## The zip container (7/11, 0.126.0)
 
 A zip has three parts and the reader walks **both ends** of it: a local header and a stream for each

@@ -115,6 +115,15 @@ Status decode_ics(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
 // **The two-bit RLE picture of the tile pack** (docs/30): a two-colour sprite with transparency.
 Status decode_rle2(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
                    const RowSink* mask = nullptr);
+// **A run of equal pixels in a nibble row**: the decoder of `rle2.cpp` and the crop of an atlas fill their rows
+// with it (docs/30).
+void rle2_fill_level(uint8_t* bytes, uint32_t at, uint32_t count, uint8_t level);
+// **The compressed atlas of the packs** (docs/30): an `RLE2` picture inside an `LZ4A` container — the magic,
+// the size the LZ4 block unpacks to and the width and height of the picture — with `lib/lz4` (docs/70).
+Status lz4a_info(const uint8_t* data, uint32_t len, Info& out);
+uint32_t lz4a_scratch(const uint8_t* data, uint32_t len);
+Status decode_lz4a(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
+                   const RowSink* mask = nullptr);
 // **The four-bit RLE picture of the shaded tile packs** (docs/30): sixteen levels and transparency.
 Status decode_rle4(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
                    const RowSink* mask = nullptr);

@@ -185,6 +185,7 @@ void usage() {
   printf("  --gui-scale <1..4>  page pixels per pixel of the window: 2 is the page at half\n");
   printf("                    (without it, the smallest scale that fits the screen)\n");
   printf("  --no-ink          a glass that switches pixels: instant, clean, and not the panel\n");
+  printf("  --ink-clean       the ink of the panel, but no trace, no dirt and no grain\n");
   printf("  --touch           the finger of the board, which is there by itself: a GT911 on the bus\n");
   printf("  --no-touch        no finger at all: the panel is not asked\n");
   printf("  --touch-scan <ms> how often that panel reports, and so how often the kernel asks it (0 is the chip's own, 10 ms)\n");
@@ -289,6 +290,12 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
       // refused, which is what the driver of the Paper does, and the caller that waits for `idle()` is the one that
       // keeps its page (docs/50, docs/85).
       opts.ink_refuse = true;
+      continue;
+    }
+    if (strcmp(arg, "--ink-clean") == 0) {
+      // **The panel with its times and without its dirt**: every paint lands exactly on its level, so a page redrawn
+      // with a quick quality does not keep the one before it and does not accumulate traces (docs/85).
+      opts.ink_clean = true;
       continue;
     }
     if (strcmp(arg, "--lua-cpu") == 0) {

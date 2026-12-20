@@ -1,0 +1,118 @@
+local M = {}
+
+-- **The probe log of a level**: the lines the tests read about the world, the view, the room and the cache.
+-- The app passes what is its own in one table, because the generator, the rooms and the cache live there.
+function M.layout(E)
+  local visible = 0
+  local b, view = E.box, E.view
+  for r = 1, E.rows do
+    for c = 1, E.cols do
+      if E.room_at[E.index_of(r, c)] == E.view_room then
+        local cx, cy = (c - r) * view[7] - view[5], (c + r - 2) * view[8] - view[6]
+        if cx + b[3] > 0 and cx + b[1] < view[3] and cy + b[4] > 0 and cy + b[2] < view[4] then
+          visible = visible + 1
+        end
+      end
+    end
+  end
+  E.log(E.fmt(E.tag .. 'minimap x=%d y=%d size=%d radius=%d',
+    E.mini.x, E.mini.y, E.mini.size, E.mini.radius))
+  E.log(E.fmt(E.tag .. 'dungeon start=%d exit=%d reachable=%d',
+    E.world.start or 0, E.world.exit or 0, E.world.exit_reachable and 1 or 0))
+  E.log(E.fmt(E.tag .. 'plan check all=%d two_ways=%d attempts=%d',
+    E.world.all_reachable and 1 or 0, E.world.exit_two_ways and 1 or 0, E.world.attempts or 1))
+  E.log(E.fmt(E.tag .. 'view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d',
+    E.view[1], E.view[2], E.view[3], E.view[4], E.view[5], E.view[6], E.view[7], E.view[8], -E.view[9], -E.view[10]))
+  local theme = (E.room ~= nil) and E.room.role or 'none'
+  E.log(E.fmt(E.tag .. 'level depth=%d seed=%d room=%d theme=%s cols=%d rows=%d floor=%d visible=%d connected=%d',
+    E.depth, E.seed, E.room_id, theme, E.cols, E.rows, E.floor_count, visible, E.connected and 1 or 0))
+  E.log(E.tag .. 'pool ' .. E.rooms.pool_themes())
+  E.log(E.tag .. 'roles ' .. E.rooms.plan_roles(E.world))
+  local tiers = { specific = 0, secondary = 0, fill = 0 }
+  for i = 1, #E.world.rooms do
+    local r = E.world.rooms[i]
+    if r.grid_col ~= nil and r.tier ~= nil then
+      tiers[r.tier] = (tiers[r.tier] or 0) + 1
+    end
+  end
+  E.log(E.fmt(E.tag .. 'architect zones=%s specific=%d secondary=%d fill=%d',
+    E.architect.zone_names(), tiers.specific or 0, tiers.secondary or 0, tiers.fill or 0))
+  for i = 1, #E.world.rooms do
+    local r = E.world.rooms[i]
+    if r.grid_col ~= nil then
+      E.log(E.fmt(
+        E.tag .. 'arch room=%d zone=%s tier=%s role=%s design=%s gc=%d gr=%d w=%d h=%d',
+        r.id, r.zone or 'none', r.tier or 'none', r.role, r.design or 'none',
+        r.grid_col, r.grid_row, r.w, r.h))
+    end
+  end
+  E.log(E.fmt(E.tag .. 'shape carved=%d', E.cuts))
+  local function box(key)
+    local a = E.areas ~= nil and E.areas[key] or nil
+    if a == nil then return 'none' end
+    return E.fmt('%d,%d,%d,%d', a[1], a[2], a[3], a[4])
+  end
+  E.log(E.tag .. 'areas pen=' .. box('pen') .. ' home=' .. box('home') .. ' field=' .. box('field'))
+  local signs = E.areas ~= nil and E.areas.signs or nil
+  if signs ~= nil then
+    for i = 1, #signs do
+      local s = signs[i]
+      E.log(E.fmt(E.tag .. 'sign %s %d,%d', s.title, s.r, s.c))
+    end
+  end
+  local sr = E.world.rooms[E.world.start or 1]
+  local er = E.world.rooms[E.world.exit or 1]
+  if sr ~= nil and er ~= nil then
+    E.log(E.fmt(E.tag .. 'plan rooms=%d corridors=%d start_size=%dx%d exit_size=%dx%d',
+      #E.world.rooms, E.world.corridors or 0, sr.w, sr.h, er.w, er.h))
+  end
+  local doors, rich, gardens = 0, 0, 0
+  for i = 1, #E.world.rooms do
+    local r = E.world.rooms[i]
+    doors = doors + #r.door_list
+    if r.grid_col ~= nil and #r.door_list > 2 then rich = rich + 1 end
+    if r.role == 'castle_garden' or r.role == 'abbey_garden' then gardens = gardens + 1 end
+  end
+  E.log(E.fmt(E.tag .. 'network doors=%d rich=%d gardens=%d', doors, rich, gardens))
+  local path_tiles, castle_tiles = 0, 0
+  for i = 1, #E.floors do
+    local name = E.floor[E.floors[i]] or ''
+    if name:find('path_', 1, true) then path_tiles = path_tiles + 1
+    elseif name:find('floor_cobble', 1, true) then castle_tiles = castle_tiles + 1 end
+  end
+  E.log(E.fmt(E.tag .. 'forest path=%d castle=%d', path_tiles, castle_tiles))
+  local chars = {}
+  for r = 1, E.rows do
+    for c = 1, E.cols do
+      local idx = E.index_of(r, c)
+      local ch
+      if E.floor[idx] == nil then ch = '_'
+      elseif idx == E.entrance then ch = 'E'
+      elseif E.portal_at[idx] ~= nil then
+        local kind = E.portal_at[idx].kind
+        ch = (kind == 'door') and 'D' or ((kind == 'up') and 'U' or 'X')
+      elseif E.blocked[idx] then ch = 'o'
+      else ch = '.' end
+      chars[#chars + 1] = ch
+    end
+  end
+  E.log(E.tag .. 'grid ' .. table.concat(chars))
+  for i = 1, #E.portals do
+    local p = E.portals[i]
+    E.log(E.fmt(E.tag .. 'portal %s %d,%d foot=%d,%d to=%d',
+      p.kind, p.r, p.c, p.foot_r, p.foot_c, p.to_room or 0))
+  end
+  local landing = E.rooms.portal_landing(E.portals, E.index_of, E.cols, E.rows)
+  local blocked_props = 0
+  for idx in pairs(landing) do
+    if E.blocked[idx] and E.cell_obj[idx] ~= nil and E.portal_at[idx] == nil then
+      blocked_props = blocked_props + 1
+    end
+  end
+  E.log(E.fmt(E.tag .. 'landing blocked=%d', blocked_props))
+  E.log(E.fmt(E.tag .. 'cache hit=%d miss=%d', E.cache.hits, E.cache.misses))
+  E.say()
+  E.state()
+end
+
+return M

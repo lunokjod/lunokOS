@@ -566,7 +566,7 @@ extern uint8_t g_paper_level;
 // it again —a page with an `on_draw` is asked for it by `request_release`, and a page without one is a page whose
 // primitives are lost with the card, which is the sentence docs/30 has (0.173.2, 0.173.3).
 void invalidate_covered(int16_t under, int32_t x, int32_t y, uint16_t w, uint16_t h, int32_t origin_x,
-                        int32_t origin_y) {
+                        int32_t origin_y, hal::UpdateMode wash = hal::UpdateMode::kGl16) {
   for (int16_t index = g_canvases[under].first_child; index != kNoSlot; index = g_canvases[index].next_sibling) {
     if (!live(index) || g_canvases[index].pending_release) continue;
     Canvas& child = g_canvases[index];
@@ -578,13 +578,35 @@ void invalidate_covered(int16_t under, int32_t x, int32_t y, uint16_t w, uint16_
       // page, and one without paints itself into the page when it is asked to draw —a label fills its own paper, a
       // button paints its frame—, which is what the page of `wipe` is made of. What is left is the app's own
       // primitives, and that is the sentence docs/30 has: a page painted with `ui.text` is painted again by the app.
-      if (child.bits != nullptr) {
-        damage_add(child, 0, 0, child.width, child.height, hal::UpdateMode::kGl16);
+      //
+      // **And only the piece the hole really covers** (0.200.76): a control bigger than the card that went away was
+      // owing its whole box in sixteen levels for a card that took a corner of it, and the view of the game —a
+      // canvas of 524 x 668 under a card of 500 x 320— was painted whole for a hole that was not whole (docs/30,
+      // docs/50).
+      const int32_t ox0 = (at_x > x) ? at_x : x;
+      const int32_t oy0 = (at_y > y) ? at_y : y;
+      const int32_t ox1 = (at_x + child.width < x + static_cast<int32_t>(w)) ? at_x + child.width
+                                                                            : x + static_cast<int32_t>(w);
+      const int32_t oy1 = (at_y + child.height < y + static_cast<int32_t>(h)) ? at_y + child.height
+                                                                             : y + static_cast<int32_t>(h);
+      if (ox1 > ox0 && oy1 > oy0) {
+        const uint16_t cx = static_cast<uint16_t>(ox0 - at_x);
+        const uint16_t cy = static_cast<uint16_t>(oy0 - at_y);
+        const uint16_t cw = static_cast<uint16_t>(ox1 - ox0);
+        const uint16_t ch = static_cast<uint16_t>(oy1 - oy0);
+        if (child.bits != nullptr) {
+          // **The quality the cover was painted with** (0.200.76): a page that clears itself in `du` asked for `du`
+          // and got sixteen levels out of its children, and the hole of a card keeps the wash it always had (docs/30,
+          // docs/50).
+          damage_add(child, cx, cy, cw, ch, wash);
+          invalidate_rect(index, cx, cy, cw, ch);
+        } else {
+          // **A control without a buffer needs nothing more than being asked**: a label is opaque and fills its own
+          // box, and a button paints the box, the face and the border, so their own draw is the clean (docs/92).
+          invalidate(index);
+        }
       }
-      // **A control without a buffer needs nothing more than being asked**: a label is opaque and fills its own box,
-      // and a button paints the box, the face and the border, so their own draw is the clean (docs/92).
-      invalidate(index);
-      invalidate_covered(index, x, y, w, h, at_x, at_y);
+      invalidate_covered(index, x, y, w, h, at_x, at_y, wash);
     }
   }
 }
@@ -2004,9 +2026,12 @@ const uint16_t kImageCacheEntries = 64;
 const uint32_t kImageCacheBytes = 1u << 20;
 const uint32_t kImageCacheEntryBytes = 64u << 10;
 const uint32_t kImageCacheReserve = 192u << 10;
-// **The tile pack is read whole once per app** (1.2.0): 400 KB of RLE2 frames are cheaper to keep in the extra
-// memory than the open, seek and read of flash that every cache miss used to pay.
+// **The tile packs are read whole once per app** (1.2.1): RLE2 frames cost less in the extra memory than
+// the open, seek and read of the card that every cache miss paid. Several packs share one budget: 1 MiB
+// with PSRAM and 512 KiB without it (docs/75).
+const uint8_t kPackCacheSlots = 4;
 const uint32_t kPackPreloadBytes = 512u << 10;
+const uint32_t kPackPreloadPsramBytes = 1024u << 10;
 
 struct CachedImage {
   void* block;
@@ -2027,19 +2052,97 @@ struct CachedImage {
 struct CachedPack {
   void* block;
   uint32_t bytes;
-  char path[128];
+  uint32_t last_used;
+  uint64_t path_hash;
 };
 
-CachedPack g_cached_pack = {};
+CachedPack g_cached_packs[kPackCacheSlots] = {};
+uint32_t g_cached_pack_bytes = 0;
+uint32_t g_cached_pack_tick = 0;
 
-void pack_release() {
-  if (g_cached_pack.block != nullptr) {
+uint64_t pack_path_hash(const char* path) {
+  uint64_t value = 14695981039346656037ULL;
+  for (const unsigned char* at = reinterpret_cast<const unsigned char*>(path); *at != '\0'; ++at) {
+    value ^= *at;
+    value *= 1099511628211ULL;
+  }
+  return (value == 0) ? 1u : value;
+}
+
+void pack_slot_release(CachedPack& slot) {
+  if (slot.block != nullptr) {
     {
       meter::Scope scope(meter::kExtraRelease);
-      pal::extra_memory().release(g_cached_pack.block);
+      pal::extra_memory().release(slot.block);
+    }
+    if (g_cached_pack_bytes >= slot.bytes) {
+      g_cached_pack_bytes -= slot.bytes;
+    } else {
+      g_cached_pack_bytes = 0;
     }
   }
-  g_cached_pack = CachedPack{};
+  slot = CachedPack{};
+}
+
+uint8_t pack_cache_free_slot() {
+  uint8_t oldest = kPackCacheSlots;
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    const CachedPack& slot = g_cached_packs[i];
+    if (slot.block != nullptr) continue;
+    if (slot.path_hash == 0) return i;
+    if (oldest == kPackCacheSlots || slot.last_used < g_cached_packs[oldest].last_used) oldest = i;
+  }
+  return oldest;
+}
+
+uint8_t pack_cache_lru_slot() {
+  uint8_t victim = kPackCacheSlots;
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    const CachedPack& slot = g_cached_packs[i];
+    if (slot.block == nullptr) continue;
+    if (victim == kPackCacheSlots || slot.last_used < g_cached_packs[victim].last_used) victim = i;
+  }
+  return victim;
+}
+
+bool pack_cache_evict_one() {
+  const uint8_t victim = pack_cache_lru_slot();
+  if (victim == kPackCacheSlots) return false;
+  pack_slot_release(g_cached_packs[victim]);
+  return true;
+}
+
+void pack_cache_record_failure(uint64_t hash) {
+  uint8_t slot = pack_cache_free_slot();
+  if (slot == kPackCacheSlots) {
+    slot = pack_cache_lru_slot();
+    if (slot == kPackCacheSlots) return;
+    pack_slot_release(g_cached_packs[slot]);
+  }
+  g_cached_packs[slot] = CachedPack{};
+  g_cached_packs[slot].path_hash = hash;
+  g_cached_packs[slot].last_used = ++g_cached_pack_tick;
+}
+
+bool pack_cache_have_room(size_t real) {
+  const pal::MemoryLeft left = pal::memory_left(true);
+  if (!left.counted) return true;
+  if (left.free_bytes < real + kImageCacheReserve) return false;
+  if (left.largest_free_bytes != 0 && left.largest_free_bytes < real) return false;
+  return true;
+}
+
+bool pack_cache_make_room(size_t size, size_t budget, size_t real) {
+  while (g_cached_pack_bytes + size > budget || !pack_cache_have_room(real)) {
+    if (!pack_cache_evict_one()) return false;
+  }
+  return true;
+}
+
+void pack_release() {
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) pack_slot_release(g_cached_packs[i]);
+  g_cached_pack_bytes = 0;
+  g_cached_pack_tick = 0;
 }
 
 CachedImage g_cached_images[kImageCacheEntries] = {};
@@ -2105,6 +2208,7 @@ CachedImage* image_cache_take(size_t bytes) {
   for (;;) {
     const pal::MemoryLeft left = pal::memory_left(true);
     if (!left.counted || left.free_bytes >= bytes + kImageCacheReserve) break;
+    if (pack_cache_evict_one()) continue;
     if (!image_cache_evict_one()) return nullptr;
   }
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) {
@@ -3329,7 +3433,7 @@ bool clear(uint8_t level, const char* mode) {
   // exactly where it was, and the word came off the glass for ever — *«the new button disappears»* (the paper's owner,
   // 14/11)—. It is the rule a hole in the page already follows, which is why the helper is the one that fills a hole
   // (docs/30, docs/90).
-  invalidate_covered(0, 0, 0, root().width, root().height, 0, 0);
+  invalidate_covered(0, 0, 0, root().width, root().height, 0, 0, chosen);
   // **The page is white again, so the band is not there any more**: it is a picture drawn into the page, and the next
   // present has to put it back (docs/50, docs/90).
   keyboard_page_cleared();
@@ -3682,7 +3786,7 @@ bool canvas_clear(int16_t slot, uint8_t level, const char* mode) {
   // ever — *«the new button disappears»* (the paper's owner, 14/11, and the emulator showed the same: the page of a height
   // that changed kept the score and the button off it)—. It is the rule a hole in the page already follows, which is why
   // the helper is the one that fills one (docs/30, docs/90).
-  invalidate_covered(slot, 0, 0, width, height, 0, 0);
+  invalidate_covered(slot, 0, 0, width, height, 0, 0, chosen);
   return true;
 }
 
@@ -3804,34 +3908,103 @@ uint32_t pack_hash(const char* name) {
   return value;
 }
 
+// **A sprite cut out of an RLE2 atlas** (docs/30): when the sprites of a pack share a sheet, the directory payload
+// of a sprite is a `CRP2` descriptor —the atlas offset and size, the rectangle of the sprite and the rectangles of
+// the sprites packed inside it that the draw must clear— and the kernel cuts the rectangle out of the atlas.
+const uint32_t kPackCropHeader = 24;
+const uint8_t kPackCropErase = 4;
+
+struct PackCrop {
+  bool crop = false;
+  uint16_t x = 0;
+  uint16_t y = 0;
+  uint16_t w = 0;
+  uint16_t h = 0;
+  uint8_t erase_count = 0;
+  uint16_t erase[kPackCropErase][4] = {};
+};
+
+bool pack_crop_parse(const uint8_t* payload, uint32_t size, PackCrop& crop, uint32_t& atlas_at,
+                     uint32_t& atlas_size) {
+  if (size < kPackCropHeader || memcmp(payload, "CRP2", 4) != 0) return false;
+  atlas_at = pack_u32(payload + 4);
+  atlas_size = pack_u32(payload + 8);
+  crop.x = pack_u16(payload + 12);
+  crop.y = pack_u16(payload + 14);
+  crop.w = pack_u16(payload + 16);
+  crop.h = pack_u16(payload + 18);
+  const uint16_t count = pack_u16(payload + 20);
+  if (count > kPackCropErase || kPackCropHeader + static_cast<uint32_t>(count) * 8u > size) return false;
+  crop.erase_count = static_cast<uint8_t>(count);
+  for (uint16_t i = 0; i < count; ++i) {
+    const uint8_t* at = payload + kPackCropHeader + static_cast<uint32_t>(i) * 8u;
+    crop.erase[i][0] = pack_u16(at + 0);
+    crop.erase[i][1] = pack_u16(at + 2);
+    crop.erase[i][2] = pack_u16(at + 4);
+    crop.erase[i][3] = pack_u16(at + 6);
+  }
+  crop.crop = true;
+  return true;
+}
+
 const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
   bytes = 0;
-  if (g_cached_pack.block != nullptr && strcmp(g_cached_pack.path, full) == 0) {
-    bytes = g_cached_pack.bytes;
-    return static_cast<const uint8_t*>(g_cached_pack.block);
+  const uint64_t hash = pack_path_hash(full);
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    CachedPack& slot = g_cached_packs[i];
+    if (slot.path_hash == 0 || slot.path_hash != hash) continue;
+    if (slot.block == nullptr) return nullptr;
+    slot.last_used = ++g_cached_pack_tick;
+    bytes = slot.bytes;
+    return static_cast<const uint8_t*>(slot.block);
   }
-  pack_release();
   hal::Stat info;
-  if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile ||
-      info.size < kPackHeader || info.size > kPackPreloadBytes) {
+  if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile || info.size < kPackHeader) {
+    pack_cache_record_failure(hash);
     return nullptr;
   }
-  const pal::MemoryLeft left = pal::memory_left(true);
-  if (left.counted && left.free_bytes < static_cast<size_t>(info.size) + kImageCacheReserve) {
+  // **A board with no PSRAM keeps the half megabyte budget**: `has_the_extra` is the board's
+  // answer and the total is shared by all slots (docs/75).
+  const bool has_extra = pal::extra_memory().has_the_extra();
+  const size_t budget = has_extra ? kPackPreloadPsramBytes : kPackPreloadBytes;
+  if (info.size > budget) {
+    pack_cache_record_failure(hash);
     return nullptr;
+  }
+  const size_t real = pal::extra_memory().allocation_bytes(info.size);
+  if (!pack_cache_make_room(info.size, budget, real)) {
+    pack_cache_record_failure(hash);
+    return nullptr;
+  }
+  uint8_t slot_index = pack_cache_free_slot();
+  if (slot_index == kPackCacheSlots) {
+    if (!pack_cache_evict_one()) {
+      pack_cache_record_failure(hash);
+      return nullptr;
+    }
+    slot_index = pack_cache_free_slot();
+    if (slot_index == kPackCacheSlots) {
+      pack_cache_record_failure(hash);
+      return nullptr;
+    }
   }
   void* block = nullptr;
   {
     meter::Scope scope(meter::kExtraAlloc);
-    block = pal::extra_memory().allocate(info.size, true);
+    block = has_extra ? pal::extra_memory().try_allocate_in_the_extra(info.size)
+                      : pal::extra_memory().try_allocate(info.size, true);
   }
-  if (block == nullptr) return nullptr;
+  if (block == nullptr) {
+    pack_cache_record_failure(hash);
+    return nullptr;
+  }
   size_t got = 0;
   if (!vfs::read_file(full, static_cast<char*>(block), info.size, got) || got != info.size) {
     {
       meter::Scope scope(meter::kExtraRelease);
       pal::extra_memory().release(block);
     }
+    pack_cache_record_failure(hash);
     return nullptr;
   }
   const uint8_t* data = static_cast<const uint8_t*>(block);
@@ -3840,12 +4013,16 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
       meter::Scope scope(meter::kExtraRelease);
       pal::extra_memory().release(block);
     }
+    pack_cache_record_failure(hash);
     return nullptr;
   }
-  g_cached_pack.block = block;
-  g_cached_pack.bytes = static_cast<uint32_t>(info.size);
-  snprintf(g_cached_pack.path, sizeof(g_cached_pack.path), "%s", full);
-  bytes = g_cached_pack.bytes;
+  CachedPack& slot = g_cached_packs[slot_index];
+  slot.block = block;
+  slot.bytes = static_cast<uint32_t>(info.size);
+  slot.last_used = ++g_cached_pack_tick;
+  slot.path_hash = hash;
+  g_cached_pack_bytes += slot.bytes;
+  bytes = slot.bytes;
   return data;
 }
 
@@ -3886,11 +4063,12 @@ bool pack_find(const uint8_t* data, uint32_t len, const char* sprite, uint32_t& 
 }
 
 bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t& bytes,
-                      const uint8_t*& frame, const char*& why) {
+                      const uint8_t*& frame, PackCrop& crop, const char*& why) {
   block = nullptr;
   bytes = 0;
   frame = nullptr;
   why = nullptr;
+  crop = PackCrop{};
   if (sprite == nullptr || strlen(sprite) >= kPackName) {
     why = "there is no such picture";
     return false;
@@ -3903,12 +4081,29 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
       why = "there is no such picture";
       return false;
     }
+    const uint8_t* payload = preloaded + offset;
+    if (size >= 4 && memcmp(payload, "CRP2", 4) == 0) {
+      uint32_t atlas_at = 0;
+      uint32_t atlas_size = 0;
+      if (!pack_crop_parse(payload, size, crop, atlas_at, atlas_size) || atlas_at < kPackHeader ||
+          atlas_size < 8 || static_cast<uint64_t>(atlas_at) + atlas_size > preloaded_bytes) {
+        why = "the sprite is not in its atlas";
+        return false;
+      }
+      if (atlas_size > kImageFileBytes) {
+        why = "a picture is up to two megabytes";
+        return false;
+      }
+      bytes = atlas_size;
+      frame = preloaded + atlas_at;
+      return true;
+    }
     if (size > kImageFileBytes) {
       why = "a picture is up to two megabytes";
       return false;
     }
     bytes = size;
-    frame = preloaded + offset;
+    frame = payload;
     return true;
   }
   hal::IStorage* storage = nullptr;
@@ -3964,22 +4159,59 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
   }
   {
     meter::Scope scope(meter::kExtraAlloc);
-    block = pal::extra_memory().allocate(static_cast<size_t>(size) + 1, true);
+    block = pal::extra_memory().try_allocate(static_cast<size_t>(size) + 1, true);
   }
   if (block == nullptr) {
     storage->close(slot);
     why = "there is no memory for the file";
     return false;
   }
-  const bool ok = storage->seek(slot, offset) &&
-                  storage->read(slot, block, size) == static_cast<int32_t>(size);
-  storage->close(slot);
+  bool ok = storage->seek(slot, offset) &&
+            storage->read(slot, block, size) == static_cast<int32_t>(size);
   if (!ok) {
     pal::extra_memory().release(block);
     block = nullptr;
+    storage->close(slot);
     why = "the picture could not be read";
     return false;
   }
+  if (memcmp(block, "CRP2", 4) == 0) {
+    uint32_t atlas_at = 0;
+    uint32_t atlas_size = 0;
+    PackCrop parsed;
+    ok = pack_crop_parse(static_cast<const uint8_t*>(block), size, parsed, atlas_at, atlas_size) &&
+         atlas_size >= 8 && atlas_size <= kImageFileBytes;
+    pal::extra_memory().release(block);
+    block = nullptr;
+    if (!ok) {
+      storage->close(slot);
+      why = "the sprite is not in its atlas";
+      return false;
+    }
+    {
+      meter::Scope scope(meter::kExtraAlloc);
+      block = pal::extra_memory().try_allocate(static_cast<size_t>(atlas_size) + 1, true);
+    }
+    if (block == nullptr) {
+      storage->close(slot);
+      why = "there is no memory for the file";
+      return false;
+    }
+    ok = storage->seek(slot, atlas_at) &&
+         storage->read(slot, block, atlas_size) == static_cast<int32_t>(atlas_size);
+    storage->close(slot);
+    if (!ok) {
+      pal::extra_memory().release(block);
+      block = nullptr;
+      why = "the picture could not be read";
+      return false;
+    }
+    crop = parsed;
+    bytes = atlas_size;
+    frame = static_cast<const uint8_t*>(block);
+    return true;
+  }
+  storage->close(slot);
   bytes = size;
   frame = static_cast<const uint8_t*>(block);
   return true;
@@ -4120,9 +4352,10 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   void* file = nullptr;
   const uint8_t* frame = nullptr;
   size_t read = 0;
+  PackCrop crop;
   if (sprite != nullptr) {
     const char* why = nullptr;
-    if (!pack_read_sprite(full, sprite, file, read, frame, why)) {
+    if (!pack_read_sprite(full, sprite, file, read, frame, crop, why)) {
       close_draw(target);
       reason = (why != nullptr) ? why : "there is no such picture";
       return false;
@@ -4148,7 +4381,29 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   }
   const uint8_t* data = frame;
   img::Info picture;
-  img::Status status = img::read_info(data, static_cast<uint32_t>(read), picture);
+  img::Status status = img::kUnknown;
+  if (crop.crop) {
+    // **A sprite of an atlas is cut at draw time** (docs/30): the atlas says the format and the bounds, and the
+    // crop rectangle says the size of the picture that is drawn and cached.
+    img::Info atlas;
+    status = img::read_info(data, static_cast<uint32_t>(read), atlas);
+    if (status == img::kOk) {
+      if (atlas.format == nullptr || strcmp(atlas.format, "RLE2") != 0) {
+        status = img::kUnsupported;
+      } else if (crop.w == 0 || crop.h == 0 ||
+                 static_cast<uint32_t>(crop.x) + crop.w > atlas.width ||
+                 static_cast<uint32_t>(crop.y) + crop.h > atlas.height) {
+        status = img::kBadData;
+      } else {
+        picture.format = atlas.format;
+        picture.width = crop.w;
+        picture.height = crop.h;
+        picture.depth = atlas.depth;
+      }
+    }
+  } else {
+    status = img::read_info(data, static_cast<uint32_t>(read), picture);
+  }
   if (status == img::kOk) {
     // **The size it is drawn at**: what the app asked for, or the size of the picture when it asked for
     // nothing (docs/30).
@@ -4246,8 +4501,14 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
           if (cache_block != nullptr) {
             img::RowSink cache_sink(image_cache_fill_row, &cache_fill);
             img::RowSink cache_mask_sink(image_cache_mask_row, &cache_fill);
-            status = img::decode(data, static_cast<uint32_t>(read), cache_sink,
-                                 static_cast<uint8_t*>(scratch), scratch_bytes, &cache_mask_sink);
+            if (crop.crop) {
+              status = img::decode_rle2_crop(data, static_cast<uint32_t>(read), crop.x, crop.y, crop.w, crop.h,
+                                             &crop.erase[0][0], crop.erase_count, cache_sink,
+                                             static_cast<uint8_t*>(scratch), scratch_bytes, &cache_mask_sink);
+            } else {
+              status = img::decode(data, static_cast<uint32_t>(read), cache_sink,
+                                   static_cast<uint8_t*>(scratch), scratch_bytes, &cache_mask_sink);
+            }
             if (status == img::kOk) {
               CachedImage& entry = *cache_slot;
               entry.block = cache_block;
@@ -4269,8 +4530,14 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
           } else {
             const img::RowSink* wanted_mask = nullptr;
             if (mask) wanted_mask = &mask_sink;
-            status = img::decode(data, static_cast<uint32_t>(read), sink,
-                                 static_cast<uint8_t*>(scratch), scratch_bytes, wanted_mask);
+            if (crop.crop) {
+              status = img::decode_rle2_crop(data, static_cast<uint32_t>(read), crop.x, crop.y, crop.w, crop.h,
+                                             &crop.erase[0][0], crop.erase_count, sink,
+                                             static_cast<uint8_t*>(scratch), scratch_bytes, wanted_mask);
+            } else {
+              status = img::decode(data, static_cast<uint32_t>(read), sink,
+                                   static_cast<uint8_t*>(scratch), scratch_bytes, wanted_mask);
+            }
           }
           if (status == img::kOk && place.wrote) {
             const uint16_t damage_x = static_cast<uint16_t>(place.clip_x0);

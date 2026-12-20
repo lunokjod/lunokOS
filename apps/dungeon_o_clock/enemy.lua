@@ -1,186 +1,178 @@
+-- The AI of the room: what the eyes reach, the step towards a target, the record of a character. The cast itself —
+-- who is in the room and what each one does in the hour — is the script (script.lua).
 local M = {}
-local npcs = require('npcs')
-local rooms = require('rooms')
-
-function M.patrol_route(ctx, theme, seed, slot)
-  local oy, ox, rw, rh = ctx.oy, ctx.ox, ctx.rw, ctx.rh
-  local floor_at, room_at, blocked = ctx.floor_at, ctx.room_at, ctx.blocked
-  local protected_cells, portal_at, index_of = ctx.protected_cells, ctx.portal_at, ctx.index_of
-  local cells = {}
-  for r = oy + 1, oy + rh do
-    for c = ox + 1, ox + rw do
-      local idx = index_of(r, c)
-      if floor_at[idx] ~= nil and room_at[idx] == 1 and not blocked[idx] and
-         not protected_cells[idx] and portal_at[idx] == nil then
-        cells[#cells + 1] = { r = r, c = c, idx = idx }
-      end
-    end
-  end
-  if #cells < 2 then return nil end
-  local state = (seed + slot * 2654435761) % 4294967296
-  if state == 0 then state = 1 end
-  local function prnd(n)
-    state = (state * 1664525 + 1013904223) % 4294967296
-    return state % n
-  end
-  local function dist2(a, b)
-    local dr, dc = a.r - b.r, a.c - b.c
-    return dr * dr + dc * dc
-  end
-  local route, chosen = {}, {}
-  local first = cells[prnd(#cells) + 1]
-  route[1], chosen[first.idx] = first, true
-  local want = (theme == 'corridor') and (2 + prnd(2)) or (3 + prnd(3))
-  if want > #cells then want = #cells end
-  while #route < want do
-    local pick, best = nil, -1
-    local function consider(cell)
-      if chosen[cell.idx] then return end
-      local near = 1e9
-      for i = 1, #route do
-        local d = dist2(cell, route[i])
-        if d < near then near = d end
-      end
-      if near > best then pick, best = cell, near end
-    end
-    for _ = 1, math.min(#cells, 24) do consider(cells[prnd(#cells) + 1]) end
-    if pick == nil then
-      for i = 1, #cells do consider(cells[i]) end
-    end
-    if pick == nil then break end
-    chosen[pick.idx] = true
-    route[#route + 1] = pick
-  end
-  return route
-end
+local script = require('script')
 
 function M.report(combat, probe)
   if not probe then return end
-  console.print(string.format('[dungeon_o_clock] combat hp=%d enemies=%d hearts=%d',
-    combat.hp, #combat.enemies, #combat.pickups))
+  console.print(string.format('[dungeon_o_clock] combat hp=%d enemies=%d hearts=%d mask=%d',
+    combat.hp, #combat.enemies, #combat.pickups, combat.mask and 1 or 0))
   for i = 1, #combat.enemies do
     local e = combat.enemies[i]
+    local friends, enemies = script.ensure_relations(e)
+    local ft = script.relation_text(friends)
+    local et = script.relation_text(enemies)
+    if ft == '' then ft = '-' end
+    if et == '' then et = '-' end
     if e.neutral then
-      console.print(string.format('[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d',
-        e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {})))
+      console.print(string.format('[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d talk=%d friends=%s enemies=%s',
+        e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {}), M.want_talk(e) and 1 or 0, ft, et))
     else
-      console.print(string.format('[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d',
-        e.variant, e.r, e.c, e.hp, e.alive and 1 or 0, #(e.patrol or {}), e.alerted and 1 or 0))
+      console.print(string.format(
+        '[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d friends=%s enemies=%s',
+        e.variant, e.r, e.c, e.hp, e.alive and 1 or 0, #(e.patrol or {}), e.alerted and 1 or 0, ft, et))
     end
   end
 end
 
-local function assign_patrol(E)
-  local rec, combat = E.rec, E.combat
-  local patrol_kind = nil
-  if rec.theme == 'corridor' then
-    patrol_kind = 'corridor'
-  elseif rec.w * rec.h >= 56 or npcs.is_peaceful(rec.theme) then
-    patrol_kind = 'large'
+-- **Whether the character is in the room at all**: one that is not -a sleeper, one that has left- is not drawn,
+-- holds no cell, takes no turn and cannot be touched. The record keeps the flag, so a night in another room does
+-- not bring it back.
+function M.shown(e)
+  return e.visible ~= false
+end
+
+function M.set_visible(ctx, e, shown)
+  e.visible = shown and true or false
+  local idx = ctx.index_of(e.r, e.c)
+  if not e.visible then
+    if ctx.at[idx] == e then ctx.at[idx] = nil end
+    ctx.blocked[idx] = false
+  elseif ctx.at[idx] == nil and not (ctx.player_r == e.r and ctx.player_c == e.c) then
+    ctx.at[idx] = e
+    ctx.blocked[idx] = true
   end
-  if patrol_kind == nil then return end
-  local patrol_env = { oy = E.oy, ox = E.ox, rw = E.rw, rh = E.rh, floor_at = E.floor_at,
-    room_at = E.room_at, blocked = E.blocked, protected_cells = E.protected_cells,
-    portal_at = E.portal_at, index_of = E.index_of }
-  for i = 1, #combat.enemies do
-    local e = combat.enemies[i]
-    if e.alive and (not e.neutral or npcs.mobile[e.variant]) then
-      e.patrol = M.patrol_route(patrol_env, patrol_kind, rec.room_seed, i)
-      e.patrol_i = 1
+end
+
+-- **Whether the person has something to say**: the sign over his head, which the hour of the office turns on and off
+-- (`script.hour`) and which the tap walks the knight to.
+function M.want_talk(e)
+  return e.want_talk == true
+end
+
+function M.set_want_talk(e, on)
+  e.want_talk = on and true or false
+end
+
+-- **The sign is 84 px, 9 mm of the paper**, standing 90 px over the ground point of the character: its box is what
+-- the sprite covers and what the finger has to hit.
+local kTalk = { w = 84, h = 84, up = 90 }
+
+function M.talk_box(e, cam_x, cam_y)
+  local cx, cy = e.draw_x - cam_x, e.draw_y - cam_y
+  return { cx - kTalk.w // 2, cy - kTalk.up - kTalk.h, kTalk.w, kTalk.h }
+end
+
+local function signed(ctx, e)
+  return M.want_talk(e) and M.shown(e) and ctx.room_at[ctx.index_of(e.r, e.c)] == ctx.view_room
+end
+
+local function sign_box(s, cam_x, cam_y)
+  local cx, cy = s.wx - cam_x, s.wy - cam_y
+  return { cx - kTalk.w // 2, cy - kTalk.up - kTalk.h, kTalk.w, kTalk.h }
+end
+
+local function sign_here(ctx, s)
+  return s.want_talk ~= false and ctx.room_at[ctx.index_of(s.r, s.c)] == ctx.view_room
+end
+
+-- **The person or sign whose bubble covers a point of the view**, if there is one.
+function M.talk_at(ctx, cam_x, cam_y, mx, my)
+  for i = 1, #ctx.enemies do
+    local e = ctx.enemies[i]
+    if signed(ctx, e) then
+      local b = M.talk_box(e, cam_x, cam_y)
+      if mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] then return e end
+    end
+  end
+  local signs = ctx.areas ~= nil and ctx.areas.signs or nil
+  if signs ~= nil then
+    for i = 1, #signs do
+      local s = signs[i]
+      if sign_here(ctx, s) then
+        local b = sign_box(s, cam_x, cam_y)
+        if mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] then return s end
+      end
     end
   end
 end
 
-function M.populate(E)
-  local rec, combat = E.rec, E.combat
-  local oy, ox, rw, rh = E.oy, E.ox, E.rw, E.rh
-  local index_of, floor_at, blocked = E.index_of, E.floor_at, E.blocked
-  local protected_cells, portal_at, cell_obj = E.protected_cells, E.portal_at, E.cell_obj
-  local at = combat.at
-  if rec.enemies ~= nil then
-    for i = 1, #rec.enemies do
-      local s = rec.enemies[i]
-      local r, c = tonumber(s.r), tonumber(s.c)
-      if r ~= nil and c ~= nil and r >= oy + 1 and r <= oy + rh and c >= ox + 1 and c <= ox + rw then
-        local idx = index_of(r, c)
-        if floor_at[idx] ~= nil and not blocked[idx] and not protected_cells[idx] and
-           portal_at[idx] == nil and at[idx] == nil and combat.pickup_at[idx] == nil then
-          local neutral = npcs.is_npc(s.variant)
-          local variant = s.variant
-          if not neutral and combat.types[variant] == nil then variant = 'skeleton_unarmed' end
-          local info = combat.types[variant]
-          local hp = neutral and 1 or (tonumber(s.hp) or info.hp)
-          local max_hp = neutral and 1 or info.hp
-          local alive = neutral and true or s.alive == true
-          local e = {
-            variant = variant, r = r, c = c, room = 1,
-            hp = alive and hp or 0, max_hp = max_hp, dir = 'se',
-            action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
-            draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
-            alive = alive, alerted = false, neutral = neutral,
-          }
-          combat.enemies[#combat.enemies + 1] = e
-          if alive then
-            at[idx] = e
-            blocked[idx] = true
-            local ok = E.path_exists()
-            blocked[idx] = false
-            if not ok then
-              at[idx] = nil
-              combat.enemies[#combat.enemies] = nil
-            end
-          end
-        end
-      end
+-- **A bubble may carry a text or an icon in its centre**: `i` for a signpost, `:-(` for respect, or nothing for
+-- the exclamation mark already drawn in the sprite.
+local function paint_bubble(canvas, sprite, b, text)
+  sprite(canvas, b[1], b[2], 'npc_talk', b[3], b[4])
+  if text == nil or text == '' then return end
+  local x, y, w, h = b[1], b[2], b[3], b[4]
+  local scale = (#text > 1) and 2 or 3
+  local tw = (ui ~= nil and ui.text_width) and ui.text_width(text, scale) or (#text * 6 * scale)
+  local th = (ui ~= nil and ui.line_height) and ui.line_height(scale) or (7 * scale)
+  local bw = w - 2 * (w * 14 // 100)
+  if bw < tw + 4 then bw = tw + 4 end
+  local bx = x + (w - bw) // 2
+  local by = y + h * 12 // 100
+  local bh = math.max(th, h * 44 // 100)
+  canvas:rect(bx, by, bw, bh, 15)
+  canvas:text(x + (w - tw) // 2, by + (bh - th) // 2, text, scale, 0)
+end
+
+-- **The signs of the room**, painted over everything so that no wall hides what a finger can tap.
+function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
+  for i = 1, #ctx.enemies do
+    local e = ctx.enemies[i]
+    if signed(ctx, e) then
+      paint_bubble(canvas, sprite, M.talk_box(e, cam_x, cam_y), e.bubble_text)
     end
-  elseif not npcs.is_peaceful(rec.theme) then
-    local variants = { 'skeleton_unarmed', 'skeleton_sword', 'skeleton_axe' }
-    local cells = {}
-    for r = oy + 1, oy + rh do
-      for c = ox + 1, ox + rw do
-        local idx = index_of(r, c)
-        if floor_at[idx] ~= nil and not protected_cells[idx] and not blocked[idx] and
-           at[idx] == nil and cell_obj[idx] == nil and combat.pickup_at[idx] == nil then
-          cells[#cells + 1] = { r = r, c = c, idx = idx }
-        end
-      end
-    end
-    local want = rooms.enemy_wanted(rec.theme, rec.room, rec.w, rec.h)
-    local made = 0
-    for _ = 1, want * 5 do
-      if made >= want or #cells == 0 then break end
-      local cell = table.remove(cells, E.rnd(#cells) + 1)
-      local variant = variants[E.rnd(3) + 1]
-      local info = combat.types[variant]
-      local e = {
-        variant = variant, r = cell.r, c = cell.c, room = 1,
-        hp = info.hp, max_hp = info.hp, dir = 'se', action = 'idle', anim_frame = 0,
-        draw_x = (cell.c - cell.r) * 64, draw_y = (cell.c + cell.r - 2) * 32,
-        alive = true, alerted = false,
-      }
-      at[cell.idx] = e
-      combat.enemies[#combat.enemies + 1] = e
-      blocked[cell.idx] = true
-      local ok = E.path_exists()
-      blocked[cell.idx] = false
-      if ok then
-        made = made + 1
-      else
-        at[cell.idx] = nil
-        combat.enemies[#combat.enemies] = nil
+  end
+  local signs = ctx.areas ~= nil and ctx.areas.signs or nil
+  if signs ~= nil then
+    for i = 1, #signs do
+      local s = signs[i]
+      if sign_here(ctx, s) then
+        paint_bubble(canvas, sprite, sign_box(s, cam_x, cam_y), s.bubble_text or 'i')
       end
     end
   end
-  assign_patrol(E)
 end
 
-function M.spawn_npcs(E)
-  if E.rec.enemies ~= nil then return end
-  if npcs.spawn(E) > 0 then assign_patrol(E) end
+-- **One enemy of a level record**, written and read in one place: the five fields the record always had and a
+-- sixth with the flag, which a record written before it does not carry and reads as visible, and a seventh with
+-- the sign of having something to say.
+function M.pack(e)
+  local variant = script.canonical_variant(e.variant)
+  local base = string.format('%s,%d,%d,%d,%s,%d,%d', variant, e.r, e.c, e.hp,
+                             e.alive and '1' or '0', M.shown(e) and 1 or 0, M.want_talk(e) and 1 or 0)
+  local friends, enemies = script.ensure_relations(e)
+  if #friends == 0 and #enemies == 0 then return base end
+  return base .. ',' .. script.relation_text(friends) .. ',' .. script.relation_text(enemies)
+end
+
+function M.record(e)
+  local friends, enemies = script.ensure_relations(e)
+  return { variant = script.canonical_variant(e.variant), r = e.r, c = e.c, hp = e.hp, alive = e.alive,
+           visible = M.shown(e), want_talk = M.want_talk(e), friends = friends, enemies = enemies }
+end
+
+function M.unpack(item, into)
+  local parts = {}
+  for field in (item .. ','):gmatch('([^,]*),') do parts[#parts + 1] = field end
+  if #parts < 5 then return end
+  local r, c, hp = tonumber(parts[2]), tonumber(parts[3]), tonumber(parts[4])
+  if r == nil or c == nil or hp == nil then return end
+  local variant = script.canonical_variant(parts[1])
+  local friends, enemies = {}, {}
+  if parts[8] ~= nil then
+    friends = script.relation_list(parts[8])
+    enemies = script.relation_list(parts[9] or '')
+  else
+    friends, enemies = script.default_relations({ variant = variant })
+  end
+  into[#into + 1] = { variant = variant, r = r, c = c, hp = hp, alive = parts[5] == '1',
+                      visible = parts[6] ~= '0', want_talk = parts[7] == '1',
+                      friends = friends, enemies = enemies }
 end
 
 function M.npc_step(ctx, e)
-  return npcs.step(ctx, e, M.step_toward)
+  return script.step(ctx, e, M.step_toward)
 end
 
 function M.dir_to(r0, c0, r1, c1)
@@ -188,14 +180,16 @@ function M.dir_to(r0, c0, r1, c1)
   if dc == 1 then return 'se' elseif dc == -1 then return 'nw' elseif dr == 1 then return 'sw' else return 'ne' end
 end
 
+-- **What the eyes reach**: the whole room, with a clear line between the two, and nothing through a wall.
 function M.sees(ctx, e, pr, pc)
   local index_of, room_at, floor_at, blocked = ctx.index_of, ctx.room_at, ctx.floor_at, ctx.blocked
   local er, ec = e.r, e.c
   local proom = room_at[index_of(er, ec)]
   if proom == nil or room_at[index_of(pr, pc)] ~= proom then return false end
   local dr, dc = pr - er, pc - ec
-  if math.abs(dr) + math.abs(dc) <= 1 then return true end
-  local steps = math.max(math.abs(dr), math.abs(dc))
+  local adr, adc = math.abs(dr), math.abs(dc)
+  if adr + adc <= 1 then return true end
+  local steps = math.max(adr, adc)
   for i = 1, steps - 1 do
     local r = math.floor(er + dr * i / steps + 0.5)
     local c = math.floor(ec + dc * i / steps + 0.5)
@@ -205,25 +199,213 @@ function M.sees(ctx, e, pr, pc)
   return true
 end
 
+-- **The nearest enemy of the list that the eyes reach**: the player or another character (a monster sees the
+-- townsfolk, a guard sees monsters, a dog sees cats).
+function M.target(ctx, e, player_r, player_c)
+  local best, bestd = nil, nil
+  local function consider(r, c, obj)
+    if not M.sees(ctx, e, r, c) then return end
+    local d = math.abs(r - e.r) + math.abs(c - e.c)
+    if bestd == nil or d < bestd then best, bestd = obj, d end
+  end
+  if script.is_enemy(e, script.PLAYER) then
+    consider(player_r, player_c, { player = true, r = player_r, c = player_c })
+  end
+  for i = 1, #ctx.enemies do
+    local o = ctx.enemies[i]
+    if o ~= e and o.alive and M.shown(o) and script.is_enemy(e, o) then
+      consider(o.r, o.c, o)
+    end
+  end
+  return best
+end
+
+function M.auto_target(ctx)
+  local pr, pc = ctx.player_r, ctx.player_c
+  local here = ctx.room_at[ctx.index_of(pr, pc)]
+  for i = 1, #ctx.enemies do
+    local e = ctx.enemies[i]
+    if e.alive and (script.is_enemy(e, script.PLAYER) or script.is_enemy(script.PLAYER, e)) and M.shown(e) then
+      local dr, dc = e.r - pr, e.c - pc
+      if math.abs(dr) + math.abs(dc) == 1 and ctx.room_at[ctx.index_of(e.r, e.c)] == here then
+        return e
+      end
+    end
+  end
+  return nil
+end
+
+-- **The turn of the room while the knight is still**: the same pace as one of his steps, so a
+-- monster that sees him closes in and the task of the hour advances without a tap.
+local kIdleTurnMs = 900
+
+function M.auto_action(combat, ctx, now, moving, idle)
+  if combat.busy or moving or combat.hp <= 0 then
+    combat.idle_at = nil
+    return
+  end
+  local e = M.auto_target(ctx)
+  if e ~= nil then
+    combat.attack_enemy(e)
+    return
+  end
+  if not idle then
+    combat.idle_at = nil
+    return
+  end
+  if combat.idle_at == nil then
+    combat.idle_at = now + kIdleTurnMs
+  elseif now >= combat.idle_at then
+    combat.idle_at = nil
+    combat.enemy_turn()
+  end
+end
+
+local function is_light(name)
+  if type(name) ~= 'string' then return false end
+  return name:find('torch', 1, true) ~= nil or name:find('lantern', 1, true) ~= nil or
+    name:find('sconce', 1, true) ~= nil or name:find('fireplace', 1, true) ~= nil or
+    name:find('brazier', 1, true) ~= nil or name:find('candelabra', 1, true) ~= nil
+end
+
+local function lit_map(ctx)
+  if ctx.lit_map ~= nil then return ctx.lit_map end
+  local lit = {}
+  if ctx.cols ~= nil and ctx.rows ~= nil and (ctx.cell_obj ~= nil or ctx.cell_wallprop ~= nil) then
+    for r = 1, ctx.rows do
+      for c = 1, ctx.cols do
+        local idx = ctx.index_of(r, c)
+        if ctx.floor_at[idx] ~= nil and
+           (is_light(ctx.cell_obj and ctx.cell_obj[idx]) or
+            is_light(ctx.cell_wallprop and ctx.cell_wallprop[idx])) then
+          local room = ctx.room_at[idx]
+          for dr = -2, 2 do
+            for dc = -2, 2 do
+              if math.abs(dr) + math.abs(dc) <= 2 then
+                local nr, nc = r + dr, c + dc
+                if nr >= 1 and nr <= ctx.rows and nc >= 1 and nc <= ctx.cols then
+                  local ni = ctx.index_of(nr, nc)
+                  if ctx.room_at[ni] == room then lit[ni] = true end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  ctx.lit_map = lit
+  return lit
+end
+
+local function danger_map(ctx)
+  if ctx.danger_map ~= nil then return ctx.danger_map end
+  local danger = {}
+  if ctx.cols ~= nil and ctx.rows ~= nil and ctx.enemies ~= nil then
+    for i = 1, #ctx.enemies do
+      local o = ctx.enemies[i]
+      if o.alive and M.shown(o) and script.is_monster_npc(o.variant) then
+        for dr = -2, 2 do
+          for dc = -2, 2 do
+            if math.abs(dr) + math.abs(dc) <= 2 then
+              local nr, nc = o.r + dr, o.c + dc
+              if nr >= 1 and nr <= ctx.rows and nc >= 1 and nc <= ctx.cols then
+                danger[ctx.index_of(nr, nc)] = true
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  ctx.danger_map = danger
+  return danger
+end
+
+local function path_cell(ctx, idx)
+  local name = ctx.floor_at and ctx.floor_at[idx]
+  return type(name) == 'string' and name:find('path_', 1, true) ~= nil
+end
+
+local function walk_cost(ctx, idx, lit, danger)
+  local on_path = path_cell(ctx, idx)
+  local bright = lit[idx] == true
+  local cost
+  if on_path then
+    cost = bright and 1 or 2
+  elseif script.is_day(ctx.hour) then
+    cost = bright and 3 or 5
+  else
+    cost = bright and 4 or 8
+  end
+  if danger[idx] then cost = cost + 20 end
+  return cost
+end
+
 function M.step_toward(ctx, e, tr, tc)
   local index_of, is_floor, cols = ctx.index_of, ctx.is_floor, ctx.cols
   local room_at, blocked, protected_cells, at = ctx.room_at, ctx.blocked, ctx.protected_cells, ctx.at
+  local protected_pass = ctx.protected_pass == true and not e.neutral
+  local portal_at = ctx.portal_at
   local start, target = index_of(e.r, e.c), index_of(tr, tc)
   local parent, seen, queue = {}, { [start] = true }, { start }
-  local head = 1
   local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
   local room = room_at[start]
+  if (e.neutral or script.is_npc(e.variant)) and not script.is_monster_npc(e.variant) then
+    local lit, danger = lit_map(ctx), danger_map(ctx)
+    local dist, done, open, inopen = { [start] = 0 }, {}, { start }, { [start] = true }
+    while #open > 0 do
+      local bi = 1
+      for i = 2, #open do if dist[open[i]] < dist[open[bi]] then bi = i end end
+      local here = table.remove(open, bi)
+      inopen[here] = nil
+      if not done[here] then
+        done[here] = true
+        if here == target then break end
+        local r, c = (here - 1) // cols + 1, (here - 1) % cols + 1
+        for i = 1, 4 do
+          local d = dirs[i]
+          local nr, nc = r + d[1], c + d[2]
+          if is_floor(nr, nc) then
+            local n = index_of(nr, nc)
+            if not done[n] and not blocked[n] and room_at[n] == room and
+               (portal_at == nil or portal_at[n] == nil) and at[n] == nil and
+               (n == target or protected_pass or not protected_cells[n] or path_cell(ctx, n)) then
+              local nd = dist[here] + walk_cost(ctx, n, lit, danger)
+              if dist[n] == nil or nd < dist[n] then
+                dist[n], parent[n] = nd, here
+                if not inopen[n] then inopen[n] = true; open[#open + 1] = n end
+              end
+            end
+          end
+        end
+      end
+    end
+    if dist[target] == nil then return nil end
+    local here = target
+    while parent[here] ~= nil and parent[here] ~= start do here = parent[here] end
+    if parent[here] ~= start then return nil end
+    return (here - 1) // cols + 1, (here - 1) % cols + 1
+  end
+  local head = 1
+  local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+  -- **The flock does not march in step**: a sheep searches the four sides of its walk from another corner each step,
+  -- so two of them seeking the same cell take lines of the same length that are not the same line.
+  local off = 0
+  if e.variant == 'npc_sheep' then off = ((e.rng or (e.r * 7 + e.c * 13)) // 65536) % 4 end
   while head <= #queue do
     local here = queue[head]
     head = head + 1
     if here == target then break end
     local r, c = (here - 1) // cols + 1, (here - 1) % cols + 1
     for i = 1, 4 do
-      local nr, nc = r + dirs[i][1], c + dirs[i][2]
+      local d = dirs[((i - 1 + off) % 4) + 1]
+      local nr, nc = r + d[1], c + d[2]
       if is_floor(nr, nc) then
         local n = index_of(nr, nc)
         if not seen[n] and not blocked[n] and room_at[n] == room and
-           at[n] == nil and (n == target or not protected_cells[n]) then
+           (portal_at == nil or portal_at[n] == nil) and at[n] == nil and
+           (n == target or protected_pass or not protected_cells[n]) then
           seen[n] = true
           parent[n] = here
           queue[#queue + 1] = n

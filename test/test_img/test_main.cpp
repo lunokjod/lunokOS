@@ -101,6 +101,153 @@ void wipe() {
   ui::clear(15, nullptr);
 }
 
+// **A small TPK2 pack with one RLE2 sprite** for the pack-cache tests: a two-by-two tile with two
+// ink pixels and the rest transparent.
+const uint8_t kTestSprite[] = {
+    'R', 'L', 'E', '2', 2, 0, 2, 0,  // width 2, height 2
+    2, 0x42, 0,                      // row 0: two ink pixels
+    1,                               // row 1: the same as row 0
+};
+
+void put16(uint8_t* at, uint16_t value) {
+  at[0] = static_cast<uint8_t>(value & 0xFF);
+  at[1] = static_cast<uint8_t>(value >> 8);
+}
+
+void put32(uint8_t* at, uint32_t value) {
+  for (int i = 0; i < 4; ++i) at[i] = static_cast<uint8_t>((value >> (i * 8)) & 0xFF);
+}
+
+uint32_t fnv1a32(const char* text) {
+  uint32_t value = 2166136261u;
+  for (const unsigned char* at = reinterpret_cast<const unsigned char*>(text); *at != '\0'; ++at) {
+    value ^= *at;
+    value *= 16777619u;
+  }
+  return value;
+}
+
+bool write_pack(const char* name, size_t total_size, bool valid = true) {
+  static uint8_t bytes[640 * 1024];
+  const char* sprite = "knight";
+  const size_t header = 16;
+  const size_t buckets = 2;
+  const size_t directory = header + buckets * 2;
+  const size_t payload_at = directory + 56;
+  const size_t minimum = payload_at + sizeof(kTestSprite);
+  if (total_size < minimum || total_size > sizeof(bytes)) return false;
+  memset(bytes, 0, total_size);
+  memcpy(bytes, valid ? "TPK2" : "NOK2", 4);
+  put16(bytes + 4, 1);
+  put16(bytes + 6, 1);  // one sprite
+  put16(bytes + 8, static_cast<uint16_t>(buckets));
+  put32(bytes + 12, static_cast<uint32_t>(directory));
+  const uint32_t bucket = fnv1a32(sprite) % static_cast<uint32_t>(buckets);
+  put16(bytes + header + bucket * 2, 1);
+  memcpy(bytes + directory, sprite, strlen(sprite));
+  put32(bytes + directory + 48, static_cast<uint32_t>(payload_at));
+  put32(bytes + directory + 52, static_cast<uint32_t>(sizeof(kTestSprite)));
+  memcpy(bytes + payload_at, kTestSprite, sizeof(kTestSprite));
+  char path[128];
+  snprintf(path, sizeof(path), "%s/littlefs/img/%s", g_root, name);
+  FILE* file = fopen(path, "wb");
+  if (file == nullptr) return false;
+  const bool ok = fwrite(bytes, 1, total_size, file) == total_size;
+  fclose(file);
+  return ok;
+}
+
+bool has_a_block_of_size(uint32_t bytes) {
+  static pal::MemoryBlock rows[256];
+  const uint32_t count = pal::memory_blocks(rows, 256);
+  for (uint32_t i = 0; i < count && i < 256; ++i) {
+    if (rows[i].bytes == bytes) return true;
+  }
+  return false;
+}
+
+// **Two packs stay cached at the same time** (1.2.1): using B does not release A, and A is still drawn
+// from its cached bytes after the file on the card has changed.
+void test_two_packs_are_cached_at_the_same_time(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  TEST_ASSERT_TRUE(write_pack("cache_a.tpk", 88));
+  TEST_ASSERT_TRUE(write_pack("cache_b.tpk", 88));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/cache_a.tpk#knight", 0, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw a");
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/cache_b.tpk#knight", 2, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw b");
+  TEST_ASSERT_TRUE(write_pack("cache_a.tpk", 88, false));
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/cache_a.tpk#knight", 4, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw a from its cached bytes");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(4, 0));
+  wipe();
+}
+
+// **The pack that was used last is the one kept** (1.2.1): three 200 KB packs do not fit the 512 KiB
+// budget of a board without PSRAM, and the least recently used one is the one that leaves.
+void test_the_pack_least_recently_used_is_the_one_that_leaves(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  const size_t kPackBytes = 200 * 1024;
+  TEST_ASSERT_TRUE(write_pack("lru_a.tpk", kPackBytes));
+  TEST_ASSERT_TRUE(write_pack("lru_b.tpk", kPackBytes));
+  TEST_ASSERT_TRUE(write_pack("lru_c.tpk", kPackBytes));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE(draw("/littlefs/img/lru_a.tpk#knight", 0, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE(draw("/littlefs/img/lru_b.tpk#knight", 2, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE(draw("/littlefs/img/lru_a.tpk#knight", 4, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE(draw("/littlefs/img/lru_c.tpk#knight", 6, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE(write_pack("lru_a.tpk", kPackBytes, false));
+  TEST_ASSERT_TRUE(write_pack("lru_b.tpk", kPackBytes, false));
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/lru_a.tpk#knight", 8, 0, 2, 2, code, reason),
+                           "the pack that was used last was evicted");
+  TEST_ASSERT_FALSE_MESSAGE(draw("/littlefs/img/lru_b.tpk#knight", 10, 0, 2, 2, code, reason),
+                            "the least recently used pack was kept");
+  wipe();
+}
+
+// **A failed pack is not preloaded again until the app attaches** (1.2.1): the negative entry keeps the
+// next draw from reading the whole file, and `attach_the_view` clears it with the rest of the view.
+void test_a_failed_pack_is_not_preloaded_again_until_the_app_attaches(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  const size_t kPackBytes = 5019;
+  TEST_ASSERT_TRUE(write_pack("neg.tpk", kPackBytes, false));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_FALSE(draw("/littlefs/img/neg.tpk#knight", 0, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE(write_pack("neg.tpk", kPackBytes));
+  TEST_ASSERT_TRUE(draw("/littlefs/img/neg.tpk#knight", 0, 0, 2, 2, code, reason));
+  TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
+                            "the failed pack was preloaded again before the app attached");
+  ui::attach();
+  ui::clear(15, nullptr);
+  TEST_ASSERT_TRUE(draw("/littlefs/img/neg.tpk#knight", 0, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
+                           "the pack was not preloaded after the app attached");
+  wipe();
+}
+
+// **A pack over the budget is read from the card** (1.2.1): the fallback still draws the sprite and no
+// whole-pack block is left in memory.
+void test_a_pack_over_the_budget_is_read_from_the_card(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  const size_t kPackBytes = 600 * 1024;
+  TEST_ASSERT_TRUE(write_pack("big.tpk", kPackBytes));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/big.tpk#knight", 0, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw big from the card");
+  TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
+                            "a pack over the budget was preloaded");
+  wipe();
+}
+
 // The bytes of a file of the host, for the tests of the decoder itself.
 uint32_t read_host(const char* path, uint8_t* out, uint32_t cap) {
   FILE* file = fopen(path, "rb");
@@ -566,6 +713,187 @@ void test_rle4_keeps_its_levels_and_transparency(void) {
   }
 }
 
+// **The atlas of the tiles** (docs/30): the trimmed sprites of a pack are packed together in one RLE2 sheet and a
+// sprite's directory payload is a `CRP2` descriptor that names the sheet and the sprite's rectangle. The crop is
+// the picture, the erase rectangles clear the sprites packed inside it, and a repeated row copies the atlas and
+// not the erased crop.
+const uint8_t kAtlasPicture[] = {
+    'R', 'L', 'E', '2', 6, 0, 4, 0,
+    2, 0x42, 0x02, 0x42, 0x00,  // ink ink . . ink ink
+    2, 0x01, 0x44, 0x01, 0x00,  // . ink ink ink ink .
+    2, 0x41, 0x04, 0x41, 0x00,  // ink . . . . ink
+    1,                          // the same as the row before
+};
+
+// **The same atlas inside the `LZ4A` container** (docs/30): the magic, the plain size, the width and height of
+// the picture and the LZ4 block of the 24 RLE2 bytes.
+const uint8_t kAtlasPacked[] = {0x4C, 0x5A, 0x34, 0x41, 0x18, 0x00, 0x00, 0x00, 0x06, 0x00, 0x04, 0x00, 0xF0,
+                                0x09, 0x52, 0x4C, 0x45, 0x32, 0x06, 0x00, 0x04, 0x00, 0x02, 0x42, 0x02, 0x42,
+                                0x00, 0x02, 0x01, 0x44, 0x01, 0x00, 0x02, 0x41, 0x04, 0x41, 0x00, 0x01};
+
+struct RowBits {
+  uint8_t bits[4][4];
+};
+
+void bits_sink(void* context, uint16_t y, const uint8_t* packed) {
+  RowBits& bits = *static_cast<RowBits*>(context);
+  if (y < 4) memcpy(bits.bits[y], packed, 4);
+}
+
+uint8_t bits_nibble(const RowBits& bits, int y, int x) {
+  const uint8_t byte = bits.bits[y][x / 2];
+  return ((x & 1) == 0) ? static_cast<uint8_t>(byte >> 4) : static_cast<uint8_t>(byte & 0x0F);
+}
+
+void test_rle2_atlas_crops_a_sprite_and_erases_its_neighbours(void) {
+  static uint8_t scratch[4 * 2048];
+  uint8_t bits[3 * 2] = {};
+  Rows rows;
+  rows.bits = bits;
+  rows.stride = 2;
+  rows.width = 4;
+  rows.height = 3;
+  RowBits masks = {};
+  const uint16_t erase[4] = {0, 2, 1, 1};
+  img::RowSink sink(rows_sink, &rows);
+  img::RowSink mask_sink(bits_sink, &masks);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::decode_rle2_crop(kAtlasPicture, sizeof(kAtlasPicture), 0, 1, 4, 3,
+                                                               erase, 1, sink, scratch, sizeof(scratch),
+                                                               &mask_sink)));
+  // Crop row 0 is atlas row 1: transparent, ink, ink, ink.
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 0, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(rows, 1, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(rows, 2, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(rows, 3, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, bits_nibble(masks, 0, 0));
+  TEST_ASSERT_EQUAL_UINT8(15, bits_nibble(masks, 0, 1));
+  // Crop row 1 is atlas row 2 with the rectangle of the neighbour cleared: ink, transparent, transparent, transparent.
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 0, 1));
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 1, 1));
+  TEST_ASSERT_EQUAL_UINT8(0, bits_nibble(masks, 1, 0));
+  // Crop row 2 is atlas row 3, the repeat of row 2: the erase of the row before does not touch it.
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(rows, 0, 2));
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 1, 2));
+  TEST_ASSERT_EQUAL_UINT8(15, bits_nibble(masks, 2, 0));
+  // The crop of an odd width keeps the last nibble of its row empty.
+  uint8_t odd[2] = {};
+  Rows orows;
+  orows.bits = odd;
+  orows.stride = 2;
+  orows.width = 3;
+  orows.height = 1;
+  img::RowSink odd_sink(rows_sink, &orows);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::decode_rle2_crop(kAtlasPicture, sizeof(kAtlasPicture), 0, 0, 3, 1,
+                                                               nullptr, 0, odd_sink, scratch, sizeof(scratch))));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(orows, 0, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(orows, 1, 0));
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(orows, 2, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, static_cast<uint8_t>(odd[1] & 0x0F));
+}
+
+// **The compressed atlas is the same picture** (docs/30): the `LZ4A` header answers the size of the picture and
+// the scratch asks for the plain atlas and the four rows of the crop, and the crop comes out as the one of the
+// RLE2 atlas.
+void test_a_compressed_atlas_gives_the_same_crop(void) {
+  img::Info info;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::read_info(kAtlasPacked, sizeof(kAtlasPacked), info)));
+  TEST_ASSERT_EQUAL_STRING("RLE2", info.format);
+  TEST_ASSERT_EQUAL_UINT16(6, info.width);
+  TEST_ASSERT_EQUAL_UINT16(4, info.height);
+  const uint32_t need = img::scratch_bytes(kAtlasPacked, sizeof(kAtlasPacked));
+  static uint8_t scratch[4 * 2048 + 32];
+  TEST_ASSERT_TRUE(need > sizeof(kAtlasPicture));
+  TEST_ASSERT_TRUE(need <= sizeof(scratch));
+  uint8_t bits[3 * 2] = {};
+  Rows rows;
+  rows.bits = bits;
+  rows.stride = 2;
+  rows.width = 4;
+  rows.height = 3;
+  const uint16_t erase[4] = {0, 2, 1, 1};
+  img::RowSink sink(rows_sink, &rows);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::decode_rle2_crop(kAtlasPacked, sizeof(kAtlasPacked), 0, 1, 4, 3,
+                                                               erase, 1, sink, scratch, need)));
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 0, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(rows, 1, 0));
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 0, 1));
+  TEST_ASSERT_EQUAL_UINT8(0, rows_level(rows, 0, 2));
+  TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 1, 2));
+}
+
+bool write_atlas_pack(const char* name, bool packed) {
+  static uint8_t bytes[1024];
+  const char* sprite = "knight";
+  const uint8_t* atlas = packed ? kAtlasPacked : kAtlasPicture;
+  const size_t atlas_size = packed ? sizeof(kAtlasPacked) : sizeof(kAtlasPicture);
+  const size_t header = 16;
+  const size_t buckets = 2;
+  const size_t directory = header + buckets * 2;
+  const size_t descriptor_at = directory + 56;
+  const size_t descriptor_size = 32;
+  const size_t atlas_at = descriptor_at + descriptor_size;
+  const size_t total = atlas_at + atlas_size;
+  memset(bytes, 0, total);
+  memcpy(bytes, "TPK2", 4);
+  put16(bytes + 4, 1);
+  put16(bytes + 6, 1);
+  put16(bytes + 8, static_cast<uint16_t>(buckets));
+  put32(bytes + 12, static_cast<uint32_t>(directory));
+  const uint32_t bucket = fnv1a32(sprite) % static_cast<uint32_t>(buckets);
+  put16(bytes + header + bucket * 2, 1);
+  memcpy(bytes + directory, sprite, strlen(sprite));
+  put32(bytes + directory + 48, static_cast<uint32_t>(descriptor_at));
+  put32(bytes + directory + 52, static_cast<uint32_t>(descriptor_size));
+  memcpy(bytes + descriptor_at, "CRP2", 4);
+  put32(bytes + descriptor_at + 4, static_cast<uint32_t>(atlas_at));
+  put32(bytes + descriptor_at + 8, static_cast<uint32_t>(atlas_size));
+  put16(bytes + descriptor_at + 12, 0);  // x
+  put16(bytes + descriptor_at + 14, 1);  // y
+  put16(bytes + descriptor_at + 16, 4);  // w
+  put16(bytes + descriptor_at + 18, 3);  // h
+  put16(bytes + descriptor_at + 20, 1);  // one erase rectangle
+  put16(bytes + descriptor_at + 22, 0);
+  put16(bytes + descriptor_at + 24, 0);  // erase x
+  put16(bytes + descriptor_at + 26, 2);  // erase y
+  put16(bytes + descriptor_at + 28, 1);  // erase w
+  put16(bytes + descriptor_at + 30, 1);  // erase h
+  memcpy(bytes + atlas_at, atlas, atlas_size);
+  char path[128];
+  snprintf(path, sizeof(path), "%s/littlefs/img/%s", g_root, name);
+  FILE* file = fopen(path, "wb");
+  if (file == nullptr) return false;
+  const bool ok = fwrite(bytes, 1, total, file) == total;
+  fclose(file);
+  return ok;
+}
+
+void test_a_pack_sprite_is_cut_from_its_atlas(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  TEST_ASSERT_TRUE(write_atlas_pack("atlas.tpk", false));
+  TEST_ASSERT_TRUE(write_atlas_pack("atlas_lz4.tpk", true));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/atlas.tpk#knight", 0, 0, 0, 0, code, reason),
+                           (reason != nullptr) ? reason : "draw the crop");
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/atlas_lz4.tpk#knight", 8, 0, 0, 0, code, reason),
+                           (reason != nullptr) ? reason : "draw the crop of the compressed atlas");
+  for (uint16_t at = 0; at < 2; ++at) {
+    const uint16_t ox = at * 8;
+    TEST_ASSERT_EQUAL_UINT8(15, view_level(ox + 0, 0));
+    TEST_ASSERT_EQUAL_UINT8(0, view_level(ox + 1, 0));
+    TEST_ASSERT_EQUAL_UINT8(0, view_level(ox + 3, 0));
+    TEST_ASSERT_EQUAL_UINT8(15, view_level(ox + 0, 1));
+    TEST_ASSERT_EQUAL_UINT8(0, view_level(ox + 0, 2));
+    TEST_ASSERT_EQUAL_UINT8(15, view_level(ox + 1, 2));
+  }
+  wipe();
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -586,5 +914,12 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_info_of_a_picture_on_the_volume);
   RUN_TEST(test_a_cache_is_written_and_read_back);
   RUN_TEST(test_rle4_keeps_its_levels_and_transparency);
+  RUN_TEST(test_rle2_atlas_crops_a_sprite_and_erases_its_neighbours);
+  RUN_TEST(test_a_compressed_atlas_gives_the_same_crop);
+  RUN_TEST(test_a_pack_sprite_is_cut_from_its_atlas);
+  RUN_TEST(test_two_packs_are_cached_at_the_same_time);
+  RUN_TEST(test_the_pack_least_recently_used_is_the_one_that_leaves);
+  RUN_TEST(test_a_failed_pack_is_not_preloaded_again_until_the_app_attaches);
+  RUN_TEST(test_a_pack_over_the_budget_is_read_from_the_card);
   return UNITY_END();
 }

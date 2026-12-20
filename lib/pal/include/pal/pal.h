@@ -327,6 +327,7 @@ void set_random_seed(uint32_t seed);
 struct MemoryLeft {
   size_t free_bytes;
   size_t lowest_free_bytes;  // the least that was left since the ceilings were set
+  size_t largest_free_bytes; // the biggest block the home could hand out now
   bool counted;
 };
 MemoryLeft memory_left(bool extra);
@@ -396,11 +397,16 @@ class IExtraMemory {
   // normal heap otherwise. When the preferred home is full it tries the other one before saying no:
   // a block is a block and an app does not have to know where it lives. nullptr is a refusal.
   virtual void* allocate(size_t bytes, bool prefer_extra) = 0;
+  // **The same ask without running the session relief** (1.2.1): an optional cache that cannot fit
+  // must fail without giving back another app's or the app in front's memory.
+  virtual void* try_allocate(size_t bytes, bool prefer_extra) = 0;
   // The same block, grown or shrunk. It is **moved** when its home changes —one that grows past the
   // caller's threshold goes to the extra memory and one that comes back goes home— and stays where
   // it is when it does not. On failure the block is untouched and nullptr is returned.
   virtual void* resize(void* block, size_t bytes, bool prefer_extra) = 0;
   virtual void release(void* block) = 0;
+  // **The bytes the platform really asks from its home for a block of `bytes`**, guards included.
+  virtual size_t allocation_bytes(size_t bytes) const { return bytes; }
   // **The table of this platform's books** (0.190.0): nullptr until the first block has been asked for —the table is the
   // PAL's to give and it is given once— and nullptr for ever on a platform whose books are off. The books of `lib/pal` find their
   // way back here instead of keeping a pointer of their own (docs/75).
@@ -430,6 +436,7 @@ class IExtraMemory {
   // The two extra-only doors: what does not fit **does not** fall back to the other home (what `prefer_extra` does). The stock
   // implementation is the usual one, because a platform that says nothing about it must not stop working (docs/75, docs/85).
   virtual void* allocate_in_the_extra(size_t bytes) { return allocate(bytes, true); }
+  virtual void* try_allocate_in_the_extra(size_t bytes) { return try_allocate(bytes, true); }
   virtual void* resize_in_the_extra(void* block, size_t bytes) { return resize(block, bytes, true); }
 };
 

@@ -265,6 +265,7 @@ kernel's policy). And if it is not exposed, **it is said why** in this same docu
 | `epub` | the EPUB: the zip, the OPF, the XHTML and the paginator | table `epub` (`epub.open`, `books`, `page`, `picture`…, docs/46) |
 | `img` | PNG, JPEG, BMP, GIF, ICO and netpbm, with the mask and the dither | **not directly**: `ui.image`, `cv:image` and `ui.image_info` go through the kernel, which is what has the canvas where the drawing goes |
 | `inflate` | deflate in a block of the caller's | **not directly**: `zip` and `img` use it; an app has nothing to do with it |
+| `lz4` | the LZ4 block of the compressed atlases, read back | **not directly**: `img` uses it for the `LZ4A` atlases of the tile packs; an app has nothing to do with it |
 | `zip` | the zip of a book: central directory, `stored` and `deflate` entries | **not directly**: `epub` goes over it (docs/46 B8 leaves `zip.extract` as pending) |
 | `ttf` | an outline face of a `.ttf` | **not directly**: `ui.load_font` and the faces of `/fonts` go through the kernel |
 

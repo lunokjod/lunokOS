@@ -411,6 +411,47 @@ void test_a_console_that_cannot_see_its_line_says_it_is_quiet_at_once(void) {
   TEST_ASSERT_TRUE_MESSAGE(pal::system().millis() - started < 50, "a console with no line waited for one");
 }
 
+// **What the extra memory can still give in one piece** (1.2.1): the tile pack preload asks this before
+// trying an allocation, and the emulator counts the same largest free chunk the chip reports (docs/75).
+void test_the_largest_free_block_is_what_the_home_can_give(void) {
+  pal::set_memory_bytes(kHomeBytes, kExtraBytes);
+  const pal::MemoryLeft start = pal::memory_left(true);
+  TEST_ASSERT_TRUE(start.counted);
+  TEST_ASSERT_TRUE(start.largest_free_bytes >= 64 * 1024);
+  TEST_ASSERT_TRUE(start.largest_free_bytes <= start.free_bytes);
+
+  void* first = pal::extra_memory().allocate(64 * 1024, true);
+  void* second = pal::extra_memory().allocate(64 * 1024, true);
+  TEST_ASSERT_NOT_NULL(first);
+  TEST_ASSERT_NOT_NULL(second);
+  const pal::MemoryLeft left = pal::memory_left(true);
+  TEST_ASSERT_TRUE(left.largest_free_bytes < start.largest_free_bytes);
+  TEST_ASSERT_TRUE(left.largest_free_bytes <= left.free_bytes);
+  pal::extra_memory().release(first);
+  pal::extra_memory().release(second);
+}
+
+// **A try that fails does not run the sessions** (1.2.1): the tile pack cache is an optimisation, and a
+// full heap returns nullptr without giving back another app's cache or the app in front's.
+void test_a_try_allocation_does_not_run_the_relief(void) {
+  pal::set_memory_bytes(kHomeBytes, kExtraBytes);
+  pal::set_memory_relief(&a_relief_that_writes_it_down);
+  g_reliefs = 0;
+
+  void* none = pal::extra_memory().try_allocate_in_the_extra(kExtraBytes + 1024);
+  TEST_ASSERT_NULL(none);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, g_reliefs, "a failed extra-only try ran the relief");
+  none = pal::extra_memory().try_allocate(kHomeBytes + kExtraBytes + 1024, true);
+  TEST_ASSERT_NULL(none);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, g_reliefs, "a failed try ran the relief");
+
+  void* block = pal::extra_memory().try_allocate(64 * 1024, true);
+  TEST_ASSERT_NOT_NULL(block);
+  TEST_ASSERT_EQUAL_INT(0, g_reliefs);
+  pal::extra_memory().release(block);
+  pal::set_memory_relief(nullptr);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -427,5 +468,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_heap_counter_counts_what_it_is_asked_and_says_when_it_is_off);
   RUN_TEST(test_a_host_is_looked_at_with_the_answer_that_ends_a_page);
   RUN_TEST(test_a_console_that_cannot_see_its_line_says_it_is_quiet_at_once);
+  RUN_TEST(test_the_largest_free_block_is_what_the_home_can_give);
+  RUN_TEST(test_a_try_allocation_does_not_run_the_relief);
   return UNITY_END();
 }

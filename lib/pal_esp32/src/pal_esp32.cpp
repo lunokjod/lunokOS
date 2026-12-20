@@ -1246,11 +1246,25 @@ class EspExtraMemory : public IExtraMemory {
   // chip's —whether the PSRAM exists and how much it has— and not that of a setting somebody could leave wrong (docs/50, docs/75).
   bool has_the_extra() const override { return heap_caps_get_total_size(kExtraCaps) > 0; }
 
-  void* allocate(size_t bytes, bool prefer_extra) override { return take_and_book(bytes, prefer_extra, false); }
+  size_t allocation_bytes(size_t bytes) const override {
+#if LUNOK_MEMORY_GUARDS
+    return kGuardHead + padded(bytes) + kGuardTail;
+#else
+    return bytes;
+#endif
+  }
+
+  void* allocate(size_t bytes, bool prefer_extra) override {
+    return take_and_book(bytes, prefer_extra, false, true);
+  }
+  void* try_allocate(size_t bytes, bool prefer_extra) override {
+    return take_and_book(bytes, prefer_extra, false, false);
+  }
 
   // **Only the extra memory** (0.192.94): same guards, same books, and no fallback to the board's RAM —a block that does not fit there
   // is a refusal, which is what the interpreter asked for (docs/75).
-  void* allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true); }
+  void* allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true, true); }
+  void* try_allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true, false); }
 
   void* resize(void* block, size_t bytes, bool prefer_extra) override {
     return resize_and_book(block, bytes, prefer_extra, false);
@@ -1267,8 +1281,8 @@ class EspExtraMemory : public IExtraMemory {
  private:
   // **A request and its row in the books, one way or the other** (0.192.94): the four doors above are two wishes —where the block
   // may live and whether the other home is allowed— and the books are written in one place so that no door can forget them (docs/75).
-  void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra) {
-    void* block = take_guarded(bytes, prefer_extra, only_extra);
+  void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra, bool relieve_on_fail = true) {
+    void* block = take_guarded(bytes, prefer_extra, only_extra, relieve_on_fail);
     if (block != nullptr) pal::memory_book_taken(block, bytes);
     return block;
   }
@@ -1285,23 +1299,24 @@ class EspExtraMemory : public IExtraMemory {
 
   // **The three doors with canaries** (0.190.101): on a build without `LUNOK_MEMORY_GUARDS` the three are the usual ones, without a single extra
   // call (docs/75, docs/95).
-  void* take_guarded(size_t bytes, bool prefer_extra, bool only_extra) {
+  void* take_guarded(size_t bytes, bool prefer_extra, bool only_extra, bool relieve_on_fail = true) {
 #if LUNOK_MEMORY_GUARDS
     if (bytes == 0) return nullptr;
-    char* raw = static_cast<char*>(allocate_raw(kGuardHead + padded(bytes) + kGuardTail, prefer_extra, only_extra));
+    char* raw = static_cast<char*>(
+        allocate_raw(kGuardHead + padded(bytes) + kGuardTail, prefer_extra, only_extra, relieve_on_fail));
     if (raw == nullptr) return nullptr;
     write_guards(raw, bytes);
     void* block = user_of(raw);
     arm_the_watchpoint(block, bytes);
     return block;
 #else
-    return allocate_raw(bytes, prefer_extra, only_extra);
+    return allocate_raw(bytes, prefer_extra, only_extra, relieve_on_fail);
 #endif
   }
 
   void* resize_guarded(void* block, size_t bytes, bool prefer_extra, bool only_extra) {
 #if LUNOK_MEMORY_GUARDS
-    if (block == nullptr) return take_guarded(bytes, prefer_extra, only_extra);
+    if (block == nullptr) return take_guarded(bytes, prefer_extra, only_extra, true);
     if (bytes == 0) {
       give_guarded(block);
       return nullptr;
@@ -1311,7 +1326,7 @@ class EspExtraMemory : public IExtraMemory {
     // which size and where, which is what was wanted to know (docs/95).
     if (!the_tail_is_whole(block, "a resize")) return nullptr;
     const uint32_t was = reinterpret_cast<GuardHead*>(raw_of(block))->bytes;
-    void* moved = take_guarded(bytes, prefer_extra, only_extra);
+    void* moved = take_guarded(bytes, prefer_extra, only_extra, true);
     if (moved == nullptr) return nullptr;  // the old block is untouched and still the caller's
     memcpy(moved, block, (was < bytes) ? was : bytes);
     give_guarded(block);
@@ -1332,12 +1347,13 @@ class EspExtraMemory : public IExtraMemory {
 #endif
   }
 
-  void* allocate_raw(size_t bytes, bool prefer_extra, bool only_extra) {
+  void* allocate_raw(size_t bytes, bool prefer_extra, bool only_extra, bool relieve_on_fail = true) {
     if (bytes == 0) return nullptr;
     // **Only the big home** (0.192.94): a door that cannot fall back, and what it does when the PSRAM is full is the same as any other
     // door does when there is no room —the session memories of the apps are given once and it is tried again— and nothing more (docs/75).
     if (only_extra) {
       if (void* block = heap_caps_malloc(bytes, kExtraCaps)) return block;
+      if (!relieve_on_fail) return nullptr;
       relieve(nullptr, bytes);
       return heap_caps_malloc(bytes, kExtraCaps);
     }
@@ -1349,6 +1365,7 @@ class EspExtraMemory : public IExtraMemory {
     if (void* block = heap_caps_malloc(bytes, kHomeCaps)) return block;
     // A board with no PSRAM has nowhere else to look and this is the answer it gives (docs/75)...
     if (void* block = heap_caps_malloc(bytes, kExtraCaps)) return block;
+    if (!relieve_on_fail) return nullptr;
     // ...**unless the session memories of the apps are what is in the way** (0.179.0): they go, once, and the two
     // homes are asked again. It is a *failed* ask and not a heap that looks full: a block that fits is never paid for with
     // somebody's cache (0.179.6, docs/75).
@@ -1361,7 +1378,7 @@ class EspExtraMemory : public IExtraMemory {
   }
 
   void* resize_raw(void* block, size_t bytes, bool prefer_extra, bool only_extra) {
-    if (block == nullptr) return allocate_raw(bytes, prefer_extra, only_extra);
+    if (block == nullptr) return allocate_raw(bytes, prefer_extra, only_extra, true);
     if (bytes == 0) {
       release_raw(block);
       return nullptr;
@@ -1558,6 +1575,7 @@ MemoryLeft memory_left(bool extra) {
   out.counted = true;
   out.free_bytes = heap_caps_get_free_size(caps);
   out.lowest_free_bytes = heap_caps_get_minimum_free_size(caps);
+  out.largest_free_bytes = heap_caps_get_largest_free_block(caps);
   return out;
 }
 

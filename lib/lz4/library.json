@@ -1,0 +1,11 @@
+{
+  "name": "lz4",
+  "version": "0.1.0",
+  "description": "The LZ4 block format read back, with no allocation of its own: the compressed atlases of the tile packs.",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "include"
+  },
+  "frameworks": "*",
+  "platforms": "*"
+}

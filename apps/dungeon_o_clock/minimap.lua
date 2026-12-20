@@ -1,11 +1,12 @@
 local M = {}
 
+local anchors = require('tile_anchors')
+
 local function load_face(path)
   if ui == nil or ui.load_font == nil then return nil end
   return ui.load_font(path)
 end
 local reload_face = load_face('/res/reload.ttf')
-local map_face = load_face('/res/map.ttf')
 
 local root_canvas = {
   clear = function(_, level) return ui.clear(level or 15) end,
@@ -15,32 +16,106 @@ local root_canvas = {
   disc = function(_, x, y, r, level) return ui.disc(x, y, r, level or 0) end,
 }
 
-local function make_button(keep, mini, is_map, x, y, ready)
+-- **The one key of the page, at the top right under the hearts**: the new game. The full map opens by tapping the
+-- war map itself, so there is no map key and no map face to draw.
+local function make_button(keep, mini, x, y, ready)
   local key = ui.button(mini.button_w, mini.button_h)
   if key == nil then return end
   key.framed = false
   key.background = 15
-  key.color = 4
-  local face = is_map and map_face or reload_face
-  if face ~= nil then
-    key:font(face)
+  key.color = 0
+  if reload_face ~= nil then
+    key:font(reload_face)
     key.title = mini.mark
     key.scale = 5
   else
-    key.icon = is_map and 'home' or 'reboot'
+    key.icon = 'reboot'
   end
   key.on_click = function()
     if ready == nil or ready() then
-      if is_map then mini.open_map = true else mini.ask_new = true end
+      -- A tap on a key is the key's: its tap never walks the knight under it.
+      mini.swallow = true
+      mini.ask_new = true
     end
   end
   key:place(x, y)
   keep(key)
 end
 
-function M.buttons(keep, mini, x, y, ready)
-  make_button(keep, mini, false, x, y, ready)
-  make_button(keep, mini, true, x + mini.button_w + mini.gap, y, ready)
+function M.buttons(keep, mini, w, margin, line, ready)
+  make_button(keep, mini, w - margin - mini.button_w, margin + line + mini.gap, ready)
+end
+
+-- **The hours of the office**: a whole cycle of the eight every three hours, so each one is
+-- twenty-two minutes and a half of the wall clock, and the bell says when it turns.
+M.hours = { 'Matins', 'Lauds', 'Prime', 'Terce', 'Sext', 'None', 'Vespers', 'Compline' }
+local kCycleMs = 3 * 60 * 60 * 1000
+
+-- **The sign of the hour**, centred on the ring and just above it: as wide as the minimap, so it reads as hers.
+-- A rule over and a rule under, a small cross on each side of the word, and the word in the middle at scale 3 —
+-- the widest name fills seven eighths of the band and scale 4 does not fit inside the ring. The band is the line
+-- of the page plus ten pixels and the word is centred by the line of its own scale, so it clears both rules.
+function M.paint_hour(canvas, mini)
+  local w, h = mini.size, mini.hour_h
+  canvas:clear(15)
+  canvas:rect(0, 0, w, 2, 0)
+  canvas:rect(0, h - 2, w, 2, 0)
+  local word = M.hours[mini.hour] or ''
+  local tw = ui.text_width(word, 3) or 0
+  -- The line of the face in use and not a number of the five by seven: the disk's face is taller.
+  local line = ui.line_height(3) or 21
+  canvas:text((w - tw) // 2, (h - line) // 2, word, 3, 0)
+  local cy = h // 2
+  for _, cx in ipairs({ 6, w - 7 }) do
+    canvas:rect(cx - 1, cy - 5, 3, 11, 0)
+    canvas:rect(cx - 3, cy - 1, 7, 3, 0)
+  end
+end
+
+function M.hour_page(keep, mini, w, margin, line)
+  local tall = line + 10
+  mini.hour_h = tall
+  local art = ui.canvas(mini.size, tall)
+  if art == nil then return end
+  art:place(mini.x, mini.y - tall - 4)
+  art.on_draw = function(canvas) M.paint_hour(canvas, mini) end
+  keep(art)
+  mini.hour = 0
+  mini.hour_art = art
+  M.hour_tick(mini)
+end
+
+-- **The clock the office is read from**: the board's own when it knows the hour, and the one that never jumps when it
+-- does not.
+function M.now_ms()
+  local t = time.now_ms()
+  if t == nil or t <= 0 then t = sys.time_ms() end
+  return t
+end
+
+-- The hour whose turn it is, and the sentence of the bell when it has turned since the last look.
+function M.hour_tick(mini)
+  local t = M.now_ms()
+  local index = ((t % kCycleMs) * 8 // kCycleMs) + 1
+  if index == mini.hour then return nil end
+  local first = mini.hour == 0
+  mini.hour = index
+  if mini.hour_art ~= nil then mini.hour_art:invalidate() end
+  if first then return nil end
+  return 'The bell rings ' .. M.hours[index] .. '.'
+end
+
+-- **The day of the run**: the eight hours make a day of three hours of the wall clock, so the day is a turn of the
+-- same cycle and it keeps turning with the game closed. `mini.day_at` is the clock of the first Matins of the run,
+-- kept in the save, and the day is the cycle counted from there.
+function M.day(mini)
+  local t = M.now_ms()
+  local at = mini.day_at
+  if at == nil or at <= 0 or t < at then
+    at = t - (t % kCycleMs)
+    mini.day_at = at
+  end
+  return 1 + (t - at) // kCycleMs
 end
 
 local function decode_shape(shape, w, h)
@@ -268,7 +343,7 @@ local function render(canvas, s, full)
   else
     local size = mini.size
     cx, cy = size // 2, size // 2
-    inner = mini.radius - mini.border - 1
+    inner = mini.radius
   end
   canvas:clear(kPaper)
 
@@ -350,7 +425,41 @@ local function render(canvas, s, full)
       if x1 <= x0 or y1 <= y0 then return end
       canvas:rect(x0, y0, x1 - x0, y1 - y0, level)
     else
-      canvas:rect(x, y, w, h, level)
+      local yy0, yy1 = math.max(y, cy - inner), math.min(y + h - 1, cy + inner)
+      for yy = yy0, yy1 do
+        local dy = yy + 0.5 - cy
+        local half2 = inner * inner - dy * dy
+        if half2 > 0 then
+          local half = math.sqrt(half2)
+          local xa = math.max(x, math.ceil(cx - half))
+          local xb = math.min(x + w - 1, math.floor(cx + half))
+          if xb >= xa then canvas:line(xa, yy, xb, yy, level) end
+        end
+      end
+    end
+  end
+
+  local function disc(x, y, r, level)
+    if full ~= nil then
+      canvas:disc(x, y, r, level)
+      return
+    end
+    for yy = math.floor(y - r), math.ceil(y + r) do
+      local dy = yy + 0.5 - y
+      local half2 = r * r - dy * dy
+      if half2 >= 0 then
+        local half = math.sqrt(half2)
+        local xa = math.floor(x - half + 0.5)
+        local xb = math.floor(x + half - 0.5)
+        local dyc = yy + 0.5 - cy
+        local hc2 = inner * inner - dyc * dyc
+        if hc2 >= 0 then
+          local hc = math.sqrt(hc2)
+          xa = math.max(xa, math.ceil(cx - hc))
+          xb = math.min(xb, math.floor(cx + hc))
+          if xb >= xa then canvas:line(xa, yy, xb, yy, level) end
+        end
+      end
     end
   end
 
@@ -637,9 +746,11 @@ local function render(canvas, s, full)
   for id = 1, #world.rooms do
     local room = world.rooms[id]
     if is_seen(id) and not room.mini_corridor and room.grid_col ~= nil then
-      local kind = nil
-      if room.role == 'castle' then kind = 'up'
-      elseif room.role == 'catacombs' then kind = 'down' end
+      local kind = room.stair_kind
+      if kind == nil then
+        if room.role == 'castle' then kind = 'up'
+        elseif room.role == 'catacombs' then kind = 'down' end
+      end
       if kind ~= nil then
         local bx, by, bw, bh = room_box(room)
         if in_box(bx, by, bw, bh) then
@@ -693,10 +804,10 @@ local function render(canvas, s, full)
     if local_room ~= nil and local_room.w > 0 and local_room.h > 0 then
       for i = 1, #enemies do
         local e = enemies[i]
-        if e.alive then
+        if e.alive and e.visible ~= false then
           local ex, ey = room_point(cur, e.r, e.c)
           if e.neutral then
-            canvas:disc(ex, ey, 3, kInk)
+            disc(ex, ey, 3, kInk)
           else
             thick(ex - 2, ey - 2, ex + 2, ey + 2)
             thick(ex - 2, ey + 2, ex + 2, ey - 2)
@@ -729,9 +840,8 @@ local function render(canvas, s, full)
   end
 
   if full == nil then
-    for d = 0, mini.border - 1 do
-      canvas:circle(cx, cy, mini.radius - d, kInk)
-    end
+    -- The medallion round the war map: the plan is clipped to the hole of its inner circle.
+    canvas:image(0, 0, anchors.path('minimap_frame'), mini.size, mini.size, nil, true)
     mini.dirty = false
   end
 end
@@ -744,15 +854,26 @@ function M.show_full(keep, mini, W, H, margin, s)
   if area.w < 1 then area.w = 1 end
   if area.h < 1 then area.h = 1 end
   render(root_canvas, s, area)
-  local close = ui.button(mini.button_w, mini.button_h)
-  if close ~= nil then
-    close.framed = false
-    close.background = s.paper or 15
-    close.color = 4
-    close.icon = 'close'
-    close.on_click = function() mini.close_map = true end
-    close:place(W - margin - mini.button_w, margin)
-    keep(close)
+  local back = ui.button(mini.button_w, mini.button_h)
+  if back ~= nil then
+    back.framed = false
+    back.background = s.paper or 15
+    back.color = s.ink or 0
+    back.icon = 'back'
+    back.on_click = function() mini.close_map = true end
+    back:place(margin, margin)
+    keep(back)
+  end
+  local title_w = W - 2 * margin - mini.button_w - mini.gap
+  if title_w < 1 then title_w = 1 end
+  local title = ui.label(title_w, mini.button_h)
+  if title ~= nil then
+    title.text = 'Map'
+    title.scale = 4
+    title.align, title.valign = 'left', 'middle'
+    title.color, title.background = s.ink or 0, s.paper or 15
+    title:place(margin + mini.button_w + mini.gap, margin)
+    keep(title)
   end
 end
 

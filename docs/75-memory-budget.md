@@ -1606,9 +1606,18 @@ of that read-only room does not ask flash for the file, and the cache is release
 (`attach_the_view`), so pictures under `/data` or `/sd` that an app or a person can change are never stale. When
 the cache cannot allocate without eating the reserve, the picture is decoded and drawn as before and not cached.
 
-The `TPK2` tile pack is also read once into the extra memory when it is at most **512 KB** (the dungeon pack is
-399 907 B), so a sprite cache miss reads its frame from RAM instead of opening the pack and seeking in flash; if
-the allocation fails the old flash path stays (docs/30, docs/75).
+The `TPK2` tile packs are also read whole into the extra memory when they fit: up to **four** packs share a total
+budget of **512 KB** on a board with no extra memory and **1 MiB** on the one that has PSRAM (`kPackCacheSlots`,
+`kPackPreloadBytes` and `kPackPreloadPsramBytes` in `ui.cpp`). A pack requested while the budget is full evicts the
+least recently used one, a failed load is remembered as a negative entry until the app attaches, and the preload
+uses the no-relief allocation doors so it never gives back another app's session cache. A sprite cache miss reads its
+frame from RAM instead of opening the pack and seeking in flash; if the allocation fails the old flash path stays
+(docs/30, docs/75). **A sprite cut out of an `RLE2` atlas** (`CRP2`, docs/30) is decoded through the same four
+rows of the scratch block: the rows of the atlas up to the sprite are walked for their tokens and only the
+`(w + 1) / 2` bytes of the crop's row are built, so the memory of the crop is the memory of a whole frame. **When
+the atlas is the `LZ4A` container** (docs/30) the scratch also holds the plain atlas the LZ4 block unpacks to
+(at most 64 KiB, and the atlases of the packs stay under 16 KiB): the block unpacks at the start of the scratch
+and the four rows of the crop work in the piece after it.
 
 ## The manifest, the data sheet and the kilobyte that changed place (0.120.0)
 

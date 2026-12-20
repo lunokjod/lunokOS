@@ -451,6 +451,7 @@ void MemorySurface::settle_flash(uint8_t step, uint8_t steps) {
   if (shown_ == nullptr || bits_ == nullptr || steps == 0) return;
   const InkMode ink = ink_mode(flash_mode_);
   const bool last = (step + 1 >= steps);
+  const bool clean = options().ink_clean;
   const uint8_t from = (ink.phases > 0) ? ink.levels[ink.phases - 1] : 0;
   const uint16_t end_x = static_cast<uint16_t>(flash_x_ + flash_w_);
   const uint16_t end_y = static_cast<uint16_t>(flash_y_ + flash_h_);
@@ -461,8 +462,8 @@ void MemorySurface::settle_flash(uint8_t step, uint8_t steps) {
       const bool high = ((column & 1) == 0);
       uint8_t dirt_byte = dirt_[index];
       const uint8_t dirt = high ? static_cast<uint8_t>(dirt_byte >> 4) : static_cast<uint8_t>(dirt_byte & 0x0F);
-      uint8_t level = ink_blend(target, from, dirt, ink);
-      if (last && ink.err_per_mille != 0 && ink_misses(column, row, ink.err_per_mille)) {
+      uint8_t level = clean ? target : ink_blend(target, from, dirt, ink);
+      if (!clean && last && ink.err_per_mille != 0 && ink_misses(column, row, ink.err_per_mille)) {
         const int16_t moved = static_cast<int16_t>(level) + ink_miss_by(column, row);
         level = static_cast<uint8_t>((moved < 0) ? 0 : ((moved > 15) ? 15 : moved));
       }
@@ -474,7 +475,7 @@ void MemorySurface::settle_flash(uint8_t step, uint8_t steps) {
       // **The dirt that is left, with the rule of always and in a single place** (0.200.59): `the_dirt_after` is what a paint
       // leaves behind, and the blink of this mode has already been taken into account by the level it lands on (docs/85).
       uint8_t next_dirt = dirt;
-      if (last) next_dirt = the_dirt_after(ink, dirt, from, level);
+      if (last) next_dirt = clean ? 0 : the_dirt_after(ink, dirt, from, level);
       if (high) {
         shown_[index] = static_cast<uint8_t>((shown_[index] & 0x0F) | (level << 4));
         dirt_byte = static_cast<uint8_t>((dirt_byte & 0x0F) | (next_dirt << 4));
@@ -492,6 +493,7 @@ void MemorySurface::apply_ink(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ha
   const InkMode ink = ink_mode(mode);
   const uint16_t end_x = static_cast<uint16_t>(x + w);
   const uint16_t end_y = static_cast<uint16_t>(y + h);
+  const bool clean = options().ink_clean;
   for (uint16_t row = y; row < end_y; ++row) {
     for (uint16_t column = x; column < end_x; ++column) {
       const uint8_t target = level_at(column, row);
@@ -502,10 +504,10 @@ void MemorySurface::apply_ink(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ha
       uint8_t shown_byte = shown_[index];
       const uint8_t was = high ? static_cast<uint8_t>(shown_byte >> 4) : static_cast<uint8_t>(shown_byte & 0x0F);
 
-      uint8_t level = ink_blend(target, was, dirt, ink);
+      uint8_t level = clean ? target : ink_blend(target, was, dirt, ink);
       // **The speckle**: a paint that does not clean can miss the level it asked for, and the pixel keeps
       // the miss until something cleans the page (docs/85).
-      if (ink.err_per_mille != 0 && ink_misses(column, row, ink.err_per_mille)) {
+      if (!clean && ink.err_per_mille != 0 && ink_misses(column, row, ink.err_per_mille)) {
         const int16_t moved = static_cast<int16_t>(level) + ink_miss_by(column, row);
         level = static_cast<uint8_t>((moved < 0) ? 0 : ((moved > 15) ? 15 : moved));
       }
@@ -513,7 +515,7 @@ void MemorySurface::apply_ink(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ha
       // **I el mateix en una passada normal** (0.200.59): the rule is one function and not two copies —a paint that writes
       // the level the pixel already shows moves no pigment and leaves no dirt, one that moves it leaves its
       // `dirt_add_of_16`, and a pass that blinks takes the dirt back to zero (docs/85).
-      const uint8_t next_dirt = the_dirt_after(ink, dirt, was, target);
+      const uint8_t next_dirt = clean ? 0 : the_dirt_after(ink, dirt, was, target);
 
       if (high) {
         shown_byte = static_cast<uint8_t>((shown_byte & 0x0F) | (level << 4));

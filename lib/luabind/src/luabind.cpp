@@ -6266,9 +6266,22 @@ void ui_restore_the_ring_if_a_card_went(lua_State* L);
 // an alarm comes back to a glass that still has it, and composing it is necessary (the buffer has to hold the truth of the page)
 // but presenting it would be a whole pass to leave the same drawing there. This door wipes the damage of the page and of every
 // control inside it, so the `ui.present` of the app's loop paints nothing (docs/30, docs/60).
+// **And the page is drawn here, because nobody else can**: the buffer is the truth the next box composes against, and
+// a control that was never drawn —a key, an hour sign, the map of a page built a moment ago— leaves white paper there, so the
+// first paint that covers it later takes the drawing away from the glass. The walk is the one `present` does and it paints
+// nothing: what is dropped is the damage of a page that is already on the glass.
 int l_ui_forget_damage(lua_State* L) {
   if (g_ui_ops.forget_the_damage == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
+  }
+  if (l_ui_root(L) == 1) {
+    const int height = lua_gettop(L) - 1;
+    lua_getfield(L, -1, "draw");
+    if (lua_isfunction(L, -1)) {
+      lua_pushvalue(L, -2);
+      if (lua_pcall(L, 1, 0, 0) != LUA_OK) return lua_error(L);
+    }
+    lua_settop(L, height);
   }
   g_ui_ops.forget_the_damage();
   lua_pushboolean(L, 1);

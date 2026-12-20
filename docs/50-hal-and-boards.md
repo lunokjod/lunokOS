@@ -3595,6 +3595,16 @@ paper to it. What the system does now:
   the glass **only the boxes** of what the app has drawn since the last present, with the whole debt still pending
   for the `ui.present()` at the end, which is the one that pays it with `gc16` and shows the app's page whole and clean.
 
+- **and the cover of a control is only the piece it covers, and in the quality the cover was painted with**
+  (0.200.76): a clear of the page or the hole of a card asked every buffered control under it for **its whole box**
+  in `gl16` (`invalidate_covered`), and the quality was `gl16` even when the page had been cleared in `du`. The
+  owner's rule for the game view —*«no permetis refrescs a pantalla completa ni de mes qualitat que 2 colors al
+  canvas del joc»*— met exactly that: a canvas of 524 x 500 under a card of 500 x 320 owed the whole view in
+  sixteen levels for a corner it had taken, and a `ui.clear(15)` of an app was painted in `gl16` around its
+  canvases. Now the damage is the **intersection** of the control with the cover, the control is asked to draw only
+  that piece (`invalidate_rect`), and the quality is the one the cover was painted with (`wash`: `du` after a
+  `ui.clear(level)` with no mode, `gl16` for the hole of a card, which keeps the wash it always had).
+
 **Measured on the emulator, changing from the home screen to an app**: what was a `gc16` of 540×912 (the wash)
 and a `gc16` of the page is now an `a2` of 540×912 and a `gl16` of the page; the launcher's boot with ten
 apps goes from twenty `gc16` of two boxes to twenty `gl16` of two boxes, and the `about` page —five boxes— from five

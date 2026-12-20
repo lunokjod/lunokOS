@@ -2810,6 +2810,40 @@ void test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away(void) {
   TEST_ASSERT_EQUAL_UINT8(0, glass().dirt_at(20, 20));
 }
 
+// **The panel can be looked at without what it leaves behind** (`--ink-clean`): the ink keeps its times, its blinks and the
+// bus, but every paint lands on the level asked for, with no trace of the page before, no dirt and no grain (docs/85).
+static void test_ink_clean_lands_on_the_level_without_dirt_or_grain(void) {
+  fresh_view();
+  TEST_ASSERT_TRUE(glass().set_ink(true));
+  const emu::Options before = emu::options();
+  emu::Options opts = before;
+  opts.ink_clean = true;
+  emu::set_options(opts);
+  // Black with `du`, then white with `gld16`: the two passes that normally leave dirt and a trace.
+  TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 0, "du"));
+  TEST_ASSERT_TRUE(ui::present());
+  wait_ms(150);
+  TEST_ASSERT_EQUAL_UINT8(0, glass().shown_at(20, 20));
+  TEST_ASSERT_EQUAL_UINT8(0, glass().dirt_at(20, 20));
+  TEST_ASSERT_EQUAL_UINT32(0, glass().ink_errors());
+  TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 15, "gld16"));
+  TEST_ASSERT_TRUE(ui::present());
+  wait_ms(500);
+  TEST_ASSERT_EQUAL_UINT8(15, glass().shown_at(20, 20));
+  TEST_ASSERT_EQUAL_UINT8(0, glass().dirt_at(20, 20));
+  TEST_ASSERT_EQUAL_UINT32(0, glass().ink_errors());
+  // A quality that blinks goes through the settle path and lands clean too, and it still costs its time.
+  TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 0, "gl16"));
+  TEST_ASSERT_TRUE(ui::present());
+  TEST_ASSERT_FALSE_MESSAGE(ui::idle(), "the clean ink still takes the time of its quality");
+  wait_ms(500);
+  TEST_ASSERT_EQUAL_UINT8(0, glass().shown_at(20, 20));
+  TEST_ASSERT_EQUAL_UINT8(0, glass().dirt_at(20, 20));
+  TEST_ASSERT_EQUAL_UINT32(0, glass().ink_errors());
+  TEST_ASSERT_TRUE(glass().set_ink(false));
+  emu::set_options(before);
+}
+
 // **The keyboards are children of one parent and are chosen by name** (0.93.0): the parent has the band, the finger, the
 // dial and the face; each child says its id and its rows. The list is what `cfg keyboard` prints, and a name that is not
 // one of the children is refused instead of silently selecting another (docs/30, docs/70, docs/90).
@@ -5009,6 +5043,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_ink_of_a_box_brings_two_levels_and_the_whole_view_does_not);
   RUN_TEST(test_the_ink_of_a_du_keeps_a_trace_and_a_gc16_cleans_it);
   RUN_TEST(test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away);
+  RUN_TEST(test_ink_clean_lands_on_the_level_without_dirt_or_grain);
   RUN_TEST(test_the_trace_of_a_rich_page_is_richer_than_a_flat_one);
   RUN_TEST(test_a_paint_takes_the_time_of_its_quality);
   RUN_TEST(test_with_the_waits_off_a_paint_is_instant_and_still_leaves_ink);
