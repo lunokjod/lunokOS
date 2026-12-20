@@ -825,8 +825,22 @@ local function footer_text()
 end
 
 local kTiles = '/res/tiles/'
+local kCardTiles = '/sd/data/tamagotchi/'
+local kTileBase = {}
 local kTileSize = 264
 local tile_error = false
+
+local function tile_pack(variant)
+  local base = kTileBase[variant]
+  if base == nil then
+    base = kTiles
+    if (fs == nil) or (fs.stat == nil) or (fs.stat(base .. variant .. '.tpk') == nil) then
+      base = kCardTiles
+    end
+    kTileBase[variant] = base
+  end
+  return base .. variant .. '.tpk'
+end
 
 local function base_idle_frame()
   local m = pet.age % 6
@@ -898,7 +912,7 @@ end
 local function show_pet_frame(name, mode)
   ui.rect(petX, petY, petSide, petSide, 15, mode)
   local variant = pet.variant or kVariants[1]
-  local ok, why = ui.image(petX, petY, kTiles .. variant .. '.tpk#' .. name, petSide, petSide, mode, true)
+  local ok, why = ui.image(petX, petY, tile_pack(variant) .. '#' .. name, petSide, petSide, mode, true)
   if (not ok) and (not tile_error) then
     tile_error = true
     console.print('[tamagotchi] could not draw the tile: ' .. tostring(why))

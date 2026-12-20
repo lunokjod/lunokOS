@@ -1,4 +1,7 @@
 local M = {}
+local kDifficulty = require('difficulty')
+local kItems = require('items')
+local kDialogue = require('dialogue')
 
 M.peaceful = {
   forest = true, forest_deep = true, garden = true,
@@ -53,12 +56,12 @@ M.schedules = {
   farmer = { 'sleep', 'stand', 'field', 'field', 'field', 'field', 'home', 'sleep' },
   farmwoman = { 'sleep', 'stand', 'field', 'field', 'field', 'field', 'home', 'sleep' },
   gardener = { 'sleep', 'stand', 'field', 'field', 'field', 'field', 'stand', 'sleep' },
-  blacksmith = { 'sleep', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'sleep' },
-  merchant = { 'sleep', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'sleep' },
-  carpenter = { 'sleep', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'sleep' },
-  tavern_keeper = { 'sleep', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'sleep' },
+  blacksmith = { 'sleep', 'stand', 'wander', 'stand', 'wander', 'stand', 'stand', 'sleep' },
+  merchant = { 'sleep', 'wander', 'stand', 'wander', 'stand', 'wander', 'stand', 'sleep' },
+  carpenter = { 'sleep', 'stand', 'wander', 'stand', 'stand', 'wander', 'stand', 'sleep' },
+  tavern_keeper = { 'sleep', 'stand', 'stand', 'wander', 'stand', 'stand', 'wander', 'sleep' },
   monk = { 'pray', 'pray', 'work', 'work', 'eat', 'work', 'pray', 'rest' },
-  nobleman = { 'sleep', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'sleep' },
+  nobleman = { 'sleep', 'stand', 'wander', 'stand', 'wander', 'stand', 'stand', 'sleep' },
   town_guard = { 'patrol', 'patrol', 'stand', 'stand', 'stand', 'stand', 'patrol', 'patrol' },
   castle_knight = { 'patrol', 'patrol', 'stand', 'stand', 'stand', 'stand', 'patrol', 'patrol' },
   horse = { 'home', 'stand', 'wander', 'wander', 'wander', 'wander', 'wander', 'home' },
@@ -88,15 +91,7 @@ function M.is_day(hour)
   return hour ~= nil and hour >= 2 and hour <= 6
 end
 
--- **Who has something to say in an hour of the office**: the sign over the head appears and goes with the hour, as
--- the task and the being in the room do. Today the farmer has a word at Terce and None —the hours of the market—
--- and the town guard at Vespers; the tap walks the knight to the person and nothing else happens yet.
-M.talks = {
-  farmer = { [4] = true, [6] = true },
-  town_guard = { [7] = true },
-  prisoner = { [1] = true, [2] = true, [3] = true, [4] = true,
-               [5] = true, [6] = true, [7] = true, [8] = true },
-}
+M.hour_ctx = nil
 
 -- **The abbey in each hour**: the church keeps the office, the scriptorium reads and copies, the refectory
 -- lays and clears the tables, the kitchen cooks and washes, the dormitory makes the beds and sweeps, and the
@@ -440,10 +435,22 @@ function M.act(variant, hour, theme, e)
   return (hours ~= nil and hours[hour]) or 'stand'
 end
 
-function M.talks_at(variant, hour)
+function M.talks_at(variant, hour, ctx, e)
   local info = M.npcs[M.canonical_variant(variant)]
-  local hours = info ~= nil and M.talks[info.kind] or nil
-  return hours ~= nil and hours[hour] == true
+  if info == nil then return false end
+  if not kDialogue.talks_at(info.kind, hour, ctx) then return false end
+  if e ~= nil and ctx ~= nil and ctx.enemies ~= nil then
+    local key, same, rank = M.canonical_variant(variant), 0, 0
+    for i = 1, #ctx.enemies do
+      local other = ctx.enemies[i]
+      if other.alive ~= false and M.canonical_variant(other.variant) == key then
+        same = same + 1
+        if other.r < e.r or (other.r == e.r and other.c < e.c) then rank = rank + 1 end
+      end
+    end
+    if same > 1 and rank ~= ((hour or 0) + (ctx.seed or 0)) % same then return false end
+  end
+  return true
 end
 
 local function prnd(e, n, seed)
@@ -554,6 +561,8 @@ end
 -- **An hour of the office turned**: every character of the room takes its schedule and is out only in its
 -- visible hours (the bat at night, the wolf at dusk).
 function M.hour(ctx, hour)
+  if ctx ~= nil then ctx.hour = hour end
+  M.hour_ctx = ctx
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if e.alive then
@@ -562,7 +571,7 @@ function M.hour(ctx, hour)
       local act = M.task(ctx, e, M.act(e.variant, hour, ctx.theme, e))
       show(ctx, e, shown and act ~= 'sleep')
       if e.respect_until == nil then
-        e.want_talk = (act ~= 'sleep') and M.talks_at(e.variant, hour)
+        e.want_talk = (act ~= 'sleep') and M.talks_at(e.variant, hour, ctx, e)
       end
     end
   end
@@ -595,7 +604,7 @@ end
 -- above the head. The bubble and the timer are cleared when the moment ends.
 function M.respect_tick(ctx, now)
   now = now or now_ms()
-  local changed = false
+  local changed = kItems.collect(ctx)
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if e.respect_dirty then e.respect_dirty, changed = nil, true end
@@ -717,15 +726,25 @@ function M.step(ctx, e, step)
 end
 
 
--- **How many monsters the room wants**: none in the peaceful zones, one or two in a corridor and two or three in the
--- rest of the dungeon.
-function M.enemy_wanted(role, id, w, h)
+-- **How many monsters the room wants**: the normal count is the base and the difficulty shifts it with its own floor
+-- and ceiling; the peaceful zones stay empty.
+function M.enemy_wanted(role, id, w, h, level)
   if M.is_peaceful(role) then return 0 end
-  if role == 'corridor' then return (w * h >= 30) and 2 or 1 end
-  local want = 1 + math.floor((w * h) / 90)
-  if role == 'castle' or role == 'catacombs' then want = want + 1 end
-  if want < 2 then want = 2 end
-  if want > 3 then want = 3 end
+  local profile = kDifficulty.profile(level)
+  if profile.enemy_cap <= 0 then return 0 end
+  local base
+  if role == 'corridor' then
+    base = (w * h >= 30) and 2 or 1
+  else
+    base = 1 + math.floor((w * h) / 90)
+    if role == 'castle' or role == 'catacombs' then base = base + 1 end
+    if base < 2 then base = 2 end
+    if base > 3 then base = 3 end
+  end
+  local want = base + profile.enemy_delta
+  local low = (role == 'corridor') and 1 or profile.enemy_min
+  if want < low then want = low end
+  if want > profile.enemy_cap then want = profile.enemy_cap end
   return want
 end
 
@@ -881,7 +900,7 @@ function M.populate(E)
             action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
             draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
             alive = alive, alerted = false, neutral = neutral, visible = s.visible ~= false,
-            want_talk = s.want_talk == true,
+            want_talk = s.want_talk == true, slain = s.slain == true,
           }
           M.apply_relations(e, s.friends, s.enemies)
           combat.enemies[#combat.enemies + 1] = e
@@ -911,7 +930,7 @@ function M.populate(E)
         end
       end
     end
-    local want = M.enemy_wanted(rec.theme, rec.room, rec.w, rec.h)
+    local want = M.enemy_wanted(rec.theme, rec.room, rec.w, rec.h, E.difficulty)
     local made = 0
     for _ = 1, want * 5 do
       if made >= want or #cells == 0 then break end
@@ -988,8 +1007,8 @@ function M.populate(E)
 end
 
 function M.spawn_npcs(E)
-  if E.rec.enemies ~= nil then return end
-  if M.spawn(E) > 0 then assign_patrol(E) end
+  if E.rec.enemies == nil and M.spawn(E) > 0 then assign_patrol(E) end
+  kItems.populate(E)
 end
 
 -- **The social panel and the signposts of the forest crossroads**: kept here, with the rest of the cast, so the
@@ -1010,157 +1029,6 @@ do
     { title = 'Castle', text = 'The gate of the castle.' },
     { title = 'Dungeons', text = 'Stairs down in the ruins.' },
     { title = 'Forest', text = 'Garden and deep wood.' },
-  }
-  local kNpc = {
-    farmer = { 'Farmer', 'The market opens at Terce.' },
-    farmwoman = { 'Farmwife', 'The harvest is coming in.' },
-    town_guard = { 'Guard', 'Keep to the paths, traveller.' },
-    monk = { 'Monk', 'The office is kept at the abbey.' },
-    nobleman = { 'Noble', 'The castle keeps its doors.' },
-    gardener = { 'Gardener', 'The beds want watering.' },
-    merchant = { 'Merchant', 'Goods come up the road.' },
-    blacksmith = { 'Smith', 'The forge is still hot.' },
-    carpenter = { 'Carpenter', 'The fence needs a post.' },
-    tavern_keeper = { 'Keeper', 'The tavern is open at Vespers.' },
-    cat = { 'Cat', 'The cat blinks and walks on.' },
-    dog = { 'Dog', 'The dog wags its tail.' },
-    sheep = { 'Sheep', 'The sheep bleats softly.' },
-    horse = { 'Horse', 'The horse stamps the ground.' },
-    castle_knight = { 'Knight', 'The hall is watched tonight.' },
-    prisoner = { 'Prisoner', 'The dark vaults keep me still.' },
-  }
-  local function reply(text)
-    return { text = text, options = { { label = 'Farewell' } } }
-  end
-  local kDialog = {
-    farmer = {
-      text = 'The market opens at Terce.',
-      options = {
-        { label = 'Ask crops', next = reply('Wheat and apples, if the weather holds.') },
-        { label = 'Ask road', next = reply('Keep to the lit paths, traveller.') },
-        { label = 'Farewell' },
-      },
-    },
-    farmwoman = {
-      text = 'The harvest is coming in.',
-      options = {
-        { label = 'Ask harvest', next = reply('The barn will be full before Vespers.') },
-        { label = 'Ask family', next = reply('The children mind the sheep.') },
-        { label = 'Farewell' },
-      },
-    },
-    blacksmith = {
-      text = 'The forge is still hot.',
-      options = {
-        { label = 'Ask forge', next = reply('Iron for the guards and horseshoes.') },
-        { label = 'Ask weapons', next = reply('The guard carries the good steel.') },
-        { label = 'Farewell' },
-      },
-    },
-    merchant = {
-      text = 'Goods come up the road.',
-      options = {
-        { label = 'Ask wares', next = reply('Cloth, salt and a little news.') },
-        { label = 'Ask news', next = reply('The forest grows darker at dusk.') },
-        { label = 'Farewell' },
-      },
-    },
-    carpenter = {
-      text = 'The fence needs a post.',
-      options = {
-        { label = 'Ask fence', next = reply('The sheep found the gap again.') },
-        { label = 'Ask road', next = reply('The paths are mended before the rain.') },
-        { label = 'Farewell' },
-      },
-    },
-    tavern_keeper = {
-      text = 'The tavern is open at Vespers.',
-      options = {
-        { label = 'Ask meal', next = reply('Stew and bread, while it lasts.') },
-        { label = 'Ask room', next = reply('A bed upstairs, if you have coin.') },
-        { label = 'Farewell' },
-      },
-    },
-    monk = {
-      text = 'The office is kept at the abbey.',
-      options = {
-        { label = 'Ask abbey', next = reply('The bells mark the eight hours.') },
-        { label = 'Ask prayers', next = reply('We pray for those below.') },
-        { label = 'Farewell' },
-      },
-    },
-    nobleman = {
-      text = 'The castle keeps its doors.',
-      options = {
-        { label = 'Ask castle', next = reply('Only the invited pass the gate.') },
-        { label = 'Ask treasure', next = reply('The vault is not for strangers.') },
-        { label = 'Farewell' },
-      },
-    },
-    gardener = {
-      text = 'The beds want watering.',
-      options = {
-        { label = 'Ask garden', next = reply('The herbs grow well by the wall.') },
-        { label = 'Ask paths', next = reply('A lantern makes the walk safer.') },
-        { label = 'Farewell' },
-      },
-    },
-    town_guard = {
-      text = 'Keep to the paths, traveller.',
-      options = {
-        { label = 'Ask guard', next = reply('I watch the roads and the monsters.') },
-        { label = 'Ask monsters', next = reply('They come out when the light fails.') },
-        { label = 'Farewell' },
-      },
-    },
-    castle_knight = {
-      text = 'The hall is watched tonight.',
-      options = {
-        { label = 'Ask hall', next = reply('The king holds court at Terce.') },
-        { label = 'Ask monsters', next = reply('My blade answers them at once.') },
-        { label = 'Farewell' },
-      },
-    },
-    horse = {
-      text = 'The horse stamps the ground.',
-      options = {
-        { label = 'Pet horse', next = reply('The horse nudges your hand.') },
-        { label = 'Ask ride', next = reply('The horse is not saddled.') },
-        { label = 'Farewell' },
-      },
-    },
-    sheep = {
-      text = 'The sheep bleats softly.',
-      options = {
-        { label = 'Pet sheep', next = reply('The sheep leans into your hand.') },
-        { label = 'Ask flock', next = reply('The flock stays near the pen.') },
-        { label = 'Farewell' },
-      },
-    },
-    dog = {
-      text = 'The dog wags its tail.',
-      options = {
-        { label = 'Pet dog', next = reply('The dog barks happily.') },
-        { label = 'Ask dog', next = reply('The dog watches the cats.') },
-        { label = 'Farewell' },
-      },
-    },
-    cat = {
-      text = 'The cat blinks and walks on.',
-      options = {
-        { label = 'Pet cat', next = reply('The cat purrs and stays near.') },
-        { label = 'Ask cat', next = reply('The cat ignores the dog.') },
-        { label = 'Farewell' },
-      },
-    },
-    prisoner = {
-      text = 'The dark vaults keep me still.',
-      options = {
-        { label = 'Ask vaults', next = reply('They took me at Matins.') },
-        { label = 'Ask freedom', next = reply('The stairs are above, but locked.') },
-        { label = 'Farewell' },
-      },
-    },
   }
   function social.forest(E)
     if E.areas == nil then return end
@@ -1190,11 +1058,12 @@ do
     if obj == nil then return nil, nil end
     if obj.title ~= nil then return obj.title, obj.text or '' end
     local name = tostring(obj.variant or ''):match('^npc_(.+)$') or tostring(obj.variant or '?')
-    local info = kNpc[name]
-    if info ~= nil then return info[1], info[2] end
-    return (name:gsub('_', ' ')), 'Nothing to say just now.'
+    local title = kDialogue.title(name)
+    if title ~= nil then return title, kDialogue.say(name) or '' end
+    return (name:gsub('_', ' ')), kDialogue.say(name) or 'Nothing to say just now.'
   end
   local panel, panel_obj, node, pending, swallow = nil, nil, nil, nil, false
+  local shop_kind, shop_root = nil, nil
   local buttons = {}
   local function text_w(s)
     local w = ui.text_width and ui.text_width(s, kScale)
@@ -1282,8 +1151,10 @@ do
   end
   local function measure(root)
     local m = { lines = 1, opts = 0 }
+    local seen = {}
     local function walk(n)
-      if n == nil then return end
+      if n == nil or seen[n] then return end
+      seen[n] = true
       local lines = wrap(n.text or '', social.w - 2 * pad, 3)
       if #lines > m.lines then m.lines = #lines end
       local opts = n.options or {}
@@ -1303,7 +1174,7 @@ do
       swallow = false
       return true
     end
-    if social.w ~= nil and social.h ~= nil and x ~= nil and y ~= nil and
+    if panel ~= nil and social.w ~= nil and social.h ~= nil and x ~= nil and y ~= nil and
        x >= kMargin and x < kMargin + social.w and y >= social.y0 and y < social.y0 + social.h then
       return true
     end
@@ -1313,7 +1184,19 @@ do
     local title, text = social.look(obj)
     if title == nil then return end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
-    node = kind ~= nil and kDialog[kind] or nil
+    local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx) or nil
+    shop_kind, shop_root = nil, nil
+    node = base
+    if base ~= nil and kItems.shop(kind) ~= nil then
+      local given = base.options or {}
+      local options = {}
+      for i = 1, #given - 1 do options[#options + 1] = given[i] end
+      options[#options + 1] = { label = 'Buy', shop = 'buy' }
+      options[#options + 1] = { label = 'Sell', shop = 'sell' }
+      if #given > 0 then options[#options + 1] = given[#given] end
+      node = { text = base.text, options = options }
+      shop_kind, shop_root = kind, node
+    end
     if node ~= nil then text = node.text or text end
     pending, swallow = nil, false
     panel_obj = obj
@@ -1326,6 +1209,7 @@ do
       social.w = W - 2 * kMargin
       social.w = social.w - (social.w % 2)
       local m = measure(node)
+      if shop_kind ~= nil and m.lines < 2 then m.lines = 2 end
       social.max_lines, social.max_opts = m.lines, m.opts
       social.h = pad + l4 + m.lines * l4 + gap + m.opts * btn_h + (m.opts - 1) * gap + pad
     else
@@ -1370,11 +1254,27 @@ do
   function social.tick()
     if pending == nil or node == nil then return end
     local pick = pending
-    pending, swallow = nil, false
+    pending, swallow = nil, true
     local opt = node.options ~= nil and node.options[pick] or nil
     if opt == nil then return end
     note('social pick ' .. tostring(opt.label or ''))
-    if opt.next ~= nil then
+    local mode, message = opt.shop, nil
+    if opt.buy ~= nil then
+      mode = 'buy'
+      local _, said = kItems.buy(shop_kind, opt.buy)
+      message = said
+    elseif opt.sell ~= nil then
+      mode = 'sell'
+      local _, said = kItems.sell(opt.sell)
+      message = said
+    end
+    if mode ~= nil then
+      node = kItems.menu(shop_kind, mode, shop_root, message)
+      note('social say ' .. tostring(node.text or ''))
+      note('social options ' .. tostring(#(node.options or {})))
+      show_node(social.title, node.text or '')
+      if panel ~= nil then ui.present('du') end
+    elseif opt.next ~= nil then
       node = opt.next
       note('social say ' .. tostring(node.text or ''))
       note('social options ' .. tostring(#(node.options or {})))
@@ -1382,6 +1282,7 @@ do
       if panel ~= nil then ui.present('du') end
     else
       social.close()
+      swallow = true
     end
   end
   function social.close(silent)
@@ -1395,6 +1296,7 @@ do
     social.title, social.text, social.lines = nil, nil, nil
     social.max_lines, social.max_opts = nil, nil
     node, pending, swallow = nil, nil, false
+    shop_kind, shop_root = nil, nil
     if not silent then
       note('social close')
       ui.present('du')

@@ -600,6 +600,7 @@ void boot(hal::IPlatform& platform) {
   g_dst = false;
   g_week_start = 1;
   calendar::set_week_start(1);
+  snprintf(g_preference, sizeof(g_preference), "%s", "auto");
 
   char raw[kNameCap] = {0};
   size_t len = 0;

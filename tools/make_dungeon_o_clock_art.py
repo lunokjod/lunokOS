@@ -40,7 +40,7 @@ except ImportError:
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "apps", "dungeon_o_clock")
-PACKS = os.path.join(ROOT, "emulator", "sd", "dungeon_o_clock")
+PACKS = os.path.join(ROOT, "emulator", "sd", "data", "dungeon_o_clock")
 ANCHORS = os.path.join(APP, "tile_anchors.lua")
 MASTER = os.path.join(APP, "res", "icon-source.png")
 DRAWING = os.path.join(APP, "res", "source", "icon.png")

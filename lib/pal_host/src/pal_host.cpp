@@ -957,14 +957,14 @@ ISystem& system() { return g_system; }
 
 IExtraMemory& extra_memory() { return g_extra; }
 
-MemoryLeft memory_left(bool extra) {
+MemoryLeft memory_left(bool extra, bool with_largest) {
   const uint8_t home = extra ? kExtra : kHome;
   MemoryLeft out = {};
   out.counted = (g_home[home].base != nullptr);
   if (out.counted) {
     out.free_bytes = home_free(home);
     out.lowest_free_bytes = home_lowest(home);
-    out.largest_free_bytes = home_largest(home);
+    if (with_largest) out.largest_free_bytes = home_largest(home);
   }
   return out;
 }

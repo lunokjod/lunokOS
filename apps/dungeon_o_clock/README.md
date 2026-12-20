@@ -29,7 +29,7 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
 
 ## The game
 
-- **Normal dungeon game.** Opening the app or pressing **New game** generates the full dungeon with the plan
+- **Normal dungeon game.** Opening the app or pressing **New game** in the settings view generates the full dungeon with the plan
   architect, the room layouts, the doors and the staircases; the old sandbox preview is gone. Every room belongs to
   one of the four areas (forest, castle, abbey or catacombs) and is drawn from one of the twelve generated 2x tile
   packs: the pack of the room's theme when a pack has that room's furniture, and the area's pack otherwise
@@ -48,10 +48,14 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   walks the shortest path to the foot and steps onto the portal, which opens the linked room or goes up or down a
   level. A tap that lands on a blocked prop, a
   wall, a tile of another room or a cell with no path sends the knight to the reachable cell nearest to the tapped
-  point instead: the search finishes the same breadth-first walk over the room and keeps the cell with the smallest
-  cost, the squared pixel distance to the tap plus 1024 times the square of the grid steps from the knight, so a
-  tile beside him wins over a tile one diamond further down that would take a long way round. A tap on the knight's
-  own cell or outside the map does nothing, and taps while the knight is walking are ignored.
+  point instead: the search finishes the same breadth-first walk over the room and keeps the cell whose centre is
+  nearest to the tapped point in the scene's plane, that is, the smallest squared pixel distance to it; ties go to
+  the cell the knight reaches in the fewest steps, because the breadth-first queue visits the shallowest cells
+  first. **A tap outside the map canvas** extends the same point on the plane and follows the same rule: it walks
+  to the nearest free cell in that direction. The header, the hour sign, the war map and the hint never take a tap
+  of the map: a tap on the war map opens the full map, the settings key is its own, and the rest of those bands is
+  ignored. A tap on the knight's own cell, or on any point whose nearest free cell is his own, does nothing, and
+  taps while the knight is walking are ignored.
 - **One room is one map.** The map window shows only the current single-room level: the room floor, its back walls,
   wall props, furniture and surface props, and the threshold cells of the doors in front. If the room fits the map
   window it is centred. If it is wider or taller **the camera holds while the knight is not near a corner of the
@@ -111,7 +115,7 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   either the threshold tile or its foot resolves a path to the threshold and crosses to the linked room. The door
   keeps its single protruding tile; the active area is the two cells formed by that tile and its interior foot. The
   same two-cell target applies to stair portals. The door in the destination room back
-  to the room just left is the return portal; the knight appears at its foot, drawn in front of the door frame and facing into the room (the direction from the portal cell to its foot, and the same for the foot of a staircase). Every room level created is recorded,
+  to the room just left is the return portal; the knight appears at its foot, drawn in front of the door frame and facing into the room (the direction of the last step into the doorway, which is the direction from the portal cell to its foot; the foot of a staircase uses the direction from its cell to the foot). Every room level created is recorded,
   so crossing the same door back returns to the saved room with its layout, theme, door links, enemy state and hearts.
   The entrance cell in the forest is only the marker where the knight starts.
 - **Forest, castle and catacombs.** The forest start room is an outdoor area with grass, dirt, flowers, trees and
@@ -189,15 +193,17 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   that sees him closes in and the tasks of the hour advance without a tap; a walk or a turn resets the clock. The probe keeps the
   pace tied to the knight's actions so the tests stay deterministic.
 - **The fight clears the ground.** While a live, visible, non-neutral monster stands on a cell next to the knight, a
-  paper disc of radius 88 centred between the two — thirty pixels above their feet — is painted over the room, and
-  every **floor prop** within 80 pixels of its centre is left out of both passes of the drawing, so the floor and
-  the props of the circle disappear and the two fighters are read on clean paper. **The walls inside the disc stay**:
-  they are its backdrop and they are behind the pair, so they do not hide them — leaving them out was a whole wall
-  sheet (128 x 160) gone from the room, a white rectangle the size of the sprite beside the fight — and the
-  depth-merged pass draws every wall again after the disc so the ones it painted over come back (`s.wall`). A dead
-  or hidden monster draws no disc, and every frame of the turn paints the box of the disc of the frame before and of
-  this one, so the circle appears and goes away whole; hearts on the floor are painted after the disc and stay
-  visible.
+  paper disc of radius 88 centred between the two — thirty pixels above their feet — is painted **as ground**,
+  before the statics of the room, and every **floor prop** within 80 pixels of its centre is left out of both passes
+  of the drawing, so the floor and the props of the circle disappear and the two fighters are read on clean paper.
+  **The walls inside the disc stay** — they are its backdrop and they are behind the pair, so they do not hide them —
+  and so does **every door, arch, gate and staircase**: an opening is never covered, neither by the disc nor by a
+  prop of the generator. A static whose name is an opening (`open`) is never left out of the drawing and the disc is
+  painted under it, so a doorway the fight reaches stays whole; hanging a prop beside a door is the generator's
+  rule (number 11 below). A dead or hidden monster draws no disc. **The box of the disc is damaged only when the
+  disc appears, moves or goes away**: repainting it on every paint of every step was the white circle erased and
+  drawn again three times a tile, and in `du` the ghost of the props and the floor it had cleared stayed on the
+  glass as a faint circle around the knight. Hearts on the floor are painted after the disc and stay visible.
 - **Neutral townsfolk in the peaceful zones.** The peaceful rooms hold two to four neutral townsfolk from the
   generated 2x cast adapted from the `prompt_npc_*.png` sheets — `farmer`, `farmwoman`, `blacksmith`, `merchant`,
   `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `horse`, `sheep`,
@@ -215,8 +221,12 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   `script.npcs` is true for `npc_town_guard` and `npc_castle_knight`; on a hit that does not kill it, the armed NPC or the monster adds the attacker
   to its `enemies` (`'player'` for the knight, the attacker's variant for another character), so on its next turn it
   targets him with `enemy_ai.target` and attacks or gives chase. Monsters also attack the neutral prisoners of the
-  underground rooms, who flee the same way. The minimap draws neutral NPCs as a small solid dot next to the crossed
-  mark of the hostile monsters. **The townsfolk walk**
+  underground rooms, who flee the same way. The minimap draws a neutral NPC as an empty ring (11 px across, ring 2 px
+  wide) and a hostile monster as a solid black disc of 11 px; a monster the knight kills leaves an **x** at its cell
+  and keeps it — the record carries the `slain` flag — so the kill stays on the war map after the fight and after the
+  room is rebuilt. **The x is painted after the knight's own mark**, over the paper halo of his target: a kill is
+  always next to him, and drawn under it the cross was covered by his disc and never read. It is 11 px across — as
+  wide as a monster disc — and 3 px wide, so it reads over the knight's disc. **The townsfolk walk**
   (the pack carries the idle and the two walk poses of the four sides of all sixteen names) while **the prisoners
   stand** until hit: they are neutral NPCs placed on the underground floors, they carry the same mindless `stand`
   schedule, they have a sign at every hour and the social panel names them `Prisoner`. **Where a neutral NPC walks**
@@ -304,7 +314,7 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   for each lost hit— and the counters take three lines: `Day D Cleared N` (the day of the run and dungeons
   completed), `Kills M/T` (monsters killed in the current dungeon against the total monsters of the current dungeon
   plan) and `Rooms X/Y` (discovered rooms against the total rooms of the current dungeon plan), followed by the
-  current room role (for example `Rooms 4/31 Kitchen`). The counter label reserves the right column for the New game
+  current room role (for example `Rooms 4/31 Kitchen`). The counter label reserves the right column for the Settings
   key and allows a fourth row when the room role wraps; the map canvas starts below that header block. The
   three taps stay given to the page (the map reads taps). A circular war map sits in the
   bottom-right corner of the page outside the map canvas, so it covers no tile: a 224 px canvas (24 mm) showing a
@@ -323,7 +333,8 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   too. Visited corridor levels are narrow connector boxes bridging the shared wall
   between their two rooms. The
   castle carries a clear up staircase mark and the catacombs a down staircase mark, there is no floor fill, the living
-  hostile monsters of the current room are crossed marks and neutral townsfolk are small solid dots, and the drawing is clipped inside the ring. The hint wraps in the
+  hostile monsters of the current room are solid black discs, neutral townsfolk are small empty rings, the monsters
+  the knight has killed are **x** marks, and the drawing is clipped inside the ring. The hint wraps in the
   lower-left area beside the minimap, so the map keeps its full width and most of its height. The step count is
   kept in the saved game and in the probe, and restarts at zero when the knight enters another room or takes a staircase.
 - **The canonical hours over the war map.** A sign of 224 x 38 px — the width of the minimap, over the medallion
@@ -338,25 +349,64 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   minutes and a half; the phase is `time.now_ms()` modulo the cycle when the board knows the hour and `sys.time_ms()`
   when it does not, so a restart on a board with a clock does not jump. When the hour turns the bell rings in the
   hint line (`The bell rings Terce.`); the first look after the page is built paints the sign and rings nothing.
-- **New game with confirmation.** An 84 x 84 px frameless button sits at the top right, directly below the hearts
-  and right-aligned after the `Day D Cleared N` line, and
-  shows only the reload mark of `res/reload.ttf` (no word, no border, no shadow) — the only key of the page, since
-  the war map is the door of the full map. A tap on a key is the key's and
-  never walks the knight standing under it. Pressing it opens the system
-  `ui.dialog` card `Are you sure?` with `Keep` as the default door and `New game` as the other. Only `New game`
-  resets the run: a fresh seed, depth 1, full health, zero steps, cleared dungeons and kills, empty saved room levels,
-  the forest start and a clean view cache; cancelling leaves the game untouched.
+- **Settings button and settings view.** A framed 84 x 84 px (9 mm, docs/93) button sits at the top right, directly
+  below the hearts and right-aligned after the `Day D Cleared N` line; it carries only the system `settings` gear
+  icon, with no word. A second framed 84 x 84 px `Bag` button with its word sits at the bottom left, above the hint
+  and to the left of the war map. A tap on a key is the key's and never walks the knight standing under it. The
+  gear pauses the game, releases the game page and opens a full-page settings view with the system `back` key and
+  the title `Settings` in its header, washed to paper with `ui.clear`; the bag opens the same paused page with the
+  title `Drawer`. The settings view holds three options. **New game** is a full-width framed button with the `reboot` icon at the left and its word; pressing it
+  opens the system `ui.dialog` card `Are you sure?` with `Keep` as the default door and `New game` as the other.
+  Only `New game` resets the run: a fresh seed, depth 1, full health, zero steps, cleared dungeons and kills, empty
+  saved room levels, the forest start and a clean view cache; cancelling leaves the game and the settings view
+  untouched. **Entity silhouette** is a `ui.slider` from 0 (disabled) to 5 (thickest) under its label; its value is stored
+  as `silhouette=N` in `/cfg/dungeon_o_clock.txt`. **Difficulty** is a `ui.selector` with the system `ui.picker`
+  card, offering `Debug`, `Easy`, `Normal`, `Hard` and `Insane`; its value is stored as `difficulty=<name>` in the
+  same file and defaults to `Normal`. The back key releases the settings view, rebuilds the game page,
+  restores the base and minimap from the view cache and presents the page clean again.
+- **Difficulty and the generators.** The chosen difficulty reaches the generators: `dungeon_gen.make_world` and
+  `make_catacombs` scale the room plan by `room_delta` (Debug −2, Easy −1, Normal 0, Hard +1, Insane +2),
+  `room_gen.decorate` scales the carved shape of the room by `shape`, `script.enemy_wanted` shifts the monster
+  count by `enemy_delta` with its own floor and cap (Debug 0; Easy −1 cap 2; Normal unchanged; Hard +1 cap 4;
+  Insane +2 cap 6; peaceful rooms stay empty), and the heart count shifts by `hearts_delta`. `Normal` is the old
+  behaviour exactly. The current difficulty applies to newly built rooms and their enemies; the dungeon plan keeps
+  its own `plan_difficulty` (saved in `game.txt`, `Normal` for old saves) until **New game** takes the current one.
+- **Entity silhouette.** When the slider is above zero, characters and important objects — chests, weapon racks,
+  armour stands, unrolled maps, potions, rolled scrolls, key rings, coins and mortars — draw through the kernel
+  `canvas:image(..., true, thickness, 15)` primitive, which streams the sprite's opacity rows through a bounded row
+  window, dilates them and paints the outer ring in paper after the sprite, skipping the sprite's own opaque pixels.
+  It reuses the same tilepack sprites, so no extra tileset weight is added; the app passes the thickness and a level
+  of 15, and the kernel does the row-window dilation and painting in C with a small no-relief scratch block (about
+  714 bytes for a 240 x 180 sprite at radius 5; if the block cannot be allocated, a cached sprite falls back to the
+  direct ring scan). Character and object damage boxes and the partial-repaint padding grow by the same thickness so
+  a moving sprite never clips its ring, and the night inversion is applied after the map so the ring follows the
+  paper/ink of the hour.
+- **Coins, drawer and shops.** The fourth line of the counters label shows the coin purse (`Coins N`). `items.lua`
+  keeps the coins and the four-slot drawer, places one coin pile and one object on deterministic free floor cells
+  of each built room (the first room of the run leaves the knight with seed money), and collects a pickup when the
+  knight enters its cell; collected cells are remembered for the run and saved in `game.txt` as `coins=`, `bag=`
+  and `collected=`. A full drawer leaves a floor object in place. The drawer page opened by the bag button shows
+  the coins and the four slots, each with the object name and sell value. The `merchant`, `blacksmith` and
+  `tavern_keeper` kinds are shopkeepers: their dialogue adds `Buy` and `Sell` choices (the other kinds keep only
+  their talk and `Farewell`). `Buy` lists the stock at its price with a `Back` key, `Sell` lists the drawer slots
+  with their sell value and a `Back` key, and each transaction stays in the menu with the result message and the
+  updated coins. Old saves without the item fields start with zero coins and an empty drawer; **New game** clears
+  the purse, drawer and collected pickups.
 - **The social panel and the signposts.** Each signpost of the forest crossroads carries the same 84 px speech
   bubble as a person who wants to talk, but with an information `i`. Tapping a signpost opens the social panel in
   the lower-left area, to the left of the minimap and the hour sign: a 6-line bordered canvas with the title and the
   wrapped text of the sign (`social.open` recovers the text from `social.look`). **Tapping a person's bubble opens a
   dialogue with a menu of answers**: a full-width bottom sheet with the title, the NPC's line wrapped in up to three
-  lines and one `ui.button` of 83 px (9 mm, docs/93) per reply from `kDialog`. Every NPC kind has two or three
-  replies; a reply with a next node replaces the line and its keys with the NPC's answer, and a reply without a next
-  node closes the dialogue (the `Farewell` key). The panel and its keys are released and the page repainted when the
+  lines and one `ui.button` of 83 px (9 mm, docs/93) per reply from the dialogue files of `res/dialogues.txt`
+  (`dialogue.lua`). A reply with a next node replaces the line and its keys with the NPC's answer, and a reply
+  without a next node closes the dialogue (the `Farewell` key). The entries of a speaker are chosen by hour, room
+  theme and generated story place; a speaker with no matching entry has nothing to say in that hour, and when a
+  room holds several people of the same kind only one of them carries the bubble at a time. The panel and its keys are released and the page repainted when the
   interaction ends, on the next tap outside the interaction and when the page is released; **closing the panel hides
   the bubble it was opened from**: an NPC's `want_talk` is cleared (and its `bubble_text` with it) and a signpost's
-  `want_talk` is set false, so neither is drawn or tappable until the hour or the room is rebuilt.
+  `want_talk` is set false, so neither is drawn or tappable until the hour or the room is rebuilt. **While the
+  social panel is open the game is paused**: no walk, combat turn, auto attack or hour tick runs until the panel
+  closes.
 - **Full map view.** A tap on the circular war map of the corner opens it — there is no map key and no map face, and
   a tap on the war map never walks the knight either: the whole 224 px square of the canvas takes it. The tap opens
   a new full-page view of the whole 5 x 5 plan below a header band: the same visited room footprints,
@@ -660,7 +710,8 @@ their shapes and the fill-only slots.
     the start (no single intermediate room and no single doorway separates them); otherwise the generator takes the
     next seed and regenerates the whole map, up to 32 attempts. Each room level reserves the three cells of approach
     in front of every door and staircase as its landing: no blocking prop is placed there, a staircase cannot land
-    on another door's landing, and prison cells are kept out of it too.
+    on another door's landing, and prison cells are kept out of it too. **A door is never covered**: no wall prop
+    hangs on the wall of a landing cell either, so nothing stands on either side of a doorway or a staircase.
 12. **Creature placement follows the terrain (design decision, still to apply to the generator).**
     - The forests hold bats and boars: the denser the trees, the more creatures the forest has.
     - Wolves belong to zones with low vegetation and few trees: the plains and the crop plots (the vegetable
@@ -668,23 +719,24 @@ their shapes and the fill-only slots.
 
 ## The drawing and the tileset
 
-The app reads its transparent sprites from thirteen 2-bit RLE packs, built from the generated 2x sheets and
-**kept on the SD card and nowhere else**, in `/sd/dungeon_o_clock/`: a **`creatures.tpk` shared by every zone**
-with the knight, the townsfolk and every monster of the game (708 sprites, 550 979 bytes), and a zone pack of
-tiles each: `forest.tpk` (196 812 bytes), `castle.tpk` (198 226), `abbey.tpk` (189 914), `catacombs.tpk`
-(189 363), `throne.tpk` (198 954), `feast.tpk` (191 734), `kitchen.tpk` (169 948), `barracks.tpk` (190 543),
-`stable.tpk` (185 874), `alchemy.tpk` (194 475), `dorm.tpk` (186 745) and `courtyard.tpk` (196 584) — 2,8 MB of
-packs together against a 12,4 MB littlefs that already holds 5,9 MB of apps, so the app carries none of them
-(`tools/make_dungeon_o_clock_tiles.py` writes them to `emulator/sd/dungeon_o_clock/`, the card of the emulator,
-and the card of the board is filled from there).
+The app reads its transparent sprites from thirteen 2-bit RLE packs, built from the generated 2x sheets. Each
+pack is looked for first in the app's own `res/tiles/` and, if it is not there, in `/sd/data/dungeon_o_clock/` on
+the SD card: a **`creatures.tpk` shared by every zone** with the knight, the townsfolk and every monster of the
+game (708 sprites, 550 979 bytes), and a zone pack of tiles each: `forest.tpk` (196 812 bytes), `castle.tpk`
+(198 226), `abbey.tpk` (189 914), `catacombs.tpk` (189 363), `throne.tpk` (198 954), `feast.tpk` (191 734),
+`kitchen.tpk` (169 948), `barracks.tpk` (190 543), `stable.tpk` (185 874), `alchemy.tpk` (194 475), `dorm.tpk`
+(186 745) and `courtyard.tpk` (196 584) — 2,8 MB of packs together against a 12,4 MB littlefs that already holds
+5,9 MB of apps, so the repository carries none of them (`tools/make_dungeon_o_clock_tiles.py` writes them to
+`emulator/sd/data/dungeon_o_clock/`, the card of the emulator, and the card of the board is filled from there).
 Every pack is written next to a `<pack>.png` contact sheet — every sprite the pack carries, trimmed, named and drawn
 black on white as the board shows it, so the tiles can be looked at without the emulator;
 `tools/make_dungeon_o_clock_tiles.py --sheets-only` redraws the sheets from the packs already built, and
 `--atlas-png` writes the `RLE2` atlases themselves as `<pack>-atlas.png` (ink black, paper white, the empty
 part of an atlas grey, the atlases separated in red) to debug how the sprites are packed and why a crop is what
 it is.
-`tile_anchors.has(zone)` asks the card whether it carries a zone pack, and a room whose theme wants a pack the card does
-not have falls back to the pack of its area, so a card with only the four areas still plays the whole dungeon.
+`tile_anchors.has(zone)` asks the app's `res/tiles/` and the card whether they carry a zone pack, and a room whose
+theme wants a pack neither has falls back to the pack of its area, so an app or a card with only the four areas
+still plays the whole dungeon.
 **The tiles have their own
 names**: 177 generated categories (`wall_ne`, `wall_alt_ne`, `floor_brick`, `path_ne_se`, `rug_runner`…) and the 87
 furnishing props, which are their own art and appear in every zone — 264 tile names, each one a real picture in the
@@ -704,14 +756,15 @@ bytes, `tools/lz4_block.py`; a compressed atlas cuts a zone pack by about a fift
 the pack keeps the compressed atlas on the card and in the preloaded memory, and the kernel unpacks it into the
 scratch when a sprite is cut from it (`lib/lz4`, `decode_rle2_crop`). Each pack stays
 under the 1 MiB preload ceiling the kernel gives a board with PSRAM. The room builder sets
-`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (57 286 bytes)
+`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (57,626 bytes)
 resolves each tile name to its zone's pack path and packed width/height/anchor box and each character name to
 `creatures.tpk` and its own box. The anchors carry one list of the 264 tile names with a row of indices per zone,
 and one list of the 708 character names with their boxes: written out as `["name"]=number` pairs the twelve zones
 took 117 855 bytes, over the 64 KB a module may carry. All sprites are two-colour (black ink on white paper,
 transparent elsewhere) and each atlas is an `RLE2` image: two bits per pixel (0 transparent, 1 ink, 2 paper) with
 row runs, a transparent-row token and a repeated-row token. The pack is `TPK2`: a small FNV-1a hash table and a fixed
-directory of names, offsets and sizes. A path `/sd/dungeon_o_clock/<pack>.tpk#name` selects a sprite; the kernel
+directory of names, offsets and sizes. A path `/res/tiles/<pack>.tpk#name` or
+`/sd/data/dungeon_o_clock/<pack>.tpk#name` selects a sprite; the kernel
 caches decoded `/apps/` pictures in a bounded LRU (`canvas_image`, 64 entries, 1 MB, at most 64 KB an entry),
 keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into memory when there is room.
 
@@ -769,9 +822,10 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   drawn again. The disc takes away the part of the **front walls** inside the circle and nothing else: the NE/NW
   walls behind the knight, the wall props hung on them, the columns, the doors, the arches, the gates and every
   prop — tables, chests, wardrobes, chairs — come out whole whether they stand behind the knight or in front of
-  him, and the knight is seen over them. A wall counts as in front when **the key of the drawing puts it after the
-  knight** (the same `wy + dy`, `wx`, rank the sort uses, against his `wy + 6` at the position he is painted), and
-  only those are left out of the merge pass, so the hole they keep is a circular bite and not a whole panel: the
+  him, and the knight is seen over them. Only a **SE/SW front wall sheet** can be bitten; a NE/NW wall or a wall
+  prop never is, whatever its drawing key. A front wall counts as in front when **the key of the drawing puts it
+  after the knight** (the same `wy + dy`, `wx`, rank the sort uses, against his `wy + 6` at the position he is
+  painted), and only those are left out of the merge pass, so the hole they keep is a circular bite and not a whole panel: the
   bitten sheets are drawn again in full as soon as they are no longer over him. **The mask is only for a wall that
   hides the knight**: while no wall in front touches him the disc, the redraw of the nine floors and the second pass
   of the statics are not painted at all —a room in the open was erasing and repainting that circle on every draw for
@@ -804,7 +858,7 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   shows the panel while the ground is composed.
 - **Minimal canvas and glass changes.** Inside the current view a move only invalidates the union of the old and new
   knight rectangles, expanded by the sprite rectangles of the walls inside the bite at the old and new positions and
-  by the box of the fight disc of the frame before and of this one, and
+  by the box of the fight disc when it appears, moves or goes away, and
   `draw_map` blits only that rectangle from the cached ground and redraws only the static sprites intersecting it
   (with the same depth order and the same wall-only bite filter). The circular war map changes with the player
   cell and the enemies, so its box is painted with the same `du` present as the knight's when it changes.
@@ -846,8 +900,8 @@ manifest names `res/splash.png` as the picture of the start.
 ## The state session and the game data
 
 The page has the status, counter and hint labels, the hearts canvas, the map canvas, the minimap canvas, the hour
-sign, and the New game button, so `sys.session('state', 1024)` keeps the layout version `v12` and the page
-(`game` or `map`), which brings the full-map view back after a deep sleep. The current game lives in `/data/dungeon_o_clock/game.txt` (format
+sign, and the Settings button, so `sys.session('state', 1024)` keeps the layout version `v13` and the page
+(`game`, `map` or `settings`), which brings the full-map view or the settings view back after a deep sleep. The current game lives in `/data/dungeon_o_clock/game.txt` (format
 `dungeon_o_clock 14`):
 
 ```
@@ -882,7 +936,9 @@ dungeon_o_clock_levels 11
 ```
 
 The fields are dungeon seed, room id, theme, interior width, interior height, room seed, a semicolon-separated list of
-enemy snapshots (`variant,row,col,hp,alive`), a semicolon-separated list of the remaining hearts (`row,col`) and the
+enemy snapshots (`variant,row,col,hp,alive,visible,want_talk,friends,enemies,slain` — the last four optional, a
+record written before them reads as visible, no talk, default relations and not slain), a semicolon-separated list
+of the remaining hearts (`row,col`) and the
 room shape mask of one hexadecimal digit per four floor cells per row (bit 0 of each nibble is the leftmost column
 of that group); an optional semicolon-separated suffix lists the solid walls inside the room as `row,col,nibble`
 (1 NE, 2 NW, 4 SE, 8 SW), and a final `;s<kind>,<u>,<v>` token in the shape field records the staircase position
@@ -911,6 +967,71 @@ which is the order `show_map` also uses. A quiet return composes the page and us
 lives in the `cache` and `t1`..`t31` session blocks and is left on the card when the app closes; a new dungeon or a
 resize empties it, destroying every view block and not only the ones the index lists.
 
+## The dialogues and the story places
+
+Every word the people say lives in plain text in `apps/dungeon_o_clock/res/dialogues.txt`, beside the app's
+resources (it is also looked for in `/sd/data/dungeon_o_clock/dialogues.txt` on the card). The format is the one of
+the Card Kingdom text cards: one thing per line, `keyword rest of the line`, a `#` starts a comment and blank lines
+are ignored; blocks end with `end`.
+
+```
+place field
+    label  The field
+    themes forest forest_deep garden farm abbey_garden castle_garden
+    find   hay_bale stump floor_crops floor_plowed well_roofed
+end
+
+speaker farmer
+    title Farmer
+    say   The market opens at Terce.
+    entry furrows
+        hours 2 5
+        theme farm garden abbey_garden castle_garden
+        place field
+        text  The furrows were disturbed before dawn.
+        option Follow tracks -> tracks
+        option Ask the seed -> seed
+        option Farewell -> end
+    end
+    node tracks
+        text  Small prints circle the old scarecrow post.
+        option Ask the prints -> prints
+        option Farewell -> end
+    end
+end
+```
+
+- **`place <id>`**: a story location the room generator puts in every room whose theme is listed. `find` lists the
+  name pieces of props or floors the layout already raises; the generator picks a free floor cell next to the first
+  landmark it finds, or the free cell nearest the room centre when the theme has none, and records it in
+  `room_areas.places` (the probe prints `story <id> <r>,<c>`). `area <key>` is an optional fallback to an area the
+  layout marked (`pen`, `field`, `table`, etc.); `label` is the authoring name of the place. No new tileset weight
+  is added.
+- **`speaker <kind>`**: one of the sixteen neutral kinds (`farmer`, `farmwoman`, `blacksmith`, `merchant`,
+  `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `horse`, `sheep`,
+  `dog`, `cat`, `prisoner`). `title` is the name of the dialogue panel and `say` the fallback line when no entry
+  holds.
+- **`entry <id>`**: one opening of the conversation, picked in declaration order on the first `hours`, `theme` and
+  `place` that match the current hour, room and generated story place. An entry without `hours` is open at every
+  hour; an entry with `place` is open only when the map generator produced that place in the room. A speaker whose
+  entries all fail is silent in that hour: no bubble and no dialogue. `text` is the line of the speaker and each
+  `option <label> -> <node|end>` is one of its keys; `end` closes the dialogue with the `Farewell` name of the key.
+- **`node <id>`**: a reply tree of the speaker, with its `text` and its own options, reachable from an entry or
+  from another node; a node can have several options and follow-ups (`tracks` -> `prints` -> `wood`), and a node
+  without options gets a `Farewell` key. The panel measures the whole tree once when opening and lays out one
+  83 px key per option of the widest node.
+- **The routines and the talk windows.** The hours of the entries are staggered across kinds (the farmer has the
+  market at Terce and None, the guard keeps Vespers, the smith moves between the forge and the village, and the
+  animals speak only at their own hours), and the schedules of the smith, merchant, carpenter, tavern keeper and
+  nobleman alternate `stand` and `wander` so not every townsperson is at the same place at the same hour. When
+  several people of the same kind share a room (for example the monks of the abbey), `script.hour` keeps a single
+  bubble for the whole kind in that hour, choosing the one whose cell falls on the hour; the others stay silent
+  until their turn.
+- **The shopkeepers.** `merchant`, `blacksmith` and `tavern_keeper` are still the three kinds of `items.lua`; the
+  social panel appends the `Buy` and `Sell` keys to their root tree before the last `Farewell` key, so a shopkeeper
+  root keeps two talk options and `Farewell` and becomes five keys with the shop. Their extra story entries use the
+  same two-plus-`Farewell` shape.
+
 ## The probe
 
 `run dungeon_o_clock "probe seed=7"` prints the view geometry, the current single-room level, the plan's door and
@@ -919,8 +1040,8 @@ interior-garden counts (`network doors=... rich=... gardens=...`), the plan vali
 room to the exit, and the attempt that produced the plan), the number of cells cut from the rectangular footprint,
 the grid (`.` walkable floor, `o` blocked floor, `E` entrance, `D` door portal, `U` up staircase, `X` down staircase,
 `_` no cell), every portal with its foot and destination, the portal-landing check (`landing blocked=0`: no solid
-prop stands in front of a door or staircase), the cache counters, combat and the state with the camera, HP, counters
-and current room:
+prop stands in front of a door or staircase and no wall prop beside one), the cache counters, combat and the state
+with the camera, HP, counters and current room:
 
 ```
 [dungeon_o_clock] view x=8 y=168 w=524 h=600 cam=... step=64,32 anchor=64,128
@@ -937,12 +1058,12 @@ and current room:
 [dungeon_o_clock] landing blocked=0
 [dungeon_o_clock] cache hit=0 miss=1
 [dungeon_o_clock] combat hp=6 enemies=... hearts=1 mask=0
-[dungeon_o_clock] state depth=1 steps=0 player=... seed=7 cam=... hp=6 cleared=0 kills=0 room=12
+[dungeon_o_clock] state depth=1 steps=0 player=... seed=7 cam=... hp=6 cleared=0 kills=0 room=12 days=1 layer=surface ufloor=0 dir=se
 ```
 
 A view change that shows the loading panel (a cache miss) prints `[dungeon_o_clock] loading`. The state line is printed
-again when a walk finishes and after changing room or dungeon. The `mask=` field of the combat line says whether
-the last draw painted the visibility mask of the knight (1) or not (0).
+again when a walk finishes and after changing room or dungeon; `dir=` is the facing of the knight. The `mask=` field
+of the combat line says whether the last draw painted the visibility mask of the knight (1) or not (0).
 
 ## Files
 
@@ -952,7 +1073,8 @@ the last draw painted the visibility mask of the knight (1) or not (0).
   - `dungeon_gen.lua` — **the dungeon generator**: the four named zones of the 5 x 5 plan, the specific and
     secondary room placements with their shape rules, the fill slots from the theme pool, and the door and
     corridor network — `make_world(seed)` — and the underground catacombs labyrinth generator
-    `make_catacombs(seed)` with its derived floor seeds `under_seed(seed, floor)` and `catacomb_floors = 3`.
+    `make_catacombs(seed, difficulty)` with its derived floor seeds `under_seed(seed, floor)` and
+    `catacomb_floors = 3`; both take the difficulty profile to scale the room sizes.
   - `room_gen.lua` — **the room generator**: the per-theme coherent room layouts and the shared placement,
     wall-dressing, rug and prison-cell helpers, and the decoration of the room (`decorate`), with its parts
     `roles.lua` (the palettes: floors, walls, rugs and wall props of every theme, all named with the real tiles),
@@ -960,7 +1082,7 @@ the last draw painted the visibility mask of the knight (1) or not (0).
     tavern, study and tower layouts) and `grid.lua` (the dirt path of a door link and the knight's shortest-path
     search).
   - `script.lua` — **the gionista**: who is in the room and what each one does. The zone monster pools and their
-    stats, how many monsters a room wants (`enemy_wanted`), the deterministic patrol routes, the placement of the
+    stats, how many monsters a room wants (`enemy_wanted`, scaled by the difficulty), the deterministic patrol routes, the placement of the
     hostile monsters and of the neutral townsfolk and underground prisoners (`populate`, `spawn_npcs`), the friends and enemies lists of every
     character (`set_relations`, `apply_relations`, `is_friend`, `is_enemy`), the attack reaction (`is_armed`,
     `is_attackable`, `attacked`: the unarmed flee and the armed or monsters answer), the peaceful roles and the cast
@@ -971,30 +1093,51 @@ the last draw painted the visibility mask of the knight (1) or not (0).
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
   bubbles over the people who want to talk and over the signposts of the crossroads.
-- `social.lua`: **the social panel and the signposts**: the five crossroads signs and their positions, the title and
-  text of every sign and of the sixteen neutral townsperson kinds (the prisoner included), the wrapped bordered panel drawn at the bottom
-  left beside the minimap, and its open and close transitions (the next tap ends the interaction).
+- `social.lua`: **the social panel and the signposts** (the copy in use lives in `script.lua`): the five crossroads
+  signs and their positions, the title and text of every sign and of the sixteen neutral townsperson kinds (the
+  prisoner included), the wrapped bordered panel drawn at the bottom left beside the minimap, and its open and close
+  transitions (the next tap ends the interaction).
+- `dialogue.lua`: **the dialogue file and the story places**: the parser of `res/dialogues.txt` (`place`, `speaker`,
+  `entry` and `node` blocks, comments), the `title`, `say`, `talks_at` and `root` lookups that pick an entry by hour,
+  room theme and generated place, and `place_room` that turns the theme's places into free floor cells of the room
+  and records them in `room_areas.places`.
+- `res/dialogues.txt`: the text of every speaker, the talk hours, the story branches and the story place definitions;
+  editable on the card or in the repository without touching a line of Lua.
 - `probe.lua`: the probe log of a level — the lines the tests read about the world, the view, the room, the
   portals, the cache and the grid — loaded with `require('probe')` so the entry file keeps a margin under
-  `kSourceCap` (5,119 bytes here; the entry file is 97,629 bytes, a 673-byte margin under the 98,302-byte ceiling).
+  `kSourceCap` (5,571 bytes here; the entry file is 98,276 bytes, a 26-byte margin under the 98,302-byte ceiling).
 - `roles.lua`: the theme palettes, wall and rug lists and wall-name selector, loaded with `require('roles')` so the
   entry file stays under the source ceiling; its name-group lists carry the castle wall edges, wall props and
   rugs used by the per-theme layouts.
 - `tile_anchors.lua`: generated by `tools/make_dungeon_o_clock_tiles.py`; maps each logical tile name to the
-  current zone's generated anchor box and pack path, and each character name to the shared `creatures.tpk` and
+  current zone's generated anchor box and pack path and each character name to the shared `creatures.tpk` and
   its own anchor box — loaded with `require('tile_anchors')`; the room builder sets its `zone`.
+- `sprites.lua`: the hand-written entity registry (`sprites.entity`), the silhouette-aware `sprites.draw` wrapper,
+  the visual-box padding helpers (`sprites.pad_box`, `sprites.damage_pad`) and the clip checker
+  (`sprites.clip_touches`) used by characters, important objects, partial repaints and static culling.
 - `minimap.lua`: the two-colour circular minimap, the hour sign and the full-page map view, loaded with
   `require('minimap')`; builds
   the contiguous proportional floorplan from the 5 x 5 room grid, draws the visited rooms from their saved irregular
-  cell shapes, corridor connectors, door openings, stair marks, current-room hostile monsters and neutral townsfolk,
+  cell shapes, corridor connectors, door openings, stair marks, current-room hostile monsters (solid discs), neutral
+  townsfolk (empty rings) and the **x** of every monster the knight has killed,
   clips the minimap inside its
-  ring and the full view inside the page area with the prominent knight target mark, and builds the frameless New
-  game button and the map-view system back key.
+  ring and the full view inside the page area with the prominent knight target mark, and builds the map-view system
+  back key and the full map page.
+- `settings.lua`: the gear and bag keys of the game page, the full-page settings view with its back key and title, the New
+  game button and its confirmation card, the entity-silhouette slider, the difficulty selector with its system
+  picker, and the Drawer page with its coins, four slots and back key — the thickness and difficulty live in
+  `/cfg/dungeon_o_clock.txt`; loaded with `require('settings')` so the entry file keeps its margin under `kSourceCap`.
+- `difficulty.lua`: the five difficulty profiles (`debug`, `easy`, `normal`, `hard`, `insane`), the current and
+  plan difficulty values, and the helpers used by the generators and the hearts of a room.
+- `items.lua`: the coin purse, the four-slot drawer, the item catalogue and prices, the deterministic floor pickups,
+  the persisted `coins=`, `bag=` and `collected=` lines, and the Buy/Sell menus and transactions of the three
+  shopkeeper kinds (`merchant`, `blacksmith`, `tavern_keeper`); loaded with `require('items')` by the room,
+  script, settings and entry modules.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
-- **No `res/tiles/`**: the thirteen `TPK2` packs are the card's, in `/sd/dungeon_o_clock/`: `creatures` (708
-  `CRP2` sprites cut in their `RLE2` atlases) and the zone packs (`forest`, `castle`, `abbey`, `catacombs`,
-  `throne`, `feast`, `kitchen`, `barracks`, `stable`, `alchemy`, `dorm`, `courtyard` — 268 each), built by
-  `tools/make_dungeon_o_clock_tiles.py`. `creatures` holds 36 generated knight frames under the old `knight_*`
+- **No `res/tiles/` in the repository**: the thirteen `TPK2` packs are looked for first in the app's own
+  `res/tiles/` and then in `/sd/data/dungeon_o_clock/`: `creatures` (708 `CRP2` sprites cut in their `RLE2`
+  atlases) and the zone packs (`forest`, `castle`, `abbey`, `catacombs`, `throne`, `feast`, `kitchen`, `barracks`,
+  `stable`, `alchemy`, `dorm`, `courtyard` — 268 each), built by `tools/make_dungeon_o_clock_tiles.py`. `creatures` holds 36 generated knight frames under the old `knight_*`
   names (the idle and the three walk poses of the four sides), 192 NPC frames (the same poses of the four sides
   of the sixteen names) and 480 monster frames (the 32 frames of each of the twelve monsters and the three
   skeletons). Every zone pack holds 264 tile names (the 177 generated categories of the zone and the 87
@@ -1029,7 +1172,8 @@ the last draw painted the visibility mask of the knight (1) or not (0).
   names is its own category with its own art and its own box, and its anchor is the centre of a 2:1 footprint as
   wide as the sprite (`furnish_box`): `ay = h - w / 4`. The sheet draws every prop at about the same cell size,
   so the extractor cuts the ink and scales it to the width and height its prompt asked for (a goblet 14 x 22, the
-  four-poster bed 148 x 160). The 87 categories the layouts place and their boxes live with the other tiles in
+  four-poster bed 148 x 160). The furnishing sheet draws the sarcophagus along NW-SE, so the extractor mirrors
+  `sarcophagus_effigy_ne_sw` to the NE-SW diagonal its name and the tomb rows expect. The 87 categories the layouts place and their boxes live with the other tiles in
   `tile_anchors.lua`. **A slot no room places is a `None` in `FURNISH_SLOTS`** (`tools/dungeon_new_tiles.py`): it keeps
   its place in the eight by eight grid of the sheet, it is not cut and not packed, and its name is gone from the
   anchors, the packs and the passable list of `roles.lua` (41 of the 128 slots are that today).
@@ -1041,9 +1185,9 @@ the last draw painted the visibility mask of the knight (1) or not (0).
   the floor of the game is 2:1 (an iso cell is 64 x 32 px, so a tile is 128 x 64), so the extractor squashes
   the ink into the cell footprint and the box is `STAIRS_DOWN_BOX` (128 x 64, anchor 64,32 — the same box
   `floor_*` and `path_*` carry, `extract_stairs_down`), which puts the opening over the cell it belongs to.
-- `res/reload.ttf`: the one-glyph reload mark (Font Awesome Free 5.15.4 `sync`, U+F021, code 1) used by the
-  frameless New game button; made by `tools/make_keys.py --marks sync=0x01 --drop 67 --family "lunokOS marks"`
-  from the Font Awesome Free 5.15.4 solid face.
+- `res/reload.ttf`: the one-glyph reload mark (Font Awesome Free 5.15.4 `sync`, U+F021, code 1) of the old
+  frameless New game button, kept from that key; made by `tools/make_keys.py --marks sync=0x01 --drop 67
+  --family "lunokOS marks"` from the Font Awesome Free 5.15.4 solid face.
 - `res/icon.png`, `res/icon-source.png`, `res/splash.png`: the launcher icon, its master and the splash of the
   start. The icon master is the drawing `res/source/icon.png` fitted to its square by
   `tools/make_dungeon_o_clock_art.py`, and `tools/make_icon.py` makes the 94 x 94 icon from it; the splash is the

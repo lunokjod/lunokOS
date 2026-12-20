@@ -1921,6 +1921,8 @@ bool draw_invert(Canvas& canvas, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 // **A picture on a canvas**: the rows of the file land where the app put them, scaled as it asked, cut to the
 // canvas and to what the control owes. It is the same copy a glyph gets and the same packing, which is why a
 // picture costs no conversion at all (docs/30, docs/50).
+struct ImageSilhouette;
+
 struct ImagePlace {
   Canvas* canvas = nullptr;
   // The rectangle the picture occupies on the canvas, before any cut (docs/30).
@@ -1942,7 +1944,192 @@ struct ImagePlace {
   // sprite costs a quarter of the memory of the nibble row and `image_row` can read both.
   const uint8_t* alpha = nullptr;
   bool alpha_bits = false;
+  bool alpha_skips = true;
+  // **The entity silhouette stream** (1.1.98): rows of opacity flow into a bounded window while the picture is
+  // drawn, so the ring is painted without a full-image mask or dilated copy.
+  ImageSilhouette* sil = nullptr;
 };
+
+const uint8_t kSilhouetteMaxRadius = 5;
+
+inline void silhouette_set(uint8_t* row, int32_t x) {
+  row[x >> 3] = static_cast<uint8_t>(row[x >> 3] | (1u << (x & 7)));
+}
+
+inline bool silhouette_test(const uint8_t* row, int32_t x) {
+  return ((row[x >> 3] >> (x & 7)) & 1u) != 0;
+}
+
+// **A row-window silhouette** (1.1.98): the opacity rows and their horizontal dilation live in a ring of
+// `2 * radius + 1` rows, independent of the height of the picture. The scratch is a small no-relief block;
+// when it cannot be had, a cached picture falls back to the direct ring scan.
+struct ImageSilhouette {
+  Canvas* canvas = nullptr;
+  int32_t x = 0;
+  int32_t y = 0;
+  int32_t w = 0;
+  int32_t h = 0;
+  int32_t clip_x0 = 0;
+  int32_t clip_y0 = 0;
+  int32_t clip_x1 = 0;
+  int32_t clip_y1 = 0;
+  uint8_t radius = 0;
+  uint8_t level = 0;
+  uint16_t window = 0;
+  uint16_t orig_stride = 0;
+  uint16_t hdil_stride = 0;
+  uint8_t* block = nullptr;
+  uint8_t* orig = nullptr;
+  uint8_t* hdil = nullptr;
+  uint8_t* out = nullptr;
+  int32_t pending_y = -1;
+  int32_t fed = 0;
+  bool painted = false;
+  bool active = false;
+};
+
+bool silhouette_start(ImageSilhouette& s, Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h,
+                      int32_t clip_x0, int32_t clip_y0, int32_t clip_x1, int32_t clip_y1, uint8_t radius,
+                      uint8_t level) {
+  s = ImageSilhouette{};
+  if (radius == 0 || w <= 0 || h <= 0 || radius > kSilhouetteMaxRadius) return false;
+  s.canvas = &canvas;
+  s.x = x;
+  s.y = y;
+  s.w = w;
+  s.h = h;
+  s.clip_x0 = clip_x0;
+  s.clip_y0 = clip_y0;
+  s.clip_x1 = clip_x1;
+  s.clip_y1 = clip_y1;
+  s.radius = radius;
+  s.level = level;
+  s.window = static_cast<uint16_t>(2 * radius + 1);
+  const size_t mask_stride = (static_cast<size_t>(w) + 7u) / 8u;
+  const size_t out_stride = (static_cast<size_t>(w) + 2u * radius + 7u) / 8u;
+  const size_t total = static_cast<size_t>(s.window) * (mask_stride + out_stride) + out_stride;
+  if (total > 64u * 1024u) return false;
+  {
+    meter::Scope scope(meter::kExtraAlloc);
+    s.block = static_cast<uint8_t*>(pal::extra_memory().try_allocate(total, true));
+  }
+  if (s.block == nullptr) return false;
+  memset(s.block, 0, total);
+  s.orig_stride = static_cast<uint16_t>(mask_stride);
+  s.hdil_stride = static_cast<uint16_t>(out_stride);
+  s.orig = s.block;
+  s.hdil = s.orig + static_cast<size_t>(s.window) * mask_stride;
+  s.out = s.hdil + static_cast<size_t>(s.window) * out_stride;
+  s.active = true;
+  return true;
+}
+
+void silhouette_free(ImageSilhouette& s) {
+  if (s.block != nullptr) {
+    {
+      meter::Scope scope(meter::kExtraRelease);
+      pal::extra_memory().release(s.block);
+    }
+  }
+  const bool painted = s.painted;
+  s = ImageSilhouette{};
+  s.painted = painted;
+}
+
+// One output row of the ring: the vertical OR of the window's horizontal dilations, painted after skipping
+// the opaque pixels of the center row itself.
+void silhouette_emit(ImageSilhouette& s, int32_t center_y) {
+  const int32_t cy = s.y + center_y;
+  if (cy < s.clip_y0 || cy >= s.clip_y1) return;
+  const int32_t mw = s.w + 2 * static_cast<int32_t>(s.radius);
+  const uint16_t out_stride = s.hdil_stride;
+  memset(s.out, 0, out_stride);
+  for (uint16_t i = 0; i < s.window; ++i) {
+    const uint8_t* row = s.hdil + static_cast<size_t>(i) * out_stride;
+    for (int32_t b = 0; b < out_stride; ++b) s.out[b] = static_cast<uint8_t>(s.out[b] | row[b]);
+  }
+  if (mw & 7) s.out[out_stride - 1] = static_cast<uint8_t>(s.out[out_stride - 1] & ((1u << (mw & 7)) - 1u));
+  const uint8_t* center =
+      (center_y >= 0 && center_y < s.h)
+          ? s.orig + static_cast<size_t>(center_y % s.window) * s.orig_stride
+          : nullptr;
+  Canvas& canvas = *s.canvas;
+  uint8_t* bits = canvas.bits + static_cast<uint32_t>(cy) * canvas.stride;
+  for (int32_t ox = 0; ox < mw; ++ox) {
+    if (!silhouette_test(s.out, ox)) continue;
+    const int32_t ix = ox - static_cast<int32_t>(s.radius);
+    if (center != nullptr && ix >= 0 && ix < s.w && silhouette_test(center, ix)) continue;
+    const int32_t cx = s.x - static_cast<int32_t>(s.radius) + ox;
+    if (cx < s.clip_x0 || cx >= s.clip_x1) continue;
+    uint8_t& byte = bits[cx >> 1];
+    if ((cx & 1) == 0) {
+      byte = static_cast<uint8_t>((byte & 0x0F) | (s.level << 4));
+    } else {
+      byte = static_cast<uint8_t>((byte & 0xF0) | s.level);
+    }
+    if (!s.painted) {
+      s.painted = true;
+      note_level(s.level);
+    }
+  }
+}
+
+void silhouette_feed_slot(ImageSilhouette& s, int32_t source_y) {
+  const uint16_t idx = static_cast<uint16_t>(source_y % s.window);
+  const uint8_t* src = s.orig + static_cast<size_t>(idx) * s.orig_stride;
+  uint8_t* dst = s.hdil + static_cast<size_t>(idx) * s.hdil_stride;
+  memset(dst, 0, s.hdil_stride);
+  const int32_t r = s.radius;
+  for (int32_t b = 0; b < s.orig_stride; ++b) {
+    const uint8_t v = src[b];
+    if (v == 0) continue;
+    for (int32_t dx = -r; dx <= r; ++dx) {
+      const int32_t shift = r + dx;
+      const int32_t ob = b + (shift >> 3);
+      const int32_t bits = shift & 7;
+      if (ob < s.hdil_stride) dst[ob] = static_cast<uint8_t>(dst[ob] | (v << bits));
+      if (bits != 0 && ob + 1 < s.hdil_stride) {
+        dst[ob + 1] = static_cast<uint8_t>(dst[ob + 1] | (v >> (8 - bits)));
+      }
+    }
+  }
+  ++s.fed;
+  silhouette_emit(s, source_y - r);
+}
+
+void silhouette_commit_pending(ImageSilhouette& s) {
+  if (s.pending_y < 0) return;
+  const int32_t y = s.pending_y;
+  s.pending_y = -1;
+  silhouette_feed_slot(s, y);
+}
+
+void silhouette_feed_zero(ImageSilhouette& s) {
+  const uint16_t idx = static_cast<uint16_t>(s.fed % s.window);
+  memset(s.orig + static_cast<size_t>(idx) * s.orig_stride, 0, s.orig_stride);
+  silhouette_feed_slot(s, s.fed);
+}
+
+// The caller writes the opacity bits of `target_y` into the returned row. A repeated target row (scaling)
+// replaces the pending row before it is committed; rows are committed in increasing target order.
+uint8_t* silhouette_row_begin(ImageSilhouette& s, int32_t target_y) {
+  if (!s.active || target_y < 0 || target_y >= s.h) return nullptr;
+  if (s.pending_y >= 0 && target_y != s.pending_y) silhouette_commit_pending(s);
+  while (s.fed < target_y) silhouette_feed_zero(s);
+  s.pending_y = target_y;
+  uint8_t* row = s.orig + static_cast<size_t>(target_y % s.window) * s.orig_stride;
+  memset(row, 0, s.orig_stride);
+  return row;
+}
+
+void silhouette_finish(ImageSilhouette& s) {
+  if (!s.active) return;
+  silhouette_commit_pending(s);
+  while (s.fed < s.h) silhouette_feed_zero(s);
+  const int32_t flush = 2 * s.radius;
+  for (int32_t i = 0; i < flush; ++i) silhouette_feed_zero(s);
+  s.active = false;
+}
 
 // **The row of the mask, before the colours of it** (0.169.0): it is the picture's own transparency, and a row that has no
 // mask is a row that asked for none —the pointer stays where it was and nothing is read— (docs/30).
@@ -1954,6 +2141,7 @@ void image_mask_row(void* context, uint16_t source_y, const uint8_t* packed) {
 void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
   ImagePlace& place = *static_cast<ImagePlace*>(context);
   Canvas& canvas = *place.canvas;
+  const bool want_sil = place.sil != nullptr && place.sil->active;
   // **A picture drawn at its own size is a copy of rows and not a loop of pixels** (1.0.10, measured with the `map` app): the loop below
   // is sixty-five thousand divisions and branches for every tile of 256×256 —about twenty-five of the thirty milliseconds that a tile
   // took to arrive at the glass—, and a tile is already the packing the glass takes. When the columns are the source's own, the rows
@@ -1962,6 +2150,16 @@ void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
       place.h == static_cast<int32_t>(place.source_h) && (place.x & 1) == 0 && place.clip_x0 <= place.x &&
       place.x + place.w <= place.clip_x1) {
     const int32_t canvas_y = place.y + static_cast<int32_t>(source_y);
+    if (want_sil) {
+      uint8_t* row = silhouette_row_begin(*place.sil, static_cast<int32_t>(source_y));
+      if (row != nullptr) {
+        memset(row, 0xFF, place.sil->orig_stride);
+        if (place.w & 7) {
+          row[place.sil->orig_stride - 1] = static_cast<uint8_t>(row[place.sil->orig_stride - 1] &
+                                                                  ((1u << (place.w & 7)) - 1u));
+        }
+      }
+    }
     if (canvas_y >= place.clip_y0 && canvas_y < place.clip_y1) {
       uint8_t* line = canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride;
       memcpy(line + place.x / 2, packed, static_cast<size_t>(place.w) / 2);
@@ -1977,11 +2175,14 @@ void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
   if (last <= first) last = first + 1;
   for (int32_t target = first; target < last; ++target) {
     const int32_t canvas_y = place.y + target;
-    if (canvas_y < place.clip_y0 || canvas_y >= place.clip_y1) continue;
-    uint8_t* line = canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride;
+    const bool inside_y = canvas_y >= place.clip_y0 && canvas_y < place.clip_y1;
+    if (!inside_y && !want_sil) continue;
+    uint8_t* sil_row = want_sil ? silhouette_row_begin(*place.sil, target) : nullptr;
+    uint8_t* line = inside_y ? canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride : nullptr;
     for (int32_t column = 0; column < place.w; ++column) {
       const int32_t canvas_x = place.x + column;
-      if (canvas_x < place.clip_x0 || canvas_x >= place.clip_x1) continue;
+      const bool inside_x = inside_y && canvas_x >= place.clip_x0 && canvas_x < place.clip_x1;
+      if (!inside_x && !want_sil) continue;
       const uint32_t source_x =
           static_cast<uint32_t>((static_cast<int64_t>(column) * place.source_w) / place.w);
       const uint32_t at = (source_x < place.source_w) ? source_x : place.source_w - 1;
@@ -1991,16 +2192,20 @@ void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
       // **A transparent pixel is not a white one** (0.169.0): it is no pixel at all, and the canvas keeps what it had there.
       // The test is the middle of the sixteen levels, because the mask is a byte of the file squeezed into a nibble;
       // the decoded-image cache keeps the same threshold in one bit a pixel.
+      bool opaque = true;
       if (place.alpha != nullptr) {
         if (place.alpha_bits) {
-          if (((place.alpha[at / 8] >> (7 - (at & 7))) & 1u) == 0) continue;
+          opaque = ((place.alpha[at / 8] >> (7 - (at & 7))) & 1u) != 0;
         } else {
           const uint8_t alpha_byte = place.alpha[at / 2];
           const uint8_t alpha = ((at & 1) == 0) ? static_cast<uint8_t>(alpha_byte >> 4)
                                                 : static_cast<uint8_t>(alpha_byte & 0x0F);
-          if (alpha < 8) continue;
+          opaque = alpha >= 8;
         }
       }
+      if (sil_row != nullptr && opaque) silhouette_set(sil_row, column);
+      if (place.alpha != nullptr && place.alpha_skips && !opaque) continue;
+      if (!inside_x) continue;
       uint8_t& target_byte = line[canvas_x / 2];
       if ((canvas_x & 1) == 0) {
         target_byte = static_cast<uint8_t>((target_byte & 0x0F) | (level << 4));
@@ -2059,6 +2264,7 @@ struct CachedPack {
 CachedPack g_cached_packs[kPackCacheSlots] = {};
 uint32_t g_cached_pack_bytes = 0;
 uint32_t g_cached_pack_tick = 0;
+uint64_t g_pack_in_use = 0;
 
 uint64_t pack_path_hash(const char* path) {
   uint64_t value = 14695981039346656037ULL;
@@ -2068,6 +2274,15 @@ uint64_t pack_path_hash(const char* path) {
   }
   return (value == 0) ? 1u : value;
 }
+
+// **The pack whose bytes a draw is reading must survive the relief** (docs/75).
+struct PackInUse {
+  uint64_t previous = 0;
+  explicit PackInUse(const char* full) : previous(g_pack_in_use) {
+    if (full != nullptr) g_pack_in_use = pack_path_hash(full);
+  }
+  ~PackInUse() { g_pack_in_use = previous; }
+};
 
 void pack_slot_release(CachedPack& slot) {
   if (slot.block != nullptr) {
@@ -2113,23 +2328,19 @@ bool pack_cache_evict_one() {
 }
 
 void pack_cache_record_failure(uint64_t hash) {
-  uint8_t slot = pack_cache_free_slot();
-  if (slot == kPackCacheSlots) {
-    slot = pack_cache_lru_slot();
-    if (slot == kPackCacheSlots) return;
-    pack_slot_release(g_cached_packs[slot]);
-  }
+  // **A failure is remembered only where no pack lives**: evicting a cached pack to write the negative
+  // entry of one that did not fit would lose a pack that works for one that does not.
+  const uint8_t slot = pack_cache_free_slot();
+  if (slot == kPackCacheSlots) return;
   g_cached_packs[slot] = CachedPack{};
   g_cached_packs[slot].path_hash = hash;
   g_cached_packs[slot].last_used = ++g_cached_pack_tick;
 }
 
 bool pack_cache_have_room(size_t real) {
-  const pal::MemoryLeft left = pal::memory_left(true);
+  const pal::MemoryLeft left = pal::memory_left(true, false);
   if (!left.counted) return true;
-  if (left.free_bytes < real + kImageCacheReserve) return false;
-  if (left.largest_free_bytes != 0 && left.largest_free_bytes < real) return false;
-  return true;
+  return left.free_bytes >= real + kImageCacheReserve;
 }
 
 bool pack_cache_make_room(size_t size, size_t budget, size_t real) {
@@ -2205,10 +2416,12 @@ CachedImage* image_cache_take(size_t bytes) {
     if (free_slot) break;
     if (!image_cache_evict_one()) return nullptr;
   }
+  // **A decoded picture never evicts a preloaded pack**: the bytes being decoded may live in that pack, and a
+  // whole pack is worth more than one cached picture. When old pictures cannot make the room, the picture is
+  // decoded and drawn without being kept.
   for (;;) {
-    const pal::MemoryLeft left = pal::memory_left(true);
+    const pal::MemoryLeft left = pal::memory_left(true, false);
     if (!left.counted || left.free_bytes >= bytes + kImageCacheReserve) break;
-    if (pack_cache_evict_one()) continue;
     if (!image_cache_evict_one()) return nullptr;
   }
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) {
@@ -2356,14 +2569,101 @@ void image_cache_draw_compact(CachedImage& image, ImagePlace& place, bool mask) 
   }
 }
 
+// **The opacity of a cached picture in target coordinates** (1.1.98): compact RLE2 codes are opaque
+// when they are not transparent, and the other cached formats carry their one-bit mask (MSB first).
+uint32_t cached_source_x(const CachedImage& image, const ImagePlace& place, int32_t tx) {
+  uint32_t sx = static_cast<uint32_t>((static_cast<int64_t>(tx) * image.width) / place.w);
+  return (sx < image.width) ? sx : image.width - 1;
+}
+
+uint32_t cached_source_y(const CachedImage& image, const ImagePlace& place, int32_t ty) {
+  const int64_t scaled = (static_cast<int64_t>(ty) + 1) * image.height - 1;
+  uint32_t sy = static_cast<uint32_t>(scaled / place.h);
+  return (sy < image.height) ? sy : image.height - 1;
+}
+
+bool cached_opacity(const CachedImage& image, const ImagePlace& place, int32_t tx, int32_t ty) {
+  if (tx < 0 || tx >= place.w || ty < 0 || ty >= place.h || image.width == 0 || image.height == 0) return false;
+  const uint32_t sx = cached_source_x(image, place, tx);
+  const uint32_t sy = cached_source_y(image, place, ty);
+  if (image.compact) {
+    return compact_code(image.pixels + static_cast<size_t>(sy) * image.stride, sx) != 0;
+  }
+  const uint8_t byte = image.mask[static_cast<size_t>(sy) * image.mask_stride + (sx >> 3)];
+  return ((byte >> (7 - (sx & 7))) & 1u) != 0;
+}
+
+// **The silhouette rows of a compact cached picture**: the mask is read from the cache without copying it.
+void image_cache_silhouette_compact(const CachedImage& image, const ImagePlace& place, ImageSilhouette& sil) {
+  if (!sil.active || image.width == 0 || image.height == 0) return;
+  for (int32_t ty = 0; ty < place.h; ++ty) {
+    uint8_t* row = silhouette_row_begin(sil, ty);
+    if (row == nullptr) continue;
+    const uint32_t sy = cached_source_y(image, place, ty);
+    const uint8_t* source = image.pixels + static_cast<size_t>(sy) * image.stride;
+    for (int32_t tx = 0; tx < place.w; ++tx) {
+      const uint32_t sx = cached_source_x(image, place, tx);
+      if (compact_code(source, sx) != 0) silhouette_set(row, tx);
+    }
+  }
+}
+
+// **The fallback without a row window** (1.1.98): if the small scratch cannot be allocated, a cached
+// picture still gets its ring by scanning the cache directly. It is slower and only used when needed.
+bool silhouette_paint_cached_direct(const CachedImage& image, ImagePlace& place, uint8_t radius, uint8_t level) {
+  if (place.canvas == nullptr || radius == 0 || image.width == 0 || image.height == 0) return false;
+  const int32_t w = place.w;
+  const int32_t h = place.h;
+  if (w <= 0 || h <= 0) return false;
+  const int32_t r = radius;
+  Canvas& canvas = *place.canvas;
+  bool painted = false;
+  for (int32_t iy = -r; iy < h + r; ++iy) {
+    const int32_t cy = place.y + iy;
+    if (cy < place.clip_y0 || cy >= place.clip_y1) continue;
+    uint8_t* bits = canvas.bits + static_cast<uint32_t>(cy) * canvas.stride;
+    const int32_t y0 = (iy - r < 0) ? 0 : iy - r;
+    const int32_t y1 = (iy + r >= h) ? h - 1 : iy + r;
+    for (int32_t ox = 0; ox < w + 2 * r; ++ox) {
+      const int32_t ix = ox - r;
+      const int32_t cx = place.x - r + ox;
+      if (cx < place.clip_x0 || cx >= place.clip_x1) continue;
+      if (iy >= 0 && iy < h && ix >= 0 && ix < w && cached_opacity(image, place, ix, iy)) continue;
+      const int32_t x0 = (ix - r < 0) ? 0 : ix - r;
+      const int32_t x1 = (ix + r >= w) ? w - 1 : ix + r;
+      bool near = false;
+      for (int32_t yy = y0; yy <= y1 && !near; ++yy) {
+        for (int32_t xx = x0; xx <= x1; ++xx) {
+          if (cached_opacity(image, place, xx, yy)) {
+            near = true;
+            break;
+          }
+        }
+      }
+      if (!near) continue;
+      uint8_t& byte = bits[cx >> 1];
+      if ((cx & 1) == 0) {
+        byte = static_cast<uint8_t>((byte & 0x0F) | (level << 4));
+      } else {
+        byte = static_cast<uint8_t>((byte & 0xF0) | level);
+      }
+      painted = true;
+    }
+  }
+  if (painted) note_level(level);
+  return painted;
+}
+
 void image_cache_draw(CachedImage& image, ImagePlace& place, bool mask) {
   if (image.compact) {
     image_cache_draw_compact(image, place, mask);
+    if (place.sil != nullptr && place.sil->active) image_cache_silhouette_compact(image, place, *place.sil);
     return;
   }
   for (uint16_t y = 0; y < image.height; ++y) {
-    place.alpha = mask ? image.mask + static_cast<size_t>(y) * image.mask_stride : nullptr;
-    place.alpha_bits = mask;
+    const bool want_mask = mask || (place.sil != nullptr && place.sil->active);
+    place.alpha = want_mask ? image.mask + static_cast<size_t>(y) * image.mask_stride : nullptr;
+    place.alpha_bits = want_mask;
     image_row(&place, y, image.pixels + static_cast<size_t>(y) * image.stride);
   }
 }
@@ -3408,6 +3708,19 @@ void attach() { attach_the_view(/*wash=*/true); }
 // so the clean page between two apps would be paid twice (docs/30, docs/50).
 void attach_under_a_picture() { attach_the_view(/*wash=*/false); }
 
+// **The decoded pictures and the preloaded packs are caches of the system**: the relief gives them back
+// before any session memory, except the pack a draw is reading (docs/75).
+void release_memory_caches() {
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    CachedPack& slot = g_cached_packs[i];
+    if (slot.block == nullptr) continue;
+    if (g_pack_in_use != 0 && slot.path_hash == g_pack_in_use) continue;
+    pack_slot_release(slot);
+  }
+  for (uint16_t i = 0; i < kImageCacheEntries; ++i) image_cache_release(g_cached_images[i]);
+  g_cached_image_last = kImageCacheEntries;
+}
+
 bool clear(uint8_t level, const char* mode) {
   hal::UpdateMode chosen = hal::UpdateMode::kDu;
   if (!mode_or_default(mode, chosen)) return false;
@@ -3452,16 +3765,17 @@ bool fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t level, co
 // **The picture of the app's own view**, which is what `ui.image` draws on: the same call a control gets,
 // with the root as the canvas (docs/30).
 bool image(int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
-           const char*& code, const char*& reason) {
-  return canvas_image(0, x, y, w, h, path, mode, mask, code, reason);
+           uint8_t silhouette, uint8_t silhouette_level, const char*& code, const char*& reason) {
+  return canvas_image(0, x, y, w, h, path, mode, mask, silhouette, silhouette_level, code, reason);
 }
 
 // **And the same picture in a canvas that is not the page** (0.153.0): what `canvas:image` asks for, and the reason a
 // launcher needs it —the icon of an app drawn inside the cell of a grid, which is a canvas of the app's own—. One
 // primitive and two doors, so a picture cannot be drawn one way on the page and another in a control (docs/30).
 bool image_on_canvas(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
-                     bool mask, const char*& code, const char*& reason) {
-  return canvas_image(slot, x, y, w, h, path, mode, mask, code, reason);
+                     bool mask, uint8_t silhouette, uint8_t silhouette_level, const char*& code,
+                     const char*& reason) {
+  return canvas_image(slot, x, y, w, h, path, mode, mask, silhouette, silhouette_level, code, reason);
 }
 
 bool pixel(uint16_t x, uint16_t y, uint8_t level, const char* mode) {
@@ -4159,7 +4473,7 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
   }
   {
     meter::Scope scope(meter::kExtraAlloc);
-    block = pal::extra_memory().try_allocate(static_cast<size_t>(size) + 1, true);
+    block = pal::extra_memory().allocate(static_cast<size_t>(size) + 1, true);
   }
   if (block == nullptr) {
     storage->close(slot);
@@ -4190,7 +4504,7 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
     }
     {
       meter::Scope scope(meter::kExtraAlloc);
-      block = pal::extra_memory().try_allocate(static_cast<size_t>(atlas_size) + 1, true);
+      block = pal::extra_memory().allocate(static_cast<size_t>(atlas_size) + 1, true);
     }
     if (block == nullptr) {
       storage->close(slot);
@@ -4220,13 +4534,18 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
 }  // namespace
 
 bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
-                  bool mask, const char*& code, const char*& reason) {
+                  bool mask, uint8_t silhouette, uint8_t silhouette_level, const char*& code,
+                  const char*& reason) {
   pal::MemoryTag who_asks(pal::kMemoryUi, shell::app_id());
   code = "E_INVAL";
   reason = nullptr;
   hal::UpdateMode chosen = hal::UpdateMode::kDu;
   if (!mode_or_default(mode, chosen)) {
     reason = "not a quality of this display";
+    return false;
+  }
+  if (silhouette > kSilhouetteMaxRadius || silhouette_level > 15) {
+    reason = "the silhouette is 0 to 5 pixels and a level of 0 to 15";
     return false;
   }
   if (!g_attached) return true;
@@ -4237,10 +4556,10 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   // **A sprite outside what the control owes is not even read** (1.1.93): when the size is given,
   // the destination rectangle is known before the file, so the clipping decides here.
   if (w > 0 && h > 0) {
-    int32_t cx = target.x + x;
-    int32_t cy = target.y + y;
-    int32_t cw = static_cast<int32_t>(w);
-    int32_t ch = static_cast<int32_t>(h);
+    int32_t cx = target.x + x - silhouette;
+    int32_t cy = target.y + y - silhouette;
+    int32_t cw = static_cast<int32_t>(w) + 2 * silhouette;
+    int32_t ch = static_cast<int32_t>(h) + 2 * silhouette;
     if (!clip_to_redraw(canvas, cx, cy, cw, ch)) {
       close_draw(target);
       code = nullptr;
@@ -4319,6 +4638,8 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
       reason = image_why(bad, code);
       return false;
     }
+    ImageSilhouette sil;
+    const uint8_t grow = silhouette;
     ImagePlace place;
     place.canvas = &canvas;
     place.source_w = cached->width;
@@ -4327,17 +4648,30 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     place.y = target.y + y;
     place.w = static_cast<int32_t>(asked_w);
     place.h = static_cast<int32_t>(asked_h);
-    int32_t cx = place.x;
-    int32_t cy = place.y;
-    int32_t cw = place.w;
-    int32_t ch = place.h;
+    place.alpha_skips = mask;
+    int32_t cx = place.x - grow;
+    int32_t cy = place.y - grow;
+    int32_t cw = place.w + 2 * grow;
+    int32_t ch = place.h + 2 * grow;
     if (clip_to_redraw(canvas, cx, cy, cw, ch)) {
       place.clip_x0 = (cx > 0) ? cx : 0;
       place.clip_y0 = (cy > 0) ? cy : 0;
       place.clip_x1 = (cx + cw < canvas.width) ? cx + cw : canvas.width;
       place.clip_y1 = (cy + ch < canvas.height) ? cy + ch : canvas.height;
+      if (silhouette > 0 &&
+          silhouette_start(sil, canvas, place.x, place.y, place.w, place.h, place.clip_x0, place.clip_y0,
+                           place.clip_x1, place.clip_y1, silhouette, silhouette_level)) {
+        place.sil = &sil;
+      }
       image_cache_draw(*cached, place, mask);
-      if (place.wrote) {
+      bool painted = false;
+      if (sil.active) {
+        silhouette_finish(sil);
+        painted = sil.painted;
+      } else if (silhouette > 0) {
+        painted = silhouette_paint_cached_direct(*cached, place, silhouette, silhouette_level);
+      }
+      if (place.wrote || painted) {
         const uint16_t damage_x = static_cast<uint16_t>(place.clip_x0);
         const uint16_t damage_y = static_cast<uint16_t>(place.clip_y0);
         const uint16_t damage_w = static_cast<uint16_t>(place.clip_x1 - place.clip_x0);
@@ -4345,10 +4679,12 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
         damage_add(canvas, damage_x, damage_y, damage_w, damage_h, chosen, mode != nullptr);
       }
     }
+    silhouette_free(sil);
     close_draw(target);
     code = nullptr;
     return true;
   }
+  PackInUse held_pack(sprite != nullptr ? full : nullptr);
   void* file = nullptr;
   const uint8_t* frame = nullptr;
   size_t read = 0;
@@ -4417,18 +4753,27 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     place.y = target.y + y;
     place.w = static_cast<int32_t>(asked_w);
     place.h = static_cast<int32_t>(asked_h);
+    ImageSilhouette sil;
+    CachedImage* silhouette_cache = nullptr;
     if (asked_w == 0 || asked_h == 0 || asked_w > 4096 || asked_h > 4096) {
       status = img::kBadData;
     } else {
-      int32_t cx = place.x;
-      int32_t cy = place.y;
-      int32_t cw = place.w;
-      int32_t ch = place.h;
+      const uint8_t grow = silhouette;
+      place.alpha_skips = mask;
+      int32_t cx = place.x - grow;
+      int32_t cy = place.y - grow;
+      int32_t cw = place.w + 2 * grow;
+      int32_t ch = place.h + 2 * grow;
       if (clip_to_redraw(canvas, cx, cy, cw, ch)) {
         place.clip_x0 = (cx > 0) ? cx : 0;
         place.clip_y0 = (cy > 0) ? cy : 0;
         place.clip_x1 = (cx + cw < canvas.width) ? cx + cw : canvas.width;
         place.clip_y1 = (cy + ch < canvas.height) ? cy + ch : canvas.height;
+        if (silhouette > 0 &&
+            silhouette_start(sil, canvas, place.x, place.y, place.w, place.h, place.clip_x0, place.clip_y0,
+                             place.clip_x1, place.clip_y1, silhouette, silhouette_level)) {
+          place.sil = &sil;
+        }
         const uint32_t scratch_bytes = img::scratch_bytes(data, static_cast<uint32_t>(read));
         void* scratch = nullptr;
         if (scratch_bytes > 0) {
@@ -4469,7 +4814,9 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
             if (cache_slot != nullptr) {
               {
                 meter::Scope scope(meter::kExtraAlloc);
-                cache_block = pal::extra_memory().allocate(cache_total, true);
+                cache_block = pal::extra_memory().has_the_extra()
+                                  ? pal::extra_memory().try_allocate_in_the_extra(cache_total)
+                                  : pal::extra_memory().try_allocate(cache_total, true);
               }
               if (cache_block != nullptr) {
                 cache_path = static_cast<uint8_t*>(cache_block);
@@ -4484,7 +4831,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
                 cache_fill.stride = static_cast<uint16_t>(cache_stride);
                 cache_fill.mask_stride = static_cast<uint16_t>(cache_mask_stride);
                 cache_fill.place = &place;
-                cache_fill.wants_mask = mask;
+                cache_fill.wants_mask = mask || (place.sil != nullptr && place.sil->active);
                 cache_fill.compact = compact_cache;
               } else {
                 cache_slot = nullptr;
@@ -4525,11 +4872,12 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
               entry.mask_stride = static_cast<uint16_t>(cache_mask_stride);
               entry.compact = compact_cache;
               g_cached_image_bytes += static_cast<uint32_t>(cache_total);
+              silhouette_cache = cache_slot;
               cache_block = nullptr;
             }
           } else {
             const img::RowSink* wanted_mask = nullptr;
-            if (mask) wanted_mask = &mask_sink;
+            if (mask || (place.sil != nullptr && place.sil->active)) wanted_mask = &mask_sink;
             if (crop.crop) {
               status = img::decode_rle2_crop(data, static_cast<uint32_t>(read), crop.x, crop.y, crop.w, crop.h,
                                              &crop.erase[0][0], crop.erase_count, sink,
@@ -4539,12 +4887,21 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
                                    static_cast<uint8_t*>(scratch), scratch_bytes, wanted_mask);
             }
           }
-          if (status == img::kOk && place.wrote) {
-            const uint16_t damage_x = static_cast<uint16_t>(place.clip_x0);
-            const uint16_t damage_y = static_cast<uint16_t>(place.clip_y0);
-            const uint16_t damage_w = static_cast<uint16_t>(place.clip_x1 - place.clip_x0);
-            const uint16_t damage_h = static_cast<uint16_t>(place.clip_y1 - place.clip_y0);
-            damage_add(canvas, damage_x, damage_y, damage_w, damage_h, chosen, mode != nullptr);
+          if (status == img::kOk) {
+            bool painted = false;
+            if (sil.active) {
+              silhouette_finish(sil);
+              painted = sil.painted;
+            } else if (silhouette > 0 && silhouette_cache != nullptr) {
+              painted = silhouette_paint_cached_direct(*silhouette_cache, place, silhouette, silhouette_level);
+            }
+            if (place.wrote || painted) {
+              const uint16_t damage_x = static_cast<uint16_t>(place.clip_x0);
+              const uint16_t damage_y = static_cast<uint16_t>(place.clip_y0);
+              const uint16_t damage_w = static_cast<uint16_t>(place.clip_x1 - place.clip_x0);
+              const uint16_t damage_h = static_cast<uint16_t>(place.clip_y1 - place.clip_y0);
+              damage_add(canvas, damage_x, damage_y, damage_w, damage_h, chosen, mode != nullptr);
+            }
           }
         }
         if (cache_block != nullptr) {
@@ -4555,6 +4912,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
         }
         if (scratch != nullptr) pal::extra_memory().release(scratch);
       }
+      silhouette_free(sil);
     }
   }
   if (file != nullptr) pal::extra_memory().release(file);

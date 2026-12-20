@@ -26,6 +26,7 @@ json	0.1.2	lib/json		Pull-style JSON helpers: read one known key, never build a 
 kernel	0.14.56	lib/kernel		lunokOS kernel: boot, event loop, shell, log ring.
 lua	5.4.7	lib/lua	MIT	Lua 5.4.7 sources, vendored so luaconf.h can be tuned for the board.
 luabind	0.16.19	lib/luabind		The Lua state, its accounting allocator and the first bindings.
+lz4	0.1.0	lib/lz4		The LZ4 block format read back, with no allocation of its own: the compressed atlases of the tile packs.
 pal	0.5.4	lib/pal		Platform abstraction layer: queues, console, log sink, clock, reboot.
 pal_esp32	0.3.9	lib/pal_esp32		PAL implementation for ESP32 + Arduino (FreeRTOS queue, UART console).
 pal_host	0.2.1	lib/pal_host		PAL implementation for POSIX (emulator): in-memory queue and raw stdin/stdout console.

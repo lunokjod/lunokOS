@@ -86,6 +86,7 @@ uint32_t stored_row(uint32_t index, uint32_t height, bool interlaced) {
 // where the file says, in whichever order the file stored it (docs/30).
 struct Screen {
   uint8_t* bits = nullptr;
+  uint8_t* mask_bits = nullptr;
   uint32_t width = 0;
   uint32_t height = 0;
   uint32_t left = 0;
@@ -104,6 +105,11 @@ struct Screen {
     if (screen_x < width && screen_y < height) {
       // A transparent pixel shows the paper and not the frame before it (docs/30).
       const bool clear = (transparent >= 0 && index == static_cast<uint8_t>(transparent));
+      if (mask_bits != nullptr) {
+        uint8_t& mask_byte = mask_bits[screen_y * ((width + 7u) / 8u) + screen_x / 8u];
+        const uint8_t bit = static_cast<uint8_t>(1u << (7 - (screen_x & 7u)));
+        mask_byte = clear ? static_cast<uint8_t>(mask_byte & ~bit) : static_cast<uint8_t>(mask_byte | bit);
+      }
       const uint8_t level =
           clear ? 15
                 : level_of(grey_of(r, g, b), static_cast<uint16_t>(screen_x), static_cast<uint16_t>(screen_y));
@@ -188,18 +194,26 @@ uint32_t gif_state_at(uint32_t screen_bytes) { return aligned_at(screen_bytes); 
 
 uint32_t gif_state_bytes() { return static_cast<uint32_t>(sizeof(Lzw) + kMaxCodes); }
 
+uint32_t gif_mask_bits_bytes(uint32_t width, uint32_t height) {
+  return ((width + 7u) / 8u) * height;
+}
+
 uint32_t gif_scratch(const uint8_t* data, uint32_t len) {
   Header header;
   uint32_t at = 0;
   if (!read_header(data, len, header, at)) return 0;
   // The screen of the picture, white before anything is drawn on it, because a frame may be smaller than the
-  // screen and what shows around it is paper (docs/30).
+  // screen and what shows around it is paper (docs/30). A one-bit mask screen and one nibble mask row follow the
+  // decoder state when a caller asks for transparency, so this scratch block is still the single contract.
   const uint64_t screen = static_cast<uint64_t>(row_bytes(header.width)) * header.height;
-  const uint64_t bytes = static_cast<uint64_t>(gif_state_at(static_cast<uint32_t>(screen))) + gif_state_bytes();
+  const uint64_t state_at = gif_state_at(static_cast<uint32_t>(screen));
+  const uint64_t mask_at = aligned_at(static_cast<uint32_t>(state_at + gif_state_bytes()));
+  const uint64_t bytes = mask_at + gif_mask_bits_bytes(header.width, header.height) + row_bytes(header.width);
   return (bytes > 0xFFFFFFFFu) ? 0 : static_cast<uint32_t>(bytes);
 }
 
-Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap) {
+Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
+                  const RowSink* mask) {
   Header header;
   uint32_t at = 0;
   if (!read_header(data, len, header, at)) return kUnknown;
@@ -207,10 +221,14 @@ Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
   if (header.width > kMaxSide || header.height > kMaxSide) return kUnsupported;
   const uint32_t screen_bytes = row_bytes(header.width) * header.height;
   const uint32_t state_at = gif_state_at(screen_bytes);
-  if (scratch == nullptr || cap < state_at + gif_state_bytes()) return kNoRoom;
+  const uint32_t mask_at = aligned_at(state_at + gif_state_bytes());
+  const uint32_t mask_bits_bytes = gif_mask_bits_bytes(header.width, header.height);
+  const uint32_t need = mask_at + mask_bits_bytes + row_bytes(header.width);
+  if (scratch == nullptr || cap < need) return kNoRoom;
   for (uint32_t i = 0; i < screen_bytes; ++i) scratch[i] = 0xFF;  // the paper
 
   int32_t transparent = -1;
+  uint8_t* mask_screen = nullptr;
   bool have_frame = false;
   Cursor cursor{data, len, at};
   while (cursor.has(1)) {
@@ -277,6 +295,11 @@ Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
     screen.frame_height = height;
     screen.interlaced = (packed & 0x40) != 0;
     screen.transparent = transparent;
+    if (mask != nullptr) {
+      screen.mask_bits = scratch + mask_at;
+      mask_screen = screen.mask_bits;
+      for (uint32_t i = 0; i < mask_bits_bytes; ++i) screen.mask_bits[i] = 0xFF;
+    }
 
     // **The table and the string are the block's and not the stack's** (0.118.0): `gif_scratch` counted them, so a
     // caller that gave the number it was asked for has them, and one that gave less gets `kNoRoom` above (docs/75).
@@ -362,7 +385,23 @@ Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
   // The screen is the picture: the rows go out in order, whatever the frame did inside (docs/30). **The screen is
   // already the shape the sink takes** —a row of `(width + 1) / 2` bytes, one after the other— so the row is given
   // where it is and not copied: the copy was two kilobytes of stack for a `memcpy` per row (0.118.0).
+  uint8_t* mask_row = scratch + mask_at + mask_bits_bytes;
+  const uint32_t mask_stride = (header.width + 7u) / 8u;
   for (uint32_t y = 0; y < header.height; ++y) {
+    if (mask != nullptr) {
+      memset(mask_row, 0, row_bytes(header.width));
+      const uint8_t* bits_row = mask_screen + y * mask_stride;
+      for (uint32_t x = 0; x < header.width; ++x) {
+        if ((bits_row[x / 8] & static_cast<uint8_t>(1u << (7 - (x & 7)))) == 0) continue;
+        uint8_t& byte = mask_row[x / 2];
+        if ((x & 1) == 0) {
+          byte = static_cast<uint8_t>(byte | 0xF0);
+        } else {
+          byte = static_cast<uint8_t>(byte | 0x0F);
+        }
+      }
+      mask->write(mask->ctx, static_cast<uint16_t>(y), mask_row);
+    }
     sink.write(sink.ctx, static_cast<uint16_t>(y), scratch + static_cast<uint32_t>(y) * row_bytes(header.width));
   }
   return kOk;

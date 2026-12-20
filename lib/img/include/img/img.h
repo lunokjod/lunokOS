@@ -85,7 +85,7 @@ float tone();
 // `height - 1`, and a picture whose rows are all read is `kOk` (docs/30).
 // **The transparency of a picture, when the caller wants it** (0.169.0): `mask` is asked for a row of `(width + 1) / 2`
 // bytes **before** the colours of that row, one nibble a pixel, `15` where the picture has a pixel and `0` where it leaves
-// whatever is under it. Only the families that carry a transparency give it —a PNG of any of its kinds and its palette—;
+// whatever is under it. The families that carry a transparency give it —PNG, GIF, ICO and the RLE2/RLE4 packs—;
 // a picture of a family without one is drawn as if everything were there, and a caller that does not ask gives `nullptr`
 // and pays not one byte for a feature it does not use (docs/30, docs/75). The row the sink is given belongs to the caller
 // and is only good until the next row.

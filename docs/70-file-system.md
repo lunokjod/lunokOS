@@ -1091,14 +1091,15 @@ inside; the Matrix, the demo of its panel (0.179.19, the owner: *"add this app t
 and the atom matrix emulator"*); the ATOM with Bluedroid, the three tones its radio is tested with (`speaker`, `tones` and
 `elise`); and the **TimerCamera**, the ones that name it, which are its home app and the photo one (1.0.20, docs/47)—. A build
 that must carry apps asks for them, and nothing is done by itself, because an image with the apps inside is an image that
-grows old the day an app is touched:
+grows old the day an app is touched. Some folders of an app never travel to the disk —`res/shots/`, `res/shoots/`, `res/source/`, `res/sources/` and `res/decks/`— because they are pictures of the shop, the sources an image generator gave or the authoring copy of a deck that lives on the card (docs/41, docs/70):
 
 | In the environment's `platformio.ini` | What goes in |
 |---|---|
 | (nothing, or `custom_apps_in_disk = no`) | **The system alone**: **29 files and 1 892 888 B** (measured on 11/11 in `data/`). It is what the Lite, the devkit and the T-Koala do — and with the three splash bitmaps in `data/` **it does not fit**: the partition is 1 441 792 B |
 | `custom_apps = calculator,reader` | **Those**, and only the ones that name the board: the filter below applies to both options, because carrying an app the kernel would refuse at `run` is an image that lies. A name that stays out **says so** (e.g. `make_disk: there is no app called light, so it stays out`) |
 | `custom_apps_in_disk = yes` | **The ones that name the board** by id or by family (`esp32`), which is the same rule the kernel uses to refuse an app at `run` (docs/40). In the emulator and in the tests, which have no board, they are all of `apps/` |
-| `custom_apps_exclude = tamagotchi` | **Removes those names** from what either rule above chose, even when the app exists and names the board. The T5S3 environment keeps Tamagotchi out of its image this way |
+| `custom_apps_exclude = tamagotchi` | **Removes those names** from what either rule above chose, even when the app exists and names the board |
+| `custom_apps_without = tamagotchi:res/tiles` | **Leaves those paths out** of the app on the disk while the app itself still travels. The T5S3 environment carries Tamagotchi without its tile packs this way: they live on the card at `/sd/data/tamagotchi/`, and the app asks its own `res/tiles/` first and the card after it |
 
 ```ini
 [env:m5-paper-idf]

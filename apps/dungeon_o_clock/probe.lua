@@ -53,6 +53,14 @@ function M.layout(E)
     return E.fmt('%d,%d,%d,%d', a[1], a[2], a[3], a[4])
   end
   E.log(E.tag .. 'areas pen=' .. box('pen') .. ' home=' .. box('home') .. ' field=' .. box('field'))
+  local place_order = E.areas ~= nil and E.areas.place_order or nil
+  if place_order ~= nil then
+    for i = 1, #place_order do
+      local id = place_order[i]
+      local at = E.areas.places ~= nil and E.areas.places[id] or nil
+      if at ~= nil then E.log(E.fmt(E.tag .. 'story %s %d,%d', id, at.r, at.c)) end
+    end
+  end
   local signs = E.areas ~= nil and E.areas.signs or nil
   if signs ~= nil then
     for i = 1, #signs do
@@ -105,7 +113,9 @@ function M.layout(E)
   local landing = E.rooms.portal_landing(E.portals, E.index_of, E.cols, E.rows)
   local blocked_props = 0
   for idx in pairs(landing) do
-    if E.blocked[idx] and E.cell_obj[idx] ~= nil and E.portal_at[idx] == nil then
+    -- A wall prop counts too: no prop hangs on the wall beside a door, either side.
+    if E.cell_wallprop[idx] ~= nil or
+       (E.blocked[idx] and E.cell_obj[idx] ~= nil and E.portal_at[idx] == nil) then
       blocked_props = blocked_props + 1
     end
   end

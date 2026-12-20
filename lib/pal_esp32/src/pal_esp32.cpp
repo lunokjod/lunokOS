@@ -1565,7 +1565,7 @@ void set_heap_timing(uint32_t step_ns, uint32_t bytes_per_us) {
   (void)bytes_per_us;
 }
 
-MemoryLeft memory_left(bool extra) {
+MemoryLeft memory_left(bool extra, bool with_largest) {
   // **The chip answers for itself**: the board's own RAM through `MALLOC_CAP_INTERNAL` and the PSRAM
   // through `MALLOC_CAP_SPIRAM`, which is what `mem` prints and what `sys.heap()` already reads. A board
   // with no PSRAM has no extra home and says so (docs/75).
@@ -1575,7 +1575,9 @@ MemoryLeft memory_left(bool extra) {
   out.counted = true;
   out.free_bytes = heap_caps_get_free_size(caps);
   out.lowest_free_bytes = heap_caps_get_minimum_free_size(caps);
-  out.largest_free_bytes = heap_caps_get_largest_free_block(caps);
+  // **The largest block walks the whole TLSF pool under the heap lock**, long enough to trip the
+  // interrupt watchdog on a fragmented PSRAM: the drawing caches ask for the free counter alone (docs/75).
+  if (with_largest) out.largest_free_bytes = heap_caps_get_largest_free_block(caps);
   return out;
 }
 

@@ -6157,13 +6157,19 @@ int l_ui_image(lua_State* L) {
   const char* mode = luaL_optstring(L, 6, nullptr);
   // **The mask of the page's own picture** (0.169.0): the seventh argument, and the same meaning it has in `canvas:image`.
   const bool mask = (lua_gettop(L) >= 7) && (lua_toboolean(L, 7) != 0);
+  const lua_Integer silhouette = luaL_optinteger(L, 8, 0);
+  const lua_Integer silhouette_level = luaL_optinteger(L, 9, 15);
   if (w < 0 || h < 0 || w > 4096 || h > 4096) {
     return push_nil_error(L, "E_INVAL", "a picture is up to 4096 pixels a side");
+  }
+  if (silhouette < 0 || silhouette > 5 || silhouette_level < 0 || silhouette_level > 15) {
+    return push_nil_error(L, "E_INVAL", "a silhouette is 0 to 5 pixels and a level of 0 to 15");
   }
   const char* code = nullptr;
   const char* reason = nullptr;
   if (!g_ui_ops.image(0, static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<uint16_t>(w),
-                      static_cast<uint16_t>(h), path, mode, mask, code, reason)) {
+                      static_cast<uint16_t>(h), path, mode, mask, static_cast<uint8_t>(silhouette),
+                      static_cast<uint8_t>(silhouette_level), code, reason)) {
     return push_nil_error(L, (code != nullptr) ? code : "E_INVAL",
                           (reason != nullptr) ? reason : "the picture was not drawn");
   }
@@ -11936,16 +11942,22 @@ int l_canvas_image(lua_State* L) {
   // the pixels the picture calls transparent as the canvas had them, and `canvas:image(x, y, path, w, h)` paints the white of
   // a PNG's alpha over them as it always did (docs/30).
   const bool mask = (lua_gettop(L) >= 8) && (lua_toboolean(L, 8) != 0);
+  const lua_Integer silhouette = luaL_optinteger(L, 9, 0);
+  const lua_Integer silhouette_level = luaL_optinteger(L, 10, 15);
   // **A picture may hang off the canvas** (1.0.10, and the map is what asked for it): a tile bigger than the page is drawn from a
   // negative corner and the canvas cuts it like it cuts a rectangle, which is what docs/30 says about a canvas with an edge. What is
   // still refused is a size out of every bound, because a picture of sixty thousand pixels is a number that is wrong.
   if (x < -4096 || y < -4096 || x > 4096 || y > 4096 || w < 0 || h < 0 || w > 4096 || h > 4096) {
     return push_nil_error(L, "E_INVAL", "a picture is up to 4096 pixels a side");
   }
+  if (silhouette < 0 || silhouette > 5 || silhouette_level < 0 || silhouette_level > 15) {
+    return push_nil_error(L, "E_INVAL", "a silhouette is 0 to 5 pixels and a level of 0 to 15");
+  }
   const char* code = nullptr;
   const char* reason = nullptr;
   if (!g_ui_ops.image(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<uint16_t>(w),
-                      static_cast<uint16_t>(h), path, mode, mask, code, reason)) {
+                      static_cast<uint16_t>(h), path, mode, mask, static_cast<uint8_t>(silhouette),
+                      static_cast<uint8_t>(silhouette_level), code, reason)) {
     return push_nil_error(L, (code != nullptr) ? code : "E_INVAL",
                           (reason != nullptr) ? reason : "the picture was not drawn");
   }

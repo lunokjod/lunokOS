@@ -177,7 +177,24 @@ bool serial_release(const char* by) {
 // session module is told which cache is the one of the page a person is looking at. That is what lets the memory be given
 // back in the order a person expects: the caches of the other apps first, and the cache of the app on the glass only when
 // that was not enough (docs/30, docs/75).
-void relieve_memory(void* keep, size_t asked) { session::relieve(luabind::app_id(), keep, asked); }
+#if LUNOK_GLASS
+bool there_is_room_for(size_t asked) {
+  const pal::MemoryLeft extra = pal::memory_left(true, false);
+  if (extra.counted) return extra.free_bytes >= asked;
+  const pal::MemoryLeft home = pal::memory_left(false, false);
+  return !home.counted || home.free_bytes >= asked;
+}
+#endif
+
+void relieve_memory(void* keep, size_t asked) {
+#if LUNOK_GLASS
+  // **The kernel's own image and pack caches go before any session memory**: they are read from the disk
+  // again and the session of the app in front is what the person is looking at (docs/75).
+  ui::release_memory_caches();
+  if (there_is_room_for(asked)) return;
+#endif
+  session::relieve(luabind::app_id(), keep, asked);
+}
 
 void settle_console() {
   pal::IConsole* console = pal::system().console();

@@ -1,0 +1,251 @@
+# Dungeon o'clock — Analysis
+
+Static review of the game as it is in the repository on 20/12/2026, plus the memory journal and the
+emulator's session folder. No test and no build were run for this report.
+
+## 1. What the game is and how it is built
+
+An endless isometric dungeon made of single-room levels: a 5 x 5 base plan of 25 rooms plus 6 corridor
+levels (31 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with a separate
+three-floor underground labyrinth under the deepest catacombs. The twelve tile packs live on the card,
+in `/sd/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
+`dungeon_o_clock 14`) and `levels.txt` (format `dungeon_o_clock_levels 11`); the page shape is the
+`state` session `v13` with `page=game|map|settings`.
+
+| File | Role |
+|---|---|
+| `dungeon_o_clock.lua` | Entry file: room builder, camera, view cache, save/load, drawing, touch, combat loop |
+| `dungeon_gen.lua` | Dungeon plan generator (`make_world`) and catacombs generator (`make_catacombs`), both scaled by difficulty |
+| `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty |
+| `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower |
+| `roles.lua` | Theme palettes and wall variants |
+| `grid.lua` | Dirt path painting and the knight's shortest path |
+| `script.lua` | Who lives in the room, schedules of the eight hours, relations, tasks, enemy counts scaled by difficulty, floor item placement and the social/shop dialogue (`script.social` is used from here) |
+| `enemy.lua` | Line of sight, step towards a target, character records, speech bubbles |
+| `minimap.lua` | Circular war map, hour sign, full-page map |
+| `tile_anchors.lua` | Generated tile names, per-zone anchor boxes and pack paths |
+| `probe.lua` | Probe log of a level, loaded with `require('probe')` |
+| `settings.lua` | Settings and drawer pages, silhouette slider, difficulty picker and bag key |
+| `difficulty.lua` | Difficulty profiles, current/plan value and generator helpers |
+| `items.lua` | Coins, four-slot drawer, floor pickups, saved item lines and shopkeeper Buy/Sell menus |
+| `dialogue.lua` | Parser of `res/dialogues.txt`, speaker entries by hour/theme/story place, branching replies and the room story places |
+| `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (24,643 B) |
+| `social.lua` | **Not used**: the module in use is `script.social` |
+
+## 2. Size and memory budget
+
+| File | Size | Limit | Margin |
+|---|---:|---:|---:|
+| `dungeon_o_clock.lua` | 98,276 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **26 B** |
+| `room_gen.lua` | 63,751 B | 65,536 B (`kModuleCap`) | **1,785 B** |
+| `script.lua` | 48,524 B | 65,536 B | 17,012 B |
+| `minimap.lua` | 29,837 B | 65,536 B | 35,699 B |
+| `tile_anchors.lua` | 57,626 B | 65,536 B | 7,910 B |
+| `layouts_extra.lua` | 27,560 B | 65,536 B | 37,976 B |
+| `dungeon_gen.lua` | 23,851 B | 65,536 B | 41,685 B |
+| `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
+| `enemy.lua` | 16,548 B | 65,536 B | 48,988 B |
+| `probe.lua` | 5,571 B | 65,536 B | 59,965 B |
+| `grid.lua` | 5,016 B | 65,536 B | 60,520 B |
+| `settings.lua` | 9,215 B | 65,536 B | 56,321 B |
+| `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
+| `items.lua` | 6,837 B | 65,536 B | 58,699 B |
+| `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
+| `sprites.lua` | 1,552 B | 65,536 B | 63,984 B |
+
+- The entry file has **26 bytes** of margin after the cache fix, the gameplay fixes, the aura removal, the settings view, the entity silhouette, the sprites module and the coin/drawer/shop hooks: any growth must move code to a module first.
+- The twelve packs sum **8,643,490 B**; the largest is `throne.tpk` (751,377 B). The pack preload
+  ceiling is 1 MiB on PSRAM boards (`kPackPreloadPsramBytes`).
+- The app's payload on littlefs, without `res/source/`, is **916,708 B** before this file (plus this
+  `ANALYSIS.md`). `tools/make_disk.py` only leaves out the folders named
+  `shots`, `shoots`, `source` and `decks`, so the rest of these files travels in the image. Of the
+  916,708 B, **364,842 B are not runtime**:
+  - `luac.out` 132,202 B (untracked artifact; `tools/make_disk.py` puts it in the image),
+  - `res/icon-source.png` 105,770 B (it is not inside `res/source/`, so it travels),
+  - `README.md` 103,490 B,
+  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 4,608 B,
+  - `social.lua` 4,896 B (unused copy).
+
+## 3. The memory journal
+
+### 3.1 The numbers
+
+| Block | Bytes | What it is |
+|---|---:|---|
+| `cache` | 2,048 | Cache index session (`cache_prepare` / `cache_write_index`) |
+| `t11`, `t4` | 22,060 | Cached ground of room 11 / room 4: `16` header + `66 B/row x 334 rows` = `16 + 66 x 334` |
+| `state` | 1,024 | Page shape (`v13`, `page=game`) |
+| ask | 895,198 | `throne.tpk`, exactly the size of the pack in `pack_preload` |
+| threshold | 1,091,806 | `895,198 + 192 KB (kImageCacheReserve)`: the free bytes the preload check requires |
+
+### 3.2 What the two excerpts show
+
+First excerpt:
+
+1. The game starts or returns and restores `cache` (2,048 B) and `t11` (22,060 B) from disk.
+2. A sprite draw calls `pack_preload` for `throne.tpk`. The free-bytes check passes
+   (`free >= 895,198 + 196,608`), but the allocation does not find a contiguous block of 895,198 B.
+3. The allocator runs `relieve`: first other apps' blocks (none), then the app in front's own blocks.
+   Both are parked first (`does not park` means the disk already has the same bytes, so there is no
+   write) and given back: `22,060 + 2,048 = 24,108 B`.
+4. The retry fails again: `the memory is short: 0 other apps, 2 of the app in front (24,108 B) given
+   back for an ask of 895,198 B`.
+5. The pack is **not preloaded**.
+
+Second excerpt:
+
+1. The game is launched from `home_eink`; the splash is drawn (`gl16` 803 ms).
+2. The same failure happens again: `relieve` gives back `home_eink`'s four blocks (`state` 1,024,
+   `hidden` 512, `usage` 1,024, `apps` 131,072 = **133,632 B**) and the game's own three blocks
+   (`t4` 22,060, `state` 1,024, `cache` 2,048 = **25,132 B**): **158,764 B** freed for the 895,198 B
+   ask, and the allocation still fails.
+3. Here `cache` **is** parked (2,048 B in 9 ms): its content had changed.
+4. After a paint, the next touch restores `cache` and `t4` from disk and the next sprite draw evicts
+   both again: the same cycle repeats.
+5. The same excerpt prints `the list of stops: 256 of 256 slots, 8192 B`: the touch hit-test block
+   is at its 256-slot floor, another 8 KB of PSRAM while a page is walked.
+
+So the failure is **fragmentation**, not total exhaustion: the total free bytes pass the pre-check,
+but no contiguous block of 895 KB fits. On a board with 4 MB of mapped PSRAM (the Paper, or an
+emulator modelling it) the Lua heap, the session blocks and the transient buffers leave the PSRAM cut
+into pieces. The excerpt does not name the board; if it came from the T5S3 (8 MB mapped) the same
+figure would mean an even fuller PSRAM. The journal alone does not say how big the largest free block
+is; `mem` at that moment (with the largest block figure) would tell.
+
+### 3.3 Consequence
+
+- `pack_read_sprite` falls back to the file: **every** `canvas:image` opens
+  `/sd/dungeon_o_clock/throne.tpk`, seeks the frame and reads it again. Sprites under `/sd/` are not
+  in the decoded-image cache (only `/apps/` paths are cached, `image_cache_path` in `ui.cpp`), so
+  every tile of every paint is a card read.
+- Every sprite also retries `pack_preload`: a `stat` on the card, the free-bytes check and, when it
+  passes, another failed 895 KB allocation.
+- The app loses its own cached view and index from RAM; both are on disk, so nothing is lost, but
+  they are restored and evicted again on the next cycle.
+
+## 4. Findings
+
+### 4.1 (Fixed 20/12/2026) The view cache leaves zero-filled session files and the index stays empty
+
+**Fixed**: `cache_drop()` destroys `t1`..`t31` when the signature changes or the game is forgotten; a
+view block that the index does not list has its old session file destroyed before it is asked; a
+restored hit is registered; and the block is asked again after `draw_base` when a relief took it
+mid-capture, so the captured ground is kept. The entry file went from 98,167 to 98,264 B (38 B of
+margin under the cap). The rest of this section is the description of the problem as it was found.
+
+Evidence in `emulator/sd/session/dungeon_o_clock/`:
+
+- Ten view files `t1 t2 t4 t5 t6 t11 t12 t26 t27 t30`, each **22,060 B**, and **all of them are all
+  zeros** (220,600 B of dead files).
+- The index file `cache` only contains
+  `dungeon_o_clock tiles 20 seed=3364722721 view=524x420\n` followed by zeros: **no keys**.
+
+Mechanism:
+
+1. `ensure_base()` (dungeon_o_clock.lua:1348) asks `sys.session('tN', full)` without checking
+   `cache.seen[key]`.
+2. While `draw_base()` runs, the first sprite calls `pack_preload`, which fails and calls `relieve`;
+   the block just asked for is released and its bytes are all zeros, either written to disk then or
+   already there from an earlier cycle (`does not park` avoids the repeated write).
+3. At the end of `ensure_base()`, `block:alive()` is false, so neither `capture` nor
+   `cache_register(key)` runs. The zero file stays on disk under a key the index does not list.
+4. `cache.view_cached()` (dungeon_o_clock.lua:1321) requires `cache.seen[key]`; with an empty index it
+   always returns `false`, so the `Loading...` panel shows on every room change. `cache_register()`
+   only runs after a successful capture; a restored hit never registers the key, so the index never
+   fills again by itself.
+5. `cache_prepare`, `cache_reset` and `cache.forget` only destroy keys listed in the index (or in
+   `cache.keys`), so orphan files are never removed. A 31-room dungeon can leave up to ~684 KB of
+   zeros.
+6. `base_head()` (dungeon_o_clock.lua:1300) only carries `magic + cam_x + cam_y`. Because
+   `ensure_base()` ignores `cache.seen`, an orphan `tN` from an earlier dungeon with a valid header
+   and the same camera would be a hit and would blit another dungeon's ground.
+
+The fix applied on 20/12/2026 covers the four points above: the stale session file of an unseen
+key is destroyed before the block is asked, a restored hit is registered, the block is asked again
+and captured when it was freed mid-way, and `cache_drop()` destroys all `t1`..`t31` keys when the
+signature changes or the game is forgotten. A seed/room header is still not there, but with the
+index clean and the unseen file destroyed before asking, a ground of another dungeon is not
+restored.
+
+### 4.2 (Medium) An enemy that leaves the map window stays in its walk pose
+
+`combat.turn_move` (dungeon_o_clock.lua:2360) sets `e.action = 'walk'` and `e.anim_frame`, then
+returns at line 2376 when the union box is outside the map window, without adding the enemy to
+`moves`. No `combat.anim_finish` runs, so `e.action` stays `'walk'`. When the camera later brings it
+into view, the enemy is painted frozen in a walk frame until its next move.
+
+### 4.3 (Low) `recover_save()` result is ignored at boot
+
+`boot()` (dungeon_o_clock.lua:2606) calls `recover_save()` without checking the return value. If the
+`save.commit` marker is present and a rename cannot finish, the game loads old data; a later
+`save_game()` runs `recover_save()` again and can still replace the files with the stale `.next`
+staged copies.
+
+### 4.4 (Documentation) `PROBLEMS.md` entry 13 is out of date
+
+`PROBLEMS.md` says the view block is ">= 32 KB and live in the banked memory on the Paper" and
+counts "~200 KB" for six views. With the current page the view block is **22,060 B**, below
+`kBankFromBytes` (32,768), so it lives in **PSRAM**, and six views are **132,360 B**. Both `README.md`
+and `PROBLEMS.md` now list the current packs (688 sprites each, 8,643,490 B in total).
+
+### 4.5 (Memory) `tile_anchors` grows with every zone visited
+
+`tile_anchors.lua` keeps, per zone, a `paths` table (264 strings) and a `boxes` table (4-number
+tables) and never frees them. A rough estimate is ~50 KB per zone when the whole pack has been
+drawn (about 640 KB if all twelve are visited), all in PSRAM; on top of that come the static
+`kName`, `kBox` and `geom` tables loaded once with the module (~70 KB).
+
+### 4.6 (Storage) Non-runtime bytes in the littlefs image
+
+See section 2: 364,842 B of the 916,708 B payload, led by `luac.out` (132,202 B) and
+`res/icon-source.png` (105,770 B). Removing them is free space on a 11.9 MB disk that holds the
+system and apps.
+
+## 5. The hour of the office and how the NPCs are told
+
+The observation "the NPCs are told 8 times per game day, every ~22 minutes" is the design of the
+clock in `minimap.lua`:
+
+- `M.hours = { 'Matins', 'Lauds', 'Prime', 'Terce', 'Sext', 'None', 'Vespers', 'Compline' }`.
+- `kCycleMs = 3 hours of wall clock`; each hour lasts `10,800,000 / 8 = 1,350,000 ms` = **22 min
+  30 s**. A game day is one 3-hour wall-clock cycle, so there are **8 bells per game day**.
+- `minimap.now_ms()` reads `time.now_ms()` (the board clock) when it is valid, otherwise
+  `sys.time_ms()`. The index is `((t % kCycleMs) * 8 // kCycleMs) + 1`; `day()` counts cycles from
+  the saved `mini.day_at` (the first Matins of the run, stored as `day_at` in `game.txt`), so the day
+  number keeps turning while the game is closed.
+- `minimap.hour_page()` calls `hour_tick` once while building the page, and the run loop
+  (`dungeon_o_clock.lua:2707`) calls `minimap.hour_tick(kMini)` every 20 ms. On the first call
+  (`mini.hour == 0`) it sets the index and returns no bell; afterwards, when the index changes it
+  invalidates the hour sign and returns `'The bell rings <name>.'`. The loop then puts that in the
+  hint line and calls `combat.hour_change()`.
+
+**There is no event sent to each NPC**: the hour is pushed into the room's character list.
+
+- `combat.hour_change()` calls `script.hour(npc_ctx(), kMini.hour)` and invalidates the map canvas.
+- `script.hour(ctx, hour)` walks `ctx.enemies` — every character of the **current room** — and:
+  - decides visibility with `M.visible_at` (bat only at Matins, wolf only at Vespers); a character
+    in `respect_until` stays visible;
+  - recomputes the task with `M.task(ctx, e, M.act(variant, hour, theme, e))`, which sets `e.act`,
+    `e.goal` and `e.wander` (sleep, stand, field, home, patrol, wander, or the monk's per-theme
+    hour);
+  - calls `show(...)` to put it in `at` / out of `at` and update `blocked`, and hides it when the
+    task is `sleep`;
+  - sets `e.want_talk = (act ~= 'sleep') and M.talks_at(variant, hour)` unless it is respecting a
+    corpse.
+- Other rooms are not updated while the player is away. `script.hour` is also called at the end of
+  `build_room()` (line 650) and when the page is rebuilt (`build_page`, line 1588), so a room
+  applies the current hour when it is entered or the page is built again; the `levels.txt` record
+  keeps the previous `visible` and `want_talk` flags until then.
+
+A consequence worth knowing: the hour is wall-clock based, so a game left closed for hours comes back
+in the hour of the real clock, not where it was left. Only `day_at` keeps the day count.
+
+## 6. Suggested order of work
+
+1. ~~Fix the view cache bookkeeping (4.1)~~ — done on 20/12/2026: unseen view file destroyed before
+   asking, restored hit registered, re-ask and capture after a relief, `t1`..`t31` cleaned on signature
+   change (a seed/room header is still optional).
+2. Measure PSRAM with `mem` during the warning to confirm whether the 895 KB pack fits once the
+   cache is clean, or whether the Lua heap / pack size has to shrink.
+3. Remove non-runtime files from the littlefs payload (4.6) and update `PROBLEMS.md` (4.4).
+4. Fix the off-window walk pose (4.2) and the ignored `recover_save()` return (4.3).

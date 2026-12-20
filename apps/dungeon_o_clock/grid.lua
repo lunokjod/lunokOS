@@ -97,10 +97,9 @@ function M.find_path(E, target_r, target_c, tx, ty)
     if at == target then break end
     if portal_at[at] == nil then
       local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
-      if tx ~= nil and at ~= start then
+      if tx ~= nil then
         local wx, wy = E.cell_world(r, c)
-        local m = E.abs(r - E.player_r) + E.abs(c - E.player_c)
-        local d = (wx - tx) ^ 2 + (wy - ty) ^ 2 + 1024 * m * m
+        local d = (wx - tx) ^ 2 + (wy - ty) ^ 2
         if best_d == nil or d < best_d then best, best_d = at, d end
       end
       for i = 1, 4 do
@@ -126,7 +125,7 @@ function M.find_path(E, target_r, target_c, tx, ty)
     end
   end
   if target == nil or not seen[target] then target = best end
-  if target == nil then return nil end
+  if target == nil or target == start then return nil end
   local reverse = {}
   local at = target
   while at ~= start do

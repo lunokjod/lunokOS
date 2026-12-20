@@ -330,7 +330,9 @@ struct MemoryLeft {
   size_t largest_free_bytes; // the biggest block the home could hand out now
   bool counted;
 };
-MemoryLeft memory_left(bool extra);
+// **`with_largest` false skips `largest_free_bytes`**, which on the board walks the whole TLSF pool: the fast path
+// of the drawing caches reads only the constant-time free counter (docs/75).
+MemoryLeft memory_left(bool extra, bool with_largest = true);
 
 // **The ceilings of the two homes, in bytes**: the board's own RAM and its extra memory, as the board
 // really has them (docs/75). The blocks of `extra_memory()` are what is counted against them, which is

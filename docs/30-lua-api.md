@@ -2470,7 +2470,7 @@ its own** (12/12): `map:pump()` downloads what is missing and the page only read
 | `ui.text_width(text, [scale])` | pixels | How long the text is with the system's face: what centres a text in a box of fixed width |
 | `ui.wrap_height(text, width, [scale], [lines])` | pixels | **How tall a text is when it breaks at the last space that fits** in this width (0.200.67), with the same breaking that a `label` draws. `lines` is the widget's ceiling, **zero —the default value— for the whole text**. It is what an app asks before making a widget as tall as its words: a grid cell is as tall as the name it carries inside |
 | `ui.line_height([scale])` | pixels | **The height of a line** with the system's face (0.121.0). `ui.text` puts **the top** of the line at `y`, that is, a text centred in a box is `y + (height − ui.line_height(scale)) / 2`. It is the other half of `ui.text_width` and **it is not assumed**, because the system's two faces do not make the same line: the disc's outline one makes eleven pixels of line per step and the flash's five by seven table makes seven (docs/92) |
-| `ui.image(x, y, path, [w], [h], [mode], [mask])` | `true` or `nil, error` | **An image from a file**: without `w` or `h` it is drawn at the file's size; with a size, it is scaled to the nearest. **`mask`** (0.169.0, the seventh) leaves the pixels that the PNG says are transparent as they were underneath instead of painting the alpha's white on them |
+| `ui.image(x, y, path, [w], [h], [mode], [mask], [silhouette], [silhouette level])` | `true` or `nil, error` | **An image from a file**: without `w` or `h` it is drawn at the file's size; with a size, it is scaled to the nearest. **`mask`** (0.169.0, the seventh) leaves the pixels that the PNG says are transparent as they were underneath instead of painting the alpha's white on them. **`silhouette`** (1.1.98, the eighth) is the thickness in pixels, 0 to 5, of the entity silhouette: the kernel streams the sprite's opacity rows through a bounded row window, dilates them and paints the ring around the opaque pixels with **`silhouette level`** (the ninth, 0 to 15, paper 15 by default) after the sprite is drawn, skipping the sprite's own opaque pixels. It needs no extra tilepack assets and is not a Lua pixel loop; a value outside 0 to 5 or a level outside 0 to 15 is `E_INVAL` |
 | `ui.image_info(path)` | `{format, width, height}` or `nil, error` | What the file's header says, **without drawing it** |
 | `ui.load_font(path)` | `font` or `nil, error` | **A face from a file**: from its `res/` (`/res/x.lfont`, `.bdf`, `.pcf` or `.ttf`) or from the disk's faces folder (`/fonts/dejavusans.ttf`, see below, docs/70); the block of glyphs is the app's and counts towards its budget, and a `.ttf` is the whole file |
 | `ui.font(font)` · `cv:font(font)` | `true` or `nil, error` | The view's face and a canvas's; `nil` goes back to the system's |
@@ -2524,6 +2524,17 @@ its own** (12/12): `map:pump()` downloads what is missing and the page only read
 - **The size that is asked for is a scaling to the nearest.** `ui.image(x, y, path, w, h)` draws the image at
   `w`×`h`; an image of 96×72 at 480×360 takes twice the pixels of the page and is not interpolated, because sixteen
   levels have nothing to interpolate (docs/30).
+- **An entity silhouette is made by the kernel, not by extra tiles** (1.1.98): the optional `silhouette` argument
+  of `ui.image` and `cv:image` (0 to 5 pixels) dilates the opaque pixels of the picture by that box radius and paints
+  the outer ring in the requested level —paper 15 unless the app names another— after the sprite, skipping its own
+  opaque pixels. Opacity is read row by row from the decoder or from the cached image (compact `RLE2` codes or the
+  cached one-bit mask), and the dilation runs in C over a small ring of `2 * radius + 1` rows: the scratch is
+  `window * (ceil(w / 8) + ceil((w + 2r) / 8)) + ceil((w + 2r) / 8)` bytes, independent of the height, and it is
+  taken with the no-relief allocation door. If the cached row window cannot be allocated, the cached picture falls
+  back to the direct ring scan; the damage box grows by the same radius, so a partial repaint does not cut the ring.
+  Zero disables it and keeps the ordinary image path. Opacity masks are emitted by the formats that define one
+  today (`PNG`, `GIF`, `ICO`, `RLE2`, `RLE4`); the other families (`JPEG`, `BMP`, `PNM`, `ICS1`) are treated as
+  fully opaque by the silhouette.
 - **Every drawing keeps its region and, if the app names it, its quality.** `ui.rect(0, 40, 60, 120, 7,
   'gc16')` notes "from (0,40) to (60,160), and let it look good"; `ui.rect(0, 220, 40, 40, 0, 'du')` notes "this
   box, and fast". **A named quality is the app's and the system does not argue it**; what does not carry one
@@ -2934,7 +2945,7 @@ order of appearance: **a canvas made later stays in front of** the one that was 
 | `cv:place(x, y)` | `true` or `nil, error` | Where it sits inside the parent, in parent pixels |
 | `cv:resize(w, h)` | `true` or `nil, error` | **Another size** for a widget that has no pixels of its own (a panel, a label, a text box): the size of the group; what needs it is an `on_resize` that places the page again (0.84.0). A canvas **with a buffer** refuses it: its pixels are a block asked for with a size, and another size is another canvas |
 | `cv:rect`, `cv:frame`, `cv:line`, `cv:circle`, `cv:disc`, `cv:text` | `true` or `nil, error` | The same primitives as the view, drawn on the widget's own canvas |
-| `cv:image(x, y, path[, w[, h[, mode[, mask]]]])` | `true` or `nil, error` | **An image from a file, inside this canvas** (0.153.0), with the same `mask` as `ui.image` (0.169.0): it is what the launcher uses to put an app's icon inside the cell of the grid, and it is `ui.image` with the widget's own canvas as destination and not the page. The path is what an app can read (docs/70), and `/apps/<id>/res/icon.png` is one: a manifest is public |
+| `cv:image(x, y, path[, w[, h[, mode[, mask[, silhouette[, silhouette level]]]]]])` | `true` or `nil, error` | **An image from a file, inside this canvas** (0.153.0), with the same `mask` as `ui.image` (0.169.0) and the same optional **entity silhouette** (1.1.98, the ninth and tenth arguments, 0 to 5 pixels and a level of 0 to 15): it is what the launcher uses to put an app's icon inside the cell of the grid, and it is `ui.image` with the widget's own canvas as destination and not the page. The path is what an app can read (docs/70), and `/apps/<id>/res/icon.png` is one: a manifest is public |
 | `cv:add(fill)` | `true` or `nil, error` | The child becomes **inside** this canvas, and it is the last one (the front layer). A canvas has **a single parent** |
 | `cv:draw()` | `true` if it has drawn, `false` if there was nothing | **It draws itself and then asks the children**, in the order in which they were added. **If it has no change, it does nothing** |
 | `cv:invalidate([x, y, w, h])` | `true` or `nil, error` | "Something I show has changed". With a box, **this** is what has to be painted; without, the whole canvas |
@@ -2998,7 +3009,9 @@ order of appearance: **a canvas made later stays in front of** the one that was 
   of a four-bit row and a separate mask; `RLE4` frames are cached like any other four-bit picture, with their
   one-bit mask. A later draw of the same path draws from the cache
   without asking flash for the file; up to four `TPK2` packs share a total of 512 KB of extra memory (1 MiB on a
-  board with PSRAM), with LRU eviction and a negative entry for a failed pack, and changing the app clears both.
+  board with PSRAM), with LRU eviction and a negative entry for a failed pack in a slot that holds no pack (a failure
+  never evicts a cached pack, and a decoded picture never evicts a pack either), and changing the app clears both.
+  The allocator's relief also gives them back before any session memory, except the pack a draw is reading.
   Decoded pictures under `/data` or `/sd` are not cached; `/sd` packs are read through the pack cache (docs/75).
 - **And an image can start outside the canvas** (1.0.10): `cv:image(-118, -47, path, 256, 256)` paints the span that falls inside and
   leaves the rest at the border, like any other primitive. Before, the Lua bridge refused a negative `x` or `y` with `E_INVAL` and

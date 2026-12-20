@@ -2,12 +2,6 @@ local M = {}
 
 local anchors = require('tile_anchors')
 
-local function load_face(path)
-  if ui == nil or ui.load_font == nil then return nil end
-  return ui.load_font(path)
-end
-local reload_face = load_face('/res/reload.ttf')
-
 local root_canvas = {
   clear = function(_, level) return ui.clear(level or 15) end,
   rect = function(_, x, y, w, h, level) return ui.rect(x, y, w, h, level or 0) end,
@@ -15,36 +9,6 @@ local root_canvas = {
   circle = function(_, x, y, r, level) return ui.circle(x, y, r, level or 0) end,
   disc = function(_, x, y, r, level) return ui.disc(x, y, r, level or 0) end,
 }
-
--- **The one key of the page, at the top right under the hearts**: the new game. The full map opens by tapping the
--- war map itself, so there is no map key and no map face to draw.
-local function make_button(keep, mini, x, y, ready)
-  local key = ui.button(mini.button_w, mini.button_h)
-  if key == nil then return end
-  key.framed = false
-  key.background = 15
-  key.color = 0
-  if reload_face ~= nil then
-    key:font(reload_face)
-    key.title = mini.mark
-    key.scale = 5
-  else
-    key.icon = 'reboot'
-  end
-  key.on_click = function()
-    if ready == nil or ready() then
-      -- A tap on a key is the key's: its tap never walks the knight under it.
-      mini.swallow = true
-      mini.ask_new = true
-    end
-  end
-  key:place(x, y)
-  keep(key)
-end
-
-function M.buttons(keep, mini, w, margin, line, ready)
-  make_button(keep, mini, w - margin - mini.button_w, margin + line + mini.gap, ready)
-end
 
 -- **The hours of the office**: a whole cycle of the eight every three hours, so each one is
 -- twenty-two minutes and a half of the wall clock, and the bell says when it turns.
@@ -801,17 +765,20 @@ local function render(canvas, s, full)
   end
 
   if cur ~= nil then
+    local slain = {}
     if local_room ~= nil and local_room.w > 0 and local_room.h > 0 then
       for i = 1, #enemies do
         local e = enemies[i]
         if e.alive and e.visible ~= false then
           local ex, ey = room_point(cur, e.r, e.c)
-          if e.neutral then
-            disc(ex, ey, 3, kInk)
-          else
-            thick(ex - 2, ey - 2, ex + 2, ey + 2)
-            thick(ex - 2, ey + 2, ex + 2, ey - 2)
-          end
+          disc(ex, ey, 5, kInk)
+          -- A neutral NPC is a ring two pixels wide; a monster is the whole disc.
+          if e.neutral then disc(ex, ey, 3, kPaper) end
+        elseif e.slain then
+          -- **The kill stays**: kept to be drawn over the knight's mark.
+          local ex, ey = room_point(cur, e.r, e.c)
+          local n = #slain
+          slain[n + 1], slain[n + 2] = ex, ey
         end
       end
     end
@@ -836,6 +803,14 @@ local function render(canvas, s, full)
       thick(px, py + 17, px, py + 24)
     else
       canvas:disc(cx, cy, 4, kInk)
+    end
+    -- **The kill is read over the knight**: the x is painted after his mark, as wide as a monster disc.
+    for i = 1, #slain, 2 do
+      local ex, ey = slain[i], slain[i + 1]
+      for d = -1, 1 do
+        seg(ex - 5 + d, ey - 5, ex + 5 + d, ey + 5)
+        seg(ex - 5 + d, ey + 5, ex + 5 + d, ey - 5)
+      end
     end
   end
 
@@ -875,6 +850,31 @@ function M.show_full(keep, mini, W, H, margin, s)
     title:place(margin + mini.button_w + mini.gap, margin)
     keep(title)
   end
+end
+
+function M.open(mini, W, H, margin, keep, save, fast, wait, release, quiet, probe, state)
+  release()
+  local caps = ui.caps()
+  if caps ~= nil then W, H = caps.width, caps.height end
+  mini.map_view = true
+  save()
+  M.show_full(keep, mini, W, H, margin, state())
+  if quiet then
+    ui.forget_damage()
+    if probe then console.print('[dungeon_o_clock] quiet return: the page is composed and not presented') end
+  else
+    ui.present(fast)
+    wait()
+  end
+  return W, H
+end
+
+function M.close(mini, save, build, sync, show)
+  mini.map_view = false
+  save()
+  build()
+  sync()
+  show()
 end
 
 return M

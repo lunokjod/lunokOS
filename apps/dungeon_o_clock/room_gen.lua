@@ -3,6 +3,9 @@
 local kRole = require('roles')
 local extra_layouts = require('layouts_extra')
 local script = require('script')
+local kDifficulty = require('difficulty')
+local kItems = require('items')
+local kDialogue = require('dialogue')
 
 local M = {}
 
@@ -985,7 +988,11 @@ local function shape_room(E)
     state = shape_next(state)
     return (state // 65536) % math.max(1, n)
   end
-  local cap = math.max(1, math.floor(w * h * (role.open and 0.34 or 0.30)))
+  local profile = kDifficulty.profile(E.difficulty)
+  local fraction = (role.open and 0.34 or 0.30) * profile.shape
+  if fraction > 0.55 then fraction = 0.55 end
+  if fraction < 0.10 then fraction = 0.10 end
+  local cap = math.max(1, math.floor(w * h * fraction))
   local carve, count = {}, 0
   local function mark(lr, lc)
     if count >= cap or not inside(lr, lc) then return false end
@@ -1196,7 +1203,7 @@ end
 
 local role_names = kRole.names or {}
 
-function M.counter_text(cleared, kills, world, levels, seed, room_id, days)
+function M.counter_text(cleared, kills, world, levels, seed, room_id, days, level)
   local prefix = tostring(seed) .. ':'
   local total, seen, monsters = 0, 0, 0
   for i = 1, #world.rooms do
@@ -1204,13 +1211,13 @@ function M.counter_text(cleared, kills, world, levels, seed, room_id, days)
     total = total + 1
     local rec = levels[prefix .. tostring(room.id)]
     if rec ~= nil then seen = seen + 1 end
-    monsters = monsters + script.enemy_wanted(room.role, room.id, room.w, room.h)
+    monsters = monsters + script.enemy_wanted(room.role, room.id, room.w, room.h, level)
   end
   local role = room_id ~= nil and world.rooms[room_id] and world.rooms[room_id].role
   local name = role_names[role]
   local suffix = (name ~= nil) and (' ' .. name) or ''
-  return string.format('Day %d Cleared %d\nKills %d/%d\nRooms %d/%d%s', days or 1, cleared, kills,
-                       monsters, seen, total, suffix)
+  return string.format('Day %d Cleared %d\nKills %d/%d\nRooms %d/%d%s\nCoins %d', days or 1, cleared, kills,
+                       monsters, seen, total, suffix, kItems.coins())
 end
 
 local function wall_solid(name)
@@ -1426,7 +1433,8 @@ function M.decorate(E)
 
   local function wall_ok(edge, r, c)
     local idx = ix(r, c)
-    if E.protected_cells[idx] or E.cell_wallprop[idx] ~= nil then return false end
+    -- **A door is never covered**: no prop hangs on the wall beside a portal landing, either side.
+    if E.protected_cells[idx] or reserved[idx] or E.cell_wallprop[idx] ~= nil then return false end
     local name = ((edge == 'ne') and E.cell_wall_ne[idx] or E.cell_wall_nw[idx]) or ''
     if name:sub(-#edge - 1) ~= '_' .. edge then return false end
     return name:find('^wall_') ~= nil
@@ -1582,6 +1590,7 @@ function M.decorate(E)
   elseif role.open then
     layout_open(E)
   end
+  kDialogue.place_room(E)
   room.shape = encode_shape(E)
   if E.rec ~= nil then E.rec.shape = room.shape end
   return carved

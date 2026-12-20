@@ -19,8 +19,9 @@ function M.report(combat, probe)
         e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {}), M.want_talk(e) and 1 or 0, ft, et))
     else
       console.print(string.format(
-        '[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d friends=%s enemies=%s',
-        e.variant, e.r, e.c, e.hp, e.alive and 1 or 0, #(e.patrol or {}), e.alerted and 1 or 0, ft, et))
+        '[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d friends=%s enemies=%s slain=%d',
+        e.variant, e.r, e.c, e.hp, e.alive and 1 or 0, #(e.patrol or {}), e.alerted and 1 or 0, ft, et,
+        e.slain and 1 or 0))
     end
   end
 end
@@ -135,21 +136,28 @@ function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
 end
 
 -- **One enemy of a level record**, written and read in one place: the five fields the record always had and a
--- sixth with the flag, which a record written before it does not carry and reads as visible, and a seventh with
--- the sign of having something to say.
+-- sixth with the flag, which a record written before it does not carry and reads as visible, a seventh with
+-- the sign of having something to say, two with the relations and a tenth with the kill of the knight.
 function M.pack(e)
   local variant = script.canonical_variant(e.variant)
   local base = string.format('%s,%d,%d,%d,%s,%d,%d', variant, e.r, e.c, e.hp,
                              e.alive and '1' or '0', M.shown(e) and 1 or 0, M.want_talk(e) and 1 or 0)
   local friends, enemies = script.ensure_relations(e)
-  if #friends == 0 and #enemies == 0 then return base end
-  return base .. ',' .. script.relation_text(friends) .. ',' .. script.relation_text(enemies)
+  local killed = e.slain and '1' or ''
+  if #friends == 0 and #enemies == 0 then
+    if killed == '' then return base end
+    return base .. ',,,' .. killed
+  end
+  local rel = script.relation_text(friends) .. ',' .. script.relation_text(enemies)
+  if killed == '' then return base .. ',' .. rel end
+  return base .. ',' .. rel .. ',' .. killed
 end
 
 function M.record(e)
   local friends, enemies = script.ensure_relations(e)
   return { variant = script.canonical_variant(e.variant), r = e.r, c = e.c, hp = e.hp, alive = e.alive,
-           visible = M.shown(e), want_talk = M.want_talk(e), friends = friends, enemies = enemies }
+           visible = M.shown(e), want_talk = M.want_talk(e), friends = friends, enemies = enemies,
+           slain = e.slain == true }
 end
 
 function M.unpack(item, into)
@@ -160,7 +168,7 @@ function M.unpack(item, into)
   if r == nil or c == nil or hp == nil then return end
   local variant = script.canonical_variant(parts[1])
   local friends, enemies = {}, {}
-  if parts[8] ~= nil then
+  if parts[8] ~= nil and (parts[8] ~= '' or (parts[9] or '') ~= '') then
     friends = script.relation_list(parts[8])
     enemies = script.relation_list(parts[9] or '')
   else
@@ -168,7 +176,7 @@ function M.unpack(item, into)
   end
   into[#into + 1] = { variant = variant, r = r, c = c, hp = hp, alive = parts[5] == '1',
                       visible = parts[6] ~= '0', want_talk = parts[7] == '1',
-                      friends = friends, enemies = enemies }
+                      friends = friends, enemies = enemies, slain = parts[10] == '1' }
 end
 
 function M.npc_step(ctx, e)

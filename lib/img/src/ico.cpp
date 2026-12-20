@@ -161,27 +161,31 @@ uint32_t ico_scratch(const uint8_t* data, uint32_t len) {
     const uint32_t png = png_scratch(data + entry.at, entry.bytes);
     return (png == 0) ? 0 : aligned_at(kRowBytes) + png;
   }
-  return kRowBytes;
+  return 2u * kRowBytes;
 }
 
-Status decode_ico(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap) {
+Status decode_ico(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
+                  const RowSink* mask) {
   Entry entry;
   if (!read_directory(data, len, entry)) return kUnknown;
   if (scratch == nullptr || cap < kRowBytes) return kNoRoom;
   if (is_png_entry(data, entry)) {
     return decode_png(data + entry.at, entry.bytes, sink, scratch + aligned_at(kRowBytes),
-                      cap - aligned_at(kRowBytes));
+                      cap - aligned_at(kRowBytes), mask);
   }
   Dib dib;
   if (!read_dib(data, entry, dib)) return kBadData;
   if (dib.width > kMaxSide || dib.height > kMaxSide) return kUnsupported;
+  if (cap < 2u * kRowBytes) return kNoRoom;
   const uint32_t stride = ((dib.width * dib.depth + 31) / 32) * 4;
   if (dib.rows_at > len || stride * dib.height > len - dib.rows_at) return kTruncated;
   uint8_t* packed = scratch;
+  uint8_t* mask_row = scratch + kRowBytes;
   for (uint32_t y = 0; y < dib.height; ++y) {
     // An icon is stored from the bottom like a BMP (docs/30).
     const uint8_t* row = data + dib.rows_at + (dib.height - 1 - y) * stride;
     Row out;
+    out.alpha = (mask != nullptr) ? mask_row : nullptr;
     row_start(out, packed, static_cast<uint16_t>(dib.width), static_cast<uint16_t>(y));
     for (uint32_t x = 0; x < dib.width; ++x) {
       uint8_t r = 0;
@@ -216,6 +220,7 @@ Status decode_ico(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
         default:
           return kUnsupported;
       }
+      row_put_alpha(out, static_cast<uint8_t>(alpha / 17));
       if (alpha == 0) {
         row_put(out, 15);  // an icon on the paper, and the paper is white (docs/30)
         continue;
@@ -230,6 +235,7 @@ Status decode_ico(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
                   static_cast<uint8_t>((b * alpha + 255u * inv) / 255u));
     }
     row_end(out);
+    if (mask != nullptr) mask->write(mask->ctx, static_cast<uint16_t>(y), mask_row);
     sink.write(sink.ctx, static_cast<uint16_t>(y), packed);
   }
   return kOk;

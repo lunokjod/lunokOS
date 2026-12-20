@@ -224,6 +224,14 @@ code is read to be changed and must fit on one screen.
 What is already written in paragraphs is trimmed **when that file is touched**, not in a pass over
 every app.
 
+## Changing a system call that Lua sees
+
+When a system call exposed to Lua changes — **directly** (a renamed or removed name, another
+argument, another return value) or **indirectly** (the behaviour of a kernel function the apps
+use, even with the same signature) — **every app that uses it is reviewed in the same change** to
+keep it compatible. The call is searched across `apps/` and each app that touches it is read
+before the change is finished: an app left broken by a door of the kernel is a broken change.
+
 ## Nothing about the hardware is invented
 
 Pins, registers and sequences are copied from the **manufacturer** (datasheets, examples, the

@@ -189,6 +189,10 @@ void attach();
 // picture it was written for and the window are the same case, so it is the same door (docs/30, docs/60).
 void attach_under_a_picture();
 
+// **What the UI can decode again is given back by the allocator's relief**: the decoded pictures and
+// the preloaded packs that are not being read; the app's session memories go only if that was not enough (docs/75).
+void release_memory_caches();
+
 // Drawing. `mode` is the quality the app wants for this region; the default is `du`, the one a menu or
 // a line of text wants. Each call records its region and its quality and nothing reaches the glass.
 bool clear(uint8_t level, const char* mode);
@@ -311,18 +315,19 @@ bool canvas_disc(int16_t slot, int16_t center_x, int16_t center_y, int16_t radiu
 // canvas —which is what paper is—, and true leaves those pixels as they were, for a picture put over something that is not
 // paper. The row of the mask is the decoder's and only one, so an app that does not ask pays nothing (docs/30, docs/75).
 bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path,
-                  const char* mode, bool mask, const char*& code, const char*& reason);
+                  const char* mode, bool mask, uint8_t silhouette, uint8_t silhouette_level,
+                  const char*& code, const char*& reason);
 
 // The same on the app's own view, which is what `ui.image` is (docs/30).
 // **The same picture drawn in a canvas that is not the page** (0.153.0): what `canvas:image` asks for, and what a
 // launcher uses to put the icon of an app inside the cell of a grid. `ui::image` is this call with the page as its
 // canvas (docs/30).
 bool image_on_canvas(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
-                     bool mask,
-                     const char*& code, const char*& reason);
+                     bool mask, uint8_t silhouette, uint8_t silhouette_level, const char*& code,
+                     const char*& reason);
 
 bool image(int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
-           const char*& code, const char*& reason);
+           uint8_t silhouette, uint8_t silhouette_level, const char*& code, const char*& reason);
 
 // **What a picture is**, without drawing it: the family as four letters, the size, and the depth of the file
 // (docs/30).

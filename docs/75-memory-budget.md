@@ -1604,13 +1604,27 @@ formats keep four bits a pixel and a one-bit transparency mask (128×160 about 1
 about 3 KB of static RAM; the decoded pixels are extra-memory blocks. Only paths under `/apps/` are cached, a hit
 of that read-only room does not ask flash for the file, and the cache is released when the app changes
 (`attach_the_view`), so pictures under `/data` or `/sd` that an app or a person can change are never stale. When
-the cache cannot allocate without eating the reserve, the picture is decoded and drawn as before and not cached.
+the cache cannot allocate without eating the reserve, the picture is decoded and drawn as before and not cached;
+the cache block asks the no-relief door so caching never gives back a session memory or falls into the chip's RAM
+while the extra memory exists.
 
 The `TPK2` tile packs are also read whole into the extra memory when they fit: up to **four** packs share a total
 budget of **512 KB** on a board with no extra memory and **1 MiB** on the one that has PSRAM (`kPackCacheSlots`,
-`kPackPreloadBytes` and `kPackPreloadPsramBytes` in `ui.cpp`). A pack requested while the budget is full evicts the
-least recently used one, a failed load is remembered as a negative entry until the app attaches, and the preload
-uses the no-relief allocation doors so it never gives back another app's session cache. A sprite cache miss reads its
+`kPackPreloadBytes` and `kPackPreloadPsramBytes` in `ui.cpp`). The entity silhouette does not allocate a full mask
+or a full dilated copy: it streams opacity rows through a ring of `2 * radius + 1` rows (for a 240×180 sprite with
+radius 5 about 714 bytes, and about 11.8 KB at the maximum 4096-pixel width, independent of height), taken with the
+no-relief allocation door. If that small block cannot be allocated, a cached picture falls back to the direct ring
+scan without a scratch; the ordinary image-cache and pack-cache budgets are not disturbed. A pack requested while the budget is full evicts the
+least recently used one, a failed load is remembered as a negative entry until the app attaches in a slot that holds
+no pack (a failure never evicts a cached pack), and the preload uses the no-relief allocation doors so it never gives
+back another app's session cache. **A decoded picture never evicts a pack either**: the sprite being decoded may
+point into that pack, so the image cache evicts only old pictures and draws without keeping the new one when they do
+not make room. **Both caches are under the allocator's relief**: when an ask fails, the kernel gives back the decoded
+pictures and the preloaded packs —never the pack a draw is reading— before the session memories, and does not
+touch the sessions when the freed bytes already cover the ask (docs/75). **The drawing path reads only the free
+bytes** (`pal::memory_left(extra, false)`): `largest_free_bytes` is a walk of the whole TLSF pool under the heap
+lock, and on a fragmented PSRAM it was long enough to trip the interrupt watchdog; `mem` and the diagnostics keep
+that figure, the caches do not ask for it (docs/75). A sprite cache miss reads its
 frame from RAM instead of opening the pack and seeking in flash; if the allocation fails the old flash path stays
 (docs/30, docs/75). **A sprite cut out of an `RLE2` atlas** (`CRP2`, docs/30) is decoded through the same four
 rows of the scratch block: the rows of the atlas up to the sprite are walked for their tokens and only the

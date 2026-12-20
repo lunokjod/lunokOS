@@ -1676,7 +1676,7 @@ struct UIOps {
   // leaves those pixels as they are, which is what an app that puts a picture over something other than paper wants
   // (docs/30). A caller that does not ask pays nothing for it —the decoder skips the work and no row is made—.
   bool (*image)(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
-                const char*& code, const char*& reason);
+                uint8_t silhouette, uint8_t silhouette_level, const char*& code, const char*& reason);
   // The family, the size and the depth of a picture, without drawing it (docs/30).
   bool (*image_info)(const char* path, char* format, size_t format_cap, uint16_t& width, uint16_t& height,
                      const char*& code, const char*& reason);

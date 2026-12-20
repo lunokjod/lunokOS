@@ -106,10 +106,12 @@ Status decode_bmp(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
 // and `0` where it leaves what is under it. A caller that does not ask gives `nullptr` and pays nothing (docs/30).
 Status decode_png(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
                   const RowSink* mask = nullptr);
-Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap);
+Status decode_gif(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
+                  const RowSink* mask = nullptr);
 Status decode_jpeg(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap);
 Status decode_pnm(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap);
-Status decode_ico(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap);
+Status decode_ico(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap,
+                  const RowSink* mask = nullptr);
 // **The cache of this system** (0.146.0, docs/46 C11): a picture that is already in the packing of the glass.
 Status decode_ics(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* scratch, uint32_t cap);
 // **The two-bit RLE picture of the tile pack** (docs/30): a two-colour sprite with transparency.

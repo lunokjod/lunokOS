@@ -85,7 +85,7 @@ bool boot_emulator() {
 // as it always was, flattening what is transparent on the canvas.
 bool draw(const char* path, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char*& code,
           const char*& reason) {
-  return ui::image(x, y, w, h, path, nullptr, false, code, reason);
+  return ui::image(x, y, w, h, path, nullptr, false, 0, 15, code, reason);
 }
 
 // The level of a pixel of the app's view (docs/30).
@@ -127,7 +127,7 @@ uint32_t fnv1a32(const char* text) {
   return value;
 }
 
-bool write_pack(const char* name, size_t total_size, bool valid = true) {
+bool write_pack(const char* name, size_t total_size, bool valid = true, const char* dir = "littlefs/img") {
   static uint8_t bytes[640 * 1024];
   const char* sprite = "knight";
   const size_t header = 16;
@@ -148,13 +148,52 @@ bool write_pack(const char* name, size_t total_size, bool valid = true) {
   put32(bytes + directory + 48, static_cast<uint32_t>(payload_at));
   put32(bytes + directory + 52, static_cast<uint32_t>(sizeof(kTestSprite)));
   memcpy(bytes + payload_at, kTestSprite, sizeof(kTestSprite));
-  char path[128];
-  snprintf(path, sizeof(path), "%s/littlefs/img/%s", g_root, name);
+  char path[160];
+  snprintf(path, sizeof(path), "%s/%s/%s", g_root, dir, name);
   FILE* file = fopen(path, "wb");
   if (file == nullptr) return false;
   const bool ok = fwrite(bytes, 1, total_size, file) == total_size;
   fclose(file);
   return ok;
+}
+
+bool write_emulator_file(const char* dir, const char* name, const uint8_t* data, size_t size) {
+  char folder[192];
+  snprintf(folder, sizeof(folder), "%s/%s", g_root, dir);
+  char command[256];
+  snprintf(command, sizeof(command), "mkdir -p '%s'", folder);
+  if (system(command) != 0) return false;
+  char path[256];
+  snprintf(path, sizeof(path), "%s/%s", folder, name);
+  FILE* file = fopen(path, "wb");
+  if (file == nullptr) return false;
+  const bool ok = fwrite(data, 1, size, file) == size;
+  fclose(file);
+  return ok;
+}
+
+bool write_sprite_pack(const char* name, const uint8_t* sprite, size_t sprite_size, const char* dir) {
+  static uint8_t bytes[1024];
+  const char* key = "knight";
+  const size_t header = 16;
+  const size_t buckets = 2;
+  const size_t directory = header + buckets * 2;
+  const size_t payload_at = directory + 56;
+  const size_t total = payload_at + sprite_size;
+  if (total > sizeof(bytes)) return false;
+  memset(bytes, 0, total);
+  memcpy(bytes, "TPK2", 4);
+  put16(bytes + 4, 1);
+  put16(bytes + 6, 1);
+  put16(bytes + 8, static_cast<uint16_t>(buckets));
+  put32(bytes + 12, static_cast<uint32_t>(directory));
+  const uint32_t bucket = fnv1a32(key) % static_cast<uint32_t>(buckets);
+  put16(bytes + header + bucket * 2, 1);
+  memcpy(bytes + directory, key, strlen(key));
+  put32(bytes + directory + 48, static_cast<uint32_t>(payload_at));
+  put32(bytes + directory + 52, static_cast<uint32_t>(sprite_size));
+  memcpy(bytes + payload_at, sprite, sprite_size);
+  return write_emulator_file(dir, name, bytes, total);
 }
 
 bool has_a_block_of_size(uint32_t bytes) {
@@ -245,6 +284,36 @@ void test_a_pack_over_the_budget_is_read_from_the_card(void) {
                            (reason != nullptr) ? reason : "draw big from the card");
   TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
                             "a pack over the budget was preloaded");
+  wipe();
+}
+
+// **A pack over the budget does not evict a cached one** (1.2.1): the failure of a pack that does not fit is
+// remembered only in a slot that holds no pack; the four cached packs stay whole and answer from memory.
+void test_an_over_budget_pack_does_not_evict_a_cached_one(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  static const char* const kNames[] = {"keep_a.tpk", "keep_b.tpk", "keep_c.tpk", "keep_d.tpk"};
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+    TEST_ASSERT_TRUE(write_pack(kNames[i], 88));
+    char path[128];
+    snprintf(path, sizeof(path), "/littlefs/img/%s#knight", kNames[i]);
+    TEST_ASSERT_TRUE_MESSAGE(draw(path, static_cast<uint16_t>(i * 2), 0, 2, 2, code, reason),
+                             (reason != nullptr) ? reason : "cache a small pack");
+  }
+  TEST_ASSERT_TRUE(write_pack("huge.tpk", 600 * 1024));
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/huge.tpk#knight", 8, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw the over-budget pack from the card");
+  for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+    TEST_ASSERT_TRUE(write_pack(kNames[i], 88, false));
+  }
+  for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+    char path[128];
+    snprintf(path, sizeof(path), "/littlefs/img/%s#knight", kNames[i]);
+    TEST_ASSERT_TRUE_MESSAGE(draw(path, static_cast<uint16_t>(i * 2), 0, 2, 2, code, reason),
+                             "the over-budget pack evicted a cached one");
+  }
   wipe();
 }
 
@@ -825,7 +894,7 @@ void test_a_compressed_atlas_gives_the_same_crop(void) {
   TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, 1, 2));
 }
 
-bool write_atlas_pack(const char* name, bool packed) {
+bool write_atlas_pack(const char* name, bool packed, const char* dir = "littlefs/img") {
   static uint8_t bytes[1024];
   const char* sprite = "knight";
   const uint8_t* atlas = packed ? kAtlasPacked : kAtlasPicture;
@@ -862,13 +931,7 @@ bool write_atlas_pack(const char* name, bool packed) {
   put16(bytes + descriptor_at + 28, 1);  // erase w
   put16(bytes + descriptor_at + 30, 1);  // erase h
   memcpy(bytes + atlas_at, atlas, atlas_size);
-  char path[128];
-  snprintf(path, sizeof(path), "%s/littlefs/img/%s", g_root, name);
-  FILE* file = fopen(path, "wb");
-  if (file == nullptr) return false;
-  const bool ok = fwrite(bytes, 1, total, file) == total;
-  fclose(file);
-  return ok;
+  return write_emulator_file(dir, name, bytes, total);
 }
 
 void test_a_pack_sprite_is_cut_from_its_atlas(void) {
@@ -894,6 +957,371 @@ void test_a_pack_sprite_is_cut_from_its_atlas(void) {
   wipe();
 }
 
+// **GIF and ICO say which pixels are transparent** (1.1.98): both decoders now feed the mask sink when the
+// caller asks for it, so a silhouette follows the drawing and not the whole rectangle. The GIF has a
+// transparent palette index; the ICO is a 32-bit DIB with two transparent pixels.
+void test_gif_and_ico_emit_masks_for_transparency(void) {
+  static const uint8_t gif[] = {
+      0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x02, 0x00, 0x02, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x01,
+      0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x04,
+      0x08, 0x00, 0x20, 0x20, 0x00, 0x3B,
+  };
+  static const uint8_t ico[] = {
+      0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x00, 0x00, 0x01, 0x00, 0x20, 0x00, 0x40, 0x00,
+      0x00, 0x00, 0x16, 0x00, 0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x00,
+      0x00, 0x00, 0x01, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  };
+  static uint8_t scratch[32 * 1024];
+  uint8_t gif_color[2] = {0, 0};
+  uint8_t gif_mask[2] = {0, 0};
+  Rows color;
+  color.bits = gif_color;
+  color.stride = 1;
+  color.width = 2;
+  color.height = 2;
+  Rows mask;
+  mask.bits = gif_mask;
+  mask.stride = 1;
+  mask.width = 2;
+  mask.height = 2;
+  img::RowSink color_sink(rows_sink, &color);
+  img::RowSink mask_sink(rows_sink, &mask);
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1, img::scratch_bytes(gif, sizeof(gif)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::decode(gif, sizeof(gif), color_sink, scratch, sizeof(scratch),
+                                                     &mask_sink)));
+  TEST_ASSERT_EQUAL_UINT8(0xF0, gif_mask[0]);
+  TEST_ASSERT_EQUAL_UINT8(0x0F, gif_mask[1]);
+
+  uint8_t ico_color[2] = {0, 0};
+  uint8_t ico_mask[2] = {0, 0};
+  Rows ico_rows;
+  ico_rows.bits = ico_color;
+  ico_rows.stride = 1;
+  ico_rows.width = 2;
+  ico_rows.height = 2;
+  Rows ico_masks;
+  ico_masks.bits = ico_mask;
+  ico_masks.stride = 1;
+  ico_masks.width = 2;
+  ico_masks.height = 2;
+  img::RowSink ico_color_sink(rows_sink, &ico_rows);
+  img::RowSink ico_mask_sink(rows_sink, &ico_masks);
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1, img::scratch_bytes(ico, sizeof(ico)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::decode(ico, sizeof(ico), ico_color_sink, scratch,
+                                                     sizeof(scratch), &ico_mask_sink)));
+  TEST_ASSERT_EQUAL_UINT8(0xF0, ico_mask[0]);
+  TEST_ASSERT_EQUAL_UINT8(0x0F, ico_mask[1]);
+}
+
+// **The entity silhouette is painted around the opaque pixels of a sprite** (1.1.98): the kernel dilates
+// the mask it collected while drawing and paints the ring in the level the app asks for. The cached RLE2
+// sprite follows the same path, so the ring survives a second draw from the compact cache.
+void test_the_entity_silhouette_is_painted_around_the_sprite(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  char command[160];
+  snprintf(command, sizeof(command), "mkdir -p '%s/littlefs/apps/sil'", g_root);
+  TEST_ASSERT_EQUAL_INT(0, system(command));
+  TEST_ASSERT_TRUE(write_pack("sil.tpk", 88, true, "littlefs/apps/sil"));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(
+      ui::image(10, 10, 2, 2, "/apps/sil/sil.tpk#knight", nullptr, true, 1, 7, code, reason),
+      (reason != nullptr) ? reason : "draw with an entity silhouette");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(12, 12));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 9));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(8, 10));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(13, 10));
+
+  TEST_ASSERT_TRUE_MESSAGE(
+      ui::image(30, 10, 2, 2, "/apps/sil/sil.tpk#knight", nullptr, true, 1, 7, code, reason),
+      (reason != nullptr) ? reason : "draw the cached compact sprite with a silhouette");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(30, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(29, 9));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(28, 10));
+
+  TEST_ASSERT_TRUE(write_pack("sil2.tpk", 88, true, "littlefs/apps/sil"));
+  TEST_ASSERT_TRUE_MESSAGE(
+      ui::image(50, 10, 4, 4, "/apps/sil/sil2.tpk#knight", nullptr, true, 1, 7, code, reason),
+      (reason != nullptr) ? reason : "draw a scaled sprite with a silhouette");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(50, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(49, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(54, 14));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(48, 10));
+  TEST_ASSERT_TRUE_MESSAGE(
+      ui::image(70, 10, 4, 4, "/apps/sil/sil2.tpk#knight", nullptr, true, 1, 7, code, reason),
+      (reason != nullptr) ? reason : "draw the cached compact sprite scaled with a silhouette");
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(69, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(74, 14));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(68, 10));
+
+  TEST_ASSERT_FALSE(ui::image(0, 0, 2, 2, "/apps/sil/sil.tpk#knight", nullptr, true, 6, 7, code, reason));
+  TEST_ASSERT_EQUAL_STRING("E_INVAL", code);
+  wipe();
+  TEST_ASSERT_TRUE(ui::image(0, 0, 2, 2, "/apps/sil/sil.tpk#knight", nullptr, true, 0, 7, code, reason));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(2, 0));
+  wipe();
+}
+
+// **The silhouette follows the opaque pixels, not the bounding box** (1.1.98): a 4x4 sprite with a single ink
+// pixel at its corner gets a ring only around that corner, and `mask` keeps its old meaning for the transparent
+// rest of the picture. The second draw comes from the cached compact form and gives the same ring.
+void test_the_entity_silhouette_follows_the_drawn_shape(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  static const uint8_t corner[] = {
+      'R', 'L', 'E', '2', 4, 0, 4, 0,
+      2, 0x41, 0x00,  // ink at x=0, transparent for the rest of the row
+      0, 0, 0,        // three transparent rows
+  };
+  TEST_ASSERT_TRUE(write_sprite_pack("corner.tpk", corner, sizeof(corner), "littlefs/apps/sil"));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  const char* path = "/apps/sil/corner.tpk#knight";
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 4, 4, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the fresh transparent sprite");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(11, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(11, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 11));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 11));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(11, 11));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(13, 13));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(8, 8));
+
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(20, 10, 4, 4, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the cached transparent sprite");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(20, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(19, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(21, 11));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(23, 13));
+
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 30, 4, 4, path, nullptr, false, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw with mask off and a silhouette");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 30));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 29));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(13, 33));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(8, 28));
+
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 50, 4, 4, path, nullptr, true, 0, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw with no silhouette");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 50));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(13, 53));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(9, 49));
+  wipe();
+}
+
+// **A transparent PNG gets the same silhouette fresh and from the cache**: only its one opaque pixel paints ink
+// and grows a ring; the transparent rest of its 4x4 box stays as it was underneath.
+void test_the_entity_silhouette_works_on_png_fresh_and_cached(void) {
+  static const uint8_t png[] = {
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+      0x52, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x08, 0x06, 0x00, 0x00, 0x00, 0xA9,
+      0xF1, 0x9E, 0x7E, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0x60,
+      0x60, 0x60, 0xF8, 0xCF, 0x40, 0x19, 0x00, 0x00, 0x40, 0x04, 0x01, 0x00, 0xBD, 0xA4, 0x3F,
+      0x93, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  };
+  TEST_ASSERT_TRUE(boot_emulator());
+  TEST_ASSERT_TRUE(write_emulator_file("littlefs/apps/sil", "clear.png", png, sizeof(png)));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  const char* path = "/apps/sil/clear.png";
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 4, 4, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the fresh transparent PNG");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(11, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 11));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(13, 13));
+
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(20, 10, 4, 4, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the cached transparent PNG");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(20, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(19, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(21, 11));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(23, 13));
+  wipe();
+}
+
+// **An atlas crop and its erase are seen by the silhouette**: the erased pixel is transparent and becomes ring
+// instead of ink, while a transparent corner outside the radius stays untouched.
+void test_the_entity_silhouette_follows_an_atlas_crop_with_erase(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  TEST_ASSERT_TRUE(write_atlas_pack("crop.tpk", false, "littlefs/apps/sil"));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  const char* path = "/apps/sil/crop.tpk#knight";
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 4, 3, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the atlas crop with a silhouette");
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(11, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 11));
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 12));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(13, 12));
+
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(20, 10, 4, 3, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the cached atlas crop with a silhouette");
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(20, 11));
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(20, 12));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(23, 12));
+  wipe();
+}
+
+// **GIF and ICO transparency reaches the silhouette**: the two transparent pixels of their diagonal get the
+// ring, which would not happen if the whole 2x2 rectangle were treated as opaque.
+void test_the_entity_silhouette_follows_gif_and_ico_transparency(void) {
+  static const uint8_t gif[] = {
+      0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x02, 0x00, 0x02, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x01,
+      0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x08, 0x07, 0x00, 0x01, 0x04,
+      0x08, 0x00, 0x20, 0x20, 0x00, 0x3B,
+  };
+  static const uint8_t ico[] = {
+      0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x00, 0x00, 0x01, 0x00, 0x20, 0x00, 0x40, 0x00,
+      0x00, 0x00, 0x16, 0x00, 0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x00,
+      0x00, 0x00, 0x01, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  };
+  TEST_ASSERT_TRUE(boot_emulator());
+  TEST_ASSERT_TRUE(write_emulator_file("littlefs/apps/sil", "mask.gif", gif, sizeof(gif)));
+  TEST_ASSERT_TRUE(write_emulator_file("littlefs/apps/sil", "mask.ico", ico, sizeof(ico)));
+  static const char* const kPaths[] = {"/apps/sil/mask.gif", "/apps/sil/mask.ico"};
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  for (size_t i = 0; i < sizeof(kPaths) / sizeof(kPaths[0]); ++i) {
+    wipe();
+    ui::clear(5, nullptr);
+    TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 2, 2, kPaths[i], nullptr, true, 1, 7, code, reason),
+                             (reason != nullptr) ? reason : "draw the transparent picture with a silhouette");
+    TEST_ASSERT_EQUAL_UINT8(7, view_level(11, 10));
+    TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 11));
+    TEST_ASSERT_EQUAL_UINT8(5, view_level(13, 13));
+    TEST_ASSERT_TRUE_MESSAGE(ui::image(20, 10, 2, 2, kPaths[i], nullptr, true, 1, 7, code, reason),
+                             (reason != nullptr) ? reason : "draw the cached transparent picture with a silhouette");
+    TEST_ASSERT_EQUAL_UINT8(7, view_level(21, 10));
+    TEST_ASSERT_EQUAL_UINT8(7, view_level(20, 11));
+    TEST_ASSERT_EQUAL_UINT8(5, view_level(23, 13));
+  }
+  wipe();
+}
+
+// **A partial redraw cuts the ring at all four edges**: the ring is painted inside the invalidated box and
+// nowhere else, so a clipped paint leaves the paper outside the box whole.
+void test_the_entity_silhouette_is_cut_at_all_four_edges(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  TEST_ASSERT_TRUE(write_sprite_pack("clip.tpk", kTestSprite, sizeof(kTestSprite), "littlefs/apps/sil"));
+  const char* path = "/apps/sil/clip.tpk#knight";
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  auto draw_in = [&](uint16_t rx, uint16_t ry, uint16_t rw, uint16_t rh) -> bool {
+    wipe();
+    ui::clear(5, nullptr);
+    if (!ui::invalidate_rect(0, rx, ry, rw, rh)) return false;
+    if (!ui::begin_draw(0)) return false;
+    const bool ok = ui::image_on_canvas(0, 10, 10, 2, 2, path, nullptr, true, 1, 7, code, reason);
+    if (!ui::end_draw(0)) return false;
+    return ok;
+  };
+
+  TEST_ASSERT_TRUE_MESSAGE(draw_in(10, 9, 3, 4), "left cut");
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(9, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(12, 10));
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 10));
+
+  TEST_ASSERT_TRUE_MESSAGE(draw_in(9, 10, 4, 3), "top cut");
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(10, 9));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 12));
+
+  TEST_ASSERT_TRUE_MESSAGE(draw_in(9, 9, 3, 4), "right cut");
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(12, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(11, 9));
+
+  TEST_ASSERT_TRUE_MESSAGE(draw_in(9, 9, 4, 3), "bottom cut");
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(10, 12));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(9, 11));
+  wipe();
+}
+
+// **Later sprites cover earlier ones and the night inversion inverts the ring too**: the ring is painted
+// after its own sprite, so a second sprite drawn on top of the first puts its ring over the first sprite's
+// opaque pixels; an inversion of the map afterwards turns both the sprite and the ring.
+void test_the_entity_silhouette_order_and_night_inversion(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  TEST_ASSERT_TRUE(write_sprite_pack("order.tpk", kTestSprite, sizeof(kTestSprite), "littlefs/apps/sil"));
+  const char* path = "/apps/sil/order.tpk#knight";
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 2, 2, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the first sprite");
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(11, 10, 2, 2, path, nullptr, true, 1, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the second sprite over the first");
+  // The second opaque box covers x=11..12; its ring is painted after it over x=10 and x=13.
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(11, 10));
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(12, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(13, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 12));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(14, 10));
+  TEST_ASSERT_TRUE(ui::invert(0, 0, 24, 24, nullptr));
+  TEST_ASSERT_EQUAL_UINT8(8, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(11, 10));
+  TEST_ASSERT_EQUAL_UINT8(8, view_level(13, 10));
+  TEST_ASSERT_EQUAL_UINT8(10, view_level(14, 10));
+  wipe();
+}
+
+// **A cached picture keeps its ring when the small row window cannot be allocated**: after the cache is
+// warm, both homes are given eight kilobytes and the 4096-wide sprite needs more than that; the direct
+// ring scan still paints the silhouette and the page does not fail.
+void test_the_entity_silhouette_falls_back_without_scratch_memory(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  TEST_ASSERT_TRUE(write_sprite_pack("oom.tpk", kTestSprite, sizeof(kTestSprite), "littlefs/apps/sil"));
+  const char* path = "/apps/sil/oom.tpk#knight";
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  wipe();
+  ui::clear(5, nullptr);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 2, 2, path, nullptr, true, 0, 7, code, reason),
+                           (reason != nullptr) ? reason : "warm the cached sprite");
+  ui::clear(5, nullptr);
+  pal::set_memory_bytes(8192, 8192);
+  TEST_ASSERT_TRUE_MESSAGE(ui::image(10, 10, 4096, 2, path, nullptr, true, 5, 7, code, reason),
+                           (reason != nullptr) ? reason : "draw the cached sprite without scratch");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(10, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(5, 10));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 5));
+  TEST_ASSERT_EQUAL_UINT8(7, view_level(10, 16));
+  TEST_ASSERT_EQUAL_UINT8(5, view_level(4, 4));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -917,9 +1345,19 @@ int main(int argc, char** argv) {
   RUN_TEST(test_rle2_atlas_crops_a_sprite_and_erases_its_neighbours);
   RUN_TEST(test_a_compressed_atlas_gives_the_same_crop);
   RUN_TEST(test_a_pack_sprite_is_cut_from_its_atlas);
+  RUN_TEST(test_gif_and_ico_emit_masks_for_transparency);
+  RUN_TEST(test_the_entity_silhouette_is_painted_around_the_sprite);
+  RUN_TEST(test_the_entity_silhouette_follows_the_drawn_shape);
+  RUN_TEST(test_the_entity_silhouette_works_on_png_fresh_and_cached);
+  RUN_TEST(test_the_entity_silhouette_follows_an_atlas_crop_with_erase);
+  RUN_TEST(test_the_entity_silhouette_follows_gif_and_ico_transparency);
+  RUN_TEST(test_the_entity_silhouette_is_cut_at_all_four_edges);
+  RUN_TEST(test_the_entity_silhouette_order_and_night_inversion);
   RUN_TEST(test_two_packs_are_cached_at_the_same_time);
   RUN_TEST(test_the_pack_least_recently_used_is_the_one_that_leaves);
   RUN_TEST(test_a_failed_pack_is_not_preloaded_again_until_the_app_attaches);
   RUN_TEST(test_a_pack_over_the_budget_is_read_from_the_card);
+  RUN_TEST(test_an_over_budget_pack_does_not_evict_a_cached_one);
+  RUN_TEST(test_the_entity_silhouette_falls_back_without_scratch_memory);
   return UNITY_END();
 }

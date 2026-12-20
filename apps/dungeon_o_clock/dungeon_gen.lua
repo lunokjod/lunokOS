@@ -1,4 +1,5 @@
 local kRole = require('roles')
+local kDifficulty = require('difficulty')
 
 local M = {}
 local COLS, ROWS = 5, 5
@@ -86,7 +87,13 @@ local function place_table(list, tier)
   return map
 end
 
-local function size_designed(room, design, rnd)
+local function apply_room_delta(room, delta)
+  if delta == 0 or room.w == nil or room.h == nil then return end
+  room.w = math.max(4, room.w + delta)
+  room.h = math.max(4, room.h + delta)
+end
+
+local function size_designed(room, design, rnd, delta)
   if design == 'clearing' then
     room.w, room.h = 13 + rnd(3), 11 + rnd(3)
   elseif design == 'kings_hall' then
@@ -125,9 +132,10 @@ local function size_designed(room, design, rnd)
     rnd(5)
     room.w, room.h = 9 + rnd(3), 6 + rnd(3)
   end
+  apply_room_delta(room, delta)
 end
 
-local function size_fill(room, rnd)
+local function size_fill(room, rnd, delta)
   -- A corridor is five wide: a carpet lane down the middle and a row of columns on each side, with room to walk
   -- between them.
   if room.role == 'corridor' then
@@ -138,6 +146,7 @@ local function size_fill(room, rnd)
       room.w, room.h = 5 + rnd(2), 8 + rnd(5)
       room.horizontal = false
     end
+    apply_room_delta(room, delta)
     return
   end
   local shape = rnd(5)
@@ -152,6 +161,7 @@ local function size_fill(room, rnd)
   else
     room.w, room.h = 4 + rnd(2), 8 + rnd(4)
   end
+  apply_room_delta(room, delta)
 end
 
 local function shuffle_themes(rnd)
@@ -164,7 +174,7 @@ local function shuffle_themes(rnd)
   return list
 end
 
-local function build_world(the_seed)
+local function build_world(the_seed, delta)
   local rnd = make_rng(the_seed)
   local themes = shuffle_themes(rnd)
   local zones = zone_map()
@@ -207,8 +217,8 @@ local function build_world(the_seed)
   end
   for id = 1, #rooms do
     local room = rooms[id]
-    if room.tier == 'fill' then size_fill(room, rnd)
-    else size_designed(room, room.design, rnd) end
+    if room.tier == 'fill' then size_fill(room, rnd, delta)
+    else size_designed(room, room.design, rnd, delta) end
   end
   for gr = 1, ROWS do
     for gc = 1, COLS do
@@ -413,7 +423,7 @@ function M.under_seed(seed, floor)
   return value
 end
 
-local function cat_size(room, rnd)
+local function cat_size(room, rnd, delta)
   if room.role == 'prison' then
     room.w, room.h = 9 + rnd(3), 6 + rnd(3)
   elseif room.role == 'ruins' then
@@ -423,6 +433,7 @@ local function cat_size(room, rnd)
   else
     room.w, room.h = 10 + rnd(3), 9 + rnd(3)
   end
+  apply_room_delta(room, delta)
 end
 
 local function cat_roles(rnd)
@@ -582,7 +593,9 @@ local function cat_build(the_seed, edges, roles, sizes)
            plan_w = (max_x or 1) - (min_x or 0), plan_h = (max_y or 1) - (min_y or 0) }
 end
 
-function M.make_catacombs(the_seed)
+function M.make_catacombs(the_seed, level)
+  local value = kDifficulty.normalize(level or kDifficulty.plan())
+  local delta = kDifficulty.profile(value).room_delta
   local seed = the_seed
   local world = nil
   for attempt = 1, PLAN_ATTEMPTS do
@@ -592,7 +605,7 @@ function M.make_catacombs(the_seed)
     local sizes = {}
     for id = 1, CAT_COLS * CAT_ROWS do
       local probe = { role = roles[id] }
-      cat_size(probe, size_rnd)
+      cat_size(probe, size_rnd, delta)
       sizes[id] = { probe.w, probe.h }
     end
     local edges, rest = cat_edge_split(rnd)
@@ -627,6 +640,7 @@ function M.make_catacombs(the_seed)
     local a3, e3, t3 = check_plan(w)
     w.all_reachable, w.exit_reachable, w.exit_two_ways = a3, e3, t3
     w.seed, w.plan_seed, w.attempts = the_seed, seed, attempt
+    w.difficulty = value
     if a3 and e3 and t3 then return w end
     world = w
     seed = next_seed(seed)
@@ -634,13 +648,16 @@ function M.make_catacombs(the_seed)
   return world
 end
 
-function M.make_world(the_seed)
+function M.make_world(the_seed, level)
+  local value = kDifficulty.normalize(level or kDifficulty.plan())
+  local delta = kDifficulty.profile(value).room_delta
   local seed = the_seed
   local world = nil
   for attempt = 1, PLAN_ATTEMPTS do
-    world = build_world(seed)
+    world = build_world(seed, delta)
     local all, exit_reachable, two = check_plan(world)
     world.seed, world.plan_seed, world.attempts = the_seed, seed, attempt
+    world.difficulty = value
     world.all_reachable, world.exit_reachable, world.exit_two_ways = all, exit_reachable, two
     if all and exit_reachable and two then return world end
     seed = next_seed(seed)

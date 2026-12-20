@@ -30,6 +30,9 @@
 #                                 carry every app of `apps/`;
 #   - `custom_apps_exclude = id`  removes those names from the result, whichever
 #                                 of the two rules above chose them;
+#   - `custom_apps_without = id:path,id:path`
+#                                 leaves those paths out of the app on the disk
+#                                 while the app itself still travels;
 #   - neither                     none, and the disk is the system alone, which is
 #                                 what every board does since 0.118.3 (docs/70).
 # A name that is asked for and does not end up in the disk says why, once a line:
@@ -60,10 +63,9 @@ ENV_NAME = env.subst("$PIOENV")
 DISK_DIR = os.path.join(PROJECT, "build", "disk", ENV_NAME)
 COPY_APPS = env.GetProjectOption("custom_apps_copied", "no").lower() in ("yes", "true", "on", "1")
 # **What of an app never reaches a disk**: the portraits of the shop, the pictures a generator gave and the decks of
-# Card Kingdom, which live on the SD card in `/sd/decks` (docs/41, docs/70).
-NOT_FOR_THE_BOARD = shutil.ignore_patterns("shots", "shoots", "source", "decks")
-# The names that do not travel (`shutil.ignore_patterns` does not help here: this links and does not copy).
-LEAVINGS = ("shots", "shoots", "source", "decks")
+# Card Kingdom, which live on the SD card in `/sd/decks` (docs/41, docs/70). The copies ignore them and the links
+# are walked around them, because `shutil.ignore_patterns` does not help a link.
+LEAVINGS = ("shots", "shoots", "source", "sources", "decks")
 # **The decks of Card Kingdom live on the SD card**: the emulator's card is `emulator/sd` and the build copies the
 # repository's deck folders there without the local `source/` and `prompt/` directories.
 DECK_SOURCE = os.path.join(APPS_DIR, "card_kingdom", "res", "decks")
@@ -71,27 +73,69 @@ EMULATOR_DECKS = os.path.join(PROJECT, "emulator", "sd", "decks")
 DECK_LEAVINGS = shutil.ignore_patterns("source", "prompt", "prompts.md", "image-prompt.md")
 
 
-def has_what_the_disk_leaves(folder):
-    """Whether a folder of an app holds one of the folders that do not travel, at any depth."""
-    for at, folders, _ in os.walk(folder):
-        for name in folders:
+def has_what_the_disk_leaves(folder, base=None, extras=()):
+    """Whether a folder of an app holds one of the folders or paths that do not travel, at any depth."""
+    if base is None:
+        base = folder
+    for at, folders, files in os.walk(folder):
+        for name in folders + files:
             if name in LEAVINGS:
                 return True
+            if extras:
+                rel = os.path.relpath(os.path.join(at, name), base).replace(os.sep, "/")
+                if rel in extras:
+                    return True
     return False
 
 
-def link_around_the_leavings(source, target):
-    """The app on the disk: a link to every folder and every file, and the folders that are left out not there."""
+def link_around_the_leavings(source, target, base=None, extras=()):
+    """The app on the disk: a link to every folder and every file, and the folders and paths that are left out not there."""
+    if base is None:
+        base = source
     os.makedirs(target)
     for name in sorted(os.listdir(source)):
         if name in LEAVINGS:
             continue
         src = os.path.join(source, name)
+        rel = os.path.relpath(src, base).replace(os.sep, "/")
+        if rel in extras:
+            continue
         dst = os.path.join(target, name)
-        if os.path.isdir(src) and has_what_the_disk_leaves(src):
-            link_around_the_leavings(src, dst)
+        if os.path.isdir(src) and has_what_the_disk_leaves(src, base, extras):
+            link_around_the_leavings(src, dst, base, extras)
         else:
             os.symlink(os.path.abspath(src), dst)
+
+
+def ignore_for_app(source, extras):
+    """The ignore function of a copied app: the usual folders plus the paths asked for this app."""
+    usual = shutil.ignore_patterns(*LEAVINGS)
+
+    def ignore(directory, names):
+        ignored = set(usual(directory, names))
+        if extras:
+            for name in names:
+                rel = os.path.relpath(os.path.join(directory, name), source).replace(os.sep, "/")
+                if rel in extras:
+                    ignored.add(name)
+        return ignored
+
+    return ignore
+
+
+def apps_without():
+    """The `custom_apps_without` option as an app id to a set of paths relative to the app."""
+    out = {}
+    for item in option("custom_apps_without").split(","):
+        item = item.strip()
+        if not item or ":" not in item:
+            continue
+        app, path = item.split(":", 1)
+        app = app.strip()
+        path = path.strip().strip("/").replace("\\", "/")
+        if app and path:
+            out.setdefault(app, set()).add(path)
+    return out
 
 
 def copy_the_decks_to_the_emulator():
@@ -336,9 +380,11 @@ def rebuild():
     apps = wanted_apps()
     if apps:
         os.makedirs(apps_dir)
+    without = apps_without()
     for app in apps:
         source = os.path.join(APPS_DIR, app)
         target = os.path.join(apps_dir, app)
+        extras = without.get(app, set())
         if COPY_APPS:
             # **The screenshots do not travel to the board** (0.200.5, the owner: *«The upload of apps has to ignore the folder
             # res/shoots»*): `res/shots/` is a folder of portraits for whoever looks at the shop —nine megabytes in twenty apps, half
@@ -348,14 +394,14 @@ def rebuild():
             # decks live on the card in `/sd/decks/` and the owner copies them there. `res/source/` is not copied either: the
             # picture an image generator gave is kept in the repository, and the app reads the two-toned face that
             # `tools/card_kingdom_faces.py` makes of it (docs/41, docs/70).
-            shutil.copytree(source, target, ignore=NOT_FOR_THE_BOARD)
-        elif has_what_the_disk_leaves(source):
+            shutil.copytree(source, target, ignore=ignore_for_app(source, extras))
+        elif has_what_the_disk_leaves(source, source, extras):
             # **An app that carries screenshots, or the sources of its pictures, is linked folder by folder and without them**
             # (0.200.5): the disk links the apps to the repository so there is one source and no stale copy, and **a link is
             # followed by the image tool**—the pictures would be packed anyway—. The folder that holds what does not travel is
             # walked (the `res` of a `res/source/`), and every other folder is one link: a face written in the repository is on
             # the disk at once, without building anything (docs/30, docs/41, docs/70).
-            link_around_the_leavings(source, target)
+            link_around_the_leavings(source, target, source, extras)
         else:
             # Absolute on purpose: the disk is generated and never moved, and a relative target would point
             # nowhere if the disk ever gained a level —and a link that points nowhere leaves the app out of

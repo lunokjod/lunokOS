@@ -91,7 +91,8 @@ The controls it makes are the system's:
 - `ui.slider` — the `Time speed` slider of the Settings page.
 
 The pet is drawn from `res/tiles/<variant>.tpk`, a `TPK2` pack with the 73 `RLE4` frames of
-that creature, the sixteen levels of the glass and transparency. `new_pet` chooses one of
+that creature, the sixteen levels of the glass and transparency. When the app does not carry the
+pack, it looks for it on the card at `/sd/data/tamagotchi/<variant>.tpk`. `new_pet` chooses one of
 `brotet`, `bruc`, `gota`, `mussoli`, `pip`, `rinxol` or `taca` at random when the egg is made,
 never the previous creature, and the variant travels in the pet data so the same creature comes
 back after a power-off. `paint_pet` selects the frame:
@@ -146,7 +147,8 @@ The app keeps its own ground in `/data/tamagotchi/` (docs/70):
   by `tools/make_tamagotchi_tiles.py`
 - `res/source/`: `brotet_tileset_definitiu_73.png`, `bruc_tileset_73.png`, `gota_tileset_73.png`,
   `mussoli_tileset_73.png`, `pip_tileset_73.png`, `rinxol_tileset_73.png` and
-  `taca_tileset_73.png` with their JSON
+  `taca_tileset_73.png` with their JSON. It stays in the repository and never travels to the
+  littlefs image
 - `res/icons.ttf`: the thirteen button marks, made from Font Awesome Free 5.15.4 Solid by
   `tools/make_tamagotchi_marks.py`
 - `res/`: `icon-source.png`, `icon.png`
@@ -158,5 +160,6 @@ python3 tools/make_tamagotchi_marks.py
 ## Boards
 
 It is installed on `m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev`.
-It asks for `display`. The `lilygo-t5s3-idf` image keeps Tamagotchi out of its disk through
-`custom_apps_exclude = tamagotchi`, though the manifest still names the board for a manual install.
+It asks for `display`. The `lilygo-t5s3-idf` image carries Tamagotchi without its tile packs
+through `custom_apps_without = tamagotchi:res/tiles`: the seven `TPK2` packs live on the card at
+`/sd/data/tamagotchi/`.

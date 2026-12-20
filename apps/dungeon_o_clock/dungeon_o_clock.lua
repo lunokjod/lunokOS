@@ -5,8 +5,8 @@ local tag = '[dungeon_o_clock] '
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local kFile = { game = 'game.txt', levels = 'levels.txt', marker = 'save.commit',
                 levels_next = 'levels.txt.next', game_next = 'game.txt.next',
-                state_bytes = 1024, layout = 'v12', save_format = 'dungeon_o_clock 14' }
--- The isometric step of a cell: 64 px one way and 32 px the other.
+                state_bytes = 1024, layout = 'v13', save_format = 'dungeon_o_clock 14' }
+-- The isometric step: 64 px one way, 32 px the other.
 local kStepX, kStepY = 64, 32
 -- The box of all a cell draws: the glass keeps it inside.
 local kBoxLeft, kBoxTop, kBoxRight, kBoxBottom = -80, -140, 80, 130
@@ -14,21 +14,25 @@ local kSurfaceLift = 44
 local kAltarLift = 46
 local kPaper, kInk = 15, 0
 local kMargin = 16
-local kMini = { size = 224, radius = 64, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), dirty = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, start_new = false, dialog_closed = false, swallow = false, map_margin_x = 8, max_map_h = 600, hint_lines = 3 }
--- The view is two inks: every present asks for the fast two-level update.
+local kMini = { size = 224, radius = 64, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), dirty = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, open_settings = false, close_settings = false, settings_view = false, start_new = false, dialog_closed = false, swallow = false, map_margin_x = 8, max_map_h = 600, hint_lines = 3 }
+-- The view is two inks: every present asks for the fast update.
 local kFastMode = 'du'
 local kDefaultHint = 'Tap a tile to walk there.'
 local kAnimFrameMs = 100
--- **A step is no jump** (README, the walk): a tile in `paints` paints, one walk frame at each.
+-- A step is one paint per third (kWalk).
 local kWalk = { step_ms = 720, paints = 3 }
 local kRole = require('roles')
 local tile_anchors = require('tile_anchors')
+local sprites = require('sprites')
 local rooms = require('room_gen')
+local kDifficulty = require('difficulty')
+local kItems = require('items')
 local grid = require('grid')
 local enemy_ai = require('enemy')
 local script = require('script')
 local architect = require('dungeon_gen')
 local social = script.social
+kMini.settings = require('settings')
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -65,10 +69,10 @@ local cache = {
   blocks = {}, keys = {}, seen = {}, cams = {}, index = nil, sig = '', hits = 0, misses = 0,
   fresh = false, blit = nil, ground = false,
 }
--- The camera holds while the knight is not near a corner: 128 px sideways, 64 above and below.
+-- The camera holds off a corner: 128 px sideways, 64 up and down.
 local char = {
   w = 240, h = 180, x = 120, y = 128, edge_x = 128, edge_y = 64, back = 1,
-  -- Ink ends 6 px below the anchor: depth is the feet, not the bottom of the box.
+  -- Ink ends 6 px below the anchor: depth is the feet, not the box.
   feet = 6,
   boxes = {
     idle = { -72, -104, 144, 136 }, walk = { -72, -104, 144, 136 },
@@ -97,6 +101,7 @@ local widgets = {}
 local map_canvas, minimap_canvas = nil, nil
 local status_label, counters_label, hint_label, hearts_canvas = nil, nil, nil, nil
 local failed = {}
+sprites.setup(kMini.settings, failed, log, tag)
 local function next_seed(value)
   return (value * 1664525 + 1013904223) % 4294967296
 end
@@ -127,7 +132,7 @@ local function save_shape()
   local block = the_state()
   if block == nil then return false end
   block:clear()
-  block:write(0, kFile.layout .. '\npage=' .. (kMini.map_view and 'map' or 'game') .. '\n')
+  block:write(0, kFile.layout .. '\npage=' .. (kMini.map_view and 'map' or (kMini.settings_view and 'settings' or 'game')) .. '\n')
   return true
 end
 local function load_shape()
@@ -139,7 +144,7 @@ local function load_shape()
   local first = body:match('^([^\n]*)')
   if first ~= kFile.layout then return nil end
   local page = body:match('\npage=([a-z]+)') or 'game'
-  if page ~= 'map' then page = 'game' end
+  if page ~= 'map' and page ~= 'settings' then page = 'game' end
   return { layout = kFile.layout, page = page }
 end
 -- map generator
@@ -161,7 +166,7 @@ local function npc_ctx()
     protected_pass = role ~= nil and role.open == true, at = combat.at, hour = kMini.hour,
     cell_obj = cell_obj, cell_wallprop = cell_wallprop,
     player_r = player_r, player_c = player_c, enemies = combat.enemies, areas = room_areas,
-    theme = room_list[1] and room_list[1].role or nil,
+    theme = room_list[1] and room_list[1].role or nil, combat = combat,
     seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room }
 end
 local make_world = architect.make_world
@@ -500,7 +505,7 @@ local function build_room(room_id)
       rows = rows, cols = cols,
       index_of = index_of, path_exists = path_exists, surface_items = surface_items,
       surface_lift = kSurfaceLift, altar_lift = kAltarLift, rnd = rnd, pick = pick,
-      areas = room_areas,
+      areas = room_areas, difficulty = kDifficulty.current(),
     }) or 0)
   end
   floor_count = #floor_cells
@@ -601,7 +606,7 @@ local function build_room(room_id)
     index_of = index_of, floor_at = floor_at, blocked = blocked, room_at = room_at,
     protected_cells = protected_cells, portal_at = portal_at, cell_obj = cell_obj,
     combat = combat, path_exists = path_exists, rnd = rnd,
-    stepx = kStepX, stepy = kStepY,
+    stepx = kStepX, stepy = kStepY, difficulty = kDifficulty.current(),
   }
   script.populate(populate_ctx)
   local function place_heart(r, c)
@@ -629,6 +634,7 @@ local function build_room(room_id)
     else
       want = 2 + rnd(2)
     end
+    want = kDifficulty.hearts(want)
     local cells = {}
     for r = oy + 1, oy + rh do
       for c = ox + 1, ox + rw do
@@ -674,7 +680,7 @@ end
 local function room_of_player()
   return room_at[index_of(player_r, player_c)] or 1
 end
--- The camera makes a page of the walk: holds inside the glass, turns near the edge.
+-- The camera turns a page of the walk near the edge of the glass.
 local function centre_axis(at, view, lo, hi, cam, edge, step, turn)
   if hi - lo < step then return floor((lo + hi) / 2), false end
   if cam == nil or cam < lo or cam > hi then return max(lo, min(hi, floor(at - view / 2))), false end
@@ -687,10 +693,10 @@ local function centre_axis(at, view, lo, hi, cam, edge, step, turn)
   local place = min(edge + char.back * step, view // 2)
   local want = (screen - near <= far - screen) and (at - (view - place)) or (at - place)
   local turned = max(lo, min(hi, floor(want)))
-  -- A page stopped by the room's extent does not pull the other axis.
+  -- A page stopped by the room does not pull the other.
   return turned, turned ~= cam
 end
--- The camera a cell asks for, so a step knows if the map moves.
+-- The camera a cell asks for: a step knows if the map moves.
 cache.cam_for = function(r, c)
   local min_x, max_x, min_y, max_y = nil, nil, nil, nil
   for rr = 1, rows do
@@ -822,7 +828,7 @@ local function levels_text()
   end
   return table.concat(lines, '\n') .. '\n'
 end
--- The disk is written on room change and pause, not on every walk.
+-- The disk is written on room change and pause, not a walk.
 local function save_game()
   if not recover_save() then return false end
   local done = {}
@@ -844,6 +850,8 @@ local function save_game()
     'layer=' .. layer,
     'ufloor=' .. tostring(ufloor),
     'cleared_seeds=' .. table.concat(done, ','),
+    kDifficulty.save_line(),
+    kItems.save_line(),
   }, '\n') .. '\n'
   local next_levels = levels_text()
   local staged_levels = false
@@ -928,6 +936,8 @@ local function load_game()
     uf = 0
   end
   local wseed = (lay == 'under') and architect.under_seed(sd, uf) or sd
+  kDifficulty.load_save(v)
+  kItems.load_save(v)
   local candidate = (lay == 'under') and architect.make_catacombs(wseed) or make_world(sd)
   if candidate.rooms[room] == nil then return false end
   local pr_room = candidate.rooms[room]
@@ -994,6 +1004,8 @@ local function fresh_game(start_seed)
   if game_seed == 0 then game_seed = 1 end
   dungeon_seed, layer, ufloor = game_seed, 'surface', 0
   if sys ~= nil and sys.gc ~= nil then sys.gc('full') end
+  kDifficulty.new_run()
+  kItems.new_run()
   world = make_world(game_seed)
   current_room = (kProbe and room_arg ~= nil and world.rooms[room_arg] ~= nil) and room_arg or world.start
   build_room(current_room)
@@ -1027,17 +1039,16 @@ local function show_loading()
   ui.present(kFastMode)
   if kProbe then log(tag .. 'loading') end
 end
-local function enter_room(room_id, from_room, message)
+local function enter_room(room_id, from_room, message, from_dir)
   snapshot_current_level()
   current_room = room_id
   if not cache.view_cached(room_id) then show_loading() end
   build_room(room_id)
-  local arrive_r, arrive_c, arrive_dir = room_list[1].cx, room_list[1].cy, 'se'
+  local arrive_r, arrive_c, arrive_dir = room_list[1].cx, room_list[1].cy, from_dir or 'se'
   for i = 1, #portals do
     local p = portals[i]
     if p.kind == 'door' and p.to_room == from_room then
       arrive_r, arrive_c = p.foot_r, p.foot_c
-      arrive_dir = enemy_ai.dir_to(p.r, p.c, p.foot_r, p.foot_c)
       break
     end
   end
@@ -1121,15 +1132,6 @@ local function catacombs_down(message)
   end
 end
 -- drawing
-local function sprite(canvas, x, y, name, w, h)
-  local path = tile_anchors.path(name)
-  local ok, why = canvas:image(x, y, path, w or 0, h or 0, nil, true)
-  if ok == nil and not failed[path] then
-    failed[path] = true
-    local said = (type(why) == 'table') and (why.message or why.code) or why
-    log(tag .. 'the picture ' .. name .. ' was not drawn: ' .. tostring(said))
-  end
-end
 local function tile_box(name)
   local g = tile_anchors.box(name)
   if g == nil and not failed[name] then
@@ -1149,7 +1151,7 @@ end
 local function draw_tile(canvas, cx, cy, name, ox, oy)
   local x, y = tile_place(cx, cy, name, ox, oy)
   if x == nil then return false end
-  sprite(canvas, x, y, name)
+  sprites.draw(canvas, x, y, name)
   return true
 end
 local function draw_base(canvas)
@@ -1249,7 +1251,7 @@ cache_reset = function()
   cache.blit = nil
   cache.fresh = false
 end
--- The old dungeon's ground blocks go before the new world is made.
+-- The old dungeon's ground goes before the new world.
 cache.forget = function()
   cache_drop()
   cache.keys, cache.seen, cache.blocks = {}, {}, {}
@@ -1288,7 +1290,7 @@ end
 local function view_key()
   return fmt('t%d', current_room)
 end
--- A block's header is its magic and camera, so a block from another run is a hit.
+-- A block matches by magic and camera.
 local function cam_bytes(n)
   return string.char(n // 16777216 % 256, n // 65536 % 256, n // 256 % 256, n % 256)
 end
@@ -1312,7 +1314,7 @@ cache.hit_view = function()
   return block ~= nil and block:alive() and block:size() >= cache.header + need and
          (block:read(0, cache.header) or '') == head
 end
--- **Is this room's ground cached**: magic only; the camera is checked by the base.
+-- Cached ground: magic only; the base checks the camera.
 cache.view_cached = function(room_id)
   local key = fmt('t%d', room_id)
   if not cache.seen[key] or not cache.index_of() then return false end
@@ -1568,7 +1570,7 @@ local function build_page()
     hint_label.color, hint_label.background = kInk, kPaper
     hint_label:place(kMargin, H - kMargin - hint_h)
   end
-  minimap.buttons(keep, kMini, W, kMargin, l4,
+  kMini.settings.main_button(keep, kMini, W, kMargin, kMargin + l4 + kMini.gap,
     function() return not walk.moving and not combat.busy and kMini.dialog == nil and not social.is_open() end)
   map_canvas = ui.canvas(map_w, map_h)
   if map_canvas ~= nil then
@@ -1598,42 +1600,9 @@ local function wait_for_ink()
 end
 local function say_state()
   if not kProbe then return end
-  log(fmt(tag .. 'state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d hp=%d cleared=%d kills=%d room=%d days=%d layer=%s ufloor=%d',
+  log(fmt(tag .. 'state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d hp=%d cleared=%d kills=%d room=%d days=%d layer=%s ufloor=%d dir=%s',
     depth, steps, player_r, player_c, game_seed, cam_x, cam_y, combat.hp, cleared, kills, current_room,
-    minimap.day(kMini), layer, ufloor))
-end
-cache.open_new_game = function()
-  if kMini.dialog ~= nil then return end
-  local h = min(320, H - 2 * kMargin)
-  local card = ui.dialog(W - 2 * kMargin, h)
-  if card == nil then
-    log(tag .. 'the new game card was not made')
-    return
-  end
-  card.title = 'Are you sure?'
-  card.text = 'The current dungeon and its saved rooms will be lost.'
-  card.accept = 'New game'
-  card.cancel = 'Keep'
-  card.emphasis = 1
-  card.choice = 1
-  card:place(kMargin, max(kMargin, (H - h) // 2))
-  card.on_accept = function(self)
-    self:release()
-    kMini.dialog = nil
-    kMini.start_new = true
-    kMini.dialog_closed = true
-    kMini.swallow = true
-  end
-  card.on_cancel = function(self)
-    self:release()
-    kMini.dialog = nil
-    kMini.dialog_closed = true
-    kMini.swallow = true
-  end
-  ui.root():add(card)
-  kMini.dialog = card
-  ui.present(kFastMode)
-  wait_for_ink()
+    minimap.day(kMini), layer, ufloor, player_dir))
 end
 cache.reset_minimap = function()
   if minimap_canvas ~= nil then
@@ -1641,7 +1610,7 @@ cache.reset_minimap = function()
     kMini.dirty = false
   end
 end
--- **New game follows the boot path**: release the old page before the world and build the page after it.
+-- **New game follows the boot path**: page, world, page.
 cache.start_new_game = function()
   release_page()
   cache.forget()
@@ -1650,6 +1619,7 @@ cache.start_new_game = function()
   if game_seed == old_seed then
     fresh_game(next_seed((old_seed + 1099511628) % 4294967296))
   end
+  kMini.settings_view = false
   combat.busy = false
   combat.queue = {}
   combat.active = nil
@@ -1667,6 +1637,7 @@ cache.start_new_game = function()
   if map_canvas ~= nil then map_canvas:invalidate() end
   ui.present(kFastMode)
   wait_for_ink()
+  kMini.swallow = true
   say_state()
 end
 local function show_map(no_wait)
@@ -1680,24 +1651,17 @@ local function show_map(no_wait)
   ui.present(kFastMode)
   if not no_wait then wait_for_ink() end
 end
-cache.open_map_view = function()
-  release_page()
-  local caps = ui.caps()
-  if caps ~= nil then W, H = caps.width, caps.height end
-  kMini.map_view = true
-  save_shape()
-  minimap.show_full(keep, kMini, W, H, kMargin, cache.map_state())
+cache.open_view = function(mod, quiet)
+  W, H = mod.open(kMini, W, H, kMargin, keep, save_shape, kFastMode, wait_for_ink, release_page, quiet, kProbe, cache.map_state)
   fresh_touch = true
-  ui.present(kFastMode)
-  wait_for_ink()
 end
-cache.close_map_view = function()
-  kMini.map_view = false
-  save_shape()
-  build_page()
-  sync_view()
-  show_map()
+cache.close_view = function(mod)
+  mod.close(kMini, save_shape, build_page, sync_view, show_map)
 end
+cache.open_map_view = function(quiet) cache.open_view(minimap, quiet) end
+cache.close_map_view = function() cache.close_view(minimap) end
+cache.open_settings_view = function(quiet) cache.open_view(kMini.settings, quiet) end
+cache.close_settings_view = function() cache.close_view(kMini.settings) end
 local function box_union(a, b)
   if a == nil then return b end
   if b == nil then return a end
@@ -1728,18 +1692,23 @@ cache.foe_box = function()
   end
 end
 local function paint_partial(old_box, new_box, wait)
-  local fbox = cache.foe_box()
-  local u = box_union(box_union(old_box, new_box), box_union(cache.foe_seen, fbox))
+  local fbox, seen = cache.foe_box(), cache.foe_seen
+  local u = box_union(old_box, new_box)
+  -- The fight disc is damaged only when it appears, moves or goes.
+  if (seen == nil) ~= (fbox == nil) or (seen ~= nil and (seen[1] ~= fbox[1] or seen[2] ~= fbox[2])) then
+    u = box_union(u, box_union(seen, fbox))
+  end
   cache.foe_seen = fbox
   if kMini.dirty and minimap_canvas ~= nil then
     minimap_canvas:invalidate()
     kMini.dirty = false
   end
   if map_canvas ~= nil and u ~= nil then
-    local x0 = max(0, u[1])
-    local y0 = max(0, u[2])
-    local x1 = min(map_w, u[1] + u[3])
-    local y1 = min(map_h, u[2] + u[4])
+    local p = sprites.pad_box(u, sprites.damage_pad(kMini.settings.thickness))
+    local x0 = max(0, p[1])
+    local y0 = max(0, p[2])
+    local x1 = min(map_w, p[1] + p[3])
+    local y1 = min(map_h, p[2] + p[4])
     if x1 > x0 and y1 > y0 then
       x0 = x0 - (x0 % 8)
       cache.blit = { x0, y0, x1, y1 }
@@ -1753,6 +1722,7 @@ local function say_layout()
   if not kProbe then return end
   require('probe').layout({ log = log, fmt = fmt, tag = tag, mini = kMini, world = world, rooms = rooms,
     architect = architect, floors = floor_cells, floor = floor_at, blocked = blocked, cell_obj = cell_obj,
+    cell_wallprop = cell_wallprop,
     portal_at = portal_at, entrance = entrance_idx, portals = portals, cols = cols, rows = rows,
     index_of = index_of, room_at = room_at, view_room = view_room, floor_count = floor_count,
     connected = map_connected, cuts = shape_cuts, depth = depth, seed = game_seed,
@@ -1764,7 +1734,7 @@ end
 local function find_path(target_r, target_c, tx, ty)
   return grid.find_path({ index_of = index_of, player_r = player_r, player_c = player_c,
     blocked = blocked, portal_at = portal_at, cols = cols, is_floor = is_floor,
-    can_cross = can_cross, dirs = paths.dirs, cell_world = cell_world, abs = abs,
+    can_cross = can_cross, dirs = paths.dirs, cell_world = cell_world,
     combat_at = combat.at }, target_r, target_c, tx, ty)
 end
 local function setup_step()
@@ -1791,7 +1761,7 @@ local function start_walk(path)
   walk.shown_box = current_box()
   setup_step()
 end
--- **One paint of a step**: the knight at `t` of the tile in the next pose of the cycle.
+-- **One paint of a step**: the knight at `t` of the tile, next pose.
 local function paint_walk(t)
   walk.frame = (walk.frame % 3) + 1
   local nx = walk.from_x + (walk.to_x - walk.from_x) * t
@@ -1840,7 +1810,7 @@ local function update_walk(now)
       clear_walk()
       if portal.kind == 'door' then
         local from_room = current_room
-        enter_room(portal.to_room, from_room, 'A new room opens.')
+        enter_room(portal.to_room, from_room, 'A new room opens.', player_dir)
       elseif portal.kind == 'up' then
         if layer == 'under' then
           catacombs_up()
@@ -1892,7 +1862,6 @@ local function update_walk(now)
       update_texts()
       show_map()
     else
-      -- The pose on arrival is the idle one.
       local box = current_box()
       paint_partial(walk.shown_box, box, false)
       walk.shown_box = box
@@ -1918,7 +1887,7 @@ local function update_walk(now)
     return
   end
   if walk.step_wide then return end
-  -- A tile is crossed in `kWalk.paints` paints, the last one already on the cell.
+  -- A tile is crossed in `kWalk.paints` paints, the last on the cell.
   local want = floor(progress * kWalk.paints)
   if want <= walk.paint then return end
   if not ui.idle() then return end
@@ -1927,9 +1896,7 @@ local function update_walk(now)
 end
 local function tap_map(x, y)
   local function cell_at(px, py)
-    local mx, my = px - map_x, py - map_y
-    if mx < 0 or my < 0 or mx >= map_w or my >= map_h then return nil end
-    local wx, wy = mx + cam_x, my + cam_y
+    local wx, wy = px - map_x + cam_x, py - map_y + cam_y
     local a = wx / kStepX
     local b = wy / kStepY
     local col = floor((a + b + 2) / 2 + 0.5)
@@ -1946,8 +1913,9 @@ local function tap_map(x, y)
     end
     return nil
   end
+  if social.take_tap(x, y) then return end
   if social.is_open() then
-    if not social.take_tap(x, y) then social.close() end
+    social.close()
     return
   end
   if walk.moving or combat.busy then return end
@@ -1956,12 +1924,18 @@ local function tap_map(x, y)
     kMini.open_map = true
     return
   end
+  -- The header, hour sign and hint are not the map.
+  if y < map_y or (x >= kMini.x and y >= kMini.y - l4 - 14) or
+     y >= H - kMargin - kMini.hint_lines * l4 then return end
   local mx, my = x - map_x, y - map_y
-  if mx < 0 or my < 0 or mx >= map_w or my >= map_h then return end
+  local in_map = mx >= 0 and my >= 0 and mx < map_w and my < map_h
   local tx, ty = mx + cam_x, my + cam_y
-  local r, c = cell_at(x, y)
-  local idx = (r ~= nil) and index_of(r, c) or nil
-  local talker = enemy_ai.talk_at(npc_ctx(), cam_x, cam_y, mx, my)
+  local r, c, idx
+  if in_map then
+    r, c = cell_at(x, y)
+    idx = r and index_of(r, c) or nil
+  end
+  local talker = in_map and enemy_ai.talk_at(npc_ctx(), cam_x, cam_y, mx, my) or nil
   if talker ~= nil then
     local dr, dc = talker.r - player_r, talker.c - player_c
     if abs(dr) + abs(dc) <= 1 then social.open(talker) return end
@@ -1999,7 +1973,7 @@ local function tap_map(x, y)
     return false
   end
   local portal = (idx ~= nil) and portal_for_tap(idx) or nil
-  if portal == nil then
+  if portal == nil and in_map then
     for i = 1, #portals do
       if portal_art(portals[i]) then portal = portals[i]; break end
     end
@@ -2044,7 +2018,7 @@ end
 combat.box = function(wx, wy, action)
   local b = char.boxes[action] or char.boxes.idle
   local cx, cy = wx - cam_x, wy - cam_y
-  return { cx + b[1], cy + b[2], b[3], b[4] }
+  return sprites.pad_box({ cx + b[1], cy + b[2], b[3], b[4] }, kMini.settings.thickness)
 end
 combat.enemy_box = function(e)
   local b = combat.box(e.draw_x, e.draw_y, e.action)
@@ -2071,7 +2045,7 @@ combat.enemy_sprite = function(e)
   return base .. tostring(e.anim_frame)
 end
 combat.static_cache = { build = -1, room = -1, list = {} }
--- **Depth is the front of the footprint**: a wide sprite reaches past the next wall.
+-- **Depth is the front of the footprint**: a wide sprite reaches past the wall.
 local function draw_before(a, b)
   local aw, bw = a.wy + a.dy, b.wy + b.dy
   if aw ~= bw then return aw < bw end
@@ -2098,10 +2072,11 @@ local function static_items()
           local open = name:find('door') or name:find('stair') or name:find('^arch_') or name:find('gate')
           local wall = (rank == 10 or rank == 20 or rank == 30 or rank == 110 or rank == 111) and
                        not (portal or open)
-          -- `dy` is how far the footprint hangs below the cell origin.
+          local front = wall and (rank == 110 or rank == 111)
+          -- `dy`: how far the footprint hangs below the cell origin.
           local dy = (dup ~= nil) and dup or (g[2] - g[4])
           list[#list + 1] = { wy = wy, wx = wx, dy = dy, rank = rank, name = name, sx = ox or 0,
-                              sy = oy or 0, g = g, portal = portal, wall = wall }
+                              sy = oy or 0, g = g, portal = portal, wall = wall, front = front, open = open }
           return dy
         end
         add(10, cell_wall_ne[idx], 0, 0, -kStepY // 2)
@@ -2151,7 +2126,7 @@ combat.draw = function(canvas, clip)
   table.sort(chars, draw_before)
   local kx, ky = walk.draw_x, walk.draw_y
   local hx, hy = kx - cam_x, ky - cam_y - 38
-  -- **Past a character in paint order** (`wy + dy`): what the second pass must merge.
+  -- **Past a character in paint order** (`wy + dy`): what pass two merges.
   local function after(s, ax, ay)
     local front = s.wy + s.dy
     return front > ay or (front == ay and (s.wx > ax or (s.wx == ax and s.rank > 100)))
@@ -2161,21 +2136,20 @@ combat.draw = function(canvas, clip)
     local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
     return x + g[1] > hx - 52 and x < hx + 52 and y + g[2] > hy - 52 and y < hy + 52
   end
-  -- **Walls painted over the knight** are bitten by the circle; props stay whole.
+  -- **Walls painted over the knight** are bitten; props stay.
   local function bites(s)
-    return s.wall and near(s) and after(s, kx, ky + char_dy)
+    return s.front and near(s) and after(s, kx, ky + char_dy)
+  end
+  local function in_foe(x, y)
+    return fx and (x - fx) * (x - fx) + (y - fy) * (y - fy) <= 6400
   end
   local function static_xy(it)
-    -- The fight disc clears floor and props; walls are its backdrop.
-    if fx and not it.wall and (it.wx - fx) * (it.wx - fx) + (it.wy - fy) * (it.wy - fy) <= 6400 then
-      return nil
-    end
+    -- The fight disc clears floor props; doors, arches, gates, stairs stay.
+    if not it.wall and not it.open and in_foe(it.wx, it.wy) then return nil end
     local g = it.g
     local x = it.wx - cam_x + it.sx - g[3]
     local y = it.wy - cam_y + it.sy - g[4]
-    if clip ~= nil and (x + g[1] <= clip[1] or x >= clip[3] or y + g[2] <= clip[2] or y >= clip[4]) then
-      return nil
-    end
+    if not sprites.clip_touches(x, y, g, clip, kMini.settings.thickness) then return nil end
     return x, y
   end
   local function draw_char(it)
@@ -2183,15 +2157,16 @@ combat.draw = function(canvas, clip)
     if g == nil then return end
     local x, y = it.wx - cam_x - g[3], it.wy - cam_y - g[4]
     if x + g[1] > 0 and x < map_w and y + g[2] > 0 and y < map_h then
-      sprite(canvas, x, y, it.name)
+      sprites.draw(canvas, x, y, it.name, nil, nil, true)
     end
   end
   local function draw_static(it)
     local x, y = static_xy(it)
-    if x ~= nil then sprite(canvas, x, y, it.name) end
+    if x ~= nil then sprites.draw(canvas, x, y, it.name, nil, nil, sprites.entity(it.name)) end
   end
-  -- **Mask only when a wall hides the knight**.
   local masked = false
+  -- **The fight disc is ground**: under the statics.
+  if fx then canvas:disc(fx - cam_x, fy - cam_y, 88, kPaper) end
   for i = 1, #statics do
     local s = statics[i]
     draw_static(s)
@@ -2203,8 +2178,8 @@ combat.draw = function(canvas, clip)
       for c = max(1, player_c - 1), min(cols, player_c + 1) do
         local idx = index_of(r, c)
         local cx, cy = (c - r) * kStepX - cam_x, (c + r - 2) * kStepY - cam_y
-        if floor_at[idx] ~= nil and room_at[idx] == view_room and cx + 64 > hx - 52 and
-           cx - 64 < hx + 52 and cy + 32 > hy - 52 and cy - 32 < hy + 52 then
+        if floor_at[idx] ~= nil and room_at[idx] == view_room and not in_foe(cx, cy) and
+           cx + 64 > hx - 52 and cx - 64 < hx + 52 and cy + 32 > hy - 52 and cy - 32 < hy + 52 then
           draw_tile(canvas, cx, cy, floor_at[idx])
           if cell_rug[idx] ~= nil then draw_tile(canvas, cx, cy, cell_rug[idx]) end
         end
@@ -2216,7 +2191,6 @@ combat.draw = function(canvas, clip)
     end
   end
   combat.mask = masked
-  if fx then canvas:disc(fx - cam_x, fy - cam_y, 88, kPaper) end
   for i = 1, #combat.pickups do
     local p = combat.pickups[i]
     if room_at[p.idx] == view_room then
@@ -2225,7 +2199,7 @@ combat.draw = function(canvas, clip)
       if px + 24 > 0 and px - 24 < map_w and py + 18 > 0 and py - 30 < map_h then
         canvas:disc(px, py, 22, kPaper)
         canvas:circle(px, py, 22, kInk)
-        sprite(canvas, px - 16, py - 16, 'heart_full', 32, 32)
+        sprites.draw(canvas, px - 16, py - 16, 'heart_full', 32, 32)
       end
     end
   end
@@ -2244,8 +2218,7 @@ combat.draw = function(canvas, clip)
       si = si + 1
     end
   end
-  -- Speech bubbles are painted over everything.
-  enemy_ai.draw_talk(npc_ctx(), cam_x, cam_y, canvas, sprite)
+  enemy_ai.draw_talk(npc_ctx(), cam_x, cam_y, canvas, sprites.draw)
 end
 combat.say = function() enemy_ai.report(combat, kProbe) end
 combat.queue = {}
@@ -2264,7 +2237,7 @@ combat.anim_box = function(task)
   if task.members ~= nil then return task.area end
   return combat.enemy_box(task.enemy)
 end
--- **A group is already in its final pose** (`turn_move` leaves it idle).
+-- **A group is already in its final pose** (`turn_move` leaves it).
 combat.anim_set = function(task, index)
   local value = task.frames[index]
   if task.player then
@@ -2289,7 +2262,7 @@ combat.anim_finish = function(task)
       task.enemy.action = 'idle'
       task.enemy.anim_frame = 0
     end
-    -- A stopped character is painted idle, not in its last action frame.
+    -- A stopped character paints idle, not its last frame.
     local box = combat.anim_box(task)
     if task.prev ~= nil then
       paint_partial(task.prev, box, false)
@@ -2307,7 +2280,7 @@ combat.place_group = function(task, t)
     e.draw_y = floor(e.from_y + (e.to_y - e.from_y) * t + 0.5)
   end
 end
--- **The walk cycle turns one frame at each paint**; `anim_finish` puts the idle pose back on arrival.
+-- **The walk cycle turns one frame at each paint**; `anim_finish` goes idle.
 combat.pose_group = function(task)
   for i = 1, #task.members do
     local e = task.members[i]
@@ -2363,7 +2336,7 @@ combat.anim_step = function(task, now)
   end
   task.next_time = now + kAnimFrameMs
 end
--- **A turn step**: the cell changes now and the group walks there in one paint.
+-- **A turn step**: the cell changes now, the group walks in one paint.
 combat.turn_move = function(moves, e, nr, nc)
   local old_box = combat.enemy_box(e)
   local old_idx = index_of(e.r, e.c)
@@ -2378,7 +2351,7 @@ combat.turn_move = function(moves, e, nr, nc)
   combat.at[index_of(e.r, e.c)] = e
   cache.minimap_mark()
   local box = box_union(old_box, combat.enemy_box(e))
-  -- **Off the map window**: no paint, only the war map mark changed.
+  -- **Off the map window**: only the war map mark changed.
   if box[1] + box[3] <= 0 or box[1] >= map_w or box[2] + box[4] <= 0 or box[2] >= map_h then return end
   local g = moves[1]
   if g == nil then
@@ -2583,7 +2556,7 @@ combat.attack_enemy = function(e)
       local idx = index_of(e.r, e.c)
       combat.at[idx] = nil
       blocked[idx] = false
-      if not script.is_neutral(e) then kills = kills + 1 end
+      if not script.is_neutral(e) then kills, e.slain = kills + 1, true end
       cache.minimap_mark()
       combat.enemy_anim(e, 'death', { 0, 2 }, true)
     else
@@ -2607,7 +2580,7 @@ combat.auto_attack = function(now)
   enemy_ai.auto_action(combat, npc_ctx(), now, walk.moving, not kProbe and not social.is_open())
 end
 -- app
-local function boot()
+function boot()
   local function ensure_ground()
     if cache.ground then return end
     local ground = fs.data()
@@ -2626,22 +2599,12 @@ local function boot()
   end
   map_serial = map_serial + 1
   cache_prepare()
-  if shape ~= nil and shape.page == 'map' then
+  if shape ~= nil and (shape.page == 'map' or shape.page == 'settings') then
     local caps = ui.caps()
     if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
     sync_view()
-    kMini.map_view = true
-    minimap.show_full(keep, kMini, W, H, kMargin, cache.map_state())
-    fresh_touch = true
-    save_shape()
-    if quiet_return then
-      quiet_return = false
-      ui.forget_damage()
-      if kProbe then log(tag .. 'quiet return: the page is composed and not presented') end
-    else
-      ui.present(kFastMode)
-      wait_for_ink()
-    end
+    cache.open_view((shape.page == 'map') and minimap or kMini.settings, quiet_return)
+    quiet_return = false
     say_layout()
     return
   end
@@ -2666,11 +2629,15 @@ function on_resize()
     clear_walk()
     sync_draw_to_player()
   end
-  if kMini.map_view then
+  if kMini.map_view or kMini.settings_view then
     local caps = ui.caps()
     if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
-    cache_reset()
-    cache.open_map_view()
+    if kMini.map_view then
+      cache_reset()
+      cache.open_map_view()
+    else
+      cache.open_settings_view()
+    end
     return
   end
   build_page()
@@ -2679,7 +2646,7 @@ function on_resize()
   show_map()
   say_layout()
 end
-local function leave()
+function leave()
   save_game()
   cache_write_index()
   save_shape()
@@ -2687,7 +2654,7 @@ end
 on_pause = leave
 on_save = leave
 on_close = leave
-local function run()
+function run()
   while true do
     local gesture = touch.gesture()
     while gesture ~= nil do
@@ -2695,7 +2662,7 @@ local function run()
       local gx, gy = gesture.x or 0, gesture.y or 0
       if kMini.swallow then
         kMini.swallow = false
-      elseif not kMini.map_view and kMini.dialog == nil and kind_name == 'tap' and not walk.moving then
+      elseif not kMini.map_view and not kMini.settings_view and kMini.dialog == nil and kind_name == 'tap' and not walk.moving then
         if fresh_touch then
           fresh_touch = false
           if cache.page_has_damage() then
@@ -2708,11 +2675,14 @@ local function run()
       gesture = touch.gesture()
     end
     if social.is_open() then social.tick() end
-    kMini.bell = minimap.hour_tick(kMini)
-    if kMini.bell then hint = kMini.bell; update_texts(); combat.hour_change() end
+    if kMini.settings_view then kMini.settings.tick(kMini) end
+    if not kMini.settings_view and not social.is_open() then
+      kMini.bell = minimap.hour_tick(kMini)
+      if kMini.bell then hint = kMini.bell; update_texts(); combat.hour_change() end
+    end
     if kMini.ask_new then
       kMini.ask_new = false
-      cache.open_new_game()
+      kMini.settings.confirm_new(kMini, W, H, kMargin, kFastMode, wait_for_ink)
     end
     if kMini.open_map then
       kMini.open_map = false
@@ -2721,6 +2691,13 @@ local function run()
     if kMini.close_map then
       kMini.close_map = false
       cache.close_map_view()
+    end
+    if kMini.open_settings then
+      kMini.open_settings = false
+      cache.open_settings_view()
+    elseif kMini.close_settings then
+      kMini.close_settings = false
+      cache.close_settings_view()
     end
     if kMini.start_new then
       kMini.start_new = false
@@ -2731,9 +2708,10 @@ local function run()
       ui.present(kFastMode)
       wait_for_ink()
     end
-    if kMini.dialog == nil and not kMini.map_view then
+    if kMini.dialog == nil and not kMini.map_view and not kMini.settings_view and not social.is_open() then
       local now = sys.time_ms()
       if room_list[1] ~= nil and script.respect_tick(npc_ctx(), now) and map_canvas ~= nil then
+        update_texts()
         map_canvas:invalidate()
         ui.present(kFastMode)
       end

@@ -1,0 +1,868 @@
+# dungeon_o_clock · dialogues · format 1
+#
+# One line is one thing: `keyword rest of the line`. A `#` starts a comment
+# that goes to the end of the line, and blank lines are ignored.
+#
+#   place <id>
+#       label  <words>                  the name of the story location
+#       themes <theme> [<theme> ...]    the room themes that generate it
+#       find   <token> [<token> ...]    props or floors that mark it in the room
+#       area   <key>                    an existing room area to fall back to
+#   end
+#
+#   speaker <kind>
+#       title <words>
+#       say   <words>
+#       entry <id>
+#           hours <n> [<n> ...]         the office hours (1..8) it is open
+#           theme <theme> [<theme> ...] only in these room themes
+#           place <id>                  only when the room has this story place
+#           text  <words>
+#           option <label> -> <node|end>
+#       end
+#       node <id>
+#           text  <words>
+#           option <label> -> <node|end>
+#       end
+#   end
+#
+# An entry is picked in order on the first wish, theme and place that match;
+# a speaker with no matching entry has nothing to say in that hour. A room
+# gets the places of its theme from the map generator, and the story entries
+# only open when that place is there.
+
+place field
+    label  The field
+    themes forest forest_deep garden farm abbey_garden castle_garden
+    find   hay_bale stump floor_crops floor_plowed well_roofed
+end
+
+place clearing
+    label  The clearing
+    themes forest forest_deep village
+    find   signpost stump tree_oak tree_pine
+end
+
+place market
+    label  The market
+    themes village castle_treasury
+    find   stall cart signpost building
+end
+
+place forge
+    label  The forge
+    themes village forge workshop armory
+    find   forge anvil workbench_nw_se weapon_rack
+end
+
+place hearth
+    label  The hearth
+    themes village tavern kitchen abbey_refectory castle_feast
+    find   fireplace workbench_nw_se table pot_stone
+end
+
+place altar
+    label  The altar
+    themes abbey_church abbey_scriptorium abbey_refectory abbey_kitchen abbey_dorm abbey_garden castle_chapel castle_chamber
+    find   altar lectern kneeler candelabra
+end
+
+place hall
+    label  The hall
+    themes castle castle_feast castle_chamber castle_treasury castle_guard castle_chapel castle_garden
+    find   throne statue table chest bed brazier
+end
+
+place workshop
+    label  The workshop
+    themes village workshop farm
+    find   workbench_nw_se crate_stack cart trough
+end
+
+place gate
+    label  The gate
+    themes village castle_guard castle_chamber castle
+    find   signpost wood_gate lantern brazier crate
+end
+
+place cell
+    label  The cell
+    themes prison catacombs
+    find   door_barred cage manacles torture_rack chains
+end
+
+place well
+    label  The well
+    themes garden castle_garden abbey_garden farm village
+    find   well_roofed well_open trough bench
+end
+
+place shelf
+    label  The shelf
+    themes abbey_scriptorium abbey_dorm library study
+    find   shelf bookcase lectern books_stack
+end
+
+place yard
+    label  The yard
+    themes farm abbey_garden village
+    area   pen
+    find   hay_bale trough cart fence
+end
+
+# --- the market and the farms ------------------------------------------------
+
+speaker farmer
+    title Farmer
+    say   The market opens at Terce.
+    entry market
+        hours 4 6
+        theme forest forest_deep village farm
+        text  The market opens at Terce.
+        option Ask crops -> crops
+        option Ask road -> road
+        option Farewell -> end
+    end
+    entry furrows
+        hours 2 5
+        theme farm garden abbey_garden castle_garden
+        place field
+        text  The furrows were disturbed before dawn.
+        option Follow tracks -> tracks
+        option Ask the seed -> seed
+        option Farewell -> end
+    end
+    entry blight
+        hours 7 8
+        theme farm garden abbey_garden
+        place field
+        text  Something is eating the wheat at night.
+        option Set a trap -> trap
+        option Ask the well -> well
+        option Farewell -> end
+    end
+    node crops
+        text  Wheat and apples, if the weather holds.
+        option Farewell -> end
+    end
+    node road
+        text  Keep to the lit paths, traveller.
+        option Farewell -> end
+    end
+    node tracks
+        text  Small prints circle the old scarecrow post.
+        option Ask the prints -> prints
+        option Follow at dusk -> dusk
+        option Farewell -> end
+    end
+    node prints
+        text  Rats, or something worse from the wood.
+        option Ask the wood -> wood
+        option Farewell -> end
+    end
+    node dusk
+        text  At Vespers the crows go quiet and the field stirs.
+        option Ask scarecrow -> scarecrow
+        option Farewell -> end
+    end
+    node scarecrow
+        text  It has no face now. Something took it.
+        option Farewell -> end
+    end
+    node seed
+        text  Keep a handful dry and plant it by the well.
+        option Ask the well -> well
+        option Farewell -> end
+    end
+    node trap
+        text  A rope and a bell will warn the farm.
+        option Ask the barn -> barn
+        option Farewell -> end
+    end
+    node barn
+        text  The barn is full, but the loft stays barred.
+        option Farewell -> end
+    end
+    node well
+        text  The well runs clear. That is one mercy.
+        option Farewell -> end
+    end
+    node wood
+        text  The deep wood keeps its own roads after dark.
+        option Farewell -> end
+    end
+end
+
+speaker farmwoman
+    title Farmwife
+    say   The harvest is coming in.
+    entry harvest
+        hours 2 5
+        text  The harvest is coming in.
+        option Ask harvest -> harvest_reply
+        option Ask family -> family_reply
+        option Farewell -> end
+    end
+    entry beds
+        hours 4 7
+        theme garden farm abbey_garden castle_garden
+        place field
+        text  The beds are heavy with herbs this year.
+        option Ask the beds -> beds_reply
+        option Ask the sheep -> sheep_reply
+        option Farewell -> end
+    end
+    node harvest_reply
+        text  The barn will be full before Vespers.
+        option Farewell -> end
+    end
+    node family_reply
+        text  The children mind the sheep.
+        option Ask the sheep -> sheep_reply
+        option Farewell -> end
+    end
+    node beds_reply
+        text  Rosemary, thyme and a little rue by the wall.
+        option Ask the wall -> wall_reply
+        option Farewell -> end
+    end
+    node wall_reply
+        text  The west wall keeps the frost off the herbs.
+        option Farewell -> end
+    end
+    node sheep_reply
+        text  One ewe keeps slipping out at Lauds.
+        option Follow the ewe -> ewe_reply
+        option Farewell -> end
+    end
+    node ewe_reply
+        text  She goes to the well and waits for the bucket.
+        option Farewell -> end
+    end
+end
+
+# --- the village trades ------------------------------------------------------
+
+speaker blacksmith
+    title Smith
+    say   The forge is still hot.
+    entry forge_old
+        hours 3 6
+        text  The forge is still hot.
+        option Ask forge -> forge_reply
+        option Ask weapons -> weapons_reply
+        option Farewell -> end
+    end
+    entry forge_story
+        hours 2 7
+        theme village forge workshop armory
+        place forge
+        text  The coals are low and the anvil is cold.
+        option Ask the blade -> blade_reply
+        option Ask bellows -> bellows_reply
+        option Farewell -> end
+    end
+    node forge_reply
+        text  Iron for the guards and horseshoes.
+        option Farewell -> end
+    end
+    node weapons_reply
+        text  The guard carries the good steel.
+        option Farewell -> end
+    end
+    node blade_reply
+        text  A blade came back from the keep with a dull edge.
+        option Ask the keep -> keep_reply
+        option Farewell -> end
+    end
+    node keep_reply
+        text  They sharpen steel on stone there, not on a wheel.
+        option Farewell -> end
+    end
+    node bellows_reply
+        text  The old bellows leaks air at every seam.
+        option Mend the bellows -> mend_reply
+        option Farewell -> end
+    end
+    node mend_reply
+        text  I will patch the leather before the next bell.
+        option Farewell -> end
+    end
+end
+
+speaker merchant
+    title Merchant
+    say   Goods come up the road.
+    entry wares_old
+        hours 3 5
+        text  Goods come up the road.
+        option Ask wares -> wares_reply
+        option Ask news -> news_reply
+        option Farewell -> end
+    end
+    entry market_story
+        hours 2 7
+        theme village castle_treasury
+        place market
+        text  The stalls are quiet before the bells.
+        option Ask caravan -> caravan_reply
+        option Ask the road -> road_reply
+        option Farewell -> end
+    end
+    node wares_reply
+        text  Cloth, salt and a little news.
+        option Farewell -> end
+    end
+    node news_reply
+        text  The forest grows darker at dusk.
+        option Farewell -> end
+    end
+    node caravan_reply
+        text  The caravan lost a cart beyond the bridge.
+        option Ask the cart -> cart_reply
+        option Farewell -> end
+    end
+    node cart_reply
+        text  Salt and lamp oil, gone into the river mud.
+        option Farewell -> end
+    end
+    node road_reply
+        text  The north road is passable until the rains come.
+        option Ask the toll -> toll_reply
+        option Farewell -> end
+    end
+    node toll_reply
+        text  The guard asks a copper for every lantern.
+        option Farewell -> end
+    end
+end
+
+speaker carpenter
+    title Carpenter
+    say   The fence needs a post.
+    entry fence_old
+        hours 2 5
+        text  The fence needs a post.
+        option Ask fence -> fence_reply
+        option Ask the road -> road_reply
+        option Farewell -> end
+    end
+    entry workshop_story
+        hours 4 8
+        theme village workshop farm
+        place workshop
+        text  The workbench is covered in shavings.
+        option Ask the beam -> beam_reply
+        option Ask the hinge -> hinge_reply
+        option Farewell -> end
+    end
+    node fence_reply
+        text  The sheep found the gap again.
+        option Farewell -> end
+    end
+    node road_reply
+        text  The paths are mended before the rain.
+        option Farewell -> end
+    end
+    node beam_reply
+        text  This oak was a roof beam in the old abbey.
+        option Ask the abbey -> abbey_reply
+        option Farewell -> end
+    end
+    node abbey_reply
+        text  The monks keep the rest of the timber dry.
+        option Farewell -> end
+    end
+    node hinge_reply
+        text  A creaking hinge tells you the door is old.
+        option Ask the doors -> doors_reply
+        option Farewell -> end
+    end
+    node doors_reply
+        text  I hang every door true to its frame.
+        option Farewell -> end
+    end
+end
+
+speaker tavern_keeper
+    title Keeper
+    say   The tavern is open at Vespers.
+    entry meal_old
+        hours 3 6
+        text  The tavern is open at Vespers.
+        option Ask meal -> meal_reply
+        option Ask room -> room_reply
+        option Farewell -> end
+    end
+    entry hearth_story
+        hours 1 7
+        theme village tavern kitchen abbey_refectory castle_feast
+        place hearth
+        text  The hearth is banked for the evening.
+        option Ask the stew -> stew_reply
+        option Ask the guest -> guest_reply
+        option Farewell -> end
+    end
+    node meal_reply
+        text  Stew and bread, while it lasts.
+        option Farewell -> end
+    end
+    node room_reply
+        text  A bed upstairs, if you have coin.
+        option Farewell -> end
+    end
+    node stew_reply
+        text  Barley, onion and a bone from the market.
+        option Ask the market -> market_reply
+        option Farewell -> end
+    end
+    node market_reply
+        text  The merchant keeps the best salt under the counter.
+        option Farewell -> end
+    end
+    node guest_reply
+        text  A hooded guest paid for a room and never came down.
+        option Ask the room -> room_upstairs
+        option Farewell -> end
+    end
+    node room_upstairs
+        text  The door is locked, but the key is not on the hook.
+        option Farewell -> end
+    end
+end
+
+# --- the abbey and the castle ------------------------------------------------
+
+speaker monk
+    title Monk
+    say   The office is kept at the abbey.
+    entry abbey_old
+        hours 3 6
+        text  The office is kept at the abbey.
+        option Ask the abbey -> abbey_reply
+        option Ask prayers -> prayers_reply
+        option Farewell -> end
+    end
+    entry shelf_story
+        hours 2 4
+        theme abbey_scriptorium abbey_dorm
+        place shelf
+        text  The ink is drying on the last page.
+        option Ask the book -> book_reply
+        option Ask the bell -> bell_reply
+        option Farewell -> end
+    end
+    entry altar_story
+        hours 1 5 7 8
+        theme abbey_church abbey_scriptorium abbey_refectory abbey_kitchen abbey_dorm abbey_garden castle_chapel castle_chamber
+        place altar
+        text  The bells have marked another hour.
+        option Ask the bell -> bell_reply
+        option Ask the crypt -> crypt_reply
+        option Farewell -> end
+    end
+    node abbey_reply
+        text  The bells mark the eight hours.
+        option Farewell -> end
+    end
+    node prayers_reply
+        text  We pray for those below.
+        option Farewell -> end
+    end
+    node book_reply
+        text  It is a chronicle of the first abbey.
+        option Ask the chronicle -> chronicle_reply
+        option Farewell -> end
+    end
+    node chronicle_reply
+        text  The oldest page names a well that never dried.
+        option Farewell -> end
+    end
+    node bell_reply
+        text  The tower rope is worn, but the bell still answers.
+        option Ask the tower -> tower_reply
+        option Farewell -> end
+    end
+    node tower_reply
+        text  At Matins the sound reaches the catacombs.
+        option Farewell -> end
+    end
+    node crypt_reply
+        text  The stairs below are older than the church.
+        option Ask the stairs -> stairs_reply
+        option Farewell -> end
+    end
+    node stairs_reply
+        text  Count every step and keep to the wall.
+        option Farewell -> end
+    end
+end
+
+speaker nobleman
+    title Noble
+    say   The castle keeps its doors.
+    entry castle_old
+        hours 3 5
+        text  The castle keeps its doors.
+        option Ask castle -> castle_reply
+        option Ask treasure -> treasure_reply
+        option Farewell -> end
+    end
+    entry hall_story
+        hours 2 6 8
+        theme castle castle_feast castle_chamber castle_treasury castle_guard castle_chapel castle_garden
+        place hall
+        text  The hall waits for the king's return.
+        option Ask the king -> king_reply
+        option Ask the vault -> vault_reply
+        option Farewell -> end
+    end
+    node castle_reply
+        text  Only the invited pass the gate.
+        option Farewell -> end
+    end
+    node treasure_reply
+        text  The vault is not for strangers.
+        option Farewell -> end
+    end
+    node king_reply
+        text  He rode north with the guard and has not returned.
+        option Ask the guard -> guard_reply
+        option Farewell -> end
+    end
+    node guard_reply
+        text  The watch keeps his chair warm and his cup empty.
+        option Farewell -> end
+    end
+    node vault_reply
+        text  The treasurer counts every coin twice.
+        option Ask the coin -> coin_reply
+        option Farewell -> end
+    end
+    node coin_reply
+        text  One day a coin will buy a lamp for the vault.
+        option Farewell -> end
+    end
+end
+
+speaker gardener
+    title Gardener
+    say   The beds want watering.
+    entry garden_old
+        hours 2 5
+        text  The beds want watering.
+        option Ask garden -> garden_reply
+        option Ask the paths -> paths_reply
+        option Farewell -> end
+    end
+    entry well_story
+        hours 4 7
+        theme garden castle_garden abbey_garden farm village
+        place well
+        text  The well rope is wet before the rain.
+        option Ask the well -> well_reply
+        option Ask the herbs -> herbs_reply
+        option Farewell -> end
+    end
+    node garden_reply
+        text  The herbs grow well by the wall.
+        option Farewell -> end
+    end
+    node paths_reply
+        text  A lantern makes the walk safer.
+        option Farewell -> end
+    end
+    node well_reply
+        text  The water is cold and the bucket is new.
+        option Ask the bucket -> bucket_reply
+        option Farewell -> end
+    end
+    node bucket_reply
+        text  The carpenter made it from abbey oak.
+        option Farewell -> end
+    end
+    node herbs_reply
+        text  Mint and sage for the kitchen and the sick.
+        option Ask the kitchen -> kitchen_reply
+        option Farewell -> end
+    end
+    node kitchen_reply
+        text  The monks take a basket at Sext.
+        option Farewell -> end
+    end
+end
+
+# --- the watch, the keep and the animals ------------------------------------
+
+speaker town_guard
+    title Guard
+    say   Keep to the paths, traveller.
+    entry guard_old
+        hours 7
+        text  Keep to the paths, traveller.
+        option Ask the guard -> guard_reply
+        option Ask monsters -> monsters_reply
+        option Farewell -> end
+    end
+    entry gate_story
+        hours 1 8
+        theme village castle_guard castle_chamber castle
+        place gate
+        text  The gate is barred at Compline.
+        option Ask the watch -> watch_reply
+        option Ask the road -> road_reply
+        option Farewell -> end
+    end
+    node guard_reply
+        text  I watch the roads and the monsters.
+        option Farewell -> end
+    end
+    node monsters_reply
+        text  They come out when the light fails.
+        option Farewell -> end
+    end
+    node watch_reply
+        text  Two lanterns burn until Lauds.
+        option Ask the lanterns -> lantern_reply
+        option Farewell -> end
+    end
+    node lantern_reply
+        text  One hangs by the gate and one by the well.
+        option Farewell -> end
+    end
+    node road_reply
+        text  The forest road is safe by day and doubtful by night.
+        option Ask the forest -> forest_reply
+        option Farewell -> end
+    end
+    node forest_reply
+        text  The wolves sing there at Vespers.
+        option Farewell -> end
+    end
+end
+
+speaker castle_knight
+    title Knight
+    say   The hall is watched tonight.
+    entry knight_old
+        hours 6 8
+        text  The hall is watched tonight.
+        option Ask the hall -> hall_reply
+        option Ask monsters -> monsters_reply
+        option Farewell -> end
+    end
+    entry knight_story
+        hours 1 3 5 7
+        theme castle castle_chamber castle_treasury castle_guard castle_feast castle_chapel
+        place hall
+        text  The knight watches the empty corridor.
+        option Ask the watch -> watch_reply
+        option Ask the blade -> blade_reply
+        option Farewell -> end
+    end
+    node hall_reply
+        text  The king holds court at Terce.
+        option Farewell -> end
+    end
+    node monsters_reply
+        text  My blade answers them at once.
+        option Farewell -> end
+    end
+    node watch_reply
+        text  I walk the hall and listen for the stairs.
+        option Ask the stairs -> stairs_reply
+        option Farewell -> end
+    end
+    node stairs_reply
+        text  The steps down are cold, even in summer.
+        option Farewell -> end
+    end
+    node blade_reply
+        text  It was made in the village forge.
+        option Ask the smith -> smith_reply
+        option Farewell -> end
+    end
+    node smith_reply
+        text  The smith knows the weight I like.
+        option Farewell -> end
+    end
+end
+
+speaker horse
+    title Horse
+    say   The horse stamps the ground.
+    entry horse_old
+        hours 2 5
+        text  The horse stamps the ground.
+        option Pet horse -> pet_reply
+        option Ask ride -> ride_reply
+        option Farewell -> end
+    end
+    entry horse_story
+        hours 7
+        theme farm
+        place field
+        text  The horse trots to the fence.
+        option Pet horse -> pet_reply
+        option Follow field -> field_reply
+        option Farewell -> end
+    end
+    node pet_reply
+        text  The horse nudges your hand.
+        option Farewell -> end
+    end
+    node ride_reply
+        text  The horse is not saddled.
+        option Farewell -> end
+    end
+    node field_reply
+        text  It watches the far hedge and stamps.
+        option Farewell -> end
+    end
+end
+
+speaker sheep
+    title Sheep
+    say   The sheep bleats softly.
+    entry sheep_old
+        hours 3 5
+        text  The sheep bleats softly.
+        option Pet sheep -> pet_reply
+        option Ask flock -> flock_reply
+        option Farewell -> end
+    end
+    entry sheep_story
+        hours 2 4 6
+        theme farm abbey_garden
+        place field
+        text  The flock presses close to the well.
+        option Pet sheep -> pet_reply
+        option Ask flock -> flock_reply
+        option Farewell -> end
+    end
+    node pet_reply
+        text  The sheep leans into your hand.
+        option Farewell -> end
+    end
+    node flock_reply
+        text  The flock stays near the pen.
+        option Farewell -> end
+    end
+end
+
+speaker dog
+    title Dog
+    say   The dog wags its tail.
+    entry dog_old
+        hours 8
+        text  The dog wags its tail.
+        option Pet dog -> pet_reply
+        option Ask dog -> ask_reply
+        option Farewell -> end
+    end
+    entry dog_story
+        hours 3 7
+        theme forest forest_deep village
+        place clearing
+        text  The dog listens to the dark wood.
+        option Pet dog -> pet_reply
+        option Ask the wood -> wood_reply
+        option Farewell -> end
+    end
+    node pet_reply
+        text  The dog barks happily.
+        option Farewell -> end
+    end
+    node ask_reply
+        text  The dog watches the cats.
+        option Farewell -> end
+    end
+    node wood_reply
+        text  Something moves beyond the old trees.
+        option Farewell -> end
+    end
+end
+
+speaker cat
+    title Cat
+    say   The cat blinks and walks on.
+    entry cat_old
+        hours 8
+        text  The cat blinks and walks on.
+        option Pet cat -> pet_reply
+        option Ask cat -> ask_reply
+        option Farewell -> end
+    end
+    entry cat_story
+        hours 5 6
+        theme garden castle_garden abbey_garden farm village
+        place well
+        text  The cat keeps its eyes on the well.
+        option Pet cat -> pet_reply
+        option Ask the well -> well_reply
+        option Farewell -> end
+    end
+    node pet_reply
+        text  The cat purrs and stays near.
+        option Farewell -> end
+    end
+    node ask_reply
+        text  The cat ignores the dog.
+        option Farewell -> end
+    end
+    node well_reply
+        text  A ripple crosses the water and is gone.
+        option Farewell -> end
+    end
+end
+
+speaker prisoner
+    title Prisoner
+    say   The dark vaults keep me still.
+    entry cell_story
+        hours 2 5 6
+        theme prison catacombs
+        place cell
+        text  The cell is cold and the straw is damp.
+        option Ask the wall -> wall_reply
+        option Ask the key -> key_reply
+        option Farewell -> end
+    end
+    entry prisoner_old
+        text  The dark vaults keep me still.
+        option Ask vaults -> vaults_reply
+        option Ask freedom -> freedom_reply
+        option Farewell -> end
+    end
+    node vaults_reply
+        text  They took me at Matins.
+        option Farewell -> end
+    end
+    node freedom_reply
+        text  The stairs are above, but locked.
+        option Ask the stairs -> stairs_reply
+        option Farewell -> end
+    end
+    node stairs_reply
+        text  The guard keeps the key at the gate.
+        option Farewell -> end
+    end
+    node wall_reply
+        text  The stones carry a draft from the stairs.
+        option Ask the draft -> draft_reply
+        option Farewell -> end
+    end
+    node draft_reply
+        text  Follow it and you find the way up.
+        option Farewell -> end
+    end
+    node key_reply
+        text  The key turns twice, but only for the guard.
+        option Ask the guard -> guard_reply
+        option Farewell -> end
+    end
+    node guard_reply
+        text  He walks his patrol at Vespers.
+        option Farewell -> end
+    end
+end

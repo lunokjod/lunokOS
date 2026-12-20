@@ -50,7 +50,7 @@ APP = os.path.join(ROOT, "apps", "dungeon_o_clock")
 SOURCE = os.path.join(APP, "res", "source")
 # **The packs go to the card and nowhere else**: thirteen of them are megabytes and the board's littlefs is
 # 12,4, so the app carries none. The emulator's card directory is where a build puts them.
-OUT = os.path.join(ROOT, "emulator", "sd", "dungeon_o_clock")
+OUT = os.path.join(ROOT, "emulator", "sd", "data", "dungeon_o_clock")
 CREATURES_PACK = "creatures"
 
 # **How an atlas is packed**: the screens of one pack are trimmed and laid side by side in shelves this wide,

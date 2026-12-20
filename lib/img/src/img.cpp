@@ -249,10 +249,10 @@ Status decode(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_t* s
     status = detail::decode_jpeg(data, len, sink, scratch, cap);
   } else if (is_gif(data, len)) {
     matched = true;
-    status = detail::decode_gif(data, len, sink, scratch, cap);
+    status = detail::decode_gif(data, len, sink, scratch, cap, mask);
   } else if (is_ico(data, len)) {
     matched = true;
-    status = detail::decode_ico(data, len, sink, scratch, cap);
+    status = detail::decode_ico(data, len, sink, scratch, cap, mask);
   } else if (is_bmp(data, len)) {
     matched = true;
     status = detail::decode_bmp(data, len, sink, scratch, cap);
