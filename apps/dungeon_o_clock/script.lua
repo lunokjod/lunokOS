@@ -29,7 +29,8 @@ local cast = {
   farmer = {}, farmwoman = {}, blacksmith = {}, merchant = {}, carpenter = {},
   tavern_keeper = {}, monk = {}, nobleman = {}, gardener = {},
   town_guard = { hp = 3, armed = true }, castle_knight = { hp = 3, armed = true },
-  horse = {}, sheep = {}, dog = {}, cat = {}, prisoner = { mobile = false },
+  horse = { animal = true }, sheep = { animal = true }, dog = { animal = true },
+  cat = { animal = true }, prisoner = { mobile = false },
 }
 for kind, info in pairs(cast) do add_npc(kind, info) end
 local monster_npcs = {
@@ -156,6 +157,12 @@ end
 function M.is_monster_npc(variant)
   local info = M.npcs[M.canonical_variant(variant)]
   return info ~= nil and info.monster == true
+end
+
+function M.is_animal(variant)
+  local key = M.canonical_variant(variant)
+  local info = key ~= nil and M.npcs[key] or nil
+  return info ~= nil and info.animal == true
 end
 
 function M.is_character(variant)
@@ -437,7 +444,7 @@ end
 
 function M.talks_at(variant, hour, ctx, e)
   local info = M.npcs[M.canonical_variant(variant)]
-  if info == nil then return false end
+  if info == nil or info.animal then return false end
   if not kDialogue.talks_at(info.kind, hour, ctx) then return false end
   if e ~= nil and ctx ~= nil and ctx.enemies ~= nil then
     local key, same, rank = M.canonical_variant(variant), 0, 0
@@ -582,6 +589,27 @@ local function now_ms()
   return 0
 end
 M.respect_ms = 2 * 60 * 1000
+M.respect_tiles = 4
+
+local function sees_within(ctx, e, pr, pc, range)
+  local index_of, room_at, floor_at, blocked = ctx.index_of, ctx.room_at, ctx.floor_at, ctx.blocked
+  if index_of == nil or room_at == nil or floor_at == nil or blocked == nil then return false end
+  local er, ec = e.r, e.c
+  local proom = room_at[index_of(er, ec)]
+  if proom == nil or room_at[index_of(pr, pc)] ~= proom then return false end
+  local dr, dc = pr - er, pc - ec
+  local adr, adc = math.abs(dr), math.abs(dc)
+  if adr + adc > range then return false end
+  if adr + adc <= 1 then return true end
+  local steps = math.max(adr, adc)
+  for i = 1, steps - 1 do
+    local r = math.floor(er + dr * i / steps + 0.5)
+    local c = math.floor(ec + dc * i / steps + 0.5)
+    local ci = index_of(r, c)
+    if floor_at[ci] == nil or blocked[ci] or room_at[ci] ~= proom then return false end
+  end
+  return true
+end
 
 local function sees_corpse(ctx, e, c)
   local dr, dc = c.r - e.r, c.c - e.c
@@ -675,6 +703,10 @@ function M.step(ctx, e, step)
       end
       e.respect_until, e.bubble_text = nil, nil
       e.want_talk = false
+    end
+    if ctx.player_r ~= nil and ctx.player_c ~= nil and
+       sees_within(ctx, e, ctx.player_r, ctx.player_c, M.respect_tiles) then
+      return nil
     end
     local corpse, best = nil, nil
     for i = 1, #ctx.enemies do
@@ -1181,6 +1213,7 @@ do
     return false
   end
   function social.open(obj)
+    if obj ~= nil and obj.variant ~= nil and M.is_animal(obj.variant) then return end
     local title, text = social.look(obj)
     if title == nil then return end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
@@ -1298,6 +1331,8 @@ do
     node, pending, swallow = nil, nil, false
     shop_kind, shop_root = nil, nil
     if not silent then
+      local c = M.hour_ctx ~= nil and M.hour_ctx.map_canvas or nil
+      if c ~= nil then c:invalidate() end
       note('social close')
       ui.present('du')
     end

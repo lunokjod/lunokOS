@@ -4481,6 +4481,11 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
     why = "there is no such picture";
     return false;
   }
+  hal::Stat pack_stat;
+  if (!vfs::stat(full, pack_stat) || pack_stat.type != hal::NodeType::kFile) {
+    why = "there is no such picture";
+    return false;
+  }
   hal::FileSlot slot;
   if (!storage->open(rel, hal::OpenMode::kRead, slot)) {
     why = "there is no such picture";
@@ -4509,7 +4514,8 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
         if (strncmp(reinterpret_cast<const char*>(entry), sprite, kPackName) == 0) {
           offset = pack_u32(entry + kPackName);
           size = pack_u32(entry + kPackName + 4);
-          found = size >= 8 && offset >= kPackHeader;
+          found = size >= 8 && offset >= kPackHeader &&
+                  static_cast<uint64_t>(offset) + size <= pack_stat.size;
           break;
         }
         bucket = (bucket + 1u) % buckets;
@@ -4549,7 +4555,8 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
     uint32_t atlas_size = 0;
     PackCrop parsed;
     ok = pack_crop_parse(static_cast<const uint8_t*>(block), size, parsed, atlas_at, atlas_size) &&
-         atlas_size >= 8 && atlas_size <= kImageFileBytes;
+         atlas_at >= kPackHeader && atlas_size >= 8 && atlas_size <= kImageFileBytes &&
+         static_cast<uint64_t>(atlas_at) + atlas_size <= pack_stat.size;
     pal::extra_memory().release(block);
     block = nullptr;
     if (!ok) {

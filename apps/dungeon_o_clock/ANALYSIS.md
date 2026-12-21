@@ -29,43 +29,45 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | `difficulty.lua` | Difficulty profiles, current/plan value and generator helpers |
 | `items.lua` | Coins, four-slot drawer, floor pickups, saved item lines and shopkeeper Buy/Sell menus |
 | `dialogue.lua` | Parser of `res/dialogues.txt`, speaker entries by hour/theme/story place, branching replies and the room story places |
-| `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (24,643 B) |
+| `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (21,416 B) |
 
 ## 2. Size and memory budget
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 96,944 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **1,358 B** |
+| `dungeon_o_clock.lua` | 98,299 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **3 B** |
 | `room_gen.lua` | 60,244 B | 65,536 B (`kModuleCap`) | **5,292 B** |
 | `tile_anchors.lua` | 57,891 B | 65,536 B | 7,645 B |
-| `script.lua` | 48,524 B | 65,536 B | 17,012 B |
+| `script.lua` | 50,013 B | 65,536 B | 15,523 B |
 | `layouts_extra.lua` | 31,791 B | 65,536 B | 33,745 B |
-| `minimap.lua` | 29,837 B | 65,536 B | 35,699 B |
+| `minimap.lua` | 32,688 B | 65,536 B | 32,848 B |
 | `dungeon_gen.lua` | 23,851 B | 65,536 B | 41,685 B |
-| `enemy.lua` | 16,548 B | 65,536 B | 48,988 B |
+| `enemy.lua` | 16,628 B | 65,536 B | 48,908 B |
 | `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
 | `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
 | `settings.lua` | 9,293 B | 65,536 B | 56,243 B |
 | `grid.lua` | 7,846 B | 65,536 B | 57,690 B |
-| `items.lua` | 6,854 B | 65,536 B | 58,682 B |
-| `probe.lua` | 5,571 B | 65,536 B | 59,965 B |
+| `battle.lua` | 7,474 B | 65,536 B | 58,062 B |
+| `items.lua` | 7,118 B | 65,536 B | 58,418 B |
+| `probe.lua` | 6,771 B | 65,536 B | 58,765 B |
+| `sprites.lua` | 2,106 B | 65,536 B | 63,430 B |
 | `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
-| `sprites.lua` | 1,552 B | 65,536 B | 63,984 B |
 
-- The entry file has **1,358 bytes** of margin on 21/12/2026: the room connectivity flood and the surface
-  placement moved to `grid.lua` and `room_gen.lua`, and the dead `social.lua` was removed. Any growth must
+- The entry file has **3 bytes** of margin on 21/12/2026 after the view block stopped capturing floor
+  pickups (they are drawn by `combat.draw` over the scene): the room connectivity flood and the surface
+  placement live in `grid.lua` and `room_gen.lua`, and the dead `social.lua` was removed. Any growth must
   still move code to a module first. `room_gen.lua` has a 5,292-byte margin after its forge and treasure
   layouts moved to `layouts_extra.lua`.
 - The thirteen packs sum **2,840,226 B** (the shared `creatures.tpk` 550,979 B plus twelve zone packs
   of 169,935 to 198,956 B). The pack preload ceiling is 1 MiB on PSRAM boards
   (`kPackPreloadPsramBytes`); only `creatures.tpk` exceeds the 512 KiB budget without PSRAM.
-- The app's payload on littlefs, without `res/source/`, is **905,578 B**. `tools/make_disk.py` only leaves
+- The app's payload on littlefs, without `res/source/`, is **922,793 B**. `tools/make_disk.py` only leaves
   out the folders named `shots`, `shoots`, `source`, `sources` and `decks`, so the rest of these files
-  travels in the image. Of the 905,578 B, **261,737 B are not runtime**:
-  - `README.md` 120,243 B,
+  travels in the image. Of the 922,793 B, **266,912 B are not runtime**:
+  - `README.md` 125,178 B,
   - `res/icon-source.png` 105,770 B (it is not inside `res/source/`, so it travels),
-  - `ANALYSIS.md` 17,057 B (this file),
-  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 4,791 B.
+  - `ANALYSIS.md` 17,234 B (this file),
+  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 4,854 B.
 
 ## 3. The memory journal
 
@@ -191,7 +193,7 @@ present and a rename could not finish, the game loaded old data and a later `sav
 
 `PROBLEMS.md` said the view block was ">= 32 KB and live in the banked memory on the Paper" and
 counted "~200 KB" for six views. With the current page the view block is **22,060 B**, below
-`kBankFromBytes` (32,768), so it lives in **PSRAM**, and six views are **132,360 B**. The pack list
+`kBankFromBytes` (32,768), so it lives in **PSRAM**, and the twelve views of the LRU are **264,720 B** (about 265 KB). The pack list
 there and here also described the pre-atlas twelve packs of 688 sprites and 8.6 MB; the current set
 is thirteen packs (the shared `creatures.tpk` plus twelve zone packs of 268 sprites) in
 `/sd/data/dungeon_o_clock/`, 2,840,226 B in total. Both documents now say this.
@@ -207,7 +209,7 @@ the two tables are dropped and rebuilt from the module's own tables on demand. T
 
 ### 4.6 (Storage) Non-runtime bytes in the littlefs image
 
-See section 2: 261,737 B of the 905,578 B payload, led by `README.md` (120,243 B) and
+See section 2: 266,912 B of the 922,793 B payload, led by `README.md` (125,178 B) and
 `res/icon-source.png` (105,770 B). `luac.out` (132,202 B) was an untracked artifact of the checkout
 where this note was written and is not in the tree now. Removing them is free space on a 11.9 MB
 disk that holds the system and apps.

@@ -16,6 +16,7 @@
 #
 #  Usage:
 #     python3 tools/make_tamagotchi_tiles.py
+#     python3 tools/tamagotchi_card.py      # copies the packs to the card
 #     python3 tools/make_icon.py --png apps/tamagotchi/res/icon-source.png \
 #                                --out apps/tamagotchi/res/icon.png
 #

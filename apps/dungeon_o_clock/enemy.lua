@@ -48,7 +48,7 @@ end
 -- **Whether the person has something to say**: the sign over his head, which the hour of the office turns on and off
 -- (`script.hour`) and which the tap walks the knight to.
 function M.want_talk(e)
-  return e.want_talk == true
+  return e.want_talk == true and (e.action == nil or e.action == 'idle') and not script.is_animal(e.variant)
 end
 
 function M.set_want_talk(e, on)

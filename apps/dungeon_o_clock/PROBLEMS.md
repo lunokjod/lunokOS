@@ -30,17 +30,17 @@ These are not logic bugs, but they are tight constraints worth tracking:
   `lib/kernel/src/ui.cpp` gives a board with PSRAM a 1 MiB ceiling (`kPackPreloadPsramBytes`), and the largest
   zone pack is `throne.tpk` (198,956 bytes). **A board with no extra memory keeps the 512 KiB one and reads
   `creatures.tpk` from flash**, one sprite at a time.
-- **Main Lua file:** `dungeon_o_clock.lua` is 96,944 bytes against the 98,304-byte `kSourceCap`, a
-  **1,358-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); the probe log
-  lives in `probe.lua` (5,571 bytes), the entity registry, silhouette wrapper and clip helper in `sprites.lua`
-  (1,552 bytes), and the path search and the room connectivity check in `grid.lua` (7,846 bytes) to keep that
+- **Main Lua file:** `dungeon_o_clock.lua` is 98,299 bytes against the 98,304-byte `kSourceCap`, a
+  **3-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); the probe log
+  lives in `probe.lua` (6,771 bytes), the entity registry, silhouette wrapper and clip helper in `sprites.lua`
+  (2,106 bytes), and the path search and the room connectivity check in `grid.lua` (7,846 bytes) to keep that
   margin. Any further growth of the entry file must move code out to a module before it is added.
   `room_gen.lua` is 60,244 bytes against the 65,536-byte `require` module cap (`kModuleCap`), a 5,292-byte
   margin — the biggest module; `tile_anchors.lua` 57,891 (the twelve zones: one list of the 264 names, one list
-  of boxes and a row of indices per zone), `script.lua` 48,524, `layouts_extra.lua` 31,791, `minimap.lua`
-  29,837, `dungeon_gen.lua` 23,851, `enemy.lua` 16,548, `roles.lua` 16,298, `dialogue.lua` 11,610,
-  `settings.lua` 9,293, `grid.lua` 7,846, `items.lua` 6,854, `probe.lua` 5,571, `difficulty.lua` 1,890,
-  `sprites.lua` 1,552.
+  of boxes and a row of indices per zone), `script.lua` 50,013, `layouts_extra.lua` 31,791, `minimap.lua`
+  32,688, `dungeon_gen.lua` 23,851, `enemy.lua` 16,628, `roles.lua` 16,298, `dialogue.lua` 11,610,
+  `settings.lua` 9,293, `grid.lua` 7,846, `battle.lua` 7,474, `items.lua` 7,118, `probe.lua` 6,771,
+  `sprites.lua` 2,106, `difficulty.lua` 1,890.
 - **Paints of the page:** what costs time on this glass is the number of paints and the area of each one, not the Lua
   (a `du` paint is a wire transfer plus 120 ms of ink for the rectangle it covers, docs/95). One step of the knight
   in a room with people is now **two paints of the step and two of the enemy turn** — the whole turn walking as one
@@ -52,7 +52,7 @@ These are not logic bugs, but they are tight constraints worth tracking:
   What is left to watch: a `gc16` that appears in play (it is ten times the ink of a `du`), the cost of a camera
   move, which composes the room's ground again (a `draw_tile` per floor cell, no image cache for the packs on the
   card), and the `present` of the hour page.
-- **View cache:** up to 6 cached ground views at 22,060 bytes each plus header, around 132,360 bytes of session memory. The blocks are below `kBankFromBytes` (32,768) and live in PSRAM, but this should be kept in mind if the view size or cache limit changes.
+- **View cache:** up to 12 cached ground views at 22,060 bytes each (a 16-byte header plus 22,044 B of pixels), around 264,720 bytes of session memory (about 265 KB). The blocks are below `kBankFromBytes` (32,768) and live in PSRAM, but this should be kept in mind if the view size or cache limit changes.
 
 ---
 

@@ -3010,6 +3010,57 @@ void test_a_textbox_keeps_the_caret_on_the_glass() {
   ui::release(box);
 }
 
+// **A text box under a card comes back when the card goes** (1.2.3): the hole is painted paper and the box is asked
+// for the part that was covered, so its own draw is clipped to the hole and the caret it had is still the one it
+// remembers (docs/30, docs/90).
+void test_a_textbox_under_a_card_comes_back_when_the_card_goes() {
+  fresh_view();
+  int16_t box = -1;
+  int16_t card = -1;
+  TEST_ASSERT_TRUE(ui::create(200, 48, 0, true, box));
+  TEST_ASSERT_TRUE(ui::place(box, 20, 20));
+  TEST_ASSERT_TRUE(ui::textbox_draw(box, "under the card", 14, true, false, 0, 15, 0, 2));
+  TEST_ASSERT_TRUE(ui::present());
+  uint16_t caret_x = 0;
+  uint16_t caret_y = 0;
+  uint16_t caret_w = 0;
+  uint16_t caret_h = 0;
+  TEST_ASSERT_TRUE(ui::textbox_caret_box(box, caret_x, caret_y, caret_w, caret_h));
+  uint8_t before[200 * 48];
+  for (uint16_t y = 0; y < 48; ++y) {
+    for (uint16_t x = 0; x < 200; ++x) before[y * 200 + x] = view_level(static_cast<uint16_t>(20 + x), static_cast<uint16_t>(20 + y));
+  }
+  TEST_ASSERT_TRUE(ui::create(120, 48, 0, true, card));
+  TEST_ASSERT_TRUE(ui::place(card, 60, 20));
+  TEST_ASSERT_TRUE(ui::canvas_fill_rect(card, 0, 0, 120, 48, 0, "du"));
+  TEST_ASSERT_TRUE(ui::present());
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(70, 30));
+  TEST_ASSERT_TRUE(ui::release(card));
+  TEST_ASSERT_TRUE(ui::needs_draw(box));
+  TEST_ASSERT_TRUE(ui::begin_draw(box));
+  TEST_ASSERT_TRUE(ui::textbox_draw(box, "under the card", 14, true, false, 0, 15, 0, 2));
+  TEST_ASSERT_TRUE(ui::end_draw(box));
+  TEST_ASSERT_TRUE(ui::present());
+  uint16_t after_x = 0;
+  uint16_t after_y = 0;
+  uint16_t after_w = 0;
+  uint16_t after_h = 0;
+  TEST_ASSERT_TRUE(ui::textbox_caret_box(box, after_x, after_y, after_w, after_h));
+  TEST_ASSERT_EQUAL_UINT16(caret_x, after_x);
+  TEST_ASSERT_EQUAL_UINT16(caret_y, after_y);
+  TEST_ASSERT_EQUAL_UINT16(caret_w, after_w);
+  TEST_ASSERT_EQUAL_UINT16(caret_h, after_h);
+  for (uint16_t y = 0; y < 48; ++y) {
+    for (uint16_t x = 0; x < 200; ++x) {
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(before[y * 200 + x],
+                                      view_level(static_cast<uint16_t>(20 + x), static_cast<uint16_t>(20 + y)),
+                                      "the box under the card did not come back");
+    }
+  }
+  ui::release(box);
+  ui::present();
+}
+
 // **The cross of a box goes away when the field is written into, and erasing it is the clean pass** (0.184.0, the owner:
 // *«it is not possible to press it when it is in editing mode, so better to hide it in that mode»*). A box hides its button
 // while it is being written into, and hiding ink on this panel is **erasing** it: `du` paints and does not clean —it leaves
@@ -5081,6 +5132,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_foot_of_a_list_is_the_paginator_of_the_system);
   RUN_TEST(test_the_keyboards_are_children_of_one_parent_and_are_chosen_by_name);
   RUN_TEST(test_a_textbox_keeps_the_caret_on_the_glass);
+  RUN_TEST(test_a_textbox_under_a_card_comes_back_when_the_card_goes);
   RUN_TEST(test_the_window_of_a_textbox_carries_the_width_of_the_tail);
   RUN_TEST(test_the_cross_of_a_text_box_takes_its_room_from_the_text);
   RUN_TEST(test_the_cross_of_a_text_box_goes_away_with_the_clean_pass);

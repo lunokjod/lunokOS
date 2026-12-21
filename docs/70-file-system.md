@@ -1099,7 +1099,7 @@ grows old the day an app is touched. Some folders of an app never travel to the 
 | `custom_apps = calculator,reader` | **Those**, and only the ones that name the board: the filter below applies to both options, because carrying an app the kernel would refuse at `run` is an image that lies. A name that stays out **says so** (e.g. `make_disk: there is no app called light, so it stays out`) |
 | `custom_apps_in_disk = yes` | **The ones that name the board** by id or by family (`esp32`), which is the same rule the kernel uses to refuse an app at `run` (docs/40). In the emulator and in the tests, which have no board, they are all of `apps/` |
 | `custom_apps_exclude = tamagotchi` | **Removes those names** from what either rule above chose, even when the app exists and names the board |
-| `custom_apps_without = tamagotchi:res/tiles` | **Leaves those paths out** of the app on the disk while the app itself still travels. The T5S3 environment carries Tamagotchi without its tile packs this way: they live on the card at `/sd/data/tamagotchi/`, and the app asks its own `res/tiles/` first and the card after it |
+| `custom_apps_without = tamagotchi:res/tiles` | **Leaves those paths out** of the app on the disk while the app itself still travels. The T5S3 environment carries Tamagotchi without its tile packs this way: they live on the card at `/sd/data/tamagotchi/`, and the app asks its own `res/tiles/` first and the card after it. `tools/tamagotchi_card.py` copies the seven `TPK2` packs from `apps/tamagotchi/res/tiles/` to `emulator/sd/data/tamagotchi/` (or the folder given with `--out`), and the card of the board is filled from there |
 
 ```ini
 [env:m5-paper-idf]

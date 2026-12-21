@@ -507,7 +507,7 @@ Phase 0/3 are still open (the owner will run them on the board with `probe` mode
   beside the map's own box would become a second paint (a second fixed `du` ink on the T5S3
   instead of one).
 - **View cache key.** The cached block is keyed by room **and camera** (`t<room>_<camx>_<camy>`,
-  cache version 23); returning to a seen camera is a hit. `cache.view_cached` looks for any camera
+  cache version 24); returning to a seen camera is a hit. `cache.view_cached` looks for any camera
   of the room in the index. With the 22 060 B blocks the LRU was raised from 6 to **12 views**
   (about 265 KB, close to the 238 KB the six 39.6 KB blocks took before).
 - **Combat paints.** `battle.lua` holds the combat queue. A player attack plus the enemy's hit or
@@ -526,7 +526,9 @@ Phase 0/3 are still open (the owner will run them on the board with `probe` mode
   cell in the T5S3 model) or `paints = 1` (one ink a cell, without the walk cycle).
 - **Statics inside the 1-bit view block (point 2).** `draw_base` now composes the whole still
   scene — floors, rugs and the statics (walls, wall props, props, doors, thresholds, stairs) in
-  depth order — and the block captures it (22 044 B on the 524 × 334 window). A partial frame is:
+  depth order — and the block captures it (22 044 B on the 524 × 334 window). Floor pickups are
+  painted by `combat.draw` over the scene instead of being captured, so collecting one cannot
+  leave a ghost in a cached view. A partial frame is:
   blit of the dirty rectangle, the fight disc and wall bite masks, pickups, characters, and only
   the statics in front of a character that overlap it. The fight disc clears the floor props of
   its circle whole: their boxes get their ground (floor and rugs) back before the paper disc and

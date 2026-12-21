@@ -162,4 +162,10 @@ python3 tools/make_tamagotchi_marks.py
 It is installed on `m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev`.
 It asks for `display`. The `lilygo-t5s3-idf` image carries Tamagotchi without its tile packs
 through `custom_apps_without = tamagotchi:res/tiles`: the seven `TPK2` packs live on the card at
-`/sd/data/tamagotchi/`.
+`/sd/data/tamagotchi/`. `tools/tamagotchi_card.py` copies them from `apps/tamagotchi/res/tiles/`
+to `emulator/sd/data/tamagotchi/` (or the folder given with `--out`), and the card of the board is
+filled from there:
+
+```sh
+python3 tools/tamagotchi_card.py
+```

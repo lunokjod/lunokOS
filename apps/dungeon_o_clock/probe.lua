@@ -23,6 +23,12 @@ function M.layout(E)
     E.world.all_reachable and 1 or 0, E.world.exit_two_ways and 1 or 0, E.world.attempts or 1))
   E.log(E.fmt(E.tag .. 'view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d',
     E.view[1], E.view[2], E.view[3], E.view[4], E.view[5], E.view[6], E.view[7], E.view[8], -E.view[9], -E.view[10]))
+  if E.combat ~= nil and E.combat.item_at ~= nil then
+    for idx in pairs(E.combat.item_at) do
+      local r, c = (idx - 1) // E.cols + 1, (idx - 1) % E.cols + 1
+      E.log(E.fmt(E.tag .. 'item %d,%d', r, c))
+    end
+  end
   local theme = (E.room ~= nil) and E.room.role or 'none'
   E.log(E.fmt(E.tag .. 'level depth=%d seed=%d room=%d theme=%s cols=%d rows=%d floor=%d visible=%d connected=%d',
     E.depth, E.seed, E.room_id, theme, E.cols, E.rows, E.floor_count, visible, E.connected and 1 or 0))

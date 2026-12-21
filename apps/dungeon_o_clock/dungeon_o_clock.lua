@@ -61,7 +61,7 @@ local map_serial, map_base_serial = 0, -1
 local map_block, map_block_bytes = nil, 0
 local cache = {
   thick = kMini.settings.thickness,
-  version = 23, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 12,
+  version = 24, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 12,
   blocks = {}, keys = {}, seen = {}, cams = {}, index = nil, sig = '', hits = 0, misses = 0,
   fresh = false, blit = nil, ground = false,
 }
@@ -70,7 +70,7 @@ local char = {
   feet = 6,
 }
 local combat = {
-  enemies = {}, at = {}, pickups = {}, pickup_at = {},
+  enemies = {}, at = {}, item_at = {}, pickups = {}, pickup_at = {},
   hp = 6, max_hp = 6, hurt = 0, shown_hp = -1, heart = 36, heart_step = 42, busy = false,
   foe_radius = 88, foe_lift = 30,
 }
@@ -91,7 +91,7 @@ local widgets = {}
 local map_canvas, minimap_canvas = nil, nil
 local status_label, counters_label, hint_label, hearts_canvas = nil, nil, nil, nil
 local failed = {}
--- Probe-only timings (docs/96): counters of the paths that cost ink and processor time.
+-- Probe-only timings (docs/96).
 local perf = {
   base_n = 0, base_ms = 0, base_spr = 0, capfail = 0, blockfail = 0,
   blit_n = 0, blit_b = 0, blit_ms = 0, combat_n = 0, combat_ms = 0,
@@ -107,6 +107,9 @@ perf.call = function(key, fn, ...)
   perf[key .. '_n'] = (perf[key .. '_n'] or 0) + 1
   perf[key .. '_ms'] = (perf[key .. '_ms'] or 0) + sys.time_ms() - t0
   return r
+end
+local function p_add()
+  if walk.step_p0 then perf.step_p = perf.step_p + perf.present_n - walk.step_p0; walk.step_p0 = nil end
 end
 sprites.setup(kMini.settings, failed, log, tag)
 local function next_seed(value)
@@ -171,7 +174,7 @@ local function npc_ctx()
     cell_obj = cell_obj, cell_wallprop = cell_wallprop,
     player_r = player_r, player_c = player_c, enemies = combat.enemies, areas = room_areas,
     theme = room_list[1] and room_list[1].role or nil, combat = combat,
-    seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room }
+    seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room, map_canvas = map_canvas }
 end
 local make_world = architect.make_world
 local paths = { dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } } }
@@ -633,7 +636,7 @@ local function centre_axis(at, view, lo, hi, cam, edge, step, turn)
   local turned = max(lo, min(hi, floor(want)))
   return turned, turned ~= cam
 end
--- The camera a cell asks for: a step knows if the map moves.
+-- Camera of a cell; a step knows if the map moves.
 cache.cam_for = function(r, c)
   local min_x, max_x, min_y, max_y = nil, nil, nil, nil
   for rr = 1, rows do
@@ -1125,13 +1128,13 @@ local function draw_base(canvas)
       end
     end
   end
-  -- The block holds the still scene: ground, rugs and the statics.
+  -- Still scene; pickups on top.
   local statics = static_items()
   for i = 1, #statics do
     local s = statics[i]
     local g = s.g
     local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
-    if x + g[1] > 0 and x < map_w and y + g[2] > 0 and y < map_h then
+    if not s.pickup and x + g[1] > 0 and x < map_w and y + g[2] > 0 and y < map_h then
       sprites.draw(canvas, x, y, s.name, nil, nil, sprites.entity(s.name))
     end
   end
@@ -1214,7 +1217,7 @@ cache_reset = function()
   cache.blit = nil
   cache.fresh = false
 end
--- The old dungeon's ground goes before the new world.
+-- Old dungeon ground before the new world.
 cache.forget = function()
   cache_drop(cache.keys)
   cache.keys, cache.seen, cache.blocks = {}, {}, {}
@@ -1596,6 +1599,7 @@ cache.say_perf = function()
 end
 local function say_state()
   if not kProbe then return end
+  p_add()
   log(fmt(tag .. 'state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d hp=%d cleared=%d kills=%d room=%d days=%d layer=%s ufloor=%d dir=%s',
     depth, steps, player_r, player_c, game_seed, cam_x, cam_y, combat.hp, cleared, kills, current_room,
     minimap.day(kMini), layer, ufloor, player_dir))
@@ -1736,7 +1740,7 @@ local function say_layout()
     room_id = current_room, room = room_list[1],
     view = { map_x, map_y, map_w, map_h, cam_x, cam_y, kStepX, kStepY, kBox.left, kBox.top },
     box = { kBox.left, kBox.top, kBox.right, kBox.bottom },
-    cache = cache, areas = room_areas, say = combat.say, state = say_state })
+    cache = cache, areas = room_areas, say = combat.say, state = say_state, combat = combat })
 end
 local function find_path(target_r, target_c, tx, ty)
   return grid.find_path({ index_of = index_of, player_r = player_r, player_c = player_c,
@@ -1756,6 +1760,7 @@ local function setup_step()
   walk.to_x, walk.to_y = cell_world(to.r, to.c)
   walk.step_start = sys.time_ms()
   walk.step_t0 = kProbe and walk.step_start or nil
+  p_add()
   walk.step_p0 = perf.present_n
   walk.paint = 0
   walk.action = 'walk'
@@ -1787,7 +1792,6 @@ local function update_walk(now)
     if walk.step_t0 ~= nil then
       perf.step_n = perf.step_n + 1
       perf.step_ms = perf.step_ms + (now - walk.step_t0)
-      perf.step_p = perf.step_p + (perf.present_n - walk.step_p0)
       walk.step_t0 = nil
     end
     local to = walk.path[walk.index]
@@ -2077,7 +2081,7 @@ static_items = function()
       if room_at[idx] == view_room and floor_at[idx] ~= nil then
         local wx, wy = (c - r) * kStepX, (c + r - 2) * kStepY
         local portal = portal_at[idx] ~= nil
-        local function add(rank, name, ox, oy, dup)
+        local function add(rank, name, ox, oy, dup, pickup)
           if name == nil then return end
           local g = tile_box(name)
           if g == nil then return end
@@ -2087,13 +2091,14 @@ static_items = function()
           local front = wall and (rank == 110 or rank == 111)
           local dy = (dup ~= nil) and dup or (g[2] - g[4])
           list[#list + 1] = { wy = wy, wx = wx, dy = dy, rank = rank, name = name, sx = ox or 0,
-                              sy = oy or 0, g = g, portal = portal, wall = wall, front = front, open = open }
+                              sy = oy or 0, g = g, portal = portal, wall = wall, front = front, open = open,
+                              pickup = pickup }
           return dy
         end
         add(10, cell_wall_ne[idx], 0, 0, -kStepY // 2)
         add(20, cell_wall_nw[idx], 0, 0, -kStepY // 2)
         add(30, cell_wallprop[idx], 0, 0, -kStepY // 2)
-        local obj_dy = add(40, cell_obj[idx], 0, 0)
+        local obj_dy = add(40, cell_obj[idx], 0, 0, nil, combat.item_at[idx] ~= nil)
         local surface = cell_surf[idx]
         if surface ~= nil then
           for j = 1, #surface do
@@ -2334,8 +2339,8 @@ combat.draw = function(canvas, clip)
       draw_char(ch)
       ci = ci + 1
     else
-      if not s.portal and not (masked and bites(s)) and after(s, first_wx, first_front) and
-         cbox ~= nil and overlap(cbox, s) then
+      if not s.portal and not (masked and bites(s)) and
+         (s.pickup or (cbox ~= nil and after(s, first_wx, first_front) and overlap(cbox, s))) then
         local x, y = static_xy(s)
         if x ~= nil then sprites.draw(canvas, x, y, s.name, nil, nil, sprites.entity(s.name)) end
       end

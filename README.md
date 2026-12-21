@@ -193,6 +193,8 @@ the rest of the project there is none. It is checked with a `grep`.
 | [93 · Interface design](docs/93-interface-design.md) | The size and contrast rule: millimetres, minimum sizes, ink on paper, the back door of every page, and how a size is checked |
 | [94 · The UI controls](docs/94-ui-controls.md) | The map of the controls: what exists, what each one is for, what it does with a finger and with the dial, the sizes and the traps |
 | [95 · Measurements on the board](docs/95-board-measurements.md) | The field sheet: what has to be measured in hardware, with which command and where each number goes |
+| [96 · Dungeon o'clock performance](docs/96-dungeon-o-clock-performance.md) | Where Dungeon o'clock spends its time, the view cache and the plans that were implemented, with the numbers measured and what remains open |
+| [Entity silhouette worksheet](docs/SILHOUETTE_WORKSHEET.md) | The survey, redesign decisions and validation gates of the entity silhouette of Dungeon o'clock and its kernel primitive |
 
 ## Laws that are not broken
 

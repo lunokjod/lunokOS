@@ -2638,6 +2638,23 @@ static bool dungeon_last_state(const char* out, DungeonState* st) {
   return found;
 }
 
+static const char* dungeon_last_perf(const char* out) {
+  const char* at = out;
+  const char* last = nullptr;
+  while ((at = strstr(at, "[dungeon_o_clock] perf ")) != nullptr) {
+    last = at;
+    at += 8;
+  }
+  return last;
+}
+
+static bool dungeon_perf_int(const char* line, const char* name, int* out) {
+  if (line == nullptr || name == nullptr || out == nullptr) return false;
+  const char* at = strstr(line, name);
+  if (at == nullptr) return false;
+  return sscanf(at + strlen(name), "%d", out) == 1;
+}
+
 // **Whether the last draw painted the visibility mask**: the `mask=` field of the combat line.
 static int dungeon_last_mask(const char* out) {
   int mask = -1;
@@ -3665,6 +3682,9 @@ void test_the_dungeon_o_clock_generates_new_room_themes(void) {
 void test_the_dungeon_o_clock_draws_the_throne_hall_from_the_card(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
+  // The idle policy is not what this case is about: several three-second passes go by without a hand.
+  const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
+  kernel::power::set_idle_sleep_allowed(false);
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -3745,6 +3765,7 @@ void test_the_dungeon_o_clock_draws_the_throne_hall_from_the_card(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(line, "theme=castle zone=castle"), line);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+  kernel::power::set_idle_sleep_allowed(the_idle_sleep_was_on);
   dungeon_remove_installed_app(storage);
 }
 
@@ -4057,6 +4078,17 @@ void test_the_dungeon_o_clock_turn_costs_one_paint(void) {
   // The three paints of the step of the knight —a third, two thirds and the idle arrival— and the three of the turn,
   // the run the whole group shares, and no more: a crowd does not add paints, it walks in the same three.
   TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(6u, paints, why);
+  const char* perf_line = dungeon_last_perf(g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(perf_line, g_out);
+  int walk_n = 0, walk_ms = 0, walk_p = 0, turn_n = 0, turn_ms = 0, turn_p = 0;
+  const char* walk_at = strstr(perf_line, "walk=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(walk_at, perf_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      6, sscanf(walk_at, "walk=%d/%dms/%dp turn=%d/%dms/%dp",
+                &walk_n, &walk_ms, &walk_p, &turn_n, &turn_ms, &turn_p),
+      walk_at);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, walk_n, walk_at);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(3, walk_p, "a cell is three paints, one for each third of the walk");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   dungeon_remove_installed_app(storage);
@@ -4927,7 +4959,7 @@ void test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_
   const int ty = dv.y + (wc + 2 + wr - 2) * dv.stepy - dv.camy;
   capture_begin();
   tap_a_page_point(panel, view, tx, ty, 0);
-  // **The turn of the room walks its people after the walk of the knight** (`kNpc.step_ms`, 720 ms a cell), so the
+  // **The turn of the room walks its people after the walk of the knight** (`kWalk.step_ms`, 375 ms a cell), so the
   // two steps of the tap end in the state line and not in a number of turns: the tail of the console says when.
   const auto walked_two = [&]() {
     static char tail[8192];
@@ -5096,7 +5128,7 @@ void test_the_dungeon_o_clock_camera_turns_one_page_at_a_time(void) {
   char grid[512] = {0};
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
 
-  // **A round ends when the knight has walked**: `kWalk.step_ms` (720 ms) a cell makes the path of the far side of
+  // **A round ends when the knight has walked**: `kWalk.step_ms` (375 ms) a cell makes the path of the far side of
   // the glass six seconds and more, and the state line that names its end is printed there and not in a fixed wait.
   // A tap on the bubble of a person opens the conversation instead and walks nothing: the round says so and the next
   // tap closes it.
@@ -6703,6 +6735,35 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "script.hour(ctx, 4)\n"
       "console.print('terce ' .. tostring(farmer.act) .. ' ' .. tostring(enemy.want_talk(farmer)) .. ' ' ..\n"
       "  tostring(script.talks_at('npc_town_guard', 7)) .. ' ' .. tostring(script.talks_at('npc_dog', 4)))\n"
+      "local walker = { variant = 'npc_farmer', action = 'idle', want_talk = true }\n"
+      "console.print('bubble ' .. tostring(enemy.want_talk(walker)))\n"
+      "walker.action = 'walk'\n"
+      "console.print('walking ' .. tostring(enemy.want_talk(walker)))\n"
+      "walker.action = 'idle'\n"
+      "console.print('idle ' .. tostring(enemy.want_talk(walker)))\n"
+      "local animal = { variant = 'npc_dog', action = 'idle', want_talk = true }\n"
+      "console.print('animal ' .. tostring(enemy.want_talk(animal)) .. ' ' ..\n"
+      "  tostring(script.talks_at('npc_dog', 8)))\n"
+      "local function grid_ctx(pr, pc, blocked_idx)\n"
+      "  local floor_at, room_at, blocked = {}, {}, {}\n"
+      "  for i = 1, 60 do floor_at[i] = 'floor_dirt'; room_at[i] = 1 end\n"
+      "  if blocked_idx ~= nil then blocked[blocked_idx] = true end\n"
+      "  return { index_of = function(r, c) return (r - 1) * 10 + c end,\n"
+      "    floor_at = floor_at, room_at = room_at, blocked = blocked,\n"
+      "    player_r = pr, player_c = pc, enemies = {}, at = {}, protected_cells = {}, portal_at = {} }\n"
+      "end\n"
+      "local function advances(e, c)\n"
+      "  return script.step(c, e, function() return 1, 10 end) ~= nil\n"
+      "end\n"
+      "local near = { variant = 'npc_farmer', r = 1, c = 1, alive = true, neutral = true, visible = true,\n"
+      "  goal = { r = 1, c = 10 } }\n"
+      "console.print('near4 ' .. tostring(advances(near, grid_ctx(1, 5))))\n"
+      "console.print('near4diag ' .. tostring(advances(near, grid_ctx(3, 3))))\n"
+      "console.print('near5 ' .. tostring(advances(near, grid_ctx(1, 6))))\n"
+      "console.print('nearwall ' .. tostring(advances(near, grid_ctx(1, 5, 3))))\n"
+      "local monster2 = { variant = 'npc_skeleton_unarmed', r = 1, c = 1, alive = true, visible = true,\n"
+      "  goal = { r = 1, c = 10 } }\n"
+      "console.print('monster4 ' .. tostring(advances(monster2, grid_ctx(1, 5))))\n"
       "script.hour(ctx, 5)\n"
       "console.print('sext ' .. tostring(enemy.want_talk(farmer)))\n"
       "enemy.set_want_talk(farmer, true)\n"
@@ -6778,6 +6839,15 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "prime true field 3 false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "compline false wander"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "terce field true true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bubble true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walking false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "animal false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "near4 false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "near4diag false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "near5 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nearwall true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monster4 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sext false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pack true false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "flock home wander wander home home"), g_out);
@@ -7228,6 +7298,9 @@ void test_the_dungeon_o_clock_envelope_holds_across_seeds(void) {
 void test_the_dungeon_o_clock_levels_keep_landings_clear(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
+  // The idle policy is not what this case is about: four three-second passes go by without a hand.
+  const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
+  kernel::power::set_idle_sleep_allowed(false);
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   dungeon_install_app(storage);
@@ -7259,6 +7332,7 @@ void test_the_dungeon_o_clock_levels_keep_landings_clear(void) {
     kernel::shell::close_app();
     pump_captured(5, nullptr, 0);
   }
+  kernel::power::set_idle_sleep_allowed(the_idle_sleep_was_on);
   dungeon_remove_installed_app(storage);
 }
 
@@ -16977,6 +17051,522 @@ void test_the_dungeon_o_clock_items_floor_pickups_and_collection(void) {
   kernel::boot(hal::platform());
 }
 
+// **A collected item is not part of the cached ground**: the view block keeps floors, rugs and props, and the
+// pickup is painted over it, so its cell is clean after walking away and after the room returns from its cache.
+void test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
+  kernel::power::set_idle_sleep_allowed(false);
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=16\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(16, room, g_out);
+  char grid[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  DungeonEnemy enemies[16];
+  const int n_enemies = dungeon_read_enemies(g_out, enemies, 16);
+  int ir[8] = {0}, ic[8] = {0}, nitems = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] item ")) != nullptr; at += 8) {
+    int r = 0, c = 0;
+    if (sscanf(at, "[dungeon_o_clock] item %d,%d", &r, &c) != 2) continue;
+    bool seen = false;
+    for (int i = 0; i < nitems; ++i) {
+      if (ir[i] == r && ic[i] == c) seen = true;
+    }
+    if (!seen && nitems < 8) {
+      ir[nitems] = r;
+      ic[nitems] = c;
+      ++nitems;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nitems, g_out);
+  const auto free_cell = [&](int r, int c) {
+    return r >= 1 && r <= rows && c >= 1 && c <= cols && grid[(r - 1) * cols + (c - 1)] == '.';
+  };
+  const auto is_item = [&](int r, int c) {
+    for (int i = 0; i < nitems; ++i) {
+      if (ir[i] == r && ic[i] == c) return true;
+    }
+    return false;
+  };
+  const auto enemy_near = [&](int r, int c, int radius) {
+    for (int i = 0; i < n_enemies; ++i) {
+      if (!enemies[i].alive) continue;
+      int dr = enemies[i].r - r;
+      int dc = enemies[i].c - c;
+      if (dr < 0) dr = -dr;
+      if (dc < 0) dc = -dc;
+      if (dr + dc <= radius) return true;
+    }
+    return false;
+  };
+  int item_r = 0, item_c = 0, start_r = 0, start_c = 0;
+  const int dr[4] = {-1, 0, 0, 1};
+  const int dc[4] = {0, -1, 1, 0};
+  for (int i = 0; i < nitems && item_r == 0; ++i) {
+    if (!free_cell(ir[i], ic[i]) || enemy_near(ir[i], ic[i], 2)) continue;
+    for (int d = 0; d < 4 && item_r == 0; ++d) {
+      const int sr = ir[i] + dr[d], sc = ic[i] + dc[d];
+      if (!free_cell(sr, sc) || is_item(sr, sc) || enemy_near(sr, sc, 2)) continue;
+      item_r = ir[i];
+      item_c = ic[i];
+      start_r = sr;
+      start_c = sc;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(item_r > 0, "the room needs an item with a free neighbour away from enemies");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the room must be saved");
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n",
+           room, start_r, start_c, cols, rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
+  kernel::vfs::Dropped again;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", again);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  DungeonState before;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &before), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(start_r, before.pr, "the saved knight must stand beside the item");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(start_c, before.pc, g_out);
+
+  const auto region_hash = [&](const DungeonView& v, int camx, int camy) {
+    const int cx = v.x + (item_c - item_r) * v.stepx - camx;
+    const int cy = v.y + (item_c + item_r - 2) * v.stepy - camy;
+    uint32_t h = 2166136261u;
+    for (int y = cy - 80; y < cy + 32; ++y) {
+      for (int x = cx - 48; x < cx + 48; ++x) {
+        if (x < 0 || y < 0 || x >= static_cast<int>(view.width) || y >= static_cast<int>(view.height)) continue;
+        h ^= page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+        h *= 16777619u;
+      }
+    }
+    return h;
+  };
+  const uint32_t with_item = region_hash(dv, before.camx, before.camy);
+
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, item_r, item_c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState at_item;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &at_item), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(item_r, at_item.pr, "the knight must stand on the item");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(item_c, at_item.pc, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.steps + 1, at_item.steps, "one step onto the item");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.camx, at_item.camx, "the camera must hold still");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.camy, at_item.camy, g_out);
+
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, start_r, start_c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState back;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &back), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(start_r, back.pr, "the knight must come back off the item");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(start_c, back.pc, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.steps + 2, back.steps, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.camx, back.camx, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.camy, back.camy, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(region_hash(dv, back.camx, back.camy) != with_item,
+                           "the collected item must not be painted back from the view block");
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char saved[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the game must be saved on close");
+  const char* collected = strstr(saved, "collected=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(collected, saved);
+  const char* line_end = strchr(collected, '\n');
+  const size_t list_len = (line_end != nullptr) ? static_cast<size_t>(line_end - (collected + 10))
+                                                : strlen(collected + 10);
+  TEST_ASSERT_TRUE_MESSAGE(list_len > 0, "the item must be recorded as collected");
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  DungeonView reopened_view;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &reopened_view), g_out);
+  DungeonState reopened;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &reopened), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(start_r, reopened.pr, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(start_c, reopened.pc, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.camx, reopened.camx, "the camera of the saved room must match");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(before.camy, reopened.camy, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(region_hash(reopened_view, reopened.camx, reopened.camy) != with_item,
+                           "the cached view block must not bring the collected item back");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  kernel::power::set_idle_sleep_allowed(the_idle_sleep_was_on);
+  dungeon_remove_installed_app(storage);
+}
+
+// **The cached ground is kept for every camera of a room** (1.2.3): the view key carries the camera, returning to
+// a camera of the room reuses its block, and the war map keeps its static ground in the `mini` session block.
+void test_the_dungeon_o_clock_caches_a_view_per_camera_and_a_minimap_ground(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  DungeonState a;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &a), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  char grid[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  DungeonEnemy enemies[16];
+  const int n_enemies = dungeon_read_enemies(g_out, enemies, 16);
+  DungeonPortal portals[16];
+  const int n_portals = dungeon_read_portals(g_out, portals, 16);
+  int ir[8] = {0}, ic[8] = {0}, nitems = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] item ")) != nullptr; at += 8) {
+    int r = 0, c = 0;
+    if (sscanf(at, "[dungeon_o_clock] item %d,%d", &r, &c) == 2 && nitems < 8) {
+      ir[nitems] = r;
+      ic[nitems] = c;
+      ++nitems;
+    }
+  }
+  const char* first_perf = dungeon_last_perf(g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(first_perf, g_out);
+  int first_hit = -1, first_miss = -1, map_bytes = -1, blocks = -1, session = -1;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(first_perf, "hit=", &first_hit), first_perf);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(first_perf, "miss=", &first_miss), first_perf);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(first_perf, "mapbytes=", &map_bytes), first_perf);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(first_perf, "blocks=", &blocks), first_perf);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(first_perf, "session=", &session), first_perf);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, first_hit, first_perf);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, first_miss, first_perf);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, blocks, first_perf);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(blocks * (16 + map_bytes), session, first_perf);
+
+  static char mini[16384];
+  const size_t mini_got = kernel::session::copy("dungeon_o_clock", "mini", mini, sizeof(mini) - 1);
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(16u + 28u * 224u, static_cast<uint32_t>(mini_got),
+                                   "the war map ground block must be a 224-pixel row block");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, memcmp(mini, "DNG1M001", 8), "the war map ground block magic");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  char saved[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the game must be saved on close");
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the room must be saved");
+  const auto free_cell = [&](int r, int c) {
+    return r >= 1 && r <= rows && c >= 1 && c <= cols && grid[(r - 1) * cols + (c - 1)] == '.';
+  };
+  const auto occupied = [&](int r, int c) {
+    if (r == a.pr && c == a.pc) return true;
+    for (int i = 0; i < n_enemies; ++i) {
+      if (enemies[i].alive && enemies[i].r == r && enemies[i].c == c) return true;
+    }
+    for (int i = 0; i < n_portals; ++i) {
+      if ((portals[i].r == r && portals[i].c == c) || (portals[i].fr == r && portals[i].fc == c)) return true;
+    }
+    for (int i = 0; i < nitems; ++i) {
+      if (ir[i] == r && ic[i] == c) return true;
+    }
+    return false;
+  };
+  int br = 0, bc = 0, best = -1;
+  for (int r = 1; r <= rows; ++r) {
+    for (int c = 1; c <= cols; ++c) {
+      if (!free_cell(r, c) || occupied(r, c)) continue;
+      const int dx = (c - r) - (a.pc - a.pr);
+      const int dy = (c + r) - (a.pc + a.pr);
+      const int score = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+      if (score > best) {
+        best = score;
+        br = r;
+        bc = c;
+      }
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, br, "the room needs another free cell for the other camera");
+  const auto write_player = [&](int r, int c) {
+    const char* pl = strstr(saved, "\nplayer=");
+    TEST_ASSERT_NOT_NULL_MESSAGE(pl, saved);
+    const char* nl = strchr(pl + 1, '\n');
+    char next[2048];
+    snprintf(next, sizeof(next), "%.*s\nplayer=%d,%d%s",
+             static_cast<int>(pl - saved), saved, r, c, (nl != nullptr) ? nl : "");
+    TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", next));
+    TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
+    storage->remove("/session/dungeon_o_clock/state");
+  };
+  write_player(br, bc);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState b;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &b), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(br, b.pr, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(bc, b.pc, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(a.camx != b.camx || a.camy != b.camy,
+                           "the two saved cells must ask for different cameras of the room");
+  const char* second_perf = dungeon_last_perf(g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(second_perf, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(second_perf, "blocks=", &blocks), second_perf);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, blocks, "the second camera must keep its own view block");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  char index[2048] = {0};
+  const size_t index_got = kernel::session::copy("dungeon_o_clock", "cache", index, sizeof(index) - 1);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, static_cast<int>(index_got), "the view cache index must be saved");
+  index[index_got] = '\0';
+  int view_keys = 0;
+  for (const char* line = strchr(index, '\n'); line != nullptr && line[1] != '\0'; line = strchr(line + 1, '\n')) {
+    if (line[1] == 't') ++view_keys;
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, view_keys, index);
+
+  write_player(a.pr, a.pc);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState back;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &back), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(a.camx, back.camx, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(a.camy, back.camy, g_out);
+  const char* third_perf = dungeon_last_perf(g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(third_perf, g_out);
+  int hit = -1, miss = -1;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(third_perf, "hit=", &hit), third_perf);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(third_perf, "miss=", &miss), third_perf);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, hit, "returning to the first camera must reuse its view block");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, miss, "the first camera's view must not be drawn again");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **The combat queue keeps its order and its paints** (1.2.3): the walk group of the enemies is three paints
+// with two walk poses and an idle arrival, a strike is two paints, and a clean asks for the page only once.
+void test_the_dungeon_o_clock_combat_queue_paints_and_order(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  static const char kScript[] =
+      "local battle = require('battle')\n"
+      "local function union(a, b)\n"
+      "  if a == nil then return b end\n"
+      "  if b == nil then return a end\n"
+      "  local x0, y0 = math.min(a[1], b[1]), math.min(a[2], b[2])\n"
+      "  local x1, y1 = math.max(a[1] + a[3], b[1] + b[3]), math.max(a[2] + a[4], b[2] + b[4])\n"
+      "  return { x0, y0, x1 - x0, y1 - y0 }\n"
+      "end\n"
+      "local order, paints, presented, page_dirty = {}, 0, 0, false\n"
+      "local combat = { hp = 6, queue = {}, active = nil, at = {} }\n"
+      "local function enemy_box(a) return { a.draw_x or 0, a.draw_y or 0, 10, 10 } end\n"
+      "combat.enemy_box = enemy_box\n"
+      "combat.pose_box = function(a) return enemy_box(a) end\n"
+      "local cache = { minimap_mark = function() end, page_has_damage = function() return page_dirty end }\n"
+      "local perf = { clean_n = 0 }\n"
+      "perf.call = function(key, fn, ...)\n"
+      "  if key == 'present' then presented = presented + 1 end\n"
+      "  return fn(...)\n"
+      "end\n"
+      "battle.install({\n"
+      "  combat = combat, walk = {}, kWalk = { step_ms = 375, paints = 3 }, kAnim = 100,\n"
+      "  paint_partial = function(a, b, clean) paints = paints + 1 end, box_union = union,\n"
+      "  current_box = function() return { 0, 0, 10, 10 } end, update_texts = function() end,\n"
+      "  enemy_ai = { dir_to = function() return 'se' end }, index_of = function(r, c) return (r - 1) * 10 + c end,\n"
+      "  cell_world = function(r, c) return (c - r) * 64, (c + r - 2) * 32 end,\n"
+      "  cache = cache, kMini = { dirty = false }, ui = { idle = function() return true end,\n"
+      "    present = function() return true end }, perf = perf, kProbe = false, kFastMode = nil,\n"
+      "  view = function() return 500, 300, nil end,\n"
+      "})\n"
+      "combat.run_fn(function() order[#order + 1] = 'fn1' end)\n"
+      "local m = { from_x = 0, from_y = 0, to_x = 30, to_y = 0, draw_x = 0, draw_y = 0, walk_pose = 0 }\n"
+      "local walk_done = false\n"
+      "combat.enqueue({ area = { 0, 0, 20, 20 }, members = { m },\n"
+      "  done = function() walk_done = true; order[#order + 1] = 'walk' end })\n"
+      "combat.run_fn(function() order[#order + 1] = 'fn2' end)\n"
+      "combat.update(0)\n"
+      "combat.update(125)\n"
+      "combat.update(250)\n"
+      "combat.update(375)\n"
+      "print('walk1 ' .. paints .. ' ' .. m.draw_x .. ' ' .. m.action .. ' ' .. table.concat(order, ','))\n"
+      "combat.update(375)\n"
+      "print('walk2 ' .. table.concat(order, ',') .. ' ' .. paints .. ' ' .. tostring(walk_done))\n"
+      "local att = { action = 'idle', anim_frame = 0, draw_x = 0, draw_y = 0 }\n"
+      "local def = { action = 'idle', anim_frame = 0, draw_x = 20, draw_y = 0 }\n"
+      "local strike_done = false\n"
+      "combat.strike(att, def, false, function() strike_done = true end, { 0, 0, 40, 20 })\n"
+      "combat.update(1000)\n"
+      "print('strike1 ' .. paints .. ' ' .. att.action .. ' ' .. def.action)\n"
+      "combat.update(1100)\n"
+      "print('strike2 ' .. paints .. ' ' .. att.action .. ' ' .. def.action .. ' ' .. tostring(strike_done))\n"
+      "local clean_done = false\n"
+      "combat.clean_task(function() clean_done = true end)\n"
+      "combat.update(2000)\n"
+      "print('clean1 ' .. tostring(clean_done) .. ' ' .. presented)\n"
+      "page_dirty = true\n"
+      "local clean_done2 = false\n"
+      "combat.clean_task(function() clean_done2 = true end)\n"
+      "combat.update(2100)\n"
+      "print('clean2 ' .. presented .. ' ' .. tostring(clean_done2))\n"
+      "combat.update(2200)\n"
+      "print('clean3 ' .. tostring(clean_done2) .. ' ' .. presented)\n"
+      "while true do sys.delay(20):await() end\n";
+  TEST_ASSERT_TRUE(add_app(storage, "battleprobe",
+                           "{\"title\":\"Battle probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           kScript));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/battle.lua",
+                                    "/apps/battleprobe/battle.lua"));
+  pump_captured(160, g_out, sizeof(g_out), "run battleprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walk1 3 30 idle fn1,walk"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walk2 fn1,walk,fn2 3 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "strike1 4 attack hit"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "strike2 5 idle idle true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clean1 true 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clean2 1 false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clean3 true 1"), g_out);
+  close_any_app();
+  storage->remove("/apps/battleprobe/battle.lua");
+  storage->remove("/apps/battleprobe/app.lua");
+  storage->remove("/apps/battleprobe/manifest.json");
+  storage->remove("/apps/battleprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **Closing the social panel clears the bubble from the map** and animals neither speak nor open a dialogue.
+void test_the_dungeon_o_clock_social_close_clears_the_bubble_and_mutes_animals(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "socialbubbleprobe",
+                           "{\"title\":\"Social bubble probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local script = require('script')\n"
+                           "local canvas = ui.canvas(200, 200)\n"
+                           "canvas:place(80, 80)\n"
+                           "local farmer = { variant = 'npc_farmer', r = 1, c = 1, hp = 1, alive = true,\n"
+                           "  neutral = true, action = 'idle', want_talk = true }\n"
+                           "canvas.on_draw = function(c)\n"
+                           "  c:clear(15)\n"
+                           "  if farmer.want_talk then c:rect(40, 40, 84, 84, 0) end\n"
+                           "end\n"
+                           "local at, blocked = {}, {}\n"
+                           "local ctx = { enemies = { farmer }, at = at, blocked = blocked,\n"
+                           "  index_of = function(r, c) return (r - 1) * 4 + c end,\n"
+                           "  floor_at = {}, protected_cells = {}, portal_at = {},\n"
+                           "  areas = { places = { field = { r = 2, c = 2 } } }, theme = 'farm', seed = 42,\n"
+                           "  cols = 4, rows = 4, is_floor = function() return true end, map_canvas = canvas }\n"
+                           "script.hour(ctx, 2)\n"
+                           "canvas:invalidate()\n"
+                           "ui.present('du')\n"
+                           "print('drawn')\n"
+                           "sys.delay(1500):await()\n"
+                           "script.social.open(farmer)\n"
+                           "script.social.close()\n"
+                           "print('closed ' .. tostring(not script.social.is_open()) .. ' ' .. tostring(farmer.want_talk))\n"
+                           "local dog = { variant = 'npc_dog', r = 2, c = 2, hp = 1, alive = true, neutral = true,\n"
+                           "  action = 'idle', want_talk = true }\n"
+                           "script.social.open(dog)\n"
+                           "print('animal ' .. tostring(script.social.is_open()))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "script.lua"};
+  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
+    char host[128], disk[128];
+    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
+    snprintf(disk, sizeof(disk), "/apps/socialbubbleprobe/%s", kModules[i]);
+    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+  }
+  storage->mkdir("/apps/socialbubbleprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/socialbubbleprobe/res/dialogues.txt"));
+  pump_captured(160, g_out, sizeof(g_out), "run socialbubbleprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "drawn"), g_out);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(122, 122), "the bubble must be drawn before it closes");
+  pump_captured(1800, g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "closed true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "animal false"), g_out);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(122, 122), "the bubble must be cleared from the page");
+  close_any_app();
+  storage->remove("/apps/socialbubbleprobe/res/dialogues.txt");
+  storage->remove("/apps/socialbubbleprobe/res");
+  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
+    char disk[128];
+    snprintf(disk, sizeof(disk), "/apps/socialbubbleprobe/%s", kModules[i]);
+    storage->remove(disk);
+  }
+  storage->remove("/apps/socialbubbleprobe/app.lua");
+  storage->remove("/apps/socialbubbleprobe/manifest.json");
+  storage->remove("/apps/socialbubbleprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **The drawer survives a save and an old save still opens**: the three item lines round-trip, unknown or excess
 // bag names are dropped, a missing item block starts empty and New game clears the purse and collected cells.
 void test_the_dungeon_o_clock_items_save_load(void) {
@@ -17519,7 +18109,7 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "track Small prints circle the old scarecrow post. 3 Ask the prints"),
                                g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "prints Rats, or something worse from the wood. 2 Farewell"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "talks true false false true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "talks true false false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "noplace false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "village true false true true false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "market The stalls are quiet before the bells. 3 Ask caravan"), g_out);
@@ -34176,6 +34766,10 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_story_places_are_generated);
   RUN_TEST(test_the_dungeon_o_clock_social_story_dialogue_uses_places);
   RUN_TEST(test_the_dungeon_o_clock_items_floor_pickups_and_collection);
+  RUN_TEST(test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view);
+  RUN_TEST(test_the_dungeon_o_clock_caches_a_view_per_camera_and_a_minimap_ground);
+  RUN_TEST(test_the_dungeon_o_clock_combat_queue_paints_and_order);
+  RUN_TEST(test_the_dungeon_o_clock_social_close_clears_the_bubble_and_mutes_animals);
   RUN_TEST(test_the_dungeon_o_clock_items_save_load);
   RUN_TEST(test_the_dungeon_o_clock_shop_menus_and_transactions);
   RUN_TEST(test_the_dungeon_o_clock_shop_dialogue_buttons);

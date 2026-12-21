@@ -46,6 +46,8 @@ end
 
 function M.populate(E)
   if E == nil or E.cell_obj == nil or E.floor_at == nil then return end
+  if E.combat ~= nil then E.combat.item_at = {} end
+  local item_at = E.combat ~= nil and E.combat.item_at or nil
   local seed = E.seed or 0
   local here = {}
   local cells = {}
@@ -77,6 +79,7 @@ function M.populate(E)
         record = { kind = 'item', id = id, key = key }
         E.cell_obj[cell.idx] = kCatalog[id].sprite
       end
+      if item_at ~= nil then item_at[cell.idx] = true end
       here[cell.idx] = record
     end
   end
@@ -99,6 +102,7 @@ function M.collect(ctx)
   here[idx] = nil
   state.collected[record.key] = true
   ctx.cell_obj[idx] = nil
+  if ctx.combat ~= nil and ctx.combat.item_at ~= nil then ctx.combat.item_at[idx] = nil end
   invalidate(ctx)
   return true
 end

@@ -6,9 +6,11 @@
 // **The samples of the netpbm family live with this test** (0.156.0): they were the ones of the demo app
 // `images`, which was not an app of the paper project and went with the other sixty (0.152.6). The pictures are
 // the same bytes and they are still the ones the numbers below were measured on.
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <unity.h>
@@ -127,14 +129,15 @@ uint32_t fnv1a32(const char* text) {
   return value;
 }
 
-bool write_pack(const char* name, size_t total_size, bool valid = true, const char* dir = "littlefs/img") {
+bool write_pack(const char* name, size_t total_size, bool valid = true, const char* dir = "littlefs/img",
+                const uint8_t* sprite_pixels = kTestSprite, size_t sprite_bytes = sizeof(kTestSprite)) {
   static uint8_t bytes[640 * 1024];
   const char* sprite = "knight";
   const size_t header = 16;
   const size_t buckets = 2;
   const size_t directory = header + buckets * 2;
   const size_t payload_at = directory + 56;
-  const size_t minimum = payload_at + sizeof(kTestSprite);
+  const size_t minimum = payload_at + sprite_bytes;
   if (total_size < minimum || total_size > sizeof(bytes)) return false;
   memset(bytes, 0, total_size);
   memcpy(bytes, valid ? "TPK2" : "NOK2", 4);
@@ -146,8 +149,8 @@ bool write_pack(const char* name, size_t total_size, bool valid = true, const ch
   put16(bytes + header + bucket * 2, 1);
   memcpy(bytes + directory, sprite, strlen(sprite));
   put32(bytes + directory + 48, static_cast<uint32_t>(payload_at));
-  put32(bytes + directory + 52, static_cast<uint32_t>(sizeof(kTestSprite)));
-  memcpy(bytes + payload_at, kTestSprite, sizeof(kTestSprite));
+  put32(bytes + directory + 52, static_cast<uint32_t>(sprite_bytes));
+  memcpy(bytes + payload_at, sprite_pixels, sprite_bytes);
   char path[160];
   snprintf(path, sizeof(path), "%s/%s/%s", g_root, dir, name);
   FILE* file = fopen(path, "wb");
@@ -222,6 +225,36 @@ void test_two_packs_are_cached_at_the_same_time(void) {
   TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/cache_a.tpk#knight", 4, 0, 2, 2, code, reason),
                            (reason != nullptr) ? reason : "draw a from its cached bytes");
   TEST_ASSERT_EQUAL_UINT8(0, view_level(4, 0));
+  wipe();
+}
+
+// **A decoded sprite of a pack dies with the pack slot** (1.2.3): once the pack is evicted, drawing the
+// same path with a file of the same size and time reads the new bytes instead of the old decoded pixels.
+void test_a_pack_sprite_cache_dies_with_its_pack_slot(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  const size_t kPackBytes = 200 * 1024;
+  static const uint8_t kEmptySprite[] = {'R', 'L', 'E', '2', 2, 0, 2, 0, 2, 0x02, 0, 1};
+  TEST_ASSERT_TRUE(write_pack("gen_a.tpk", kPackBytes));
+  TEST_ASSERT_TRUE(write_pack("gen_b.tpk", kPackBytes));
+  TEST_ASSERT_TRUE(write_pack("gen_c.tpk", kPackBytes));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/gen_a.tpk#knight", 0, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw the sprite of the first pack");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(0, 0));
+  TEST_ASSERT_TRUE(draw("/littlefs/img/gen_b.tpk#knight", 2, 0, 2, 2, code, reason));
+  TEST_ASSERT_TRUE(draw("/littlefs/img/gen_c.tpk#knight", 4, 0, 2, 2, code, reason));
+  char path[256];
+  snprintf(path, sizeof(path), "%s/littlefs/img/gen_a.tpk", g_root);
+  struct stat before;
+  TEST_ASSERT_EQUAL_INT(0, stat(path, &before));
+  TEST_ASSERT_TRUE(write_pack("gen_a.tpk", kPackBytes, true, "littlefs/img", kEmptySprite, sizeof(kEmptySprite)));
+  const struct timespec times[2] = {before.st_atim, before.st_mtim};
+  TEST_ASSERT_EQUAL_INT(0, utimensat(AT_FDCWD, path, times, 0));
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/gen_a.tpk#knight", 10, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw the sprite after the pack was evicted");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, view_level(10, 0), "the old decoded sprite survived its pack slot");
   wipe();
 }
 
@@ -957,6 +990,58 @@ void test_a_pack_sprite_is_cut_from_its_atlas(void) {
   wipe();
 }
 
+// **A CRP2 descriptor that points outside the pack or into its header is refused** (1.2.3): a pack over
+// the preload budget is read on demand, and the atlas bounds are checked against the file before any seek.
+void test_a_crp2_outside_its_pack_is_refused(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  static uint8_t bytes[600 * 1024];
+  const char* sprite = "knight";
+  const size_t header = 16;
+  const size_t buckets = 2;
+  const size_t directory = header + buckets * 2;
+  const size_t descriptor_at = directory + 56;
+  const size_t descriptor_size = 32;
+  const size_t total = sizeof(bytes);
+  const auto build = [&](const char* name, uint32_t atlas_at, uint32_t atlas_size) {
+    memset(bytes, 0, total);
+    memcpy(bytes, "TPK2", 4);
+    put16(bytes + 4, 1);
+    put16(bytes + 6, 1);
+    put16(bytes + 8, static_cast<uint16_t>(buckets));
+    put32(bytes + 12, static_cast<uint32_t>(directory));
+    const uint32_t bucket = fnv1a32(sprite) % static_cast<uint32_t>(buckets);
+    put16(bytes + header + bucket * 2, 1);
+    memcpy(bytes + directory, sprite, strlen(sprite));
+    put32(bytes + directory + 48, static_cast<uint32_t>(descriptor_at));
+    put32(bytes + directory + 52, static_cast<uint32_t>(descriptor_size));
+    memcpy(bytes + descriptor_at, "CRP2", 4);
+    put32(bytes + descriptor_at + 4, atlas_at);
+    put32(bytes + descriptor_at + 8, atlas_size);
+    put16(bytes + descriptor_at + 12, 0);
+    put16(bytes + descriptor_at + 14, 0);
+    put16(bytes + descriptor_at + 16, 4);
+    put16(bytes + descriptor_at + 18, 3);
+    put16(bytes + descriptor_at + 20, 0);
+    return write_emulator_file("littlefs/img", name, bytes, total);
+  };
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE(build("outside.tpk", static_cast<uint32_t>(total - 8), 24));
+  TEST_ASSERT_FALSE_MESSAGE(draw("/littlefs/img/outside.tpk#knight", 0, 0, 0, 0, code, reason),
+                            "an atlas outside the file was drawn");
+  TEST_ASSERT_NOT_NULL(reason);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("the sprite is not in its atlas", reason,
+                                   "the atlas outside the pack did not say why");
+  TEST_ASSERT_TRUE(build("header.tpk", 8, 24));
+  TEST_ASSERT_FALSE_MESSAGE(draw("/littlefs/img/header.tpk#knight", 0, 0, 0, 0, code, reason),
+                            "an atlas inside the pack header was drawn");
+  TEST_ASSERT_NOT_NULL(reason);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("the sprite is not in its atlas", reason,
+                                   "the atlas inside the header did not say why");
+  wipe();
+}
+
 // **GIF and ICO say which pixels are transparent** (1.1.98): both decoders now feed the mask sink when the
 // caller asks for it, so a silhouette follows the drawing and not the whole rectangle. The GIF has a
 // transparent palette index; the ICO is a 32-bit DIB with two transparent pixels.
@@ -1345,6 +1430,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_rle2_atlas_crops_a_sprite_and_erases_its_neighbours);
   RUN_TEST(test_a_compressed_atlas_gives_the_same_crop);
   RUN_TEST(test_a_pack_sprite_is_cut_from_its_atlas);
+  RUN_TEST(test_a_crp2_outside_its_pack_is_refused);
   RUN_TEST(test_gif_and_ico_emit_masks_for_transparency);
   RUN_TEST(test_the_entity_silhouette_is_painted_around_the_sprite);
   RUN_TEST(test_the_entity_silhouette_follows_the_drawn_shape);
@@ -1354,6 +1440,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_entity_silhouette_is_cut_at_all_four_edges);
   RUN_TEST(test_the_entity_silhouette_order_and_night_inversion);
   RUN_TEST(test_two_packs_are_cached_at_the_same_time);
+  RUN_TEST(test_a_pack_sprite_cache_dies_with_its_pack_slot);
   RUN_TEST(test_the_pack_least_recently_used_is_the_one_that_leaves);
   RUN_TEST(test_a_failed_pack_is_not_preloaded_again_until_the_app_attaches);
   RUN_TEST(test_a_pack_over_the_budget_is_read_from_the_card);

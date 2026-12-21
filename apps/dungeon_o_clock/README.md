@@ -239,9 +239,10 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   Forest and deep forest take the farmer with a dog; the gardens take the gardener, cat or sheep; the village takes
   the full village cast; the farm takes the farmer, farmwoman and animals; the castle chapel and chamber take the
   monk, nobleman and town guard; the abbey churches, scriptorium, refectory, kitchen and dormitory take two to four
-  monks; the cloister takes a monk, gardener and sheep. **Every NPC has hearts and attack strength in
+  monks; the cloister takes a monk, gardener and sheep. The four animal kinds (`horse`, `sheep`, `dog` and `cat`)
+  never speak: they carry no bubble and have no dialogue. **Every NPC has hearts and attack strength in
   `script.npcs`** (the townsfolk 2 HP, `npc_town_guard` and `npc_castle_knight` 3, `attack = 1`; the monster NPCs
-  keep their 1 to 3 HP and `attack = 1`; `kind`, `mobile`, `armed` and `monster` are fields of that same record).
+  keep their 1 to 3 HP and `attack = 1`; `kind`, `mobile`, `armed`, `animal` and `monster` are fields of that same record).
   Tapping the body of a neutral NPC walks the knight beside it and attacks it; auto-attack only picks
   characters the knight is enemy to, so an unalerted townsperson is not attacked by walking past. **An attacked
   unarmed NPC flees**: it steps one free cell away from its attacker every turn until it is six or more cells away
@@ -249,7 +250,9 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   `script.npcs` is true for `npc_town_guard` and `npc_castle_knight`; on a hit that does not kill it, the armed NPC or the monster adds the attacker
   to its `enemies` (`'player'` for the knight, the attacker's variant for another character), so on its next turn it
   targets him with `enemy_ai.target` and attacks or gives chase. Monsters also attack the neutral prisoners of the
-  underground rooms, who flee the same way. The minimap draws a neutral NPC as an empty ring (11 px across, ring 2 px
+  underground rooms, who flee the same way. **A neutral NPC stops while the knight is within four tiles with a clear
+  line of sight** (`script.respect_tiles`), as a sign of respect; when the knight leaves the range it resumes its
+  task. Monsters are not affected: they keep their hunt. The minimap draws a neutral NPC as an empty ring (11 px across, ring 2 px
   wide) and a hostile monster as a solid black disc of 11 px; a monster the knight kills leaves an **x** at its cell
   and keeps it — the record carries the `slain` flag — so the kill stays on the war map after the fight and after the
   room is rebuilt. **The x is painted after the knight's own mark**, over the paper halo of his target: a kill is
@@ -283,8 +286,11 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   finger may touch) stands 90 px over the head of the person, drawn over the whole view so that no wall hides it,
   and its box is both the sprite and the finger's target: tapping it walks the knight to that person as a tap on any
   tile would, and stops there if he is already beside them, then opens the social panel; closing the panel hides
-  the bubble (`want_talk` is cleared and `bubble_text` is wiped), and the next hour bell brings it back if the hour
-  has something to say again. The same hiding applies to a respecting NPC's `:-(` bubble while the moment lasts.
+  the bubble (`want_talk` is cleared and `bubble_text` is wiped) and invalidates the map canvas so the page is
+  repainted without it, and the next hour bell brings it back if the hour has something to say again. A person who
+  is walking (`action = 'walk'`) carries no bubble; when the turn sets them back to idle the bubble returns if the
+  hour still has something to say. The same hiding applies to a respecting NPC's `:-(` bubble while the moment
+  lasts; the animal kinds never show a bubble.
 - **Friends and enemies of every NPC.** Every character carries two relation lists, `friends` and `enemies`
   (`script.set_relations`, `script.apply_relations`, `script.ensure_relations`, `script.is_friend` and
   `script.is_enemy`). An entry can be any NPC type — the character's `variant`, for example `npc_monk` or
@@ -432,9 +438,9 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   room holds several people of the same kind only one of them carries the bubble at a time. The panel and its keys are released and the page repainted when the
   interaction ends, on the next tap outside the interaction and when the page is released; **closing the panel hides
   the bubble it was opened from**: an NPC's `want_talk` is cleared (and its `bubble_text` with it) and a signpost's
-  `want_talk` is set false, so neither is drawn or tappable until the hour or the room is rebuilt. **While the
-  social panel is open the game is paused**: no walk, combat turn, auto attack or hour tick runs until the panel
-  closes.
+  `want_talk` is set false, the map canvas is invalidated to clear the old bubble pixels, so neither is drawn or
+  tappable until the hour or the room is rebuilt. **While the social panel is open the game is paused**: no walk,
+  combat turn, auto attack or hour tick runs until the panel closes.
 - **Full map view.** A tap on the circular war map of the corner opens it — there is no map key and no map face, and
   a tap on the war map never walks the knight either: the whole 224 px square of the canvas takes it. The tap opens
   a new full-page view of the whole 5 x 5 plan below a header band: the same visited room footprints,
@@ -875,11 +881,12 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   statics (walls, wall props, props, doors, thresholds and staircases) in depth order— in a session block named
   `t<room>_<camx>_<camy>` (camera in four biased hex digits) with a 16-byte header — the magic and the camera the
   block was taken at, packed as two 32-bit numbers — and one bit per pixel (ink 0 and paper 15 only; 66 × 334 =
-  22 044 B on the 524 × 334 window), at most twelve views (about 265 KB). A later look at the same room and camera —the map page
+  22 044 B on the 524 × 334 window), at most twelve views (about 265 KB). The floor pickups are not in the block:
+  `combat.draw` paints them over it in depth order, so collecting one never leaves a ghost in a cached scene. A later look at the same room and camera —the map page
   closing, combat starting, a camera turned back— reuses the scene with one `canvas:blit` of the dirty rectangle.
   Over the blitted scene `combat.draw` paints only the moving things: the characters, the pickups, the fight disc
   and the wall bite masks, and the statics in front of a character that overlap it. The view is registered in the
-  small `cache` session with a signature of the tile version (23), dungeon seed, view size and silhouette
+  small `cache` session with a signature of the tile version (24), dungeon seed, view size and silhouette
   thickness (`thick=%d`); a new dungeon, a resize or a silhouette change destroys the registered blocks and
   writes a new signature, while entering another room keeps the blocks of the same dungeon up to the twelve-view LRU.
   Blocks use `alive()` and are re-requested when the allocator gives them back; without room for a block the app
@@ -1041,10 +1048,10 @@ end
   `room_areas.places` (the probe prints `story <id> <r>,<c>`). `area <key>` is an optional fallback to an area the
   layout marked (`pen`, `field`, `table`, etc.); `label` is the authoring name of the place. No new tileset weight
   is added.
-- **`speaker <kind>`**: one of the sixteen neutral kinds (`farmer`, `farmwoman`, `blacksmith`, `merchant`,
-  `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `horse`, `sheep`,
-  `dog`, `cat`, `prisoner`). `title` is the name of the dialogue panel and `say` the fallback line when no entry
-  holds.
+- **`speaker <kind>`**: one of the twelve speaking neutral kinds (`farmer`, `farmwoman`, `blacksmith`, `merchant`,
+  `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `prisoner`). The
+  four animals (`horse`, `sheep`, `dog` and `cat`) are silent and are not speakers. `title` is the name of the
+  dialogue panel and `say` the fallback line when no entry holds.
 - **`entry <id>`**: one opening of the conversation, picked in declaration order on the first `hours`, `theme` and
   `place` that match the current hour, room and generated story place. An entry without `hours` is open at every
   hour; an entry with `place` is open only when the map generator produced that place in the room. A speaker whose
@@ -1056,7 +1063,7 @@ end
   83 px key per option of the widest node.
 - **The routines and the talk windows.** The hours of the entries are staggered across kinds (the farmer has the
   market at Terce and None, the guard keeps Vespers, the smith moves between the forge and the village, and the
-  animals speak only at their own hours), and the schedules of the smith, merchant, carpenter, tavern keeper and
+  animals never speak), and the schedules of the smith, merchant, carpenter, tavern keeper and
   nobleman alternate `stand` and `wander` so not every townsperson is at the same place at the same hour. When
   several people of the same kind share a room (for example the monks of the abbey), `script.hour` keeps a single
   bubble for the whole kind in that hour, choosing the one whose cell falls on the hour; the others stay silent
@@ -1124,9 +1131,9 @@ of the combat line says whether the last draw painted the visibility mask of the
     monk hours (`monk_hours`), the task it gives (walk to the field, yard, altar, table, shelf, hearth, wash or
     bed, patrol, wander, sleep), the cell of a marked area it picks for each person, the sign of the one who has
     something to say, and the step of each task; and **the social panel and the signposts** (`script.social`): the
-    five crossroads signs and their positions, the title and text of every sign and of the sixteen neutral
-    townsperson kinds (the prisoner included), the wrapped bordered panel drawn at the bottom left beside the
-    minimap, and its open and close transitions (the next tap ends the interaction).
+    five crossroads signs and their positions, the title and text of every sign and of the twelve speaking
+    neutral townsperson kinds (the prisoner included; the four animals never speak), the wrapped bordered panel
+    drawn at the bottom left beside the minimap, and its open and close transitions (the next tap ends the interaction).
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
   bubbles over the people who want to talk and over the signposts of the crossroads.
@@ -1140,8 +1147,8 @@ of the combat line says whether the last draw painted the visibility mask of the
   portals, the cache and the grid — and the `perf` line of the probe mode (counts and milliseconds of the base
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
   the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) — loaded
-  with `require('probe')` so the entry file keeps a margin under `kSourceCap` (6,546 bytes here; the entry file
-  is 98,147 bytes, a 155-byte margin under the 98,302-byte ceiling).
+  with `require('probe')` so the entry file keeps a margin under `kSourceCap` (6,771 bytes here; the entry file
+  is 98,299 bytes, a 3-byte margin under the 98,302-byte ceiling).
 - `battle.lua`: the combat queue of the turn — the group walk of the enemies in `kWalk.paints` paints, the
   two-paint strike of `combat.strike`, the clean of the turn and the queue runner — installed on the `combat`
   table once at boot with the state and helpers it needs (`require('battle').install`).
@@ -1240,4 +1247,4 @@ of the combat line says whether the last draw painted the visibility mask of the
   their payload offset. The atlases are compressed with LZ4 (`LZ4A`, `tools/lz4_block.py`): the `creatures` pack
   is 550 979 bytes for 708 sprites and the zone packs are 169 948 to 198 954 bytes for 268 sprites each.
 - `/data/dungeon_o_clock/game.txt` (format 14), `/data/dungeon_o_clock/levels.txt` (format 11), the `cache` session
-  (version 20) and the `t...` view blocks: run data, not in the repository.
+  (version 24) and the `t...` view blocks: run data, not in the repository.

@@ -592,7 +592,7 @@ speaker gardener
     end
 end
 
-# --- the watch, the keep and the animals ------------------------------------
+# --- the watch and the keep -------------------------------------------------
 
 speaker town_guard
     title Guard
@@ -684,134 +684,6 @@ speaker castle_knight
     end
     node smith_reply
         text  The smith knows the weight I like.
-        option Farewell -> end
-    end
-end
-
-speaker horse
-    title Horse
-    say   The horse stamps the ground.
-    entry horse_old
-        hours 2 5
-        text  The horse stamps the ground.
-        option Pet horse -> pet_reply
-        option Ask ride -> ride_reply
-        option Farewell -> end
-    end
-    entry horse_story
-        hours 7
-        theme farm
-        place field
-        text  The horse trots to the fence.
-        option Pet horse -> pet_reply
-        option Follow field -> field_reply
-        option Farewell -> end
-    end
-    node pet_reply
-        text  The horse nudges your hand.
-        option Farewell -> end
-    end
-    node ride_reply
-        text  The horse is not saddled.
-        option Farewell -> end
-    end
-    node field_reply
-        text  It watches the far hedge and stamps.
-        option Farewell -> end
-    end
-end
-
-speaker sheep
-    title Sheep
-    say   The sheep bleats softly.
-    entry sheep_old
-        hours 3 5
-        text  The sheep bleats softly.
-        option Pet sheep -> pet_reply
-        option Ask flock -> flock_reply
-        option Farewell -> end
-    end
-    entry sheep_story
-        hours 2 4 6
-        theme farm abbey_garden
-        place field
-        text  The flock presses close to the well.
-        option Pet sheep -> pet_reply
-        option Ask flock -> flock_reply
-        option Farewell -> end
-    end
-    node pet_reply
-        text  The sheep leans into your hand.
-        option Farewell -> end
-    end
-    node flock_reply
-        text  The flock stays near the pen.
-        option Farewell -> end
-    end
-end
-
-speaker dog
-    title Dog
-    say   The dog wags its tail.
-    entry dog_old
-        hours 8
-        text  The dog wags its tail.
-        option Pet dog -> pet_reply
-        option Ask dog -> ask_reply
-        option Farewell -> end
-    end
-    entry dog_story
-        hours 3 7
-        theme forest forest_deep village
-        place clearing
-        text  The dog listens to the dark wood.
-        option Pet dog -> pet_reply
-        option Ask the wood -> wood_reply
-        option Farewell -> end
-    end
-    node pet_reply
-        text  The dog barks happily.
-        option Farewell -> end
-    end
-    node ask_reply
-        text  The dog watches the cats.
-        option Farewell -> end
-    end
-    node wood_reply
-        text  Something moves beyond the old trees.
-        option Farewell -> end
-    end
-end
-
-speaker cat
-    title Cat
-    say   The cat blinks and walks on.
-    entry cat_old
-        hours 8
-        text  The cat blinks and walks on.
-        option Pet cat -> pet_reply
-        option Ask cat -> ask_reply
-        option Farewell -> end
-    end
-    entry cat_story
-        hours 5 6
-        theme garden castle_garden abbey_garden farm village
-        place well
-        text  The cat keeps its eyes on the well.
-        option Pet cat -> pet_reply
-        option Ask the well -> well_reply
-        option Farewell -> end
-    end
-    node pet_reply
-        text  The cat purrs and stays near.
-        option Farewell -> end
-    end
-    node ask_reply
-        text  The cat ignores the dog.
-        option Farewell -> end
-    end
-    node well_reply
-        text  A ripple crosses the water and is gone.
         option Farewell -> end
     end
 end
