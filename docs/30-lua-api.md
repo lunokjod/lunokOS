@@ -3013,7 +3013,10 @@ order of appearance: **a canvas made later stays in front of** the one that was 
   pack, is still remembered when the four slots hold packs, and a decoded picture never evicts a pack either), and
   changing the app clears both.
   The allocator's relief also gives them back before any session memory, except the pack a draw is reading.
-  Decoded pictures under `/data` or `/sd` are not cached; `/sd` packs are read through the pack cache (docs/75).
+  Decoded pictures under `/data` or `/sd` are not cached, except the sprites of a `TPK2` pack (`path#sprite`):
+  a sprite of a pack already in extra memory asks neither a `stat` nor a read of the card, and its decoded crop
+  stays while the slot that loaded the pack lives (a slot released, evicted or reloaded drops its crops)
+  (docs/75).
 - **And an image can start outside the canvas** (1.0.10): `cv:image(-118, -47, path, 256, 256)` paints the span that falls inside and
   leaves the rest at the border, like any other primitive. Before, the Lua bridge refused a negative `x` or `y` with `E_INVAL` and
   the image **was not painted whole**, that is, a mosaic of equal spans on the map lost the whole top row and the whole

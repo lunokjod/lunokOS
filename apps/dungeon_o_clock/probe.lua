@@ -125,4 +125,21 @@ function M.layout(E)
   E.state()
 end
 
+-- **Where the time goes** (docs/96, phase 0): counts and milliseconds of the paths a step and a turn pay.
+function M.perf(E)
+  local p = E.perf
+  local blocks = #E.cache.keys
+  E.log(E.fmt(E.tag ..
+    'perf base=%d/%dms/%dspr hit=%d miss=%d capfail=%d blockfail=%d blit=%d/%dB/%dms ' ..
+    'combat=%d/%dms mini=%d/%dms save=%d/%dms loading=%d/%dms show=%d/%dms clean=%d/%dms ' ..
+    'present=%d/%dms wait=%d/%dms images=%d walk=%d/%dms/%dp turn=%d/%dms/%dp ' ..
+    'mapbytes=%d blocks=%d session=%dB',
+    p.base_n, p.base_ms, p.base_spr, E.cache.hits, E.cache.misses, p.capfail, p.blockfail,
+    p.blit_n, p.blit_b, p.blit_ms, p.combat_n, p.combat_ms, p.mini_n, p.mini_ms,
+    p.save_n, p.save_ms, p.loading_n, p.loading_ms, p.show_n, p.show_ms,
+    p.clean_n, p.clean_ms, p.present_n, p.present_ms, p.wait_n, p.wait_ms,
+    E.images, p.step_n, p.step_ms, p.step_p, p.turn_n, p.turn_ms, p.turn_p,
+    E.map_bytes, blocks, blocks * (E.cache.header + E.map_bytes)))
+end
+
 return M

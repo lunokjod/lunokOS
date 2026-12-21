@@ -2898,6 +2898,8 @@ static void dungeon_install_app_packs(hal::IStorage* storage, const char* const*
                                     "/apps/dungeon_o_clock/settings.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/sprites.lua",
                                     "/apps/dungeon_o_clock/sprites.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/battle.lua",
+                                    "/apps/dungeon_o_clock/battle.lua"));
 }
 
 static void dungeon_install_app(hal::IStorage* storage) {
@@ -2932,6 +2934,7 @@ static void dungeon_remove_installed_app(hal::IStorage* storage) {
   storage->remove("/apps/dungeon_o_clock/probe.lua");
   storage->remove("/apps/dungeon_o_clock/settings.lua");
   storage->remove("/apps/dungeon_o_clock/sprites.lua");
+  storage->remove("/apps/dungeon_o_clock/battle.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
   storage->remove("/apps/dungeon_o_clock");
 }
@@ -2948,6 +2951,10 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  // Terce: the page the right way round, so the tabard check does not depend on the hour this machine is up.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
 
   dungeon_install_packs(kDungeonAreaPacks, 4);
   storage->mkdir("/apps/dungeon_o_clock");
@@ -2985,6 +2992,8 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
                                     "/apps/dungeon_o_clock/settings.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/sprites.lua",
                                     "/apps/dungeon_o_clock/sprites.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/battle.lua",
+                                    "/apps/dungeon_o_clock/battle.lua"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
   storage->remove("/data/dungeon_o_clock/game.txt");
   storage->remove("/data/dungeon_o_clock/levels.txt");
@@ -3574,6 +3583,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   storage->remove("/apps/dungeon_o_clock/probe.lua");
   storage->remove("/apps/dungeon_o_clock/settings.lua");
   storage->remove("/apps/dungeon_o_clock/sprites.lua");
+  storage->remove("/apps/dungeon_o_clock/battle.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
   storage->remove("/apps/dungeon_o_clock");
 }
@@ -4833,6 +4843,10 @@ void test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  // Terce: the page the right way round, so counting the ink of the wall does not depend on the hour this machine is up.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
   dungeon_install_app(storage);
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
   storage->remove("/data/dungeon_o_clock/game.txt");

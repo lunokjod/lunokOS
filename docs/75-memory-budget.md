@@ -1601,9 +1601,12 @@ picture** and a **192 KB reserve** of free extra memory before an entry is allow
 the path and the decoded pixels. An `RLE2` frame (the tile pack) is stored as **two bits a pixel** with the three
 states transparent, ink and paper, so a 128×160 sprite is about 5.2 KB and a 240×180 one about 10.9 KB; other
 formats keep four bits a pixel and a one-bit transparency mask (128×160 about 12.5 KB). The entry table itself is
-about 3 KB of static RAM; the decoded pixels are extra-memory blocks. Only paths under `/apps/` are cached, a hit
-of that read-only room does not ask flash for the file, and the cache is released when the app changes
-(`attach_the_view`), so pictures under `/data` or `/sd` that an app or a person can change are never stale. When
+about 3 KB of static RAM; the decoded pixels are extra-memory blocks. Paths under `/apps/` and sprites of a
+preloaded `TPK2` pack (`path#sprite`) are cached: a hit of the read-only room does not ask flash for the file,
+and a pack crop is tied to the **generation** of the slot that loaded the pack —a slot released or evicted drops
+its decoded crops, and a crop whose slot is gone is validated by the size and time of the pack file— so a card
+file an app or a person can change is never stale, and a sprite of a pack already in memory asks neither a
+`stat` nor a read of the card. The cache is released when the app changes (`attach_the_view`). When
 the cache cannot allocate without eating the reserve, the picture is decoded and drawn as before and not cached;
 the cache block asks the no-relief door so caching never gives back a session memory or falls into the chip's RAM
 while the extra memory exists.

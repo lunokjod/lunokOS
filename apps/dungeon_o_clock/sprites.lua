@@ -11,6 +11,9 @@ local kEntity = {
 
 local settings, failed, log, tag
 
+-- Probe-only count of the pictures drawn (docs/96).
+M.stats = { images = 0 }
+
 function M.setup(s, f, l, t)
   settings, failed, log, tag = s, f, l, t
 end
@@ -27,6 +30,7 @@ function M.draw(canvas, x, y, name, w, h, entity)
   tile_anchors = tile_anchors or require('tile_anchors')
   local path = tile_anchors.path(name)
   local sil = entity and settings.thickness or 0
+  M.stats.images = M.stats.images + 1
   local ok, why = canvas:image(x, y, path, w or 0, h or 0, nil, true, sil, 15)
   if ok == nil and not failed[path] then
     failed[path] = true
@@ -40,8 +44,14 @@ function M.pad_box(box, pad)
   return { box[1] - pad, box[2] - pad, box[3] + 2 * pad, box[4] + 2 * pad }
 end
 
-function M.damage_pad(thickness)
-  return (thickness or 0) * 2
+-- **The box of the picture as it is painted** (docs/96): the pack's own picture size and anchor at the feet
+-- of the character, grown by the silhouette ring the picture is drawn with.
+function M.sprite_box(name, wx, wy, cam_x, cam_y)
+  tile_anchors = tile_anchors or require('tile_anchors')
+  local g = tile_anchors.box(name)
+  if g == nil then return nil end
+  local grow = settings ~= nil and settings.thickness or 0
+  return M.pad_box({ wx - cam_x - g[3], wy - cam_y - g[4], g[1], g[2] }, grow)
 end
 
 function M.clip_touches(x, y, g, clip, thickness)

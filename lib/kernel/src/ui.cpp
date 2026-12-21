@@ -2251,6 +2251,7 @@ struct CachedImage {
   uint16_t height;
   uint16_t stride;
   uint16_t mask_stride;
+  uint32_t pack_generation;
   bool compact;
 };
 
@@ -2259,12 +2260,17 @@ struct CachedPack {
   uint32_t bytes;
   uint32_t last_used;
   uint64_t path_hash;
+  uint32_t generation;
+  int64_t mtime;
 };
 
 CachedPack g_cached_packs[kPackCacheSlots] = {};
 uint32_t g_cached_pack_bytes = 0;
 uint32_t g_cached_pack_tick = 0;
+uint32_t g_pack_generation = 0;
 uint64_t g_pack_in_use = 0;
+// **A decoded sprite of a pack belongs to the life of the slot that holds it** (docs/30, docs/75).
+void image_cache_drop_pack(uint32_t generation);
 // **A failed pack is remembered in its own short list** (docs/75): it never takes a pack slot, so a
 // failure is still remembered when all four slots hold packs, and a failure never evicts a cached pack.
 const uint8_t kPackFailureSlots = 4;
@@ -2297,6 +2303,7 @@ struct PackInUse {
 };
 
 void pack_slot_release(CachedPack& slot) {
+  const uint32_t generation = slot.generation;
   if (slot.block != nullptr) {
     {
       meter::Scope scope(meter::kExtraRelease);
@@ -2309,6 +2316,21 @@ void pack_slot_release(CachedPack& slot) {
     }
   }
   slot = CachedPack{};
+  if (generation != 0) image_cache_drop_pack(generation);
+}
+
+// **The slot of a pack that is already in memory, without reading the card**: a sprite of that pack
+// asks neither the card's stat nor a read (docs/30).
+CachedPack* pack_cached_slot(const char* full) {
+  if (full == nullptr) return nullptr;
+  const uint64_t hash = pack_path_hash(full);
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    CachedPack& slot = g_cached_packs[i];
+    if (slot.block == nullptr || slot.path_hash != hash) continue;
+    slot.last_used = ++g_cached_pack_tick;
+    return &slot;
+  }
+  return nullptr;
 }
 
 uint8_t pack_cache_free_slot() {
@@ -2390,6 +2412,15 @@ void image_cache_release(CachedImage& image) {
   image = CachedImage{};
 }
 
+void image_cache_drop_pack(uint32_t generation) {
+  if (generation == 0) return;
+  for (uint16_t i = 0; i < kImageCacheEntries; ++i) {
+    CachedImage& image = g_cached_images[i];
+    if (image.block != nullptr && image.pack_generation == generation) image_cache_release(image);
+  }
+  g_cached_image_last = kImageCacheEntries;
+}
+
 void release_images() {
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) image_cache_release(g_cached_images[i]);
   g_cached_image_tick = 0;
@@ -2448,11 +2479,17 @@ bool image_cache_path(const char* full) {
   return full != nullptr && strncmp(full, "/apps/", 6) == 0;
 }
 
-CachedImage* image_cache_lookup(const char* full, const hal::Stat* info) {
+// **A picture of a pack is checked against its slot; one of the app room against its file**: a pack
+// sprite with the slot gone falls back to the size and time of the pack file that the stat gave.
+CachedImage* image_cache_lookup(const char* full, const hal::Stat* info, uint32_t pack_generation = 0) {
+  const auto matches = [&](CachedImage& image) -> bool {
+    if (pack_generation != 0) return image.pack_generation == pack_generation;
+    return info == nullptr || (image.file_size == info->size && image.file_mtime == info->mtime);
+  };
   if (g_cached_image_last < kImageCacheEntries) {
     CachedImage& image = g_cached_images[g_cached_image_last];
     if (image.block != nullptr && strcmp(image.path, full) == 0) {
-      if (info != nullptr && (image.file_size != info->size || image.file_mtime != info->mtime)) {
+      if (!matches(image)) {
         image_cache_release(image);
         return nullptr;
       }
@@ -2463,7 +2500,7 @@ CachedImage* image_cache_lookup(const char* full, const hal::Stat* info) {
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) {
     CachedImage& image = g_cached_images[i];
     if (image.block == nullptr || strcmp(image.path, full) != 0) continue;
-    if (info != nullptr && (image.file_size != info->size || image.file_mtime != info->mtime)) {
+    if (!matches(image)) {
       image_cache_release(image);
       return nullptr;
     }
@@ -4350,6 +4387,9 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
   slot.bytes = static_cast<uint32_t>(info.size);
   slot.last_used = ++g_cached_pack_tick;
   slot.path_hash = hash;
+  slot.generation = ++g_pack_generation;
+  if (slot.generation == 0) slot.generation = ++g_pack_generation;
+  slot.mtime = info.mtime;
   g_cached_pack_bytes += slot.bytes;
   bytes = slot.bytes;
   return data;
@@ -4623,7 +4663,13 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   }
   const char* cache_name = (sprite != nullptr) ? cache_key : full;
   const bool app_picture = image_cache_path(cache_name);
-  CachedImage* cached = app_picture ? image_cache_lookup(cache_name, nullptr) : nullptr;
+  // **A sprite of a pack already in memory asks no card** (docs/30, docs/75): the slot says the bytes are
+  // the ones it loaded, and the decoded crop is kept as long as that slot lives.
+  CachedPack* pack_slot = (!app_picture && sprite != nullptr) ? pack_cached_slot(full) : nullptr;
+  CachedImage* cached = app_picture ? image_cache_lookup(cache_name, nullptr)
+                                    : (pack_slot != nullptr
+                                           ? image_cache_lookup(cache_name, nullptr, pack_slot->generation)
+                                           : nullptr);
   // **A picture is decoded with the processor and not with the bus** (0.190.26, the owner: *«when loading a picture, raises to 240»*):
   // the read and the decoder both happen here, and a page-sized picture is the heaviest thing an app asks for in one call. The
   // paint of it afterwards is not: that goes down by itself when the panel sends (docs/50, docs/60).
@@ -4632,17 +4678,23 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     // **A hit of the app's read-only room does not ask the flash** (1.2.0): the path and the picture are the
     // same for the life of the app, and `release_images()` clears the table when another app comes.
     power::work_cpu("a picture");
-    if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile) {
-      close_draw(target);
-      reason = "there is no such picture";
-      return false;
+    if (pack_slot != nullptr) {
+      info.type = hal::NodeType::kFile;
+      info.size = pack_slot->bytes;
+      info.mtime = pack_slot->mtime;
+    } else {
+      if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile) {
+        close_draw(target);
+        reason = "there is no such picture";
+        return false;
+      }
+      if (info.size == 0 || info.size > kImageFileBytes) {
+        close_draw(target);
+        reason = "a picture is up to two megabytes";
+        return false;
+      }
+      if (!app_picture) cached = image_cache_lookup(cache_name, &info);
     }
-    if (info.size == 0 || info.size > kImageFileBytes) {
-      close_draw(target);
-      reason = "a picture is up to two megabytes";
-      return false;
-    }
-    if (!app_picture) cached = image_cache_lookup(cache_name, &info);
   }
   if (cached != nullptr) {
     const uint32_t asked_w = (w == 0) ? cached->width : w;
@@ -4711,6 +4763,11 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
       reason = (why != nullptr) ? why : "there is no such picture";
       return false;
     }
+    if (pack_slot == nullptr && !app_picture) pack_slot = pack_cached_slot(full);
+    if (pack_slot != nullptr) {
+      info.size = pack_slot->bytes;
+      info.mtime = pack_slot->mtime;
+    }
   } else {
     {
       meter::Scope scope(meter::kExtraAlloc);
@@ -4731,6 +4788,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     frame = static_cast<const uint8_t*>(file);
   }
   const uint8_t* data = frame;
+  const bool pack_picture = (sprite != nullptr && !app_picture && pack_slot != nullptr);
   img::Info picture;
   img::Status status = img::kUnknown;
   if (crop.crop) {
@@ -4811,7 +4869,8 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
         uint32_t cache_mask_stride = 0;
         const bool compact_cache =
             picture.format != nullptr && strcmp(picture.format, "RLE2") == 0;
-        if (status == img::kOk && image_cache_path(cache_name) && picture.width > 0 && picture.height > 0) {
+        if (status == img::kOk && (image_cache_path(cache_name) || pack_picture) && picture.width > 0 &&
+            picture.height > 0) {
           if (compact_cache) {
             cache_stride = (static_cast<uint32_t>(picture.width) + 3u) / 4u;
             cache_mask_stride = 0;
@@ -4885,6 +4944,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
               entry.height = picture.height;
               entry.stride = static_cast<uint16_t>(cache_stride);
               entry.mask_stride = static_cast<uint16_t>(cache_mask_stride);
+              entry.pack_generation = pack_picture ? pack_slot->generation : 0;
               entry.compact = compact_cache;
               g_cached_image_bytes += static_cast<uint32_t>(cache_total);
               silhouette_cache = cache_slot;

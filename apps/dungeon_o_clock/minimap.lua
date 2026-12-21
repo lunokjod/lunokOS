@@ -294,6 +294,61 @@ local function build_layout(world)
   end
 end
 
+-- **The ground of the war map is kept in a session block** (docs/96): rooms, doors and stairs change only
+-- when the room, the level or the seen rooms change; the enemies and the knight are painted over it.
+local kBgMagic = 'DNG1M001'
+local kBgHeader = 16
+local bg_block = nil
+
+local function bg_signature(s, size)
+  local parts = { tostring(s.game_seed), tostring(s.current_room), tostring(size),
+    tostring(s.player_r), tostring(s.player_c) }
+  local prefix = tostring(s.game_seed) .. ':'
+  local ids = {}
+  for key in pairs(s.levels) do
+    if key:sub(1, #prefix) == prefix then ids[#ids + 1] = key end
+  end
+  table.sort(ids)
+  for i = 1, #ids do
+    local rec = s.levels[ids[i]]
+    local stair = rec.stair
+    parts[#parts + 1] = ids[i] .. '=' .. tostring(rec.shape or '') .. ':' .. tostring(rec.w or 0) .. 'x' ..
+      tostring(rec.h or 0) .. ':' .. ((stair ~= nil) and (tostring(stair.kind) .. ',' .. tostring(stair.u) ..
+        ',' .. tostring(stair.v)) or '-')
+  end
+  local lr = s.room
+  if lr ~= nil then
+    parts[#parts + 1] = 'cur=' .. tostring(lr.shape or '') .. ':' .. tostring(lr.w or 0) .. 'x' ..
+      tostring(lr.h or 0) .. ':' .. tostring(lr.x) .. ',' .. tostring(lr.y) .. ':' ..
+      tostring(#(s.portals or {}))
+  end
+  for i = 1, #(s.portals or {}) do
+    local p = s.portals[i]
+    if p.kind == 'up' or p.kind == 'down' then
+      parts[#parts + 1] = 'st=' .. p.kind .. ',' .. tostring(p.r) .. ',' .. tostring(p.c)
+      break
+    end
+  end
+  local text = table.concat(parts, '|')
+  local h = 2166136261
+  for i = 1, #text do
+    h = ((h ~ text:byte(i)) * 16777619) & 0xFFFFFFFF
+  end
+  return string.format('%08x', h)
+end
+
+local function bg_make(size)
+  local row = (size + 7) // 8
+  local need = kBgHeader + row * size
+  local block = bg_block
+  if block ~= nil and block:alive() and block:size() >= need then return block, row end
+  if block ~= nil then sys.session_destroy('mini') end
+  block = sys.session('mini', need)
+  bg_block = block
+  if block == nil or not block:alive() or block:size() < need then return nil, row end
+  return block, row
+end
+
 local function render(canvas, s, full)
   local world, levels, game_seed = s.world, s.levels, s.game_seed
   local current_room, player_r, player_c = s.current_room, s.player_r, s.player_c
@@ -309,7 +364,20 @@ local function render(canvas, s, full)
     cx, cy = size // 2, size // 2
     inner = mini.radius
   end
-  canvas:clear(kPaper)
+  local bg_hit = false
+  local bg_buf, bg_row, bg_head, bg_bytes = nil, 0, nil, 0
+  if full == nil then
+    local size = mini.size
+    bg_buf, bg_row = bg_make(size)
+    if bg_buf ~= nil then
+      bg_bytes = bg_row * size
+      bg_head = kBgMagic .. bg_signature(s, size)
+      if bg_buf:size() >= kBgHeader + bg_bytes and (bg_buf:read(0, kBgHeader) or '') == bg_head then
+        bg_hit = canvas:blit(bg_buf, kBgHeader, 0, 0, size, size, nil, bg_row, 0, 0, 1) ~= nil
+      end
+    end
+  end
+  if not bg_hit then canvas:clear(kPaper) end
 
   local clip
   if full ~= nil then
@@ -642,7 +710,7 @@ local function render(canvas, s, full)
 
   for id = 1, #world.rooms do
     local room = world.rooms[id]
-    if is_seen(id) and not room.mini_corridor then
+    if not bg_hit and is_seen(id) and not room.mini_corridor then
       local bx, by, bw, bh = room_box(room)
       if in_box(bx, by, bw, bh) then
         local rows, walls, w, h = room_shape(room, id)
@@ -660,7 +728,7 @@ local function render(canvas, s, full)
 
   for id = 1, #world.rooms do
     local room = world.rooms[id]
-    if is_seen(id) and not room.mini_corridor then
+    if not bg_hit and is_seen(id) and not room.mini_corridor then
       local bx, by, bw, bh = room_box(room)
       if in_box(bx, by, bw, bh) then
         for k = 1, #sides do
@@ -690,7 +758,7 @@ local function render(canvas, s, full)
 
   for id = 1, #world.rooms do
     local room = world.rooms[id]
-    if is_seen(id) and room.mini_corridor then
+    if not bg_hit and is_seen(id) and room.mini_corridor then
       local bx, by, bw, bh = room_box(room)
       if in_box(bx, by, bw, bh) then
         fill_rect(bx, by, bw + 2, bh + 2, kPaper)
@@ -709,7 +777,7 @@ local function render(canvas, s, full)
 
   for id = 1, #world.rooms do
     local room = world.rooms[id]
-    if is_seen(id) and not room.mini_corridor and room.grid_col ~= nil then
+    if not bg_hit and is_seen(id) and not room.mini_corridor and room.grid_col ~= nil then
       local kind = room.stair_kind
       if kind == nil then
         if room.role == 'castle' then kind = 'up'
@@ -762,6 +830,11 @@ local function render(canvas, s, full)
         end
       end
     end
+  end
+
+  if full == nil and not bg_hit and bg_buf ~= nil then
+    local got = canvas:capture(bg_buf, kBgHeader, 1)
+    if got ~= nil and got >= bg_bytes then bg_buf:write(0, bg_head) end
   end
 
   if cur ~= nil then

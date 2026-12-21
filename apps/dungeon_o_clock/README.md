@@ -37,7 +37,7 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   map generator runs in both interactive and `probe` builds.
 - **Tap any reachable tile** and the app resolves the shortest path from the knight to it (breadth-first search over
   the room cells and portals, never through props, doors or stairs). The knight walks the path cell by cell,
-  interpolating between cell centres: **a tile is crossed over `kWalk.step_ms` (720 ms) in `kWalk.paints` (3) paints**,
+  interpolating between cell centres: **a tile is crossed over `kWalk.step_ms` (375 ms) in `kWalk.paints` (3) paints**,
   one at each third and the last one already on the cell, and each of them wears the next pose of the cycle: **the
   cycle is three poses**, the two strides of the sheet and the feet together of the idle between them
   (`knight_walk_<dir>_0/1/2`). With two open-legged poses one after the other the step reads as a leap and not as a
@@ -73,28 +73,35 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   extent is the only limit (no jump away from the wall). **A room that fits the view, or that cannot scroll a
   whole cell, has no camera to move at all**: the glass stays on the middle of the room's drawing. On this glass
   a present costs the ink of the mode whatever the box (docs/95), so the fewer the page turns the better the walk
-  keeps to its 720 ms a cell in three paints. The limits are the room's own extent, the
+  keeps to its 375 ms a cell in three paints. The limits are the room's own extent, the
   box of everything its cells draw (the tiles of any pack hang up to 80 px to each side of the cell anchor,
   140 above it and 130 below): the view never leaves the terrain, and the farthest block of the room is as far as
   it goes.
   **A camera move is not a view change**: it composes the ground again without the `Loading...` panel, which is for
-  another room only, and it reuses the room's cached ground block instead of asking for a new one. In the same
-  spirit **a door back to a room whose ground is already cached is painted once**: `cache.view_cached` asks the
-  block's header before `enter_room` builds the room and the `Loading...` panel —a second whole-view paint— is only
-  shown when the ground really has to be drawn (a new room, a staircase, whose seed changes and empties the cache). A step that does
+  another room only. **Each room and camera has its own cached ground block** (`t<room>_<camx>_<camy>`, the
+  camera in four hex digits, LRU of 12): returning to a camera already seen is a cache hit instead of a redraw, and
+  the old block of the room is kept for the camera the knight left. In the same
+  spirit **a door back to a room whose ground is already cached is painted once**: `cache.view_cached` looks for
+  any camera of the room in the cache index before `enter_room` builds the room and the `Loading...` panel —a
+  second whole-view paint— is only shown when the ground really has to be drawn (a new room, a staircase, whose
+  seed changes and empties the cache). A step that does
   not move the glass only repaints the knight's old and new rectangles; **a step that moves it paints once**, with the
-  map frame at its end (the knight already on the new cell), and does not wait for that ink: the 720 ms of the step
+  map frame at its end (the knight already on the new cell), and does not wait for that ink: the 375 ms of the step
   pay for it, and `ui.idle()` is the gate of the next paint. The frames of the sprite's box are what the step
   skips, because on this glass a present costs the ink of the mode whatever the box (docs/95): two of them would be
   two more inks of 128 ms to show the same step the map frame is going to show anyway. **A character that stops wears
   the idle frame**: a step is `kWalk.paints` paints —one at each third of the step, each in the next pose of the walk
-  cycle, and the idle pose of the facing on arrival of the last one—, and the 240 ms between paints give the 120 ms
-  of a `du` room to spare; the end
+  cycle, and the idle pose of the facing on arrival of the last one—, and the 125 ms between paints are the ink of
+  a `du` (120 ms), so the step runs at the ink of the glass. **The arrival does not wait on `ui.idle()` either**:
+  the panel already serializes its paints (the emulator and the IT8951 wait for the running ink before sending the
+  next, the T5S3 blocks for the whole ink), so the last paint of a cell and the first of the next leave one after
+  the other; the loop polls at 5 ms while the knight walks or the combat queue has work and at 20 ms only when the
+  page is still, so a paint leaves when its time arrives and not up to 20 ms late; the end
   of an action —the knight's attack and hit, the enemy's attack, hit and death— repaints its box in the idle frame
   instead of leaving the last frame of the action on the glass.
   **The steps of one turn are three paints for the whole crowd**: the enemy turn moves every character in the state
   first —the cell each one walks into is taken from that moment, so nobody else can claim it, and an entity that
-  cannot walk the way falls back on the jump— and then **walks them** over `kWalk.step_ms` (720 ms a cell, the same
+  cannot walk the way falls back on the jump— and then **walks them** over `kWalk.step_ms` (375 ms a cell, the same
   pace as the knight): a paint at a third and at two thirds of the step, with every character sliding between its
   two cells, and one on the arrival in the idle frame of the side it walked to. Three paints for the turn whatever
   the crowd, where every character used to cost a walk frame and an idle one, and before that a jump from cell to
@@ -108,7 +115,17 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   apart.
   **The corner war map is marked when its drawing changes and not on every step**: a step of the knight inside a
   room moves no room, no wall and no dot of the map —the knight is the fixed disc in its middle—, so the map is
-  only invalidated by a room, an hour, a death or a character that moves.
+  only invalidated by a room, an hour, a death or a character that moves. **The ground of the war map is kept in
+  a 1-bit session block** (`mini`, 16-byte header `DNG1M001` plus a hash of the level, the room, the seen rooms
+  and the player cell, 28 × 224 bytes): the player cell is the centring of the plan, so a redraw after a step
+  re-centres the ground and repeated redraws at the same cell hit the block; rooms, doors and stairs are drawn
+  once and blitted before the enemy discs, the knight
+  mark and the kills, and the medallion frame goes last; a paint that only moves a mark pays a 6 KB blit and no
+  line of the plan. The widget is invalidated whole and rides in the same present as the frame that changed it;
+  narrowing the damage to the mark box would put a small corner region beside the map's own box, and the kernel
+  refuses to join a union wider than eight times the changed area —with the whole 224 x 224 widget the minimap
+  alone (50,176 px) keeps the join accepted for any map box of the window and the turn stays one `du` paint, while
+  a second region would pay a second `du` ink on the T5S3.
 - **Every door is a functional portal to another room level.** Horizontal doors connect left and right rooms, vertical
   doors connect the top and bottom rooms. Every door has an extra threshold tile on the far side of its wall: the door
   frame is on the room wall or on the neighbouring threshold tile, the walkable foot is inside the room, and tapping
@@ -180,8 +197,11 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   stepping one walk-animated cell along the shortest path, or attacking with its attack animation when adjacent,
   and one that loses him goes back to its route — the alert does not stick. When a live monster is one square away from the knight (and the step between them can be crossed), the
   knight attacks it automatically at the start of his turn; tapping an adjacent monster attacks it at once, and
-  tapping a farther monster walks to the nearest free cell beside it and attacks on arrival. Each knight hit takes
-  one HP from the monster, plays its hit animation and removes it (as a death-frame corpse) at zero. The knight has
+  tapping a farther monster walks to the nearest free cell beside it and attacks on arrival. **A strike is one
+  lunge and one answer** (`battle.lua`): the attacker's attack frame and the defender's hit or death frame share
+  one paint, and a second paint settles both (the loser's death frame held at zero); the old sequence of a
+  wind-up frame, a lunge, an idle and then the answer's two frames is four paints cheaper per strike. Each knight
+  hit takes one HP from the monster, plays its hit animation and removes it (as a death-frame corpse) at zero. The knight has
   6 HP shown by the six hearts at the top; each monster hit deals one damage point and the knight loses one heart
   every two points, so two hits are needed to lose a heart. A hit plays the knight's hit animation and reaching zero
   plays the death animation and restarts the current dungeon at its forest start room with full health, clearing the
@@ -193,17 +213,25 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   that sees him closes in and the tasks of the hour advance without a tap; a walk or a turn resets the clock. The probe keeps the
   pace tied to the knight's actions so the tests stay deterministic.
 - **The fight clears the ground.** While a live, visible, non-neutral monster stands on a cell next to the knight, a
-  paper disc of radius 88 centred between the two — thirty pixels above their feet — is painted **as ground**,
-  before the statics of the room, and every **floor prop** within 80 pixels of its centre is left out of both passes
-  of the drawing, so the floor and the props of the circle disappear and the two fighters are read on clean paper.
-  **The walls inside the disc stay** — they are its backdrop and they are behind the pair, so they do not hide them —
-  and so does **every door, arch, gate and staircase**: an opening is never covered, neither by the disc nor by a
-  prop of the generator. A static whose name is an opening (`open`) is never left out of the drawing and the disc is
-  painted under it, so a doorway the fight reaches stays whole; hanging a prop beside a door is the generator's
-  rule (number 11 below). A dead or hidden monster draws no disc. **The box of the disc is damaged only when the
-  disc appears, moves or goes away**: repainting it on every paint of every step was the white circle erased and
-  drawn again three times a tile, and in `du` the ghost of the props and the floor it had cleared stayed on the
-  glass as a faint circle around the knight. Hearts on the floor are painted after the disc and stay visible.
+  paper disc of radius 88 centred between the two — thirty pixels above their feet — is painted over the cached
+  scene, and every **floor prop** within 88 pixels of its centre (its own radius) is cleared whole: the ground of
+  its sprite box (floor and rugs) is drawn back first, then the disc and the statics that stand over it, so the
+  floor and the props of the circle disappear and the two fighters are read on clean paper. **The walls inside the
+  disc stay** — they are its backdrop and they are behind the pair, so
+  they do not hide them — and so does **every door, arch, gate and staircase**: an opening is never covered,
+  neither by the disc nor by a prop of the generator. A static whose name is an opening (`open`) is never left out
+  of the drawing and the disc is painted under it, so a doorway the fight reaches stays whole; hanging a prop beside
+  a door is the generator's rule (number 11 below). A dead or hidden monster draws no disc. **The disc is damaged
+  only when it appears, moves or goes away**, and its damage is the whole 177 × 177 box of the circle (`2 × 88 + 1`,
+  its rim included) plus the sprite boxes of the floor props it leaves out at the old and the new centre, so a tall
+  prop leaves the page whole instead of keeping its top cut at the edge of the box: repainting it on every paint of
+  every step was the white circle erased and drawn again three times a tile, and in `du` the ghost of the props and
+  the floor it had cleared stayed on the glass as a faint circle around the knight. A whole-map draw records the
+  disc it has just painted, so the next partial step does not pay its box again unless the disc really changed.
+  **The circle box of the wall bite is damaged only when a wall hides the knight** (`combat.bites_at`, the same
+  test `combat.draw` makes): in the open the knight's own box is the whole damage, and the bite disc is
+  redrawn and erased inside the union of the old and new boxes only where it is painted. Hearts on the floor are
+  painted after the disc and stay visible.
 - **Neutral townsfolk in the peaceful zones.** The peaceful rooms hold two to four neutral townsfolk from the
   generated 2x cast adapted from the `prompt_npc_*.png` sheets — `farmer`, `farmwoman`, `blacksmith`, `merchant`,
   `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `horse`, `sheep`,
@@ -378,9 +406,9 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   It reuses the same tilepack sprites, so no extra tileset weight is added; the app passes the thickness and a level
   of 15, and the kernel does the row-window dilation and painting in C with a small no-relief scratch block (about
   714 bytes for a 240 x 180 sprite at radius 5; if the block cannot be allocated, a cached sprite falls back to the
-  direct ring scan). Character and object damage boxes and the partial-repaint padding grow by the same thickness so
-  a moving sprite never clips its ring, and the night inversion is applied after the map so the ring follows the
-  paper/ink of the hour.
+  direct ring scan). Character and object damage boxes grow by the same thickness (the picture box of the sprite
+  at the feet of the character), so a moving sprite never clips its ring, and the night inversion is applied after
+  the map so the ring follows the paper/ink of the hour.
 - **Coins, drawer and shops.** The fourth line of the counters label shows the coin purse (`Coins N`). `items.lua`
   keeps the coins and the four-slot drawer, places one coin pile and one object on deterministic free floor cells
   of each built room (the first room of the run leaves the knight with seed money), and collects a pickup when the
@@ -815,12 +843,13 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside the current section are never
   handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite bounds are the tight frame and
   its anchor, culled against the map window and, on a partial redraw, against the dirty rectangle.
-- **Circular wall bite around the knight, on the walls in front.** The room is drawn as always — the cached ground
-  with the floors and rugs, then every static of the room in depth order — and then a paper disc of radius 52 centred
-  38 px above the knight's feet is painted over it. The floor tiles of the three-by-three cells around the knight that
-  touch the disc's box are redrawn and every static that touches the box and is not a wall in front of the knight is
-  drawn again. The disc takes away the part of the **front walls** inside the circle and nothing else: the NE/NW
-  walls behind the knight, the wall props hung on them, the columns, the doors, the arches, the gates and every
+- **Circular wall bite around the knight, on the walls in front.** The cached scene already holds the floors, rugs
+  and statics of the room in depth order; the bite is painted over it: a paper disc of radius 52 centred 38 px above
+  the knight's feet. The floor tiles of the three-by-three cells around the knight that touch the disc's box are
+  redrawn — except a tile whose 128 × 64 box touches the fight disc, so the redraw never paints floor inside the
+  white circle — and every static that touches the redrawn area and is not a wall in front of the knight is drawn
+  again. The disc takes away the part of the **front walls** inside the circle and nothing else: the
+  NE/NW walls behind the knight, the wall props hung on them, the columns, the doors, the arches, the gates and every
   prop — tables, chests, wardrobes, chairs — come out whole whether they stand behind the knight or in front of
   him, and the knight is seen over them. Only a **SE/SW front wall sheet** can be bitten; a NE/NW wall or a wall
   prop never is, whatever its drawing key. A front wall counts as in front when **the key of the drawing puts it
@@ -836,40 +865,43 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   arch, a gate and a staircase mark are never bitten** (`open` names and the statics of a portal cell are not
   `wall`), so a doorway or a staircase the knight walks down to stays whole inside the circle, and a static of a
   portal cell is drawn under every character because it is never merged. This is visual only: collision, paths,
-  portals and blocked cells are untouched. The dirty box of a step is the knight's box united with the 112 x 112 box
-  of the disc.
-- **Cached ground layer of the view.** Each room caches its ground (floors, rugs and the doorway threshold
-  walls outside the current room) in a session block named `t<room>` with a 16-byte header — the magic and the
-  camera the block was taken at, packed as two 32-bit numbers, so a block from another run of the app is a hit when
-  the camera is the one it holds — and one bit per pixel
-  (the base only uses ink 0 and paper 15; about 35 KB on a 524 x 524 map window), at most six rooms. A block is a hit only while the camera is the
-  one its header holds, so a camera move recomposes into **the same block** instead of asking for another one
-  (a block whose header is another camera is redrawn and captured again, not thrown away). Static layers and characters are
-  composed over that ground on every draw, so the wall bite can remove a static without rebuilding the cached
-  ground. A later look at the same room at the same camera —the map page closing, combat starting— reuses the ground
-  block with one `canvas:blit` of the dirty rectangle. The session block key is the room id, and is
-  registered in the small `cache` session with a signature of the tile version (20), dungeon seed and view size; a
-  new dungeon or a resize destroys the registered blocks and writes a new signature, while entering another room
-  keeps the blocks of the same dungeon up to the six-view LRU. Blocks use
-  `alive()` and are re-requested when the allocator gives them back; without room for a block the app still draws the
-  view directly, and if a cached `canvas:blit` fails for want of memory the whole ground is redrawn from the floor and
-  rug sprites directly so it is never left stale. A cache hit skips the `Loading...` panel and goes straight to
-  the single `du` present; a camera move never shows the panel, and the first look at another room builds it and
-  shows the panel while the ground is composed.
+  portals and blocked cells are untouched. **The dirty box of a sprite is the real picture box of its sprite in
+  the pack** (`tile_anchors.box`, anchored at its feet and grown by the silhouette thickness), united with the
+  box of the pose it had before: the union of the old and the new walk poses of a step, the two fighters' old and
+  new poses of a strike, the walk frames and idle pose of an enemy's turn and the 84 x 84 talk bubble of a
+  speaking NPC. The 104 px box of the wall bite is added only when a wall hides the knight, and a collected heart
+  adds its 45 x 45 box.
+- **Cached scene of the view.** Each room and camera caches its **whole still scene** —floors, rugs and the
+  statics (walls, wall props, props, doors, thresholds and staircases) in depth order— in a session block named
+  `t<room>_<camx>_<camy>` (camera in four biased hex digits) with a 16-byte header — the magic and the camera the
+  block was taken at, packed as two 32-bit numbers — and one bit per pixel (ink 0 and paper 15 only; 66 × 334 =
+  22 044 B on the 524 × 334 window), at most twelve views (about 265 KB). A later look at the same room and camera —the map page
+  closing, combat starting, a camera turned back— reuses the scene with one `canvas:blit` of the dirty rectangle.
+  Over the blitted scene `combat.draw` paints only the moving things: the characters, the pickups, the fight disc
+  and the wall bite masks, and the statics in front of a character that overlap it. The view is registered in the
+  small `cache` session with a signature of the tile version (23), dungeon seed, view size and silhouette
+  thickness (`thick=%d`); a new dungeon, a resize or a silhouette change destroys the registered blocks and
+  writes a new signature, while entering another room keeps the blocks of the same dungeon up to the twelve-view LRU.
+  Blocks use `alive()` and are re-requested when the allocator gives them back; without room for a block the app
+  still draws the view directly, and if a cached `canvas:blit` fails for want of memory the whole scene is redrawn
+  from the sprites directly so it is never left stale. A cache hit skips the `Loading...` panel and goes
+  straight to the single `du` present; a camera move never shows the panel, and the first look at another room
+  builds it and shows the panel while the scene is composed.
 - **Minimal canvas and glass changes.** Inside the current view a move only invalidates the union of the old and new
-  knight rectangles, expanded by the sprite rectangles of the walls inside the bite at the old and new positions and
-  by the box of the fight disc when it appears, moves or goes away, and
-  `draw_map` blits only that rectangle from the cached ground and redraws only the static sprites intersecting it
-  (with the same depth order and the same wall-only bite filter). The circular war map changes with the player
-  cell and the enemies, so its box is painted with the same `du` present as the knight's when it changes.
-  Crossing a door, a stair or a camera move blits the cached ground once and invalidates the map canvas. **The
+  sprite picture boxes of the characters, expanded when the fight disc appears, moves or goes away by its box and the
+  sprite boxes of the floor props it hides, and
+  `draw_map` blits only that rectangle from the cached scene and redraws only the characters, pickups, masks and
+  the statics that go over a character (with the same depth order and the same wall-only bite filter). The
+  circular war map changes with the player cell and the enemies, so its box is painted with the same `du` present
+  as the knight's when it changes. Crossing a door, a stair or a camera move blits the cached scene once and
+  invalidates the map canvas. **The
   view is two inks and the app asks for one refresh quality and one only: `du`**, the two-level fast pass — the
   intermediate frames of the walk, the frames a camera moves in, a room change, a new dungeon, the transient
   `Loading...` panel, the status, counter, heart, hint and minimap updates at the end of a turn and the dialog
   card's own present. There is no `gld16`, `gc16`, `gl16` or `a2` anywhere in the app and no clean pass over the
   walked rectangle: when the turn ends the tiles the knight crossed are already on the glass from the frame that
-  drew them (`paint_partial` blits the cached ground and redraws the statics of the box it invalidated), so a
-  second pass over the union of the steps was paying twice for a rectangle that had not changed. Combat
+  drew them (`paint_partial` blits the cached scene and redraws the characters and the statics that go over them),
+  so a second pass over the union of the steps was paying twice for a rectangle that had not changed. Combat
   animations run as a non-blocking state machine and use fewer frames per action; the texts and the minimap are
   flushed by the `du` present of the turn's end (`combat.start_clean`) and only when one of them really changed.
   The game view (524 x 500 of a 540 x 960 glass, 50 %) never reaches the seven eighths at which the kernel turns
@@ -965,8 +997,9 @@ the ground is drawn when a relief took it mid-capture, so the captured view is n
 not list has its old session file destroyed before it is asked, so a stale ground of another dungeon is never restored; a
 restored hit is registered in the index. A new game captures the ground of the fresh dungeon before it invalidates the map canvas,
 which is the order `show_map` also uses. A quiet return composes the page and uses `ui.forget_damage()` instead of presenting it again: the kernel draws the page before it drops the damage, so the buffer holds the hour sign and the keys the next box composes against, and what is already on the glass stays. The tile cache
-lives in the `cache` and `t1`..`t31` session blocks and is left on the card when the app closes; a new dungeon or a
-resize empties it, destroying every view block and not only the ones the index lists.
+lives in the `cache` session and the `t<room>_<camx>_<camy>` view blocks and is left on the card when the app closes; a
+new dungeon, a resize or a silhouette change empties it, destroying every view block and not only the ones the index
+lists.
 
 ## The dialogues and the story places
 
@@ -1104,8 +1137,14 @@ of the combat line says whether the last draw painted the visibility mask of the
 - `res/dialogues.txt`: the text of every speaker, the talk hours, the story branches and the story place definitions;
   editable on the card or in the repository without touching a line of Lua.
 - `probe.lua`: the probe log of a level — the lines the tests read about the world, the view, the room, the
-  portals, the cache and the grid — loaded with `require('probe')` so the entry file keeps a margin under
-  `kSourceCap` (5,571 bytes here; the entry file is 96,944 bytes, a 1,358-byte margin under the 98,302-byte ceiling).
+  portals, the cache and the grid — and the `perf` line of the probe mode (counts and milliseconds of the base
+  draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
+  the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) — loaded
+  with `require('probe')` so the entry file keeps a margin under `kSourceCap` (6,546 bytes here; the entry file
+  is 98,147 bytes, a 155-byte margin under the 98,302-byte ceiling).
+- `battle.lua`: the combat queue of the turn — the group walk of the enemies in `kWalk.paints` paints, the
+  two-paint strike of `combat.strike`, the clean of the turn and the queue runner — installed on the `combat`
+  table once at boot with the state and helpers it needs (`require('battle').install`).
 - `roles.lua`: the theme palettes, wall and rug lists and wall-name selector, loaded with `require('roles')` so the
   entry file stays under the source ceiling; its name-group lists carry the castle wall edges, wall props and
   rugs used by the per-theme layouts.
@@ -1113,7 +1152,7 @@ of the combat line says whether the last draw painted the visibility mask of the
   current zone's generated anchor box and pack path and each character name to the shared `creatures.tpk` and
   its own anchor box — loaded with `require('tile_anchors')`; the room builder sets its `zone`.
 - `sprites.lua`: the hand-written entity registry (`sprites.entity`), the silhouette-aware `sprites.draw` wrapper,
-  the visual-box padding helpers (`sprites.pad_box`, `sprites.damage_pad`) and the clip checker
+  the picture-box helper (`sprites.sprite_box`, `sprites.pad_box`) and the clip checker
   (`sprites.clip_touches`) used by characters, important objects, partial repaints and static culling.
 - `minimap.lua`: the two-colour circular minimap, the hour sign and the full-page map view, loaded with
   `require('minimap')`; builds
