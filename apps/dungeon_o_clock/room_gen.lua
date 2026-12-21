@@ -8,6 +8,22 @@ local kItems = require('items')
 local kDialogue = require('dialogue')
 
 local M = {}
+local kStepX, kStepY = 64, 32
+
+-- **The props laid on a surface** (a table, a shelf) spread along the two pixels of its isometric step, so a
+-- row of coins or bottles reads as sitting on the top of the prop and not at its foot.
+local function surface_items(surface_list, lift)
+  local out = {}
+  local n = #surface_list
+  for i = 1, n do
+    local t = 0
+    if n > 1 then t = (i - 1) / (n - 1) - 0.5 end
+    local du = t * 0.55
+    out[i] = { name = surface_list[i], ox = math.floor(du * kStepX + 0.5),
+               oy = math.floor(du * kStepY + 0.5), lift = lift }
+  end
+  return out
+end
 
 -- The cells of every portal landing: the portal, its foot and the three cells of approach with one to each side.
 -- Layouts and stair placement keep them free so no prop stands in front of a door or a staircase.
@@ -392,42 +408,6 @@ local function layout_armory(E)
   E.dress_wall('nw', 'shield_nw', nw_hang, nw_light, 5, 2)
 end
 
-local function layout_forge(E)
-  local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
-  local forge = E.place_any(E.row_order(y0, E.cx - 2), 'forge_stone_sw')
-  if forge ~= nil then
-    local fr, fc = forge.r, forge.c
-    E.place_any({ { r = fr, c = fc + 1 }, { r = fr, c = fc - 1 }, { r = fr + 1, c = fc } }, 'bellows_ne_sw')
-    E.place_any({ { r = fr, c = fc + 2 }, { r = fr, c = fc - 2 }, { r = fr + 1, c = fc + 1 } }, 'trough')
-    E.place_any({ { r = fr + 1, c = fc - 1 }, { r = fr + 1, c = fc + 1 }, { r = fr, c = fc - 2 } }, 'anvil_ne_sw')
-    E.place_any({ { r = fr + 1, c = fc }, { r = fr + 1, c = fc + 1 }, { r = fr + 1, c = fc - 1 } }, 'pot_stone')
-  end
-  local bench = E.place_any(E.row_order(y0, E.cx + 2), 'workbench_nw_se',
-    { 'coins', 'balance_scale_nw_se', 'mortar_pestle_ne_sw',
-      'castle_table_candelabra_nw_se' }, E.surface_lift)
-  if bench == nil then
-    bench = E.place_any(E.near(E.cx, E.cy), 'workbench_nw_se',
-      { 'coins', 'balance_scale_nw_se', 'mortar_pestle_ne_sw' }, E.surface_lift)
-  end
-  E.fill_side('left', { 'barrel', 'crate', 'cart', 'grindstone_ne_sw' }, 2, 1, 4)
-  E.fill_side('bottom', { 'barrel', 'crate' },
-              3, 1, 2)
-  E.fill_side('right', { 'barrel', 'crate', 'pot_stone' }, 3, 2, 2)
-  local clutter = { 'coins', 'sack', 'basket', 'mortar_pestle_ne_sw' }
-  local placed = 0
-  for _, cell in ipairs(E.near(E.cx, E.cy)) do
-    if placed >= 3 then break end
-    if E.place(cell.r, cell.c, clutter[(placed % #clutter) + 1]) then placed = placed + 1 end
-  end
-  E.rug(E.cy, E.cx, 'rug_straw')
-  local ne_hang = E.wall_list('ne', { 'weapon_rack', 'skull', 'fireplace', 'banner' })
-  local ne_light = E.wall_list('ne', { 'torch', 'sconce', 'lantern' })
-  local nw_hang = E.wall_list('nw', { 'weapon_rack', 'skull', 'fireplace', 'banner' })
-  local nw_light = E.wall_list('nw', { 'torch', 'sconce', 'lantern' })
-  E.dress_wall('ne', 'weapon_rack_ne', ne_hang, ne_light, 5, 2)
-  E.dress_wall('nw', 'weapon_rack_nw', nw_hang, nw_light, 5, 2)
-end
-
 local function layout_prison(E)
   local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
   local want = 2 + E.rnd(2)
@@ -733,43 +713,6 @@ local function layout_castle_chamber(E)
   E.dress_wall('nw', 'tapestry_nw', nw_hang, nw_light, 5, 2)
 end
 
-local function layout_castle_treasury(E)
-  local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
-  local table_surface = { 'castle_table_crown', 'castle_table_jewel_box_nw_se', 'coins', 'castle_table_goblet', 'castle_table_silver_plate' }
-  local table_cell = E.place_any(E.row_order(y0, E.cx), 'table',
-    table_surface, E.surface_lift)
-  if table_cell ~= nil then
-    local r, c = table_cell.r, table_cell.c
-    E.place_any({ { r = r + 1, c = c - 2 }, { r = r + 1, c = c + 2 } }, 'armor_stand')
-    E.place_any({ { r = r + 1, c = c + 2 }, { r = r + 1, c = c - 2 } }, 'armor_stand')
-  end
-  E.fill_side('top', { 'castle_display_cabinet_facing_sw', 'castle_chest_of_drawers_facing_sw',
-                       'castle_armoire_facing_sw' }, 2, 1, 4)
-  E.fill_side('left', { 'castle_display_cabinet_facing_se', 'castle_chest_of_drawers_facing_se',
-                        'castle_sideboard_facing_se' }, 2, 1, 4)
-  E.fill_side('bottom', { 'chest' }, 2, 1, 4)
-  E.fill_side('right', { 'chest' }, 2, 2, 3)
-  E.place(y0 + 1, E.cx - 2, 'castle_statue_lion_facing_se')
-  E.place(y0 + 1, E.cx + 2, 'castle_statue_lion_facing_sw')
-  E.place(y1 - 1, E.cx - 2, 'brazier')
-  E.place(y1 - 1, E.cx + 2, 'brazier')
-  local clutter = { 'coins', 'castle_table_jewel_box_nw_se' }
-  local placed = 0
-  for _, cell in ipairs(E.near(E.cy, E.cx)) do
-    if placed >= 3 then break end
-    if E.place(cell.r, cell.c, clutter[(placed % #clutter) + 1]) then
-      placed = placed + 1
-    end
-  end
-  E.rug(E.cy, E.cx, 'rug_carpet')
-  local ne_hang = E.wall_list('ne', { 'tapestry', 'banner', 'painting', 'shield', 'weapon_rack' })
-  local ne_light = E.wall_list('ne', { 'torch', 'sconce', 'lantern' })
-  local nw_hang = E.wall_list('nw', { 'tapestry', 'banner', 'painting', 'shield', 'weapon_rack' })
-  local nw_light = E.wall_list('nw', { 'torch', 'sconce', 'lantern' })
-  E.dress_wall('ne', 'shield_ne', ne_hang, ne_light, 5, 2)
-  E.dress_wall('nw', 'shield_nw', nw_hang, nw_light, 5, 2)
-end
-
 local function layout_garden(E, formal)
   local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
   local cx, cy = E.cx, E.cy
@@ -930,7 +873,6 @@ local layouts = {
   bedroom = layout_bedroom,
   barracks = layout_barracks,
   armory = layout_armory,
-  forge = layout_forge,
   prison = layout_prison,
   chapel = layout_chapel,
   catacombs = layout_catacombs,
@@ -938,7 +880,6 @@ local layouts = {
   castle_guard = layout_barracks,
   castle_chapel = layout_chapel,
   castle_chamber = layout_castle_chamber,
-  castle_treasury = layout_castle_treasury,
   castle_garden = layout_castle_garden,
   abbey_garden = layout_abbey_garden,
 }
@@ -1283,7 +1224,6 @@ function M.decorate(E)
   local w, h = room.w, room.h
   local cx, cy = room.cx, room.cy
   local rnd, pick = E.rnd, E.pick
-  local surface_items = E.surface_items
   local surface_lift = E.surface_lift
   local altar_lift = E.altar_lift
   local fa, bl, ix = E.floor_at, E.blocked, E.index_of

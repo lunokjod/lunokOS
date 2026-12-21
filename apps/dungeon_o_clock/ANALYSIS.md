@@ -1,14 +1,14 @@
 # Dungeon o'clock — Analysis
 
-Static review of the game as it is in the repository on 20/12/2026, plus the memory journal and the
-emulator's session folder. No test and no build were run for this report.
+Static review of the game as it is in the repository on 20/12/2026, updated 21/12/2026, plus the
+memory journal and the emulator's session folder. No test and no build were run for this report.
 
 ## 1. What the game is and how it is built
 
 An endless isometric dungeon made of single-room levels: a 5 x 5 base plan of 25 rooms plus 6 corridor
 levels (31 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with a separate
-three-floor underground labyrinth under the deepest catacombs. The twelve tile packs live on the card,
-in `/sd/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
+three-floor underground labyrinth under the deepest catacombs. The thirteen tile packs live on the
+card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
 `dungeon_o_clock 14`) and `levels.txt` (format `dungeon_o_clock_levels 11`); the page shape is the
 `state` session `v13` with `page=game|map|settings`.
 
@@ -17,9 +17,9 @@ in `/sd/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/g
 | `dungeon_o_clock.lua` | Entry file: room builder, camera, view cache, save/load, drawing, touch, combat loop |
 | `dungeon_gen.lua` | Dungeon plan generator (`make_world`) and catacombs generator (`make_catacombs`), both scaled by difficulty |
 | `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty |
-| `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower |
+| `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower, forge and castle treasury |
 | `roles.lua` | Theme palettes and wall variants |
-| `grid.lua` | Dirt path painting and the knight's shortest path |
+| `grid.lua` | Dirt path painting, the knight's shortest path and the room connectivity check |
 | `script.lua` | Who lives in the room, schedules of the eight hours, relations, tasks, enemy counts scaled by difficulty, floor item placement and the social/shop dialogue (`script.social` is used from here) |
 | `enemy.lua` | Line of sight, step towards a target, character records, speech bubbles |
 | `minimap.lua` | Circular war map, hour sign, full-page map |
@@ -30,43 +30,48 @@ in `/sd/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/g
 | `items.lua` | Coins, four-slot drawer, floor pickups, saved item lines and shopkeeper Buy/Sell menus |
 | `dialogue.lua` | Parser of `res/dialogues.txt`, speaker entries by hour/theme/story place, branching replies and the room story places |
 | `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (24,643 B) |
-| `social.lua` | **Not used**: the module in use is `script.social` |
 
 ## 2. Size and memory budget
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 98,276 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **26 B** |
-| `room_gen.lua` | 63,751 B | 65,536 B (`kModuleCap`) | **1,785 B** |
+| `dungeon_o_clock.lua` | 96,944 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **1,358 B** |
+| `room_gen.lua` | 60,244 B | 65,536 B (`kModuleCap`) | **5,292 B** |
+| `tile_anchors.lua` | 57,891 B | 65,536 B | 7,645 B |
 | `script.lua` | 48,524 B | 65,536 B | 17,012 B |
+| `layouts_extra.lua` | 31,791 B | 65,536 B | 33,745 B |
 | `minimap.lua` | 29,837 B | 65,536 B | 35,699 B |
-| `tile_anchors.lua` | 57,626 B | 65,536 B | 7,910 B |
-| `layouts_extra.lua` | 27,560 B | 65,536 B | 37,976 B |
 | `dungeon_gen.lua` | 23,851 B | 65,536 B | 41,685 B |
-| `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
 | `enemy.lua` | 16,548 B | 65,536 B | 48,988 B |
-| `probe.lua` | 5,571 B | 65,536 B | 59,965 B |
-| `grid.lua` | 5,016 B | 65,536 B | 60,520 B |
-| `settings.lua` | 9,215 B | 65,536 B | 56,321 B |
-| `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
-| `items.lua` | 6,837 B | 65,536 B | 58,699 B |
+| `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
 | `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
+| `settings.lua` | 9,293 B | 65,536 B | 56,243 B |
+| `grid.lua` | 7,846 B | 65,536 B | 57,690 B |
+| `items.lua` | 6,854 B | 65,536 B | 58,682 B |
+| `probe.lua` | 5,571 B | 65,536 B | 59,965 B |
+| `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
 | `sprites.lua` | 1,552 B | 65,536 B | 63,984 B |
 
-- The entry file has **26 bytes** of margin after the cache fix, the gameplay fixes, the aura removal, the settings view, the entity silhouette, the sprites module and the coin/drawer/shop hooks: any growth must move code to a module first.
-- The twelve packs sum **8,643,490 B**; the largest is `throne.tpk` (751,377 B). The pack preload
-  ceiling is 1 MiB on PSRAM boards (`kPackPreloadPsramBytes`).
-- The app's payload on littlefs, without `res/source/`, is **916,708 B** before this file (plus this
-  `ANALYSIS.md`). `tools/make_disk.py` only leaves out the folders named
-  `shots`, `shoots`, `source` and `decks`, so the rest of these files travels in the image. Of the
-  916,708 B, **364,842 B are not runtime**:
-  - `luac.out` 132,202 B (untracked artifact; `tools/make_disk.py` puts it in the image),
+- The entry file has **1,358 bytes** of margin on 21/12/2026: the room connectivity flood and the surface
+  placement moved to `grid.lua` and `room_gen.lua`, and the dead `social.lua` was removed. Any growth must
+  still move code to a module first. `room_gen.lua` has a 5,292-byte margin after its forge and treasure
+  layouts moved to `layouts_extra.lua`.
+- The thirteen packs sum **2,840,226 B** (the shared `creatures.tpk` 550,979 B plus twelve zone packs
+  of 169,935 to 198,956 B). The pack preload ceiling is 1 MiB on PSRAM boards
+  (`kPackPreloadPsramBytes`); only `creatures.tpk` exceeds the 512 KiB budget without PSRAM.
+- The app's payload on littlefs, without `res/source/`, is **905,578 B**. `tools/make_disk.py` only leaves
+  out the folders named `shots`, `shoots`, `source`, `sources` and `decks`, so the rest of these files
+  travels in the image. Of the 905,578 B, **261,737 B are not runtime**:
+  - `README.md` 120,243 B,
   - `res/icon-source.png` 105,770 B (it is not inside `res/source/`, so it travels),
-  - `README.md` 103,490 B,
-  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 4,608 B,
-  - `social.lua` 4,896 B (unused copy).
+  - `ANALYSIS.md` 17,057 B (this file),
+  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 4,791 B.
 
 ## 3. The memory journal
+
+**Historical excerpt**: it predates the atlas rebuild, so the pack it names (`throne.tpk`, 895,198 B) and
+the `/sd/dungeon_o_clock/` path are the old ones; the current packs total 2,840,226 B in
+`/sd/data/dungeon_o_clock/`.
 
 ### 3.1 The numbers
 
@@ -167,39 +172,45 @@ signature changes or the game is forgotten. A seed/room header is still not ther
 index clean and the unseen file destroyed before asking, a ground of another dungeon is not
 restored.
 
-### 4.2 (Medium) An enemy that leaves the map window stays in its walk pose
+### 4.2 (Fixed 21/12/2026) An enemy that leaves the map window stays in its walk pose
 
-`combat.turn_move` (dungeon_o_clock.lua:2360) sets `e.action = 'walk'` and `e.anim_frame`, then
-returns at line 2376 when the union box is outside the map window, without adding the enemy to
-`moves`. No `combat.anim_finish` runs, so `e.action` stays `'walk'`. When the camera later brings it
-into view, the enemy is painted frozen in a walk frame until its next move.
+`combat.turn_move` set `e.action = 'walk'` and `e.anim_frame` and returned when the union box was
+outside the map window, without adding the enemy to `moves`; no `combat.anim_finish` ran, so an
+enemy brought back into view was painted frozen in a walk frame until its next move. **Fixed**: the
+off-window branch resets `e.action, e.anim_frame = 'idle', 0` before returning.
 
-### 4.3 (Low) `recover_save()` result is ignored at boot
+### 4.3 (Fixed 21/12/2026) `recover_save()` result is ignored at boot
 
-`boot()` (dungeon_o_clock.lua:2606) calls `recover_save()` without checking the return value. If the
-`save.commit` marker is present and a rename cannot finish, the game loads old data; a later
-`save_game()` runs `recover_save()` again and can still replace the files with the stale `.next`
-staged copies.
+`boot()` called `recover_save()` without checking the return value. If the `save.commit` marker was
+present and a rename could not finish, the game loaded old data and a later `save_game()` ran
+`recover_save()` again, which could replace the files with the stale `.next` staged copies.
+**Fixed**: when `recover_save()` returns false, boot logs it and removes the marker and the staged
+`.next` files, so the previous save is kept and a later save cannot replay the discarded commit.
 
-### 4.4 (Documentation) `PROBLEMS.md` entry 13 is out of date
+### 4.4 (Fixed 21/12/2026) `PROBLEMS.md` entry 13 is out of date
 
-`PROBLEMS.md` says the view block is ">= 32 KB and live in the banked memory on the Paper" and
-counts "~200 KB" for six views. With the current page the view block is **22,060 B**, below
-`kBankFromBytes` (32,768), so it lives in **PSRAM**, and six views are **132,360 B**. Both `README.md`
-and `PROBLEMS.md` now list the current packs (688 sprites each, 8,643,490 B in total).
+`PROBLEMS.md` said the view block was ">= 32 KB and live in the banked memory on the Paper" and
+counted "~200 KB" for six views. With the current page the view block is **22,060 B**, below
+`kBankFromBytes` (32,768), so it lives in **PSRAM**, and six views are **132,360 B**. The pack list
+there and here also described the pre-atlas twelve packs of 688 sprites and 8.6 MB; the current set
+is thirteen packs (the shared `creatures.tpk` plus twelve zone packs of 268 sprites) in
+`/sd/data/dungeon_o_clock/`, 2,840,226 B in total. Both documents now say this.
 
-### 4.5 (Memory) `tile_anchors` grows with every zone visited
+### 4.5 (Fixed 21/12/2026) `tile_anchors` grows with every zone visited
 
-`tile_anchors.lua` keeps, per zone, a `paths` table (264 strings) and a `boxes` table (4-number
-tables) and never frees them. A rough estimate is ~50 KB per zone when the whole pack has been
-drawn (about 640 KB if all twelve are visited), all in PSRAM; on top of that come the static
-`kName`, `kBox` and `geom` tables loaded once with the module (~70 KB).
+`tile_anchors.lua` kept, per zone, a `paths` table (264 strings) and a `boxes` table (4-number
+tables) and never freed them (a rough estimate of ~50 KB per zone, about 640 KB with all twelve
+visited, all in PSRAM), on top of the static `kName`, `kBox` and `geom` tables loaded once with the
+module (~70 KB). **Fixed**: only the current zone's paths and boxes are kept; when `M.zone` changes
+the two tables are dropped and rebuilt from the module's own tables on demand. The generator
+`tools/dungeon_new_tiles.py` writes the same code.
 
 ### 4.6 (Storage) Non-runtime bytes in the littlefs image
 
-See section 2: 364,842 B of the 916,708 B payload, led by `luac.out` (132,202 B) and
-`res/icon-source.png` (105,770 B). Removing them is free space on a 11.9 MB disk that holds the
-system and apps.
+See section 2: 261,737 B of the 905,578 B payload, led by `README.md` (120,243 B) and
+`res/icon-source.png` (105,770 B). `luac.out` (132,202 B) was an untracked artifact of the checkout
+where this note was written and is not in the tree now. Removing them is free space on a 11.9 MB
+disk that holds the system and apps.
 
 ## 5. The hour of the office and how the NPCs are told
 
@@ -245,7 +256,8 @@ in the hour of the real clock, not where it was left. Only `day_at` keeps the da
 1. ~~Fix the view cache bookkeeping (4.1)~~ — done on 20/12/2026: unseen view file destroyed before
    asking, restored hit registered, re-ask and capture after a relief, `t1`..`t31` cleaned on signature
    change (a seed/room header is still optional).
-2. Measure PSRAM with `mem` during the warning to confirm whether the 895 KB pack fits once the
-   cache is clean, or whether the Lua heap / pack size has to shrink.
-3. Remove non-runtime files from the littlefs payload (4.6) and update `PROBLEMS.md` (4.4).
-4. Fix the off-window walk pose (4.2) and the ignored `recover_save()` return (4.3).
+2. ~~Fix the off-window walk pose (4.2)~~, ~~the ignored `recover_save()` return (4.3)~~,
+   ~~`PROBLEMS.md` (4.4)~~ and ~~the `tile_anchors` cache (4.5)~~ — done on 21/12/2026.
+3. Measure PSRAM with `mem` during the warning to confirm that the largest pack (`creatures.tpk`,
+   550,979 B) fits once the cache is clean, or whether the Lua heap / pack size has to shrink.
+4. Remove non-runtime files from the littlefs payload (4.6).

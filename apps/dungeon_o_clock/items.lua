@@ -154,7 +154,7 @@ function M.menu(kind, mode, root, message)
     end
   end
   options[#options + 1] = { label = 'Back', next = root }
-  if message ~= nil then text = message .. ' ' .. tostring(state.coins) .. 'c.' end
+  if message ~= nil and stock ~= nil then text = message .. ' ' .. tostring(state.coins) .. 'c.' end
   return { text = text, options = options }
 end
 

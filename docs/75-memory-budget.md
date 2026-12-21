@@ -1615,8 +1615,9 @@ or a full dilated copy: it streams opacity rows through a ring of `2 * radius + 
 radius 5 about 714 bytes, and about 11.8 KB at the maximum 4096-pixel width, independent of height), taken with the
 no-relief allocation door. If that small block cannot be allocated, a cached picture falls back to the direct ring
 scan without a scratch; the ordinary image-cache and pack-cache budgets are not disturbed. A pack requested while the budget is full evicts the
-least recently used one, a failed load is remembered as a negative entry until the app attaches in a slot that holds
-no pack (a failure never evicts a cached pack), and the preload uses the no-relief allocation doors so it never gives
+least recently used one, a failed load is remembered in a short list of its own until the app attaches (a failure
+never evicts a cached pack, and is still remembered when the four slots hold packs), and the preload uses the
+no-relief allocation doors so it never gives
 back another app's session cache. **A decoded picture never evicts a pack either**: the sprite being decoded may
 point into that pack, so the image cache evicts only old pictures and draws without keeping the new one when they do
 not make room. **Both caches are under the allocator's relief**: when an ask fails, the kernel gives back the decoded

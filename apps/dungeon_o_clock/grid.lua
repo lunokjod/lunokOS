@@ -140,4 +140,75 @@ function M.find_path(E, target_r, target_c, tx, ty)
   return path
 end
 
+-- **Whether every door landing and the entrance are reachable** (docs/30): the flood starts at the
+-- entrance, the first door landing or the first free cell, and walks the floor; an open room lets
+-- skeletons cross protected cells, so it needs a second flood that respects them and covers all.
+local connected_dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+local connected_seen, connected_queue, connected_gen = {}, {}, 0
+function M.connected(E)
+  local floor_at, blocked, portal_at = E.floor_at, E.blocked, E.portal_at
+  local portals, floor_cells, protected_cells = E.portals, E.floor_cells, E.protected_cells
+  local cols, rows = E.cols, E.rows
+  local function is_floor(row, col)
+    if row < 1 or row > rows or col < 1 or col > cols then return false end
+    return floor_at[(row - 1) * cols + col] ~= nil
+  end
+  local start = E.entrance_idx
+  if start == nil or floor_at[start] == nil or blocked[start] or portal_at[start] ~= nil then
+    start = nil
+    for i = 1, #portals do
+      local foot = portals[i].foot_idx
+      if floor_at[foot] ~= nil and not blocked[foot] then start = foot; break end
+    end
+    if start == nil then
+      for i = 1, #floor_cells do
+        local idx = floor_cells[i]
+        if not blocked[idx] and portal_at[idx] == nil then start = idx; break end
+      end
+    end
+  end
+  if start == nil then return false end
+  local function flood(walls)
+    connected_gen = connected_gen + 1
+    local gen = connected_gen
+    local head, tail = 1, 1
+    connected_queue[1], connected_seen[start] = start, gen
+    while head <= tail do
+      local at = connected_queue[head]
+      head = head + 1
+      local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
+      for i = 1, 4 do
+        local dr, dc = connected_dirs[i][1], connected_dirs[i][2]
+        local nr, nc = r + dr, c + dc
+        if is_floor(nr, nc) then
+          local n = (nr - 1) * cols + nc
+          if connected_seen[n] ~= gen and not blocked[n] and portal_at[n] == nil and
+             (not walls or not protected_cells[n]) then
+            connected_seen[n] = gen
+            tail = tail + 1
+            connected_queue[tail] = n
+          end
+        end
+      end
+    end
+    return gen
+  end
+  local function all_free(gen)
+    for i = 1, #floor_cells do
+      local idx = floor_cells[i]
+      if floor_at[idx] ~= nil and not blocked[idx] and portal_at[idx] == nil and
+         not protected_cells[idx] and connected_seen[idx] ~= gen then return false end
+    end
+    return true
+  end
+  local gen = flood(false)
+  for i = 1, #portals do
+    if connected_seen[portals[i].foot_idx] ~= gen then return false end
+  end
+  if E.entrance_idx ~= nil and connected_seen[E.entrance_idx] ~= gen then return false end
+  if not all_free(gen) then return false end
+  if E.open then return true end
+  return all_free(flood(true))
+end
+
 return M

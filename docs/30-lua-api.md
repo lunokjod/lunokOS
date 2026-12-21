@@ -3009,8 +3009,9 @@ order of appearance: **a canvas made later stays in front of** the one that was 
   of a four-bit row and a separate mask; `RLE4` frames are cached like any other four-bit picture, with their
   one-bit mask. A later draw of the same path draws from the cache
   without asking flash for the file; up to four `TPK2` packs share a total of 512 KB of extra memory (1 MiB on a
-  board with PSRAM), with LRU eviction and a negative entry for a failed pack in a slot that holds no pack (a failure
-  never evicts a cached pack, and a decoded picture never evicts a pack either), and changing the app clears both.
+  board with PSRAM), with LRU eviction and a short list of failed packs of its own (a failure never evicts a cached
+  pack, is still remembered when the four slots hold packs, and a decoded picture never evicts a pack either), and
+  changing the app clears both.
   The allocator's relief also gives them back before any session memory, except the pack a draw is reading.
   Decoded pictures under `/data` or `/sd` are not cached; `/sd` packs are read through the pack cache (docs/75).
 - **And an image can start outside the canvas** (1.0.10): `cv:image(-118, -47, path, 256, 256)` paints the span that falls inside and

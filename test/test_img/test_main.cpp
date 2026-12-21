@@ -288,7 +288,7 @@ void test_a_pack_over_the_budget_is_read_from_the_card(void) {
 }
 
 // **A pack over the budget does not evict a cached one** (1.2.1): the failure of a pack that does not fit is
-// remembered only in a slot that holds no pack; the four cached packs stay whole and answer from memory.
+// remembered in its own list; the four cached packs stay whole and answer from memory.
 void test_an_over_budget_pack_does_not_evict_a_cached_one(void) {
   TEST_ASSERT_TRUE(boot_emulator());
   wipe();

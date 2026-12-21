@@ -1193,11 +1193,20 @@ def write_anchors(mg, geom, creature_geom, path):
 for i = 1, #kName do kAt[kName[i]] = i end
 local kCat = {}
 for i = 1, #kCreature do kCat[kCreature[i]] = i end
-local cache = {}
+local zone_paths, zone_boxes, zone_name = {}, {}, nil
 local cboxes = {}
 local kApp = '/res/tiles/'
 local kCard = '/sd/data/dungeon_o_clock/'
 local kBase = {}
+-- **Only the current zone's names are kept** (docs/75): the paths and boxes of a zone are rebuilt from
+-- the tables of the module when it is entered again, so visiting all twelve zones does not grow the heap.
+local function zone_cache()
+  if zone_name ~= M.zone then
+    zone_name = M.zone
+    zone_paths, zone_boxes = {}, {}
+  end
+  return zone_paths, zone_boxes
+end
 local function pack_dir(pack)
   local dir = kBase[pack]
   if dir == nil then
@@ -1218,13 +1227,12 @@ end
 -- once for each pack and kept in `kBase`.
 function M.path(name)
   if kCat[name] ~= nil then return pack_dir(creatures) .. creatures .. '#' .. name end
-  local z, t = M.zone, cache[M.zone]
-  if t == nil then t = { paths = {}, boxes = {} }; cache[z] = t end
-  local p = t.paths[name]
+  local paths = zone_cache()
+  local p = paths[name]
   if p == nil then
-    local pack = packs[z] or (z .. '.tpk')
+    local pack = packs[M.zone] or (M.zone .. '.tpk')
     p = pack_dir(pack) .. pack .. '#' .. name
-    t.paths[name] = p
+    paths[name] = p
   end
   return p
 end
@@ -1241,13 +1249,12 @@ function M.box(name)
     if g == nil then g = decode(kCBox[at]); cboxes[name] = g end
     return g
   end
-  local z, t = M.zone, cache[M.zone]
-  if t == nil then t = { paths = {}, boxes = {} }; cache[z] = t end
-  local g = t.boxes[name]
+  local _, boxes = zone_cache()
+  local g = boxes[name]
   if g == nil then
     at = kAt[name]
     if at == nil then return nil end
-    g = decode(kBox[geom[z][at]]); t.boxes[name] = g
+    g = decode(kBox[geom[M.zone][at]]); boxes[name] = g
   end
   return g
 end

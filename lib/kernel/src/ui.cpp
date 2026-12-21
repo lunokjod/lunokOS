@@ -2265,6 +2265,11 @@ CachedPack g_cached_packs[kPackCacheSlots] = {};
 uint32_t g_cached_pack_bytes = 0;
 uint32_t g_cached_pack_tick = 0;
 uint64_t g_pack_in_use = 0;
+// **A failed pack is remembered in its own short list** (docs/75): it never takes a pack slot, so a
+// failure is still remembered when all four slots hold packs, and a failure never evicts a cached pack.
+const uint8_t kPackFailureSlots = 4;
+uint64_t g_pack_failures[kPackFailureSlots] = {};
+uint8_t g_pack_failure_next = 0;
 
 uint64_t pack_path_hash(const char* path) {
   uint64_t value = 14695981039346656037ULL;
@@ -2273,6 +2278,13 @@ uint64_t pack_path_hash(const char* path) {
     value *= 1099511628211ULL;
   }
   return (value == 0) ? 1u : value;
+}
+
+bool pack_cache_failed(uint64_t hash) {
+  for (uint8_t i = 0; i < kPackFailureSlots; ++i) {
+    if (g_pack_failures[i] == hash) return true;
+  }
+  return false;
 }
 
 // **The pack whose bytes a draw is reading must survive the relief** (docs/75).
@@ -2328,13 +2340,13 @@ bool pack_cache_evict_one() {
 }
 
 void pack_cache_record_failure(uint64_t hash) {
-  // **A failure is remembered only where no pack lives**: evicting a cached pack to write the negative
-  // entry of one that did not fit would lose a pack that works for one that does not.
-  const uint8_t slot = pack_cache_free_slot();
-  if (slot == kPackCacheSlots) return;
-  g_cached_packs[slot] = CachedPack{};
-  g_cached_packs[slot].path_hash = hash;
-  g_cached_packs[slot].last_used = ++g_cached_pack_tick;
+  // **A failure is remembered only where no pack lives**: the list above is separate from the four pack
+  // slots, so a cached pack that works is never lost to the negative entry of one that does not.
+  for (uint8_t i = 0; i < kPackFailureSlots; ++i) {
+    if (g_pack_failures[i] == hash) return;
+  }
+  g_pack_failures[g_pack_failure_next] = hash;
+  g_pack_failure_next = static_cast<uint8_t>((g_pack_failure_next + 1) % kPackFailureSlots);
 }
 
 bool pack_cache_have_room(size_t real) {
@@ -2352,6 +2364,8 @@ bool pack_cache_make_room(size_t size, size_t budget, size_t real) {
 
 void pack_release() {
   for (uint8_t i = 0; i < kPackCacheSlots; ++i) pack_slot_release(g_cached_packs[i]);
+  for (uint8_t i = 0; i < kPackFailureSlots; ++i) g_pack_failures[i] = 0;
+  g_pack_failure_next = 0;
   g_cached_pack_bytes = 0;
   g_cached_pack_tick = 0;
 }
@@ -4272,6 +4286,7 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
     bytes = slot.bytes;
     return static_cast<const uint8_t*>(slot.block);
   }
+  if (pack_cache_failed(hash)) return nullptr;
   hal::Stat info;
   if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile || info.size < kPackHeader) {
     pack_cache_record_failure(hash);

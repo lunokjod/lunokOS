@@ -722,10 +722,10 @@ their shapes and the fill-only slots.
 The app reads its transparent sprites from thirteen 2-bit RLE packs, built from the generated 2x sheets. Each
 pack is looked for first in the app's own `res/tiles/` and, if it is not there, in `/sd/data/dungeon_o_clock/` on
 the SD card: a **`creatures.tpk` shared by every zone** with the knight, the townsfolk and every monster of the
-game (708 sprites, 550 979 bytes), and a zone pack of tiles each: `forest.tpk` (196 812 bytes), `castle.tpk`
-(198 226), `abbey.tpk` (189 914), `catacombs.tpk` (189 363), `throne.tpk` (198 954), `feast.tpk` (191 734),
-`kitchen.tpk` (169 948), `barracks.tpk` (190 543), `stable.tpk` (185 874), `alchemy.tpk` (194 475), `dorm.tpk`
-(186 745) and `courtyard.tpk` (196 584) — 2,8 MB of packs together against a 12,4 MB littlefs that already holds
+game (708 sprites, 550 979 bytes), and a zone pack of tiles each: `forest.tpk` (196 816 bytes), `castle.tpk`
+(198 258), `abbey.tpk` (189 918), `catacombs.tpk` (189 350), `throne.tpk` (198 956), `feast.tpk` (191 753),
+`kitchen.tpk` (169 935), `barracks.tpk` (190 543), `stable.tpk` (185 849), `alchemy.tpk` (194 496), `dorm.tpk`
+(186 756) and `courtyard.tpk` (196 617) — 2,8 MB of packs together against a 12,4 MB littlefs that already holds
 5,9 MB of apps, so the repository carries none of them (`tools/make_dungeon_o_clock_tiles.py` writes them to
 `emulator/sd/data/dungeon_o_clock/`, the card of the emulator, and the card of the board is filled from there).
 Every pack is written next to a `<pack>.png` contact sheet — every sprite the pack carries, trimmed, named and drawn
@@ -756,7 +756,7 @@ bytes, `tools/lz4_block.py`; a compressed atlas cuts a zone pack by about a fift
 the pack keeps the compressed atlas on the card and in the preloaded memory, and the kernel unpacks it into the
 scratch when a sprite is cut from it (`lib/lz4`, `decode_rle2_crop`). Each pack stays
 under the 1 MiB preload ceiling the kernel gives a board with PSRAM. The room builder sets
-`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (57,626 bytes)
+`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (57,891 bytes)
 resolves each tile name to its zone's pack path and packed width/height/anchor box and each character name to
 `creatures.tpk` and its own box. The anchors carry one list of the 264 tile names with a row of indices per zone,
 and one list of the 708 character names with their boxes: written out as `["name"]=number` pairs the twelve zones
@@ -949,8 +949,9 @@ through the same door restores the same layout and the saved enemy positions, he
 their room records, together with `cleared_seeds`, are kept for the whole run and are cleared only when New game starts.
 The pair is committed as one transaction: the new files are staged as `levels.txt.next` and `game.txt.next`, a
 `save.commit` marker is written, and the staged files are renamed into place; on boot a present marker finishes the
-pending renames, while a missing marker discards stale staged files. This also covers the SD card, whose rename
-replaces a target by removing it first.
+pending renames and, if a rename cannot finish, the marker and the staged files are dropped so the previous save is
+kept and a later save cannot replay them, while a missing marker discards stale staged files. This also covers the
+SD card, whose rename replaces a target by removing it first.
 
 The camera is not saved: it is computed from the player's current room and cell when the app opens, when the room
 changes and on every step. The path itself is not saved either, and **the disk is not written after every walk**: a save is three
@@ -1079,8 +1080,8 @@ of the combat line says whether the last draw painted the visibility mask of the
     wall-dressing, rug and prison-cell helpers, and the decoration of the room (`decorate`), with its parts
     `roles.lua` (the palettes: floors, walls, rugs and wall props of every theme, all named with the real tiles),
     `layouts_extra.lua` (the library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop,
-    tavern, study and tower layouts) and `grid.lua` (the dirt path of a door link and the knight's shortest-path
-    search).
+    tavern, study, tower, forge and castle-treasury layouts) and `grid.lua` (the dirt path of a door link, the
+    knight's shortest-path search and the room connectivity check `connected`).
   - `script.lua` — **the gionista**: who is in the room and what each one does. The zone monster pools and their
     stats, how many monsters a room wants (`enemy_wanted`, scaled by the difficulty), the deterministic patrol routes, the placement of the
     hostile monsters and of the neutral townsfolk and underground prisoners (`populate`, `spawn_npcs`), the friends and enemies lists of every
@@ -1089,14 +1090,13 @@ of the combat line says whether the last draw painted the visibility mask of the
     of every theme, and **the script of the eight hours of the office** — the schedule of every kind, the theme-aware
     monk hours (`monk_hours`), the task it gives (walk to the field, yard, altar, table, shelf, hearth, wash or
     bed, patrol, wander, sleep), the cell of a marked area it picks for each person, the sign of the one who has
-    something to say, and the step of each task.
+    something to say, and the step of each task; and **the social panel and the signposts** (`script.social`): the
+    five crossroads signs and their positions, the title and text of every sign and of the sixteen neutral
+    townsperson kinds (the prisoner included), the wrapped bordered panel drawn at the bottom left beside the
+    minimap, and its open and close transitions (the next tap ends the interaction).
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
   bubbles over the people who want to talk and over the signposts of the crossroads.
-- `social.lua`: **the social panel and the signposts** (the copy in use lives in `script.lua`): the five crossroads
-  signs and their positions, the title and text of every sign and of the sixteen neutral townsperson kinds (the
-  prisoner included), the wrapped bordered panel drawn at the bottom left beside the minimap, and its open and close
-  transitions (the next tap ends the interaction).
 - `dialogue.lua`: **the dialogue file and the story places**: the parser of `res/dialogues.txt` (`place`, `speaker`,
   `entry` and `node` blocks, comments), the `title`, `say`, `talks_at` and `root` lookups that pick an entry by hour,
   room theme and generated place, and `place_room` that turns the theme's places into free floor cells of the room
@@ -1105,7 +1105,7 @@ of the combat line says whether the last draw painted the visibility mask of the
   editable on the card or in the repository without touching a line of Lua.
 - `probe.lua`: the probe log of a level — the lines the tests read about the world, the view, the room, the
   portals, the cache and the grid — loaded with `require('probe')` so the entry file keeps a margin under
-  `kSourceCap` (5,571 bytes here; the entry file is 98,276 bytes, a 26-byte margin under the 98,302-byte ceiling).
+  `kSourceCap` (5,571 bytes here; the entry file is 96,944 bytes, a 1,358-byte margin under the 98,302-byte ceiling).
 - `roles.lua`: the theme palettes, wall and rug lists and wall-name selector, loaded with `require('roles')` so the
   entry file stays under the source ceiling; its name-group lists carry the castle wall edges, wall props and
   rugs used by the per-theme layouts.

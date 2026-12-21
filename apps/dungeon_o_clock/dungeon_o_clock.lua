@@ -170,79 +170,19 @@ local function npc_ctx()
     seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room }
 end
 local make_world = architect.make_world
-local paths = { dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }, seen = {}, queue = {}, gen = 0 }
+local paths = { dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } } }
+local connected_ctx = {}
 local function path_exists()
-  local dirs, seen, queue = paths.dirs, paths.seen, paths.queue
-  local start = entrance_idx
-  if start == nil or floor_at[start] == nil or blocked[start] or portal_at[start] ~= nil then
-    start = nil
-    for i = 1, #portals do
-      local foot = portals[i].foot_idx
-      if floor_at[foot] ~= nil and not blocked[foot] then start = foot; break end
-    end
-    if start == nil then
-      for i = 1, #floor_cells do
-        local idx = floor_cells[i]
-        if not blocked[idx] and portal_at[idx] == nil then start = idx; break end
-      end
-    end
-  end
-  if start == nil then return false end
-  local function flood(walls)
-    paths.gen = paths.gen + 1
-    local gen = paths.gen
-    local head, tail = 1, 1
-    queue[1], seen[start] = start, gen
-    while head <= tail do
-      local at = queue[head]
-      head = head + 1
-      local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
-      for i = 1, 4 do
-        local dr, dc = dirs[i][1], dirs[i][2]
-        local n = is_floor(r + dr, c + dc) and index_of(r + dr, c + dc)
-        if n and seen[n] ~= gen and not blocked[n] and portal_at[n] == nil and
-           (not walls or not protected_cells[n]) then
-          seen[n] = gen
-          tail = tail + 1
-          queue[tail] = n
-        end
-      end
-    end
-    return gen
-  end
-  local function all_free(gen)
-    for i = 1, #floor_cells do
-      local idx = floor_cells[i]
-      if floor_at[idx] ~= nil and not blocked[idx] and portal_at[idx] == nil and
-         not protected_cells[idx] and seen[idx] ~= gen then return false end
-    end
-    return true
-  end
-  local gen = flood(false)
-  for i = 1, #portals do
-    if seen[portals[i].foot_idx] ~= gen then return false end
-  end
-  if entrance_idx ~= nil and seen[entrance_idx] ~= gen then return false end
-  if not all_free(gen) then return false end
   local role = room_list[1] and kRole[room_list[1].role]
-  -- Open rooms let skeletons cross protected cells.
-  if role and role.open then return true end
-  return all_free(flood(true))
+  connected_ctx.floor_at, connected_ctx.blocked, connected_ctx.portal_at = floor_at, blocked, portal_at
+  connected_ctx.portals, connected_ctx.floor_cells, connected_ctx.protected_cells =
+    portals, floor_cells, protected_cells
+  connected_ctx.entrance_idx, connected_ctx.cols, connected_ctx.rows = entrance_idx, cols, rows
+  connected_ctx.open = role ~= nil and role.open == true
+  return grid.connected(connected_ctx)
 end
 local function wall_variant(edge, row, col)
   return kRole.wall(room_list[1] and room_list[1].role or '', edge, row, col)
-end
-local function surface_items(surface_list, lift)
-  local out = {}
-  local n = #surface_list
-  for i = 1, n do
-    local t = 0
-    if n > 1 then t = (i - 1) / (n - 1) - 0.5 end
-    local du = t * 0.55
-    out[i] = { name = surface_list[i], ox = floor(du * kStepX + 0.5),
-               oy = floor(du * kStepY + 0.5), lift = lift }
-  end
-  return out
 end
 local function paint_path(from_idx, to_idx)
   grid.paint_path({
@@ -503,7 +443,7 @@ local function build_room(room_id)
       cell_wall_ne = cell_wall_ne, cell_wall_nw = cell_wall_nw,
       cell_wall_se = cell_wall_se, cell_wall_sw = cell_wall_sw, cell_wallprop = cell_wallprop,
       rows = rows, cols = cols,
-      index_of = index_of, path_exists = path_exists, surface_items = surface_items,
+      index_of = index_of, path_exists = path_exists,
       surface_lift = kSurfaceLift, altar_lift = kAltarLift, rnd = rnd, pick = pick,
       areas = room_areas, difficulty = kDifficulty.current(),
     }) or 0)
@@ -2351,8 +2291,12 @@ combat.turn_move = function(moves, e, nr, nc)
   combat.at[index_of(e.r, e.c)] = e
   cache.minimap_mark()
   local box = box_union(old_box, combat.enemy_box(e))
-  -- **Off the map window**: only the war map mark changed.
-  if box[1] + box[3] <= 0 or box[1] >= map_w or box[2] + box[4] <= 0 or box[2] >= map_h then return end
+  -- **Off the map window**: only the war map mark changed, and the pose goes back to idle so an enemy
+  -- that walked out of view is not painted in a walk frame when the camera brings it back.
+  if box[1] + box[3] <= 0 or box[1] >= map_w or box[2] + box[4] <= 0 or box[2] >= map_h then
+    e.action, e.anim_frame = 'idle', 0
+    return
+  end
   local g = moves[1]
   if g == nil then
     moves[1] = { area = box, members = { e } }
@@ -2588,7 +2532,14 @@ function boot()
     cache.ground = true
   end
   ensure_ground()
-  recover_save()
+  if not recover_save() then
+    -- **An interrupted save that cannot be committed is dropped**: keeping the marker would let a
+    -- later save replay the stale staged files over the game in progress.
+    log(tag .. 'the interrupted save could not be committed; the previous save is kept')
+    fs.remove(fs.data(kFile.marker))
+    fs.remove(fs.data(kFile.levels_next))
+    fs.remove(fs.data(kFile.game_next))
+  end
   local shape = load_shape()
   load_levels()
   local fresh = false

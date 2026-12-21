@@ -16,29 +16,31 @@ Fixed entries have been removed. The numbers of the remaining entries are kept f
 
 These are not logic bugs, but they are tight constraints worth tracking:
 
-- **Tile packs:** with the 87 furnishing props and the whole generated cast walking (the idle and the two walk
-  poses of the four sides of the 16 names) there are twelve packs of 688 sprites each, and **every one of them is on
-  the card and none in the app**, in `/sd/dungeon_o_clock/`: `forest.tpk` 734,637 bytes, `castle.tpk` 741,114,
-  `abbey.tpk` 715,359, `catacombs.tpk` 713,782, `throne.tpk` 751,377, `feast.tpk` 714,121, `kitchen.tpk` 682,036,
-  `barracks.tpk` 710,156, `stable.tpk` 714,122, `alchemy.tpk` 724,441, `dorm.tpk` 720,325 and `courtyard.tpk`
-  722,020 (264 tile names — the 177 generated categories plus the 87 furnishing props that are their own art —,
-  36 knight frames, 192 NPC frames, the zone monsters, the hearts, the `npc_talk` sign and the `minimap_frame`
-  medallion). 8,6 MB of packs against a 12,4 MB littlefs that already holds 5,9 MB of apps: that is why the app
-  carries none, and a board with no card in its slot has no tiles at all (`tile_anchors.has` says so for every
-  zone). They are over the old 512 KiB preload ceiling and only fit because `pack_preload` in
-  `lib/kernel/src/ui.cpp` gives a board with PSRAM a 1 MiB ceiling (`kPackPreloadPsramBytes`); **a board with no
-  extra memory keeps the 512 KiB one and reads these packs from flash**, one sprite at a time. The biggest pack is
-  `throne.tpk` (751,377 bytes), 297,199 under the 1 MiB ceiling.
-- **Main Lua file:** `dungeon_o_clock.lua` is 98,276 bytes against the 98,304-byte `kSourceCap`, a **26-byte
-  margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); the probe log lives in
-  `probe.lua` (5,571 bytes), the entity registry, silhouette wrapper and clip helper in `sprites.lua` (1,552 bytes), and the
-  path search in `grid.lua` (5,016 bytes) to keep that margin. Any further growth of the entry file must move
-  code out to a module before it is added. `room_gen.lua` is 63,751 bytes against the 65,536-byte `require` module
-  cap (`kModuleCap`), a 1,785-byte margin — the biggest module; `tile_anchors.lua` 57,626 (the twelve zones: one
-  list of the 264 names, one list of boxes and a row of indices per zone), `script.lua` 48,524, `minimap.lua`
-  29,837, `layouts_extra.lua` 27,560, `dungeon_gen.lua` 23,851, `roles.lua` 16,298, `enemy.lua` 16,548,
-  `probe.lua` 5,571, `grid.lua` 5,016, `settings.lua` 9,215, `items.lua` 6,837, `dialogue.lua` 11,610, `sprites.lua` 1,552,
-  `difficulty.lua` 1,890, `social.lua` 4,896 (unused copy).
+- **Tile packs:** the game reads thirteen 2-bit `RLE2` packs (with `LZ4A` atlases) and **every one of them is on
+  the card and none in the app**, in `/sd/data/dungeon_o_clock/`: the shared `creatures.tpk` (708 sprites,
+  550,979 bytes: the knight, the townsfolk, the zone monsters, the hearts, the `npc_talk` sign and the
+  `minimap_frame` medallion) and twelve zone packs of 268 sprites each (264 tile names — the 177 generated
+  categories plus the 87 furnishing props that are their own art — and the four shared sprites): `forest.tpk`
+  196,816 bytes, `castle.tpk` 198,258, `abbey.tpk` 189,918, `catacombs.tpk` 189,350, `throne.tpk` 198,956,
+  `feast.tpk` 191,753, `kitchen.tpk` 169,935, `barracks.tpk` 190,543, `stable.tpk` 185,849, `alchemy.tpk`
+  194,496, `dorm.tpk` 186,756 and `courtyard.tpk` 196,617 — **2,840,226 bytes (2.8 MB) of packs** against a
+  12.4 MB littlefs that already holds 5.9 MB of apps: that is why the app carries none, and a board with no card
+  in its slot has no tiles at all (`tile_anchors.has` says so for every zone). Only `creatures.tpk` (550,979
+  bytes) is over the 512 KiB preload budget a board without extra memory keeps; `pack_preload` in
+  `lib/kernel/src/ui.cpp` gives a board with PSRAM a 1 MiB ceiling (`kPackPreloadPsramBytes`), and the largest
+  zone pack is `throne.tpk` (198,956 bytes). **A board with no extra memory keeps the 512 KiB one and reads
+  `creatures.tpk` from flash**, one sprite at a time.
+- **Main Lua file:** `dungeon_o_clock.lua` is 96,944 bytes against the 98,304-byte `kSourceCap`, a
+  **1,358-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); the probe log
+  lives in `probe.lua` (5,571 bytes), the entity registry, silhouette wrapper and clip helper in `sprites.lua`
+  (1,552 bytes), and the path search and the room connectivity check in `grid.lua` (7,846 bytes) to keep that
+  margin. Any further growth of the entry file must move code out to a module before it is added.
+  `room_gen.lua` is 60,244 bytes against the 65,536-byte `require` module cap (`kModuleCap`), a 5,292-byte
+  margin — the biggest module; `tile_anchors.lua` 57,891 (the twelve zones: one list of the 264 names, one list
+  of boxes and a row of indices per zone), `script.lua` 48,524, `layouts_extra.lua` 31,791, `minimap.lua`
+  29,837, `dungeon_gen.lua` 23,851, `enemy.lua` 16,548, `roles.lua` 16,298, `dialogue.lua` 11,610,
+  `settings.lua` 9,293, `grid.lua` 7,846, `items.lua` 6,854, `probe.lua` 5,571, `difficulty.lua` 1,890,
+  `sprites.lua` 1,552.
 - **Paints of the page:** what costs time on this glass is the number of paints and the area of each one, not the Lua
   (a `du` paint is a wire transfer plus 120 ms of ink for the rectangle it covers, docs/95). One step of the knight
   in a room with people is now **two paints of the step and two of the enemy turn** — the whole turn walking as one
@@ -50,7 +52,7 @@ These are not logic bugs, but they are tight constraints worth tracking:
   What is left to watch: a `gc16` that appears in play (it is ten times the ink of a `du`), the cost of a camera
   move, which composes the room's ground again (a `draw_tile` per floor cell, no image cache for the packs on the
   card), and the `present` of the hour page.
-- **View cache:** up to 6 cached ground views at roughly 32 KB each plus header, around 200 KB of session memory. The blocks are >= 32 KB and live in the banked memory on the Paper, but this should be kept in mind if the view size or cache limit changes.
+- **View cache:** up to 6 cached ground views at 22,060 bytes each plus header, around 132,360 bytes of session memory. The blocks are below `kBankFromBytes` (32,768) and live in PSRAM, but this should be kept in mind if the view size or cache limit changes.
 
 ---
 

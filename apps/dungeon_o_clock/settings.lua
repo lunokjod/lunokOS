@@ -10,6 +10,11 @@ local kThicknessMin, kThicknessMax = 0, 5
 M.thickness = 0
 M.drawer = false
 
+local function line_height()
+  local h = ui.line_height(4) or 0
+  return (h > 0) and h or 44
+end
+
 local function clamp(value)
   value = math.floor(tonumber(value) or 0)
   if value < kThicknessMin then value = kThicknessMin end
@@ -69,7 +74,7 @@ function M.main_button(keep, mini, w, margin, y, ready)
   end
   local caps = ui.caps()
   local H = (caps ~= nil and caps.height) or 892
-  local line = ui.line_height(4) or 44
+  local line = line_height()
   local bag_y = H - margin - (mini.hint_lines or 3) * line - mini.gap - mini.button_h
   bag:place(margin, bag_y)
   keep(bag)
@@ -153,7 +158,7 @@ function M.show(keep, mini, W, H, margin)
   M.want_difficulty = false
   local top = header(keep, mini, W, margin, M.drawer and 'Drawer' or 'Settings')
   local full = W - 2 * margin
-  local line = ui.line_height(4) or 28
+  local line = line_height()
   if M.drawer then
     show_drawer(keep, mini, W, margin, top, full, line)
     return

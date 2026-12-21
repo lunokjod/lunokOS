@@ -2894,8 +2894,6 @@ static void dungeon_install_app_packs(hal::IStorage* storage, const char* const*
                                     "/apps/dungeon_o_clock/tile_anchors.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/probe.lua",
                                     "/apps/dungeon_o_clock/probe.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/social.lua",
-                                    "/apps/dungeon_o_clock/social.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/settings.lua",
                                     "/apps/dungeon_o_clock/settings.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/sprites.lua",
@@ -2932,7 +2930,6 @@ static void dungeon_remove_installed_app(hal::IStorage* storage) {
   storage->remove("/apps/dungeon_o_clock/layouts_extra.lua");
   storage->remove("/apps/dungeon_o_clock/tile_anchors.lua");
   storage->remove("/apps/dungeon_o_clock/probe.lua");
-  storage->remove("/apps/dungeon_o_clock/social.lua");
   storage->remove("/apps/dungeon_o_clock/settings.lua");
   storage->remove("/apps/dungeon_o_clock/sprites.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
@@ -2984,8 +2981,6 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
                                     "/apps/dungeon_o_clock/tile_anchors.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/probe.lua",
                                     "/apps/dungeon_o_clock/probe.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/social.lua",
-                                    "/apps/dungeon_o_clock/social.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/settings.lua",
                                     "/apps/dungeon_o_clock/settings.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/sprites.lua",
@@ -3577,7 +3572,6 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   storage->remove("/apps/dungeon_o_clock/layouts_extra.lua");
   storage->remove("/apps/dungeon_o_clock/tile_anchors.lua");
   storage->remove("/apps/dungeon_o_clock/probe.lua");
-  storage->remove("/apps/dungeon_o_clock/social.lua");
   storage->remove("/apps/dungeon_o_clock/settings.lua");
   storage->remove("/apps/dungeon_o_clock/sprites.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
