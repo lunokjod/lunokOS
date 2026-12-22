@@ -230,10 +230,9 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   every step was the white circle erased and drawn again three times a tile, and in `du` the ghost of the props and
   the floor it had cleared stayed on the glass as a faint circle around the knight. A whole-map draw records the
   disc it has just painted, so the next partial step does not pay its box again unless the disc really changed.
-  **The circle box of the wall bite is damaged only when a wall hides the knight** (`combat.bites_at`, the same
-  test `combat.draw` makes): in the open the knight's own box is the whole damage, and the bite disc is
-  redrawn and erased inside the union of the old and new boxes only where it is painted. Hearts on the floor are
-  painted after the disc and stay visible.
+  **The knight is painted over the front walls that would hide him** and no wall is erased, so the only damage
+  of the knight is the box of his own sprite: in the open as well as behind a wall. Hearts on the floor are
+  painted after the fight disc and stay visible.
 - **Neutral townsfolk in the peaceful zones.** The peaceful rooms hold two to four neutral townsfolk from the
   generated 2x cast adapted from the `prompt_npc_*.png` sheets — `farmer`, `farmwoman`, `blacksmith`, `merchant`,
   `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `horse`, `sheep`,
@@ -291,8 +290,9 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   finger may touch) stands 90 px over the head of the person, drawn over the whole view so that no wall hides it,
   and its box is both the sprite and the finger's target: tapping it walks the knight to that person as a tap on any
   tile would, and stops there if he is already beside them, then opens the social panel; closing the panel hides
-  the bubble (`want_talk` is cleared and `bubble_text` is wiped) and invalidates the map canvas so the page is
-  repainted without it, and the next hour bell brings it back if the hour has something to say again. A person who
+  the bubble (`want_talk` is cleared and `bubble_text` is wiped) and invalidates only the box of that bubble on the
+  map canvas, so the page repaints that zone at `du` and not the whole view, and the next hour bell brings it back if
+  the hour has something to say again. A person who
   is walking (`action = 'walk'`) carries no bubble; when the turn sets them back to idle the bubble returns if the
   hour still has something to say. The same hiding applies to a respecting NPC's `:-(` bubble while the moment
   lasts; the animal kinds never show a bubble.
@@ -466,8 +466,15 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   interaction ends, on the next tap outside the interaction and when the page is released; **closing the panel hides
   the bubble it was opened from**: an ordinary NPC's `want_talk` is cleared (and its `bubble_text` with it) and a
   signpost's `want_talk` is set false, while a shopkeeper keeps `want_talk` true so his `$` trade bubble remains
-  until the hour or the room changes; the map canvas is invalidated to clear the old bubble pixels or repaint the
-  new symbol. **While the social panel is open the game is paused**: no walk,
+  until the hour or the room changes; only the box of that bubble is invalidated to clear the old bubble pixels or
+  repaint the new symbol (`social.bubble_box` and `social.repaint` are the app's hooks into `enemy_ai.bubble_box`
+  and `enemy_ai.repaint_bubble`). The panel is a `ui.control` kept for the whole game and hidden off the view
+  instead of released; closing it covers its old box in `du` from `page.lua` (paper and the repaint of every
+  widget under it), so no release wash of `gl16` is left on the page. When the hour bell or the end of a respect
+  turns a bubble on or off, the app
+  snapshots the boxes with `enemy_ai.view_marks` before the change and invalidates only the union of the boxes that
+  changed (`enemy_ai.box_between`); only the turn between Matins and the daylight, which inverts the whole view,
+  invalidates the whole map canvas. **While the social panel is open the game is paused**: no walk,
   combat turn, auto attack or hour tick runs until the panel closes.
 - **Full map view.** A tap on the circular war map of the corner opens it — there is no map key and no map face, and
   a tap on the war map never walks the knight either: the whole 224 px square of the canvas takes it. The tap opens
@@ -602,8 +609,8 @@ their shapes and the fill-only slots.
 5. **Walls and corners on the room edges.** A cell in the top row gets an NE wall; a cell in the left column gets an
    NW wall; the top-left corner gets `wall_corner_edges_ne_nw`. Door frames and the entrance or stair arches replace the
    wall variant on the matching edge. Every exposed SE or SW edge gets its front wall — the last row and column of
-   the map grid too, an outer room border included — except the cell of a doorway, which stays open; the paper disc
-   of the knight bites the front walls that would come between him and the glass, so a room walled all around hides
+   the map grid too, an outer room border included — except the cell of a doorway, which stays open; the knight is
+   painted over the front walls that would come between him and the glass, so a room walled all around hides
    nothing. The castle's four wall edges draw one of the nine
    carved `castle_wall_*` styles (royal ashlar, carved arches, royal relief, wainscot, gothic tracery, fresco,
    pilasters, niche and stained glass); wall props mount on the NE and NW castle variants. The forest start room is
@@ -881,34 +888,24 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside the current section are never
   handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite bounds are the tight frame and
   its anchor, culled against the map window and, on a partial redraw, against the dirty rectangle.
-- **Circular wall bite around the knight, on the walls in front.** The cached scene already holds the floors, rugs
-  and statics of the room in depth order; the bite is painted over it: a paper disc of radius 52 centred 38 px above
-  the knight's feet. The floor tiles of the three-by-three cells around the knight that touch the disc's box are
-  redrawn — except a tile whose 128 × 64 box touches the fight disc, so the redraw never paints floor inside the
-  white circle — and every static that touches the redrawn area and is not a wall in front of the knight is drawn
-  again. The disc takes away the part of the **front walls** inside the circle and nothing else: the
-  NE/NW walls behind the knight, the wall props hung on them, the columns, the doors, the arches, the gates and every
-  prop — tables, chests, wardrobes, chairs — come out whole whether they stand behind the knight or in front of
-  him, and the knight is seen over them. Only a **SE/SW front wall sheet** can be bitten; a NE/NW wall or a wall
-  prop never is, whatever its drawing key. A front wall counts as in front when **the key of the drawing puts it
-  after the knight** (the same `wy + dy`, `wx`, rank the sort uses, against his `wy + 6` at the position he is
-  painted), and only those are left out of the merge pass, so the hole they keep is a circular bite and not a whole panel: the
-  bitten sheets are drawn again in full as soon as they are no longer over him. **The mask is only for a wall that
-  hides the knight**: while no wall in front touches him the disc, the redraw of the nine floors and the second pass
-  of the statics are not painted at all —a room in the open was erasing and repainting that circle on every draw for
-  nothing, and in `du` every repaint leaves a ghost—, and the bitten walls are skipped by the merge only when the
-  mask was actually painted. The cell order is not that key:
-  with it the wall of the cell the knight is walking to counted as in front of him in the middle of his step and
-  the circle ate it — a white hole in the wall he was walking along, exactly where he stood. **A door, an
-  arch, a gate and a staircase mark are never bitten** (`open` names and the statics of a portal cell are not
-  `wall`), so a doorway or a staircase the knight walks down to stays whole inside the circle, and a static of a
-  portal cell is drawn under every character because it is never merged. This is visual only: collision, paths,
-  portals and blocked cells are untouched. **The dirty box of a sprite is the real picture box of its sprite in
-  the pack** (`tile_anchors.box`, anchored at its feet and grown by the silhouette thickness), united with the
-  box of the pose it had before: the union of the old and the new walk poses of a step, the two fighters' old and
-  new poses of a strike, the walk frames and idle pose of an enemy's turn and the 84 x 84 talk bubble of a
-  speaking NPC. The 104 px box of the wall bite is added only when a wall hides the knight, and a collected heart
-  adds its 45 x 45 box.
+- **The knight drawn over the front walls.** The cached scene already holds the floors, rugs and statics of the
+  room in depth order, front walls included. The depth merge paints each character at its place and then redraws
+  over it the statics that sort after that character and overlap its own picture box, so a front wall occludes a
+  character behind it; when one static is redrawn, every later static that overlaps it is redrawn too, so a table
+  in front of a character never comes back over a wall that covered it in the cached scene. For the knight that
+  merge skips the **SE/SW front walls that would hide him** (`bites`): he counts as behind
+  a front wall when the wall touches his 104 px box and **the key of the drawing puts it after him** (the same
+  `wy + dy`, `wx`, rank the sort uses, against his `wy + 6` at the position he is painted). Those walls stay in
+  the cached scene under him and he is painted over them; no disc, no wall bite and no floor redraw is painted,
+  so nothing outside his own sprite box is touched and a wall is never left eaten when he walks away. The cell
+  order is not that key: with it the wall of the cell the knight is walking to counted as in front of him in the
+  middle of his step. **A door, an arch, a gate and a staircase mark are never skipped** (`open` names and the
+  statics of a portal cell are not `wall`), and a static of a portal cell is drawn under every character because
+  it is never merged. This is visual only: collision, paths, portals and blocked cells are untouched. **The dirty
+  box of a sprite is the real picture box of its sprite in the pack** (`tile_anchors.box`, anchored at its feet
+  and grown by the silhouette thickness), united with the box of the pose it had before: the union of the old
+  and the new walk poses of a step, the two fighters' old and new poses of a strike, the walk frames and idle
+  pose of an enemy's turn and the 84 x 84 talk bubble of a speaking NPC; a collected heart adds its 45 x 45 box.
 - **Cached scene of the view.** Each room and camera caches its **whole still scene** —floors, rugs and the
   statics (walls, wall props, props, doors, thresholds and staircases) in depth order— in a session block named
   `t<room>_<camx>_<camy>` (camera in four biased hex digits) with a 16-byte header — the magic and the camera the
@@ -917,7 +914,7 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   `combat.draw` paints them over it in depth order, so collecting one never leaves a ghost in a cached scene. A later look at the same room and camera —the map page
   closing, combat starting, a camera turned back— reuses the scene with one `canvas:blit` of the dirty rectangle.
   Over the blitted scene `combat.draw` paints only the moving things: the characters, the pickups, the fight disc
-  and the wall bite masks, and the statics in front of a character that overlap it. The view is registered in the
+  and the statics in front of a character that overlap it. The view is registered in the
   small `cache` session with a signature of the tile version (24), dungeon seed, view size and silhouette
   thickness (`thick=%d`); a new dungeon, a resize or a silhouette change destroys the registered blocks and
   writes a new signature, while entering another room keeps the blocks of the same dungeon up to the twelve-view LRU.
@@ -929,8 +926,9 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
 - **Minimal canvas and glass changes.** Inside the current view a move only invalidates the union of the old and new
   sprite picture boxes of the characters, expanded when the fight disc appears, moves or goes away by its box and the
   sprite boxes of the floor props it hides, and
-  `draw_map` blits only that rectangle from the cached scene and redraws only the characters, pickups, masks and
-  the statics that go over a character (with the same depth order and the same wall-only bite filter). The
+  `draw_map` blits only that rectangle from the cached scene and redraws only the characters, pickups, the fight
+  disc and the statics that go over a character (with the same depth order and the same front-wall filter for the
+  knight). The
   circular war map changes with the player cell and the enemies, so its box is painted with the same `du` present
   as the knight's when it changes. Crossing a door, a stair or a camera move blits the cached scene once and
   invalidates the map canvas. **The
@@ -970,13 +968,14 @@ manifest names `res/splash.png` as the picture of the start.
 
 ## The state session and the game data
 
-The page has the status, counter and hint labels, the hearts canvas, the map canvas, the minimap canvas, the hour
-sign, and the Settings button, so `sys.session('state', 1024)` keeps the layout version `v13` and the page
-(`game`, `map` or `settings`), which brings the full-map view or the settings view back after a deep sleep. The current game lives in `/data/dungeon_o_clock/game.txt` (format
-`dungeon_o_clock 14`):
+The page has the status, counter and hint labels, the hearts canvas, the map canvas, the minimap canvas, the
+drawer item grid, the hour sign, and the Settings button, so `sys.session('state', 1024)` keeps the layout
+version `v14` and the page (`game`, `map` or `settings`), which brings the full-map view or the settings view back
+after a deep sleep. The current game lives in `/data/dungeon_o_clock/game.txt` (format `dungeon_o_clock 15`; the
+format follows the world plan, and format 15 marks the fixed tavern and its door on the clearing):
 
 ```
-dungeon_o_clock 14
+dungeon_o_clock 15
 depth=1
 steps=0
 seed=7
@@ -997,11 +996,11 @@ and room seed), checks the saved size and player cell, and falls back to a new g
 `hp` and the partial damage `hurt` are restored from the save. `cleared_seeds` lists the seeds of dungeons already
 cleared so going up and down the same staircase does not count the same dungeon twice.
 
-The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 11`);
+The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 12`);
 each line is one room level:
 
 ```
-dungeon_o_clock_levels 11
+dungeon_o_clock_levels 12
 7|12|forest|13|11|1025555898||5,7|cff1cff1fff1fff1fff1fff1fff1fff1fff1ff70ff70
 7|2|corridor|6|6|123456789|npc_skeleton_unarmed,2,3,2,1;npc_skeleton_sword,4,4,3,0|3,5|f3f3f3f3f3f3
 ```
@@ -1156,7 +1155,7 @@ of the combat line says whether the last draw painted the visibility mask of the
     `roles.lua` (the palettes: floors, walls, rugs and wall props of every theme, all named with the real tiles),
     `layouts_extra.lua` (the library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop,
     tavern, study, tower, forge and castle-treasury layouts) and `grid.lua` (the dirt path of a door link, the
-    knight's shortest-path search and the room connectivity check `connected`).
+    knight's shortest-path search, the room connectivity check `connected` and the camera of a cell `cam_for`).
   - `script.lua` — **the gionista**: who is in the room and what each one does. The zone monster pools and their
     stats, how many monsters a room wants (`enemy_wanted`, scaled by the difficulty), the deterministic patrol routes, the placement of the
     hostile monsters and of the neutral townsfolk and underground prisoners (`populate`, `spawn_npcs`), the friends and enemies lists of every
@@ -1184,7 +1183,10 @@ of the combat line says whether the last draw painted the visibility mask of the
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
   the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) — loaded
   with `require('probe')` so the entry file keeps a margin under `kSourceCap` (6,824 bytes here; the entry file
-  is 98,298 bytes, a 4-byte margin under the 98,302-byte ceiling).
+  is 96,270 bytes, a 2,032-byte margin under the 98,302-byte ceiling), and `page.lua` (1,423 bytes) is the cover
+  of the hole the social panel leaves.
+- `page.lua`: the cover of a hole an overlay leaves on the page — paints paper over the old box of the social
+  panel and invalidates every widget that overlaps it (the map canvas through `mark_partial`), all in `du`.
 - `battle.lua`: the combat queue of the turn — the group walk of the enemies in `kWalk.paints` paints, the
   two-paint strike of `combat.strike`, the clean of the turn and the queue runner — installed on the `combat`
   table once at boot with the state and helpers it needs (`require('battle').install`).
@@ -1285,5 +1287,5 @@ of the combat line says whether the last draw painted the visibility mask of the
   `pack_preload` in `ui.cpp`), identical drawings share an atlas rectangle, and identical `CRP2` descriptors share
   their payload offset. The atlases are compressed with LZ4 (`LZ4A`, `tools/lz4_block.py`): the `creatures` pack
   is 550 979 bytes for 708 sprites and the zone packs are 169 948 to 198 954 bytes for 268 sprites each.
-- `/data/dungeon_o_clock/game.txt` (format 14), `/data/dungeon_o_clock/levels.txt` (format 11), the `cache` session
+- `/data/dungeon_o_clock/game.txt` (format 15), `/data/dungeon_o_clock/levels.txt` (format 12), the `cache` session
   (version 24) and the `t...` view blocks: run data, not in the repository.

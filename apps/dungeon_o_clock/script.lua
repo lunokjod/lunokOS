@@ -639,9 +639,14 @@ end
 function M.pauses_for_respect(ctx, e, pr, pc)
   if e == nil or M.is_monster_npc(e.variant) then return false end
   if e.fleeing or M.is_enemy(e, M.PLAYER) then return false end
-  if e.respect_until ~= nil then return true end
+  if e.respect_until ~= nil and now_ms() < e.respect_until then return true end
   if pr == nil or pc == nil then return false end
   return sees_within(ctx, e, pr, pc, M.respect_tiles)
+end
+
+local function talk_available(ctx, e)
+  if ctx == nil or ctx.hour == nil then return false end
+  return M.talks_at(e.variant, ctx.hour, ctx, e) or M.trades_at(e.variant, ctx.hour, ctx, e)
 end
 
 local function sees_corpse(ctx, e, c)
@@ -672,7 +677,7 @@ function M.respect_tick(ctx, now)
     if e.respect_until ~= nil then
       if not e.alive or now >= e.respect_until then
         e.respect_until, e.bubble_text = nil, nil
-        e.want_talk = false
+        e.want_talk = talk_available(ctx, e)
         changed = true
       elseif e.bubble_text == ':-(' then
         e.want_talk = true
@@ -735,7 +740,7 @@ function M.step(ctx, e, step)
         return nil
       end
       e.respect_until, e.bubble_text = nil, nil
-      e.want_talk = false
+      e.want_talk = talk_available(ctx, e)
     end
     if M.pauses_for_respect(ctx, e, ctx.player_r, ctx.player_c) then return nil end
     local corpse, best = nil, nil
@@ -1167,15 +1172,11 @@ do
     end
   end
   local pad, gap, btn_h = 6, 8, 83 -- 83 px = 9 mm, the size a finger may touch (docs/93).
-  local function release_buttons()
-    for i = 1, #buttons do buttons[i]:release() end
-    buttons = {}
-  end
-  local function release_panel()
-    release_buttons()
-    if panel ~= nil then
-      panel:release()
-      panel = nil
+  local function hide_panel()
+    if panel ~= nil then panel:place(0, 4096) end
+    for i = 1, #buttons do
+      buttons[i].focusable = false
+      buttons[i]:place(0, 4096)
     end
   end
   local function place_buttons(opts)
@@ -1229,14 +1230,14 @@ do
     return m
   end
   function social.is_open()
-    return panel ~= nil
+    return panel_obj ~= nil
   end
   function social.take_tap(x, y)
     if swallow then
       swallow = false
       return true
     end
-    if panel ~= nil and social.w ~= nil and social.h ~= nil and x ~= nil and y ~= nil and
+    if panel_obj ~= nil and social.w ~= nil and social.h ~= nil and x ~= nil and y ~= nil and
        x >= kMargin and x < kMargin + social.w and y >= social.y0 and y < social.y0 + social.h then
       return true
     end
@@ -1286,26 +1287,37 @@ do
     end
     social.h = social.h - (social.h % 2)
     social.y0 = H - kMargin - social.h
-    release_panel()
-    panel = ui.canvas(social.w, social.h)
+    if panel ~= nil then
+      local caps_now = panel:caps()
+      if caps_now == nil then
+        panel = nil
+      elseif caps_now.width ~= social.w or caps_now.height ~= social.h then
+        panel:resize(social.w, social.h)
+      end
+    end
+    if panel == nil then
+      panel = ui.control(social.w, social.h)
+      if panel ~= nil then
+        panel.focusable = false
+        panel.on_draw = function(canvas) social.paint(canvas) end
+      end
+    end
     if panel == nil then
       panel_obj = nil
       note('social panel missing')
       return
     end
     panel:place(kMargin, social.y0)
-    panel.on_draw = function(canvas) social.paint(canvas) end
     if node ~= nil and social.max_opts > 0 then
-      for i = 1, social.max_opts do
+      while #buttons < social.max_opts do
         local b = ui.button(social.w - 2 * pad, btn_h)
-        if b ~= nil then
-          local idx = i
-          b.scale = kScale
-          b.on_click = function()
-            if pending == nil then pending, swallow = idx, true end
-          end
-          buttons[#buttons + 1] = b
+        if b == nil then break end
+        local idx = #buttons + 1
+        b.scale = kScale
+        b.on_click = function()
+          if pending == nil then pending, swallow = idx, true end
         end
+        buttons[#buttons + 1] = b
       end
     end
     show_node(title, text)
@@ -1343,23 +1355,30 @@ do
   end
   function social.close(silent)
     if panel == nil and panel_obj == nil then return end
+    local obj = panel_obj
+    local old_box = (not silent and obj ~= nil and social.bubble_box ~= nil) and social.bubble_box(obj) or nil
+    local px, py, pw, ph = kMargin, social.y0, social.w, social.h
     if panel_obj ~= nil then
-      if panel_obj.variant ~= nil and M.is_shopkeeper(panel_obj.variant) then
-        panel_obj.want_talk = true
+      if panel_obj.respect_until ~= nil and now_ms() < panel_obj.respect_until then
+        panel_obj.want_talk, panel_obj.bubble_text = true, ':-('
       else
-        panel_obj.want_talk = false
+        panel_obj.want_talk = panel_obj.variant ~= nil and M.is_shopkeeper(panel_obj.variant)
+        if panel_obj.variant ~= nil then panel_obj.bubble_text = nil end
       end
-      if panel_obj.variant ~= nil then panel_obj.bubble_text = nil end
       panel_obj = nil
     end
-    release_panel()
+    hide_panel()
     social.title, social.text, social.lines = nil, nil, nil
     social.max_lines, social.max_opts = nil, nil
     node, pending, swallow = nil, nil, false
     shop_kind = nil
     if not silent then
-      local c = M.hour_ctx ~= nil and M.hour_ctx.map_canvas or nil
-      if c ~= nil then c:invalidate() end
+      local painted = obj ~= nil and social.repaint ~= nil and social.repaint(obj, old_box)
+      if not painted then
+        local c = M.hour_ctx ~= nil and M.hour_ctx.map_canvas or nil
+        if c ~= nil then c:invalidate() end
+      end
+      if social.cover ~= nil then social.cover(px, py, pw, ph) end
       note('social close')
       ui.present('du')
     end

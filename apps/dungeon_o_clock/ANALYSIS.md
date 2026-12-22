@@ -9,8 +9,8 @@ An endless isometric dungeon made of single-room levels: a 5 x 5 base plan of 25
 levels (31 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with a separate
 three-floor underground labyrinth under the deepest catacombs. The thirteen tile packs live on the
 card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
-`dungeon_o_clock 14`) and `levels.txt` (format `dungeon_o_clock_levels 11`); the page shape is the
-`state` session `v13` with `page=game|map|settings`.
+`dungeon_o_clock 15`) and `levels.txt` (format `dungeon_o_clock_levels 12`); the page shape is the
+`state` session `v14` with `page=game|map|settings`.
 
 | File | Role |
 |---|---|
@@ -19,9 +19,10 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty |
 | `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower, forge and castle treasury |
 | `roles.lua` | Theme palettes and wall variants |
-| `grid.lua` | Dirt path painting, the knight's shortest path and the room connectivity check |
+| `grid.lua` | Dirt path painting, the knight's shortest path, the room connectivity check and the camera of a cell |
 | `script.lua` | Who lives in the room, schedules of the eight hours, relations, tasks, enemy counts scaled by difficulty, floor item placement and the social/shop dialogue (`script.social` is used from here) |
 | `enemy.lua` | Line of sight, step towards a target, character records, speech bubbles |
+| `page.lua` | Cover of the hole left by a closed overlay: paper and repaint of the widgets under the box, in `du` |
 | `minimap.lua` | Circular war map, hour sign, full-page map |
 | `tile_anchors.lua` | Generated tile names, per-zone anchor boxes and pack paths |
 | `probe.lua` | Probe log of a level, loaded with `require('probe')` |
@@ -35,28 +36,30 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 98,298 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **4 B** |
+| `dungeon_o_clock.lua` | 96,270 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **2,032 B** |
 | `room_gen.lua` | 62,874 B | 65,536 B (`kModuleCap`) | **2,662 B** |
 | `tile_anchors.lua` | 57,891 B | 65,536 B | 7,645 B |
-| `script.lua` | 51,032 B | 65,536 B | 14,504 B |
+| `script.lua` | 52,075 B | 65,536 B | 13,461 B |
 | `layouts_extra.lua` | 33,048 B | 65,536 B | 32,488 B |
 | `minimap.lua` | 33,227 B | 65,536 B | 32,309 B |
 | `dungeon_gen.lua` | 24,935 B | 65,536 B | 40,601 B |
 | `settings.lua` | 18,076 B | 65,536 B | 47,460 B |
-| `enemy.lua` | 17,169 B | 65,536 B | 48,367 B |
+| `enemy.lua` | 19,964 B | 65,536 B | 45,572 B |
 | `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
 | `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
 | `items.lua` | 10,419 B | 65,536 B | 55,117 B |
-| `grid.lua` | 7,846 B | 65,536 B | 57,690 B |
+| `grid.lua` | 10,098 B | 65,536 B | 55,438 B |
 | `battle.lua` | 7,474 B | 65,536 B | 58,062 B |
 | `probe.lua` | 6,824 B | 65,536 B | 58,712 B |
 | `sprites.lua` | 2,106 B | 65,536 B | 63,430 B |
 | `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
+| `page.lua` | 1,423 B | 65,536 B | 64,113 B |
 
-- The entry file has **4 bytes** of margin on 21/12/2026 after the view block stopped capturing floor
-  pickups (they are drawn by `combat.draw` over the scene) and the fresh-game clock sentinel was kept on one
-  line: the room connectivity flood and the surface placement live in `grid.lua` and `room_gen.lua`, and the
-  dead `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has a 2,662-byte margin after its forge and treasure
+- The entry file has **2,032 bytes** of margin on 22/12/2026 after the camera of a cell moved to `grid.lua`
+  (`cam_for`) and the social panel cover moved to `page.lua`, so the speech bubbles and the panel are repainted
+  by their own box without growing past the cap: the room
+  connectivity flood, the surface placement and the camera live in `grid.lua` and `room_gen.lua`, and the dead
+  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has a 2,662-byte margin after its forge and treasure
   layouts moved to `layouts_extra.lua`.
 - The thirteen packs sum **2,840,226 B** (the shared `creatures.tpk` 550,979 B plus twelve zone packs
   of 169,935 to 198,956 B). The pack preload ceiling is 1 MiB on PSRAM boards
@@ -81,7 +84,7 @@ the `/sd/dungeon_o_clock/` path are the old ones; the current packs total 2,840,
 |---|---:|---|
 | `cache` | 2,048 | Cache index session (`cache_prepare` / `cache_write_index`) |
 | `t11`, `t4` | 22,060 | Cached ground of room 11 / room 4: `16` header + `66 B/row x 334 rows` = `16 + 66 x 334` |
-| `state` | 1,024 | Page shape (`v13`, `page=game`) |
+| `state` | 1,024 | Page shape (`v14`, `page=game`) |
 | ask | 895,198 | `throne.tpk`, exactly the size of the pack in `pack_preload` |
 | threshold | 1,091,806 | `895,198 + 192 KB (kImageCacheReserve)`: the free bytes the preload check requires |
 

@@ -491,9 +491,8 @@ Phase 0/3 are still open (the owner will run them on the board with `probe` mode
   (`tile_anchors.box`, anchored at its feet and grown by the silhouette thickness), united with
   the box of the pose it had before: the old and new walk poses of a step, the two fighters' old
   and new poses of a strike (captured before the direction and state change), the walk frames
-  and idle pose of an enemy's turn, the 84 × 84 talk bubble, the 45 × 45 box of a collected heart
-  and, only when `combat.bites_at` finds a front wall that hides the knight, the 104 px box of
-  the wall bite (its disc plus the thickness). The declared `char.boxes` and the extra
+  and idle pose of an enemy's turn, the 84 × 84 talk bubble and the 45 × 45 box of a collected
+  heart. The declared `char.boxes` and the extra
   `sprites.damage_pad` padding are gone. The war map keeps its whole-widget invalidation: with
   the 224 × 224 widget (50,176 px) any union with a map box fits the kernel's eight-times rule
   (max 524 × 624 = 326,976 px < 8 × 50,176), while a mark-sized box would make a second region
@@ -529,12 +528,12 @@ Phase 0/3 are still open (the owner will run them on the board with `probe` mode
   depth order — and the block captures it (22 044 B on the 524 × 334 window). Floor pickups are
   painted by `combat.draw` over the scene instead of being captured, so collecting one cannot
   leave a ghost in a cached view. A partial frame is:
-  blit of the dirty rectangle, the fight disc and wall bite masks, pickups, characters, and only
+  blit of the dirty rectangle, the fight disc, pickups, characters, and only
   the statics in front of a character that overlap it. The fight disc clears the floor props of
   its circle whole: their boxes get their ground (floor and rugs) back before the paper disc and
   the statics over it are drawn; the disc damage keeps the prop boxes so the erasure and the
-  returning props are painted when the disc appears, moves or goes. The wall bite redraws the
-  nine floor tiles and the statics of that area except the bitten front walls. The silhouette
+  returning props are painted when the disc appears, moves or goes. The knight is painted over
+  the front walls that sort after him and no wall is bitten. The silhouette
   thickness is painted into the block, so it enters the cache signature (`thick=%d`) and a
   change of the setting drops the views. The default map geometry at load time now matches the
   measured one (524 × 334), so the boot signature no longer differs from the view signature.

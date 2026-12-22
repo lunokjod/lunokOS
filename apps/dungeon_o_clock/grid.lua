@@ -211,4 +211,54 @@ function M.connected(E)
   return all_free(flood(true))
 end
 
+local function centre_axis(at, view, lo, hi, cam, edge, step, turn, back)
+  if hi - lo < step then return math.floor((lo + hi) / 2), false end
+  if cam == nil or cam < lo or cam > hi then
+    return math.max(lo, math.min(hi, math.floor(at - view / 2))), false
+  end
+  if edge * 2 >= view then edge = view // 4 end
+  local near, far, screen = edge, view - edge, at - cam
+  local band = far - near
+  if screen >= near and screen <= far and (not turn or (screen - near > band / 2 and far - screen > band / 2)) then
+    return cam, false
+  end
+  local place = math.min(edge + back * step, view // 2)
+  local want = (screen - near <= far - screen) and (at - (view - place)) or (at - place)
+  local turned = math.max(lo, math.min(hi, math.floor(want)))
+  return turned, turned ~= cam
+end
+
+-- Camera of a cell; a step knows if the map moves.
+function M.cam_for(E, r, c)
+  local min_x, max_x, min_y, max_y = nil, nil, nil, nil
+  for rr = 1, E.rows do
+    for cc = 1, E.cols do
+      local idx = E.index_of(rr, cc)
+      if E.room_at[idx] == E.view_room then
+        local wx, wy = (cc - rr) * E.step_x, (cc + rr - 2) * E.step_y
+        if min_x == nil or wx < min_x then min_x = wx end
+        if max_x == nil or wx > max_x then max_x = wx end
+        if min_y == nil or wy < min_y then min_y = wy end
+        if max_y == nil or wy > max_y then max_y = wy end
+      end
+    end
+  end
+  if min_x == nil then return nil, nil end
+  local keep = E.cam_room == E.view_room
+  local lox, hix = min_x + E.box.left, max_x + E.box.right - E.map_w
+  local loy, hiy = min_y + E.box.top, max_y + E.box.bottom - E.map_h
+  local at_x, at_y = (c - r) * E.step_x, (c + r - 2) * E.step_y + E.char.h // 2 - E.char.y
+  local camx, camy = keep and E.cam_x or nil, keep and E.cam_y or nil
+  local cx, tx = centre_axis(at_x, E.map_w, lox, hix, camx, E.char.edge_x, E.step_x, false, E.char.back)
+  local cy, ty = centre_axis(at_y, E.map_h, loy, hiy, camy, E.char.edge_y, E.step_y, false, E.char.back)
+  if keep and tx ~= ty then
+    if tx then
+      cy = centre_axis(at_y, E.map_h, loy, hiy, camy, E.char.edge_y, E.step_y, true, E.char.back)
+    else
+      cx = centre_axis(at_x, E.map_w, lox, hix, camx, E.char.edge_x, E.step_x, true, E.char.back)
+    end
+  end
+  return cx, cy
+end
+
 return M

@@ -5,7 +5,7 @@ local tag = '[dungeon_o_clock] '
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local kFile = { game = 'game.txt', levels = 'levels.txt', marker = 'save.commit',
                 levels_next = 'levels.txt.next', game_next = 'game.txt.next',
-                state_bytes = 1024, layout = 'v13', save_format = 'dungeon_o_clock 14' }
+                state_bytes = 1024, layout = 'v14', save_format = 'dungeon_o_clock 15' }
 local kStepX, kStepY = 64, 32
 local kBox = { left = -80, top = -140, right = 80, bottom = 130 }
 local kPaper, kInk = 15, 0
@@ -622,54 +622,17 @@ end
 local function room_of_player()
   return room_at[index_of(player_r, player_c)] or 1
 end
-local function centre_axis(at, view, lo, hi, cam, edge, step, turn)
-  if hi - lo < step then return floor((lo + hi) / 2), false end
-  if cam == nil or cam < lo or cam > hi then return max(lo, min(hi, floor(at - view / 2))), false end
-  if edge * 2 >= view then edge = view // 4 end
-  local near, far, screen = edge, view - edge, at - cam
-  local band = far - near
-  if screen >= near and screen <= far and (not turn or (screen - near > band / 2 and far - screen > band / 2)) then
-    return cam, false
-  end
-  local place = min(edge + char.back * step, view // 2)
-  local want = (screen - near <= far - screen) and (at - (view - place)) or (at - place)
-  local turned = max(lo, min(hi, floor(want)))
-  return turned, turned ~= cam
-end
--- Camera of a cell; a step knows if the map moves.
-cache.cam_for = function(r, c)
-  local min_x, max_x, min_y, max_y = nil, nil, nil, nil
-  for rr = 1, rows do
-    for cc = 1, cols do
-      local idx = index_of(rr, cc)
-      if room_at[idx] == view_room then
-        local wx, wy = (cc - rr) * kStepX, (cc + rr - 2) * kStepY
-        if min_x == nil or wx < min_x then min_x = wx end
-        if max_x == nil or wx > max_x then max_x = wx end
-        if min_y == nil or wy < min_y then min_y = wy end
-        if max_y == nil or wy > max_y then max_y = wy end
-      end
-    end
-  end
-  if min_x == nil then return nil, nil end
-  local keep = cache.cam_room == view_room
-  local lox, hix = min_x + kBox.left, max_x + kBox.right - map_w
-  local loy, hiy = min_y + kBox.top, max_y + kBox.bottom - map_h
-  local at_x, at_y = (c - r) * kStepX, (c + r - 2) * kStepY + char.h // 2 - char.y
-  local camx, camy = keep and cam_x or nil, keep and cam_y or nil
-  local cx, tx = centre_axis(at_x, map_w, lox, hix, camx, char.edge_x, kStepX, false)
-  local cy, ty = centre_axis(at_y, map_h, loy, hiy, camy, char.edge_y, kStepY, false)
-  if keep and tx ~= ty then
-    if tx then
-      cy = centre_axis(at_y, map_h, loy, hiy, camy, char.edge_y, kStepY, true)
-    else
-      cx = centre_axis(at_x, map_w, lox, hix, camx, char.edge_x, kStepX, true)
-    end
-  end
-  return cx, cy
+local camera_ctx = {}
+local function cam_for(r, c)
+  local E = camera_ctx
+  E.rows, E.cols, E.index_of, E.room_at = rows, cols, index_of, room_at
+  E.view_room, E.step_x, E.step_y, E.box, E.char = view_room, kStepX, kStepY, kBox, char
+  E.map_w, E.map_h = map_w, map_h
+  E.cam_room, E.cam_x, E.cam_y = cache.cam_room, cam_x, cam_y
+  return grid.cam_for(E, r, c)
 end
 local function update_camera()
-  local cx, cy = cache.cam_for(player_r, player_c)
+  local cx, cy = cam_for(player_r, player_c)
   if cx == nil then cam_x, cam_y = 0, 0; return end
   if kProbe and cache.cam_room == view_room and (cx ~= cam_x or cy ~= cam_y) then
     log(fmt(tag .. 'camera steps=%d r=%d c=%d cam=%d,%d', steps, player_r, player_c, cx, cy))
@@ -710,7 +673,7 @@ local function load_levels()
     if line ~= '' then
       if first then
         first = false
-        if line ~= 'dungeon_o_clock_levels 11' then return end
+        if line ~= 'dungeon_o_clock_levels 12' then return end
       else
         local fields = {}
         for field in (line .. '|'):gmatch('([^|]*)|') do fields[#fields + 1] = field end
@@ -749,7 +712,7 @@ local function levels_text()
     if a.seed == b.seed then return a.room < b.room end
     return a.seed < b.seed
   end)
-  local lines = { 'dungeon_o_clock_levels 11' }
+  local lines = { 'dungeon_o_clock_levels 12' }
   for i = 1, #list do
     local rec = list[i]
     local pack, pack_hearts = {}, {}
@@ -1442,6 +1405,7 @@ local function draw_map(canvas)
   cache.blit = nil
   perf.call('combat', combat.draw, canvas, clip)
   if kMini.hour == 1 then canvas:invert(0, 0, map_w, map_h) end
+  cache.night = kMini.hour == 1
   cache.foe_seen = cache.foe_box()
 end
 local function keep(widget)
@@ -1677,13 +1641,7 @@ local function box_union(a, b)
   return { x0, y0, x1 - x0, y1 - y0 }
 end
 local function current_box()
-  local grow = kMini.settings.thickness
-  local b = sprites.sprite_box(combat.player_sprite(), walk.draw_x, walk.draw_y, cam_x, cam_y)
-  if combat.bites_at(walk.draw_x, walk.draw_y) then
-    b = box_union(b, { walk.draw_x - cam_x - 52 - grow, walk.draw_y - cam_y - 90 - grow,
-                       104 + 2 * grow, 104 + 2 * grow })
-  end
-  return b
+  return sprites.sprite_box(combat.player_sprite(), walk.draw_x, walk.draw_y, cam_x, cam_y)
 end
 cache.minimap_mark = function()
   kMini.dirty = true
@@ -1703,7 +1661,7 @@ cache.foe_box = function()
     end
   end
 end
-local function paint_partial(old_box, new_box, wait)
+local function mark_partial(old_box, new_box)
   local fbox, seen = cache.foe_box(), cache.foe_seen
   local u = box_union(old_box, new_box)
   if (seen == nil) ~= (fbox == nil) or (seen ~= nil and (seen[1] ~= fbox[1] or seen[2] ~= fbox[2])) then
@@ -1715,6 +1673,7 @@ local function paint_partial(old_box, new_box, wait)
     minimap_canvas:invalidate()
     kMini.dirty = false
   end
+  if cache.blit ~= nil then u = box_union(u, { cache.blit[1], cache.blit[2], cache.blit[3] - cache.blit[1], cache.blit[4] - cache.blit[2] }) end
   if map_canvas ~= nil and u ~= nil then
     local x0 = max(0, u[1])
     local y0 = max(0, u[2])
@@ -1724,11 +1683,28 @@ local function paint_partial(old_box, new_box, wait)
       x0 = x0 - (x0 % 8)
       cache.blit = { x0, y0, x1, y1 }
       map_canvas:invalidate(x0, y0, x1 - x0, y1 - y0)
+      return true
     end
   end
+  return false
+end
+local function paint_partial(old_box, new_box, wait)
+  mark_partial(old_box, new_box)
   perf.call('present', ui.present, kFastMode)
   if wait then wait_for_ink() end
 end
+enemy_ai.install_view({
+  room_at = function() return room_at end, index_of = index_of, box_union = box_union,
+  mark_partial = mark_partial, view_room = function() return view_room end,
+  cam_x = function() return cam_x end, cam_y = function() return cam_y end,
+  enemies = function() return combat.enemies end,
+  sprite_box = function(e) return sprites.sprite_box(combat.enemy_sprite(e), e.draw_x, e.draw_y, cam_x, cam_y) end,
+})
+social.bubble_box = enemy_ai.bubble_box
+social.repaint = enemy_ai.repaint_bubble
+local page = require('page')
+page.install(function() return widgets end, function() return map_canvas end, mark_partial, ui)
+social.cover = page.cover
 local function say_layout()
   if not kProbe then return end
   require('probe').layout({ log = log, fmt = fmt, tag = tag, mini = kMini, world = world, rooms = rooms,
@@ -1764,7 +1740,7 @@ local function setup_step()
   walk.step_p0 = perf.present_n
   walk.paint = 0
   walk.action = 'walk'
-  local cx, cy = cache.cam_for(to.r, to.c)
+  local cx, cy = cam_for(to.r, to.c)
   walk.step_wide = room_at[index_of(to.r, to.c)] ~= view_room or cx == nil or cx ~= cam_x or cy ~= cam_y
 end
 local function start_walk(path)
@@ -2116,26 +2092,6 @@ static_items = function()
   sc.list = list
   return list
 end
--- Whether the knight bites a wall here, for the damage box.
-combat.bites_at = function(wx, wy)
-  local hx, hy = wx - cam_x, wy - cam_y - 38
-  local ay = wy + char.feet
-  local list = static_items()
-  for i = 1, #list do
-    local s = list[i]
-    if s.front then
-      local g = s.g
-      local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
-      if x + g[1] > hx - 52 and x < hx + 52 and y + g[2] > hy - 52 and y < hy + 52 then
-        local front = s.wy + s.dy
-        if front > ay or (front == ay and (s.wx > wx or (s.wx == wx and s.rank > 100))) then
-          return true
-        end
-      end
-    end
-  end
-  return false
-end
 -- The props the disc hides bring their sprite box to the damage.
 cache.foe_prop_box = function(box)
   if box == nil then return nil end
@@ -2160,19 +2116,14 @@ combat.draw = function(canvas, clip)
   local foe_r = combat.foe_radius
   local grow = kMini.settings.thickness
   local chars = {}
-  local first_front, first_wx = nil, nil
   local char_dy = char.feet
-  local cbox = nil
   local function add_char(wx, wy, name)
-    chars[#chars + 1] = { wx = wx, wy = wy, dy = char_dy, rank = 100, name = name, char = true }
+    local ch = { wx = wx, wy = wy, dy = char_dy, rank = 100, name = name, char = true }
+    chars[#chars + 1] = ch
     local g = tile_box(name)
     if g ~= nil then
       local x, y = wx - cam_x - g[3], wy - cam_y - g[4]
-      cbox = box_union(cbox, { x - 2 * grow, y - 2 * grow, g[1] + 4 * grow, g[2] + 4 * grow })
-    end
-    local front = wy + char_dy
-    if first_front == nil or front < first_front or (front == first_front and wx < first_wx) then
-      first_front, first_wx = front, wx
+      ch.box = { x - 2 * grow, y - 2 * grow, g[1] + 4 * grow, g[2] + 4 * grow }
     end
   end
   local pname = combat.player_sprite()
@@ -2204,12 +2155,6 @@ combat.draw = function(canvas, clip)
   end
   local function in_foe(x, y)
     return fx ~= nil and (x - fx) * (x - fx) + (y - fy) * (y - fy) <= foe_r * foe_r
-  end
-  local function tile_in_foe(cx, cy)
-    if fx == nil then return false end
-    local dx, dy = fx - cam_x, fy - cam_y
-    local nx, ny = min(max(dx, cx - 64), cx + 64), min(max(dy, cy - 32), cy + 32)
-    return (dx - nx) * (dx - nx) + (dy - ny) * (dy - ny) < foe_r * foe_r
   end
   local function static_xy(it)
     if not it.wall and not it.open and in_foe(it.wx, it.wy) then return nil end
@@ -2294,30 +2239,38 @@ combat.draw = function(canvas, clip)
     canvas:disc(fx - cam_x, fy - cam_y, foe_r, kPaper)
     redraw_statics(fb_area ~= nil and box_union(fb, fb_area) or fb)
   end
-  if masked then
-    canvas:disc(hx, hy, 52, kPaper)
-    local area = { hx - 52 - grow, hy - 52 - grow, 104 + 2 * grow, 104 + 2 * grow }
-    for r = max(1, player_r - 1), min(rows, player_r + 1) do
-      for c = max(1, player_c - 1), min(cols, player_c + 1) do
-        local idx = index_of(r, c)
-        local cx, cy = (c - r) * kStepX - cam_x, (c + r - 2) * kStepY - cam_y
-        if floor_at[idx] ~= nil and room_at[idx] == view_room and not tile_in_foe(cx, cy) and
-           cx + 64 > hx - 52 and cx - 64 < hx + 52 and cy + 32 > hy - 52 and cy - 32 < hy + 52 then
-          draw_tile(canvas, cx, cy, floor_at[idx])
-          local x, y, g = tile_place(cx, cy, floor_at[idx])
-          if x ~= nil then area = box_union(area, { x, y, g[1], g[2] }) end
-          local rug = cell_rug[idx]
-          if rug ~= nil then
-            draw_tile(canvas, cx, cy, rug)
-            local rx, ry, rg = tile_place(cx, cy, rug)
-            if rx ~= nil then area = box_union(area, { rx, ry, rg[1], rg[2] }) end
+  combat.mask = masked
+  local ns, nc = #statics, #chars
+  local pick = {}
+  for i = 1, ns do
+    local s = statics[i]
+    if s.pickup then
+      pick[i] = true
+    else
+      for c = 1, nc do
+        local ch = chars[c]
+        if ch.box ~= nil and draw_before(ch, s) and overlap(ch.box, s) then pick[i] = true; break end
+      end
+    end
+  end
+  -- A redrawn prop must keep the order of the cached scene: redraw the later statics that overlap it.
+  for i = 1, ns do
+    if pick[i] then
+      local a = statics[i]
+      local g = a.g
+      local ax, ay = a.wx - cam_x + a.sx - g[3], a.wy - cam_y + a.sy - g[4]
+      for j = i + 1, ns do
+        if not pick[j] then
+          local t = statics[j]
+          local tg = t.g
+          local tx, ty = t.wx - cam_x + t.sx - tg[3], t.wy - cam_y + t.sy - tg[4]
+          if ax < tx + tg[1] and ax + g[1] > tx and ay < ty + tg[2] and ay + g[2] > ty then
+            pick[j] = true
           end
         end
       end
     end
-    redraw_statics(area, true)
   end
-  combat.mask = masked
   for i = 1, #combat.pickups do
     local p = combat.pickups[i]
     if room_at[p.idx] == view_room then
@@ -2331,7 +2284,6 @@ combat.draw = function(canvas, clip)
     end
   end
   local si, ci = 1, 1
-  local ns, nc = #statics, #chars
   while si <= ns or ci <= nc do
     local s = statics[si]
     local ch = chars[ci]
@@ -2339,8 +2291,7 @@ combat.draw = function(canvas, clip)
       draw_char(ch)
       ci = ci + 1
     else
-      if not s.portal and not (masked and bites(s)) and
-         (s.pickup or (cbox ~= nil and after(s, first_wx, first_front) and overlap(cbox, s))) then
+      if pick[si] and not s.portal and not (masked and bites(s)) then
         local x, y = static_xy(s)
         if x ~= nil then sprites.draw(canvas, x, y, s.name, nil, nil, sprites.entity(s.name)) end
       end
@@ -2385,9 +2336,16 @@ combat.restart_after_death = function()
 end
 combat.hour_change = function()
   if room_list[1] == nil then return end
+  local before = enemy_ai.view_marks()
+  local night = kMini.hour == 1
   script.hour(npc_ctx(), kMini.hour)
   if map_canvas ~= nil then
-    map_canvas:invalidate()
+    if cache.night ~= night then
+      map_canvas:invalidate()
+    else
+      local box = enemy_ai.box_between(before, enemy_ai.view_marks())
+      if box ~= nil then mark_partial(box) end
+    end
     perf.call('present', ui.present, kFastMode)
   end
 end
@@ -2657,10 +2615,14 @@ function run()
     end
     if kMini.dialog == nil and not kMini.map_view and not kMini.settings_view and not social.is_open() then
       local now = sys.time_ms()
-      if room_list[1] ~= nil and script.respect_tick(npc_ctx(), now) and map_canvas ~= nil then
-        update_texts()
-        map_canvas:invalidate()
-        perf.call('present', ui.present, kFastMode)
+      if room_list[1] ~= nil then
+        local before, start = enemy_ai.respect_marks()
+        if script.respect_tick(npc_ctx(), now) and map_canvas ~= nil then
+          update_texts()
+          local box = enemy_ai.respect_box(before, start)
+          if box ~= nil then mark_partial(box) else map_canvas:invalidate() end
+          perf.call('present', ui.present, kFastMode)
+        end
       end
       combat.update(now)
       update_walk(now)

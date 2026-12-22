@@ -77,7 +77,7 @@ local function signed(ctx, e)
   return M.want_talk(e) and M.shown(e) and ctx.room_at[ctx.index_of(e.r, e.c)] == ctx.view_room
 end
 
-local function sign_box(s, cam_x, cam_y)
+function M.sign_box(s, cam_x, cam_y)
   local cx, cy = s.wx - cam_x, s.wy - cam_y
   return { cx - kTalk.w // 2, cy - kTalk.up - kTalk.h, kTalk.w, kTalk.h }
 end
@@ -100,7 +100,7 @@ function M.talk_at(ctx, cam_x, cam_y, mx, my)
     for i = 1, #signs do
       local s = signs[i]
       if sign_here(ctx, s) then
-        local b = sign_box(s, cam_x, cam_y)
+        local b = M.sign_box(s, cam_x, cam_y)
         if mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] then return s end
       end
     end
@@ -138,7 +138,7 @@ function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
     for i = 1, #signs do
       local s = signs[i]
       if sign_here(ctx, s) then
-        paint_bubble(canvas, sprite, sign_box(s, cam_x, cam_y), s.bubble_text or 'i')
+        paint_bubble(canvas, sprite, M.sign_box(s, cam_x, cam_y), s.bubble_text or 'i')
       end
     end
   end
@@ -436,6 +436,92 @@ function M.step_toward(ctx, e, tr, tc)
   while parent[here] ~= nil and parent[here] ~= start do here = parent[here] end
   if parent[here] ~= start then return nil end
   return (here - 1) // cols + 1, (here - 1) % cols + 1
+end
+
+-- **The speech bubbles of the view, repainted by their own box**: the hour or a closed conversation turns one bubble
+-- on or off, and the page only pays for that box and not for the whole view.
+local view = nil
+
+function M.install_view(handlers)
+  view = handlers
+end
+
+local function shown_here(e)
+  return M.shown(e) and view.room_at()[view.index_of(e.r, e.c)] == view.view_room()
+end
+
+function M.view_marks()
+  local marks = {}
+  local enemies = view.enemies()
+  local cx, cy = view.cam_x(), view.cam_y()
+  for i = 1, #enemies do
+    local e = enemies[i]
+    if shown_here(e) then
+      local want = M.want_talk(e)
+      marks[i] = { sprite = view.sprite_box(e), bubble = want and M.talk_box(e, cx, cy) or nil,
+                   want = want, text = e.bubble_text }
+    end
+  end
+  return marks
+end
+
+local function box_differs(a, b)
+  if a == nil or b == nil then return a ~= b end
+  return a[1] ~= b[1] or a[2] ~= b[2] or a[3] ~= b[3] or a[4] ~= b[4]
+end
+
+function M.box_between(before, after)
+  local box = nil
+  for i = 1, #view.enemies() do
+    local a, b = before[i], after[i]
+    if (a == nil) ~= (b == nil) then
+      if a ~= nil then box = view.box_union(box, view.box_union(a.sprite, a.bubble)) end
+      if b ~= nil then box = view.box_union(box, view.box_union(b.sprite, b.bubble)) end
+    elseif a ~= nil then
+      if box_differs(a.sprite, b.sprite) then
+        box = view.box_union(box, a.sprite)
+        box = view.box_union(box, b.sprite)
+      end
+      if a.want ~= b.want or a.text ~= b.text or box_differs(a.bubble, b.bubble) then
+        box = view.box_union(box, a.bubble)
+        box = view.box_union(box, b.bubble)
+      end
+    end
+  end
+  return box
+end
+
+function M.bubble_box(obj)
+  if obj == nil or obj.r == nil or obj.c == nil then return nil end
+  if view.room_at()[view.index_of(obj.r, obj.c)] ~= view.view_room() then return nil end
+  if obj.variant ~= nil then
+    if not M.shown(obj) or not M.want_talk(obj) then return nil end
+    return M.talk_box(obj, view.cam_x(), view.cam_y())
+  end
+  if obj.want_talk == false then return nil end
+  return M.sign_box(obj, view.cam_x(), view.cam_y())
+end
+
+function M.repaint_bubble(obj, old_box)
+  local box = view.box_union(old_box, M.bubble_box(obj))
+  if box ~= nil then view.mark_partial(box) end
+  return true
+end
+
+function M.respect_marks()
+  local before, box = nil, nil
+  local enemies = view.enemies()
+  for i = 1, #enemies do
+    local e = enemies[i]
+    if e.respect_dirty then box = view.box_union(box, M.bubble_box(e)) end
+    if before == nil and (e.respect_dirty or e.respect_until ~= nil) then before = M.view_marks() end
+  end
+  return before, box
+end
+
+function M.respect_box(before, box)
+  if before ~= nil then box = view.box_union(box, M.box_between(before, M.view_marks())) end
+  return box
 end
 
 return M
