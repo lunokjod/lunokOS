@@ -23,8 +23,30 @@ local kShops = {
   blacksmith = { 'key', 'goblet' },
   tavern_keeper = { 'bread', 'ale', 'cheese', 'goblet' },
 }
+local kShopCoins = { merchant = 60, blacksmith = 40, tavern_keeper = 35 }
+local kShopOrder = { 'merchant', 'blacksmith', 'tavern_keeper' }
 
-local state = { coins = 0, bag = {}, collected = {}, active = {} }
+local state = { coins = 0, bag = {}, collected = {}, active = {}, shops = {} }
+local on_change = nil
+
+local function default_shops()
+  local shops = {}
+  for i = 1, #kShopOrder do
+    local kind = kShopOrder[i]
+    shops[kind] = { coins = kShopCoins[kind] }
+  end
+  return shops
+end
+
+state.shops = default_shops()
+
+function M.on_change(fn)
+  on_change = fn
+end
+
+local function notify()
+  if on_change ~= nil then on_change() end
+end
 
 local function hash(seed, r, c)
   local h = ((seed or 0) % 2147483647) * 17 + r * 131 + c * 7919
@@ -104,6 +126,7 @@ function M.collect(ctx)
   ctx.cell_obj[idx] = nil
   if ctx.combat ~= nil and ctx.combat.item_at ~= nil then ctx.combat.item_at[idx] = nil end
   invalidate(ctx)
+  notify()
   return true
 end
 
@@ -129,8 +152,84 @@ function M.sell_value(id)
   return item ~= nil and item.sell or 0
 end
 
+function M.buy_value(id)
+  local item = kCatalog[id]
+  return item ~= nil and item.buy or 0
+end
+
+function M.sprite(id)
+  local item = kCatalog[id]
+  return item ~= nil and item.sprite or nil
+end
+
 function M.shop(kind)
   return kShops[kind]
+end
+
+function M.shop_coins(kind)
+  local shop = state.shops[kind]
+  return shop ~= nil and shop.coins or 0
+end
+
+function M.trade_quote(kind, you, npc)
+  local stock = kShops[kind]
+  local quote = { ok = false, give = 0, take = 0, player_pay = 0, npc_pay = 0,
+                  player_count = 0, npc_count = 0, reason = nil }
+  if stock == nil then
+    quote.reason = 'No shop here.'
+    return quote
+  end
+  you = you or {}
+  npc = npc or {}
+  local bag = state.bag
+  for slot = 1, kSlots do
+    if you[slot] and bag[slot] ~= nil then
+      quote.give = quote.give + M.sell_value(bag[slot])
+      quote.player_count = quote.player_count + 1
+    end
+  end
+  for i = 1, #stock do
+    if npc[i] then
+      quote.take = quote.take + M.buy_value(stock[i])
+      quote.npc_count = quote.npc_count + 1
+    end
+  end
+  local diff = quote.give - quote.take
+  if diff < 0 then quote.player_pay = -diff else quote.npc_pay = diff end
+  if quote.player_count == 0 and quote.npc_count == 0 then
+    quote.reason = 'Choose items from either side.'
+  elseif quote.player_pay > state.coins then
+    quote.reason = 'Not enough coins.'
+  elseif quote.npc_count > kSlots - (#bag - quote.player_count) then
+    quote.reason = 'The drawer is full.'
+  elseif quote.npc_pay > M.shop_coins(kind) then
+    quote.reason = 'The shopkeeper cannot pay.'
+  else
+    quote.ok = true
+  end
+  return quote
+end
+
+function M.trade(kind, you, npc)
+  you = you or {}
+  npc = npc or {}
+  local quote = M.trade_quote(kind, you, npc)
+  if not quote.ok then return false, quote.reason end
+  local stock = kShops[kind]
+  local take_ids = {}
+  for i = 1, #stock do
+    if npc[i] then take_ids[#take_ids + 1] = stock[i] end
+  end
+  local bag = state.bag
+  for slot = kSlots, 1, -1 do
+    if you[slot] and bag[slot] ~= nil then table.remove(bag, slot) end
+  end
+  for i = 1, #take_ids do bag[#bag + 1] = take_ids[i] end
+  state.coins = state.coins - quote.player_pay + quote.npc_pay
+  local shop = state.shops[kind]
+  if shop ~= nil then shop.coins = shop.coins + quote.player_pay - quote.npc_pay end
+  notify()
+  return true, 'Trade done.'
 end
 
 function M.menu(kind, mode, root, message)
@@ -175,6 +274,7 @@ function M.buy(kind, id)
   if #state.bag >= kSlots then return false, 'The drawer is full.' end
   state.coins = state.coins - item.buy
   state.bag[#state.bag + 1] = id
+  notify()
   return true, 'Bought ' .. item.label .. '.'
 end
 
@@ -185,6 +285,7 @@ function M.sell(slot)
   local value = item ~= nil and item.sell or 0
   table.remove(state.bag, slot)
   state.coins = state.coins + value
+  notify()
   return true, 'Sold ' .. M.label(id) .. ' for ' .. tostring(value) .. ' coins.'
 end
 
@@ -192,8 +293,13 @@ function M.save_line()
   local keys = {}
   for key in pairs(state.collected) do keys[#keys + 1] = key end
   table.sort(keys)
+  local shops = {}
+  for i = 1, #kShopOrder do
+    local kind = kShopOrder[i]
+    shops[i] = kind .. ':' .. tostring(M.shop_coins(kind))
+  end
   return 'coins=' .. tostring(state.coins) .. '\nbag=' .. table.concat(state.bag, ',') ..
-    '\ncollected=' .. table.concat(keys, ';')
+    '\ncollected=' .. table.concat(keys, ';') .. '\nshops=' .. table.concat(shops, ';')
 end
 
 function M.load_save(v)
@@ -206,6 +312,13 @@ function M.load_save(v)
   state.collected = {}
   for key in tostring(v.collected or ''):gmatch('[^;]+') do state.collected[key] = true end
   state.active = {}
+  state.shops = default_shops()
+  for kind, value in tostring(v.shops or ''):gmatch('([%a_]+):(%d+)') do
+    if state.shops[kind] ~= nil then
+      state.shops[kind].coins = math.max(0, math.floor(tonumber(value) or 0))
+    end
+  end
+  notify()
 end
 
 function M.new_run()
@@ -213,6 +326,8 @@ function M.new_run()
   state.bag = {}
   state.collected = {}
   state.active = {}
+  state.shops = default_shops()
+  notify()
 end
 
 return M

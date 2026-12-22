@@ -3,16 +3,112 @@
 local M = {}
 local kDifficulty = require('difficulty')
 local kItems = require('items')
+local tile_anchors = require('tile_anchors')
 
 local kPrefs = '/cfg/dungeon_o_clock.txt'
 local kThicknessMin, kThicknessMax = 0, 5
+local kGridCols = 2
+local kGridCellMax = 84
+local kGridCellMin = 65
 
 M.thickness = 0
-M.drawer = false
+M.mini = nil
+M.grid = nil
+M.grid_rect = nil
+M.trade = nil
+M.trade_rect = nil
+M.trade_cells = nil
+M.trade_coins = nil
+M.trade_status = nil
+M.trade_pick = nil
+M.trade_confirm = false
 
 local function line_height()
   local h = ui.line_height(4) or 0
   return (h > 0) and h or 44
+end
+
+kItems.on_change(function()
+  if M.grid ~= nil then M.grid:invalidate() end
+  if M.trade ~= nil then M.refresh_trade() end
+end)
+
+local function draw_sprite(canvas, sprite, x, y, w, h)
+  local g = tile_anchors.box(sprite)
+  local dw, dh = w, h
+  if g ~= nil and g[1] > 0 and g[2] > 0 then
+    local s = math.min(w / g[1], h / g[2])
+    dw = math.max(1, math.floor(g[1] * s + 0.5))
+    dh = math.max(1, math.floor(g[2] * s + 0.5))
+  end
+  local ix = x + (w - dw) // 2
+  local iy = y + (h - dh) // 2
+  canvas:image(ix, iy, tile_anchors.path(sprite), dw, dh, nil, true)
+end
+
+local function grid_metrics(mini, W, H, margin, line)
+  local gap = mini.gap or 8
+  local cols = kGridCols
+  local rows = (kItems.slots() + cols - 1) // cols
+  local size = mini.size or 224
+  local mini_x = mini.x or (W - margin - size)
+  local mini_y = mini.y or (H - margin - size)
+  local hint_top = H - margin - (mini.hint_lines or 3) * line
+  local map_bottom = math.min(mini_y - line - 14, hint_top - 12) - 8
+  local bottom = hint_top - gap
+  local top = map_bottom + gap
+  local avail_w = mini_x - margin - gap
+  local avail_h = bottom - top
+  local cell_w = (avail_w - (cols - 1) * gap) // cols
+  local cell_h = (avail_h - (rows - 1) * gap) // rows
+  local cell = math.min(cell_w, cell_h)
+  if cell > kGridCellMax then cell = kGridCellMax end
+  if cell < kGridCellMin then cell = kGridCellMin end
+  local w = cols * cell + (cols - 1) * gap
+  local h = rows * cell + (rows - 1) * gap
+  return { x = margin, y = bottom - h, w = w, h = h, cell = cell, gap = gap, cols = cols, rows = rows }
+end
+
+local function draw_grid(canvas)
+  local rect = M.grid_rect
+  if rect == nil then return end
+  local cell, gap, cols = rect.cell, rect.gap, rect.cols
+  local bag = kItems.bag()
+  canvas:clear(15)
+  for i = 1, kItems.slots() do
+    local col = (i - 1) % cols
+    local row = (i - 1) // cols
+    local x, y = col * (cell + gap), row * (cell + gap)
+    canvas:frame(x, y, cell, cell, 0)
+    canvas:frame(x + 1, y + 1, cell - 2, cell - 2, 0)
+    local id = bag[i]
+    local sprite = id ~= nil and kItems.sprite(id) or nil
+    if sprite ~= nil then
+      local pad = math.max(8, cell // 7)
+      draw_sprite(canvas, sprite, x + pad, y + pad, cell - 2 * pad, cell - 2 * pad)
+    end
+  end
+end
+
+local function draw_trade_cell(canvas, cell, sprite, selected)
+  canvas:clear(15)
+  local edge = selected and 4 or 2
+  for i = 0, edge - 1 do canvas:frame(i, i, cell - 2 * i, cell - 2 * i, 0) end
+  if sprite ~= nil then
+    local pad = math.max(8, cell // 7)
+    draw_sprite(canvas, sprite, pad, pad, cell - 2 * pad, cell - 2 * pad)
+  end
+end
+
+local function draw_coin_cell(canvas, width, height, amount, highlighted)
+  canvas:clear(15)
+  local edge = highlighted and 4 or 2
+  for i = 0, edge - 1 do canvas:frame(i, i, width - 2 * i, height - 2 * i, 0) end
+  local icon = math.min(56, height - 16)
+  local pad = 12
+  draw_sprite(canvas, 'coins', pad, (height - icon) // 2, icon, icon)
+  local line = ui.line_height(4) or 28
+  canvas:text(pad + icon + 10, (height - line) // 2, tostring(amount) .. 'c', 4, 0)
 end
 
 local function clamp(value)
@@ -43,6 +139,9 @@ end
 load_settings()
 
 function M.main_button(keep, mini, w, margin, y, ready)
+  M.mini = mini
+  M.grid = nil
+  M.grid_rect = nil
   local key = ui.button(mini.button_w, mini.button_h)
   if key == nil then return end
   key.background = 15
@@ -51,33 +150,26 @@ function M.main_button(keep, mini, w, margin, y, ready)
   key.icon = 'settings'
   key.on_click = function()
     if ready == nil or ready() then
-      M.drawer = false
+      M.trade = nil
       mini.swallow = true
       mini.open_settings = true
     end
   end
   key:place(w - margin - mini.button_w, y)
   keep(key)
-  local bag = ui.button(mini.button_w, mini.button_h)
-  if bag == nil then return end
-  bag.background = 15
-  bag.border = 0
-  bag.color = 0
-  bag.scale = 4
-  bag.title = 'Bag'
-  bag.on_click = function()
-    if ready == nil or ready() then
-      M.drawer = true
-      mini.swallow = true
-      mini.open_settings = true
-    end
-  end
   local caps = ui.caps()
   local H = (caps ~= nil and caps.height) or 892
   local line = line_height()
-  local bag_y = H - margin - (mini.hint_lines or 3) * line - mini.gap - mini.button_h
-  bag:place(margin, bag_y)
-  keep(bag)
+  local rect = grid_metrics(mini, w, H, margin, line)
+  local grid = ui.canvas(rect.w, rect.h)
+  if grid == nil then return end
+  M.grid_rect = rect
+  grid:place(rect.x, rect.y)
+  grid.focusable = true
+  grid.on_draw = function(canvas) draw_grid(canvas) end
+  grid.on_click = function() mini.swallow = true end
+  keep(grid)
+  M.grid = grid
 end
 
 local function close_card()
@@ -114,53 +206,182 @@ local function header(keep, mini, W, margin, text)
   return margin + mini.button_h + mini.gap
 end
 
-local function show_drawer(keep, mini, W, margin, top, full, line)
-  local coins = ui.label(full, line)
-  if coins ~= nil then
-    coins.text = 'Coins ' .. tostring(kItems.coins())
-    coins.scale = 4
-    coins.align, coins.valign = 'left', 'middle'
-    coins.color, coins.background = 0, 15
-    coins:place(margin, top)
-    keep(coins)
+local function trade_text(t)
+  if t.message ~= nil then return t.message end
+  local quote = kItems.trade_quote(t.kind, t.you, t.npc)
+  if not quote.ok then return quote.reason or 'No trade.' end
+  if quote.player_pay > 0 then return 'You pay ' .. quote.player_pay .. ' coins.' end
+  if quote.npc_pay > 0 then
+    return (t.title or 'The shopkeeper') .. ' pays ' .. quote.npc_pay .. ' coins.'
   end
-  local bag = kItems.bag()
-  local slot_y = top + line + mini.gap
-  for i = 1, kItems.slots() do
-    local id = bag[i]
-    local slot = ui.button(full, mini.button_h)
-    if slot ~= nil then
-      slot.background = 15
-      slot.border = 0
-      slot.color = 0
-      slot.scale = 4
-      slot.title = id ~= nil and string.format('%d %s  %dc', i, kItems.label(id), kItems.sell_value(id)) or
-        string.format('Empty slot %d', i)
-      slot:place(margin, slot_y + (i - 1) * (mini.button_h + mini.gap))
-      keep(slot)
+  return 'Even exchange.'
+end
+
+function M.refresh_trade()
+  local t = M.trade
+  if t == nil then return end
+  local cells = M.trade_cells
+  if cells ~= nil then
+    local bag = kItems.bag()
+    local stock = kItems.shop(t.kind) or {}
+    for i = 1, kItems.slots() do
+      local you_cell = cells.you[i]
+      if you_cell ~= nil then
+        you_cell.focusable = bag[i] ~= nil
+        you_cell:invalidate()
+      end
+      local npc_cell = cells.npc[i]
+      if npc_cell ~= nil then
+        npc_cell.focusable = stock[i] ~= nil
+        npc_cell:invalidate()
+      end
     end
   end
-  local hint = ui.label(full, 2 * line)
-  if hint ~= nil then
-    hint.text = 'Buy and sell at shopkeepers.'
-    hint.scale = 4
-    hint.lines = 2
-    hint.align, hint.valign = 'left', 'top'
-    hint.color, hint.background = 0, 15
-    hint:place(margin, slot_y + kItems.slots() * (mini.button_h + mini.gap) + mini.gap)
-    keep(hint)
+  if M.trade_coins ~= nil then
+    if M.trade_coins.you ~= nil then M.trade_coins.you:invalidate() end
+    if M.trade_coins.npc ~= nil then M.trade_coins.npc:invalidate() end
   end
+  if M.trade_status ~= nil then
+    M.trade_status.text = trade_text(t)
+    M.trade_status:invalidate()
+  end
+end
+
+function M.open_trade(kind, title, mode)
+  if kItems.shop(kind) == nil then return false end
+  local mini = M.mini
+  if mini == nil then return false end
+  M.trade = { kind = kind, title = title, mode = mode, you = {}, npc = {}, message = nil }
+  M.trade_pick, M.trade_confirm = nil, false
+  mini.swallow = true
+  mini.open_settings = true
+  return true
+end
+
+local function show_trade(keep, mini, W, H, margin, top, full, line)
+  local t = M.trade
+  local col_gap = 16
+  local col_w = (full - col_gap) // 2
+  local cell = (col_w - mini.gap) // 2
+  if cell > kGridCellMax then cell = kGridCellMax end
+  if cell < kGridCellMin then cell = kGridCellMin end
+  local grid_w = 2 * cell + mini.gap
+  local grid_h = 2 * cell + mini.gap
+  local you_x = margin
+  local npc_x = margin + col_w + col_gap
+  local label_y = top
+  local coins_y = top + line + mini.gap
+  local grid_y = coins_y + mini.button_h + mini.gap
+  local you_grid_x = you_x + (col_w - grid_w) // 2
+  local npc_grid_x = npc_x + (col_w - grid_w) // 2
+  local status_y = grid_y + grid_h + 2 * mini.gap
+  local trade_y = H - margin - mini.button_h
+  M.trade_rect = { col_w = col_w, col_gap = col_gap, cell = cell, gap = mini.gap,
+                   you_x = you_x, npc_x = npc_x, coins_y = coins_y, grid_y = grid_y,
+                   you_grid_x = you_grid_x, npc_grid_x = npc_grid_x, status_y = status_y,
+                   trade_y = trade_y }
+  M.trade_cells = { you = {}, npc = {} }
+  M.trade_coins = { you = nil, npc = nil }
+  M.trade_status = nil
+  local function side_label(x, text)
+    local label = ui.label(col_w, line)
+    if label == nil then return end
+    label.text = text
+    label.scale = 4
+    label.align, label.valign = 'left', 'middle'
+    label.color, label.background = 0, 15
+    label:place(x, label_y)
+    keep(label)
+  end
+  side_label(you_x, 'You')
+  side_label(npc_x, t.title or 'Shopkeeper')
+  local you_coins = ui.canvas(col_w, mini.button_h)
+  if you_coins ~= nil then
+    you_coins:place(you_x, coins_y)
+    you_coins.on_draw = function(canvas)
+      local quote = kItems.trade_quote(t.kind, t.you, t.npc)
+      draw_coin_cell(canvas, col_w, mini.button_h, kItems.coins(), quote.player_pay > 0)
+    end
+    keep(you_coins)
+    M.trade_coins.you = you_coins
+  end
+  local npc_coins = ui.canvas(col_w, mini.button_h)
+  if npc_coins ~= nil then
+    npc_coins:place(npc_x, coins_y)
+    npc_coins.on_draw = function(canvas)
+      local quote = kItems.trade_quote(t.kind, t.you, t.npc)
+      draw_coin_cell(canvas, col_w, mini.button_h, kItems.shop_coins(t.kind), quote.npc_pay > 0)
+    end
+    keep(npc_coins)
+    M.trade_coins.npc = npc_coins
+  end
+  local stock = kItems.shop(t.kind) or {}
+  local function make_cell(side, index, x, y)
+    local canvas = ui.canvas(cell, cell)
+    if canvas == nil then return end
+    local function item_id()
+      if side == 'you' then return kItems.bag()[index] end
+      return stock[index]
+    end
+    canvas:place(x, y)
+    canvas.focusable = item_id() ~= nil
+    canvas.on_draw = function(cv)
+      local id = item_id()
+      local sprite = id ~= nil and kItems.sprite(id) or nil
+      draw_trade_cell(cv, cell, sprite, t[side][index] == true)
+    end
+    canvas.on_click = function()
+      if item_id() == nil then return end
+      M.trade_pick = { side = side, index = index }
+    end
+    keep(canvas)
+    M.trade_cells[side][index] = canvas
+  end
+  for i = 1, kItems.slots() do
+    local col = (i - 1) % kGridCols
+    local row = (i - 1) // kGridCols
+    local dx = col * (cell + mini.gap)
+    local dy = row * (cell + mini.gap)
+    make_cell('you', i, you_grid_x + dx, grid_y + dy)
+    make_cell('npc', i, npc_grid_x + dx, grid_y + dy)
+  end
+  local status = ui.label(full, 2 * line)
+  if status ~= nil then
+    status.scale = 4
+    status.lines = 2
+    status.align, status.valign = 'left', 'top'
+    status.color, status.background = 0, 15
+    status:place(margin, status_y)
+    keep(status)
+    M.trade_status = status
+  end
+  local trade = ui.button(full, mini.button_h)
+  if trade ~= nil then
+    trade.background = 15
+    trade.border = 0
+    trade.color = 0
+    trade.scale = 4
+    trade.primary = true
+    trade.title = 'Trade'
+    trade.on_click = function() M.trade_confirm = true end
+    trade:place(margin, trade_y)
+    keep(trade)
+  end
+  M.refresh_trade()
 end
 
 function M.show(keep, mini, W, H, margin)
   ui.clear(15)
   M.selector = nil
   M.want_difficulty = false
-  local top = header(keep, mini, W, margin, M.drawer and 'Drawer' or 'Settings')
+  local t = M.trade
+  local top = header(keep, mini, W, margin, t ~= nil and 'Drawer' or 'Settings')
   local full = W - 2 * margin
   local line = line_height()
-  if M.drawer then
-    show_drawer(keep, mini, W, margin, top, full, line)
+  if t ~= nil then
+    M.trade_pick, M.trade_confirm = nil, false
+    M.trade_cells, M.trade_coins, M.trade_status = nil, nil, nil
+    show_trade(keep, mini, W, H, margin, top, full, line)
     return
   end
   local new_game = ui.button(full, mini.button_h)
@@ -215,7 +436,37 @@ function M.show(keep, mini, W, H, margin)
 end
 
 function M.tick(mini)
-  if mini == nil or not mini.settings_view or M.drawer then return end
+  if mini == nil or not mini.settings_view then return end
+  if M.trade ~= nil then
+    local t = M.trade
+    if M.trade_pick ~= nil then
+      local pick = M.trade_pick
+      M.trade_pick = nil
+      local present = false
+      if pick.side == 'you' then
+        present = kItems.bag()[pick.index] ~= nil
+      else
+        local stock = kItems.shop(t.kind) or {}
+        present = stock[pick.index] ~= nil
+      end
+      if present and t[pick.side] ~= nil then
+        local set = t[pick.side]
+        if set[pick.index] then set[pick.index] = nil else set[pick.index] = true end
+        t.message = nil
+        M.refresh_trade()
+        ui.present()
+      end
+    end
+    if M.trade_confirm then
+      M.trade_confirm = false
+      local ok, said = kItems.trade(t.kind, t.you, t.npc)
+      if ok then t.you, t.npc = {}, {} end
+      t.message = said
+      M.refresh_trade()
+      ui.present()
+    end
+    return
+  end
   if M.want_difficulty and M.selector ~= nil and M.card == nil then
     M.want_difficulty = false
     local caps = ui.caps()
@@ -255,6 +506,8 @@ end
 function M.open(mini, W, H, margin, keep, save, fast, wait, release, quiet, probe, state)
   close_card()
   release()
+  M.grid = nil
+  M.grid_rect = nil
   local caps = ui.caps()
   if caps ~= nil then W, H = caps.width, caps.height end
   mini.settings_view = true
@@ -273,7 +526,13 @@ end
 function M.close(mini, save, build, sync, show)
   close_card()
   M.selector = nil
-  M.drawer = false
+  M.trade = nil
+  M.trade_pick = nil
+  M.trade_confirm = false
+  M.trade_rect = nil
+  M.trade_cells = nil
+  M.trade_coins = nil
+  M.trade_status = nil
   mini.settings_view = false
   save()
   build()

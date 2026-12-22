@@ -931,7 +931,7 @@ local function fresh_game(start_seed)
   end
   local room_arg = kProbe and tonumber(asked:match('room=(%d+)')) or nil
   depth, steps, cleared, kills = 1, 0, 0, 0
-  kMini.day_at = 0
+  kMini.day_at=-1
   cleared_levels = {}
   drop_game_state()
   last_levels_text = nil

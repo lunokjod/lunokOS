@@ -23,13 +23,41 @@ local function border_trees(E, trees, chance)
   end
 end
 
--- **The pen of the sheep**: a ring of fence round a court of four cells with one cell left open for the gate, in the
--- front left of the room. The court is marked in `E.areas.pen`, so the flock walks into it at Vespers and out of it
--- at Lauds. A cell the layout cannot take (a path, a door, another prop) only opens the ring further; the court
--- itself is left free. A room too small for the four-by-four block has no pen and no sheep either (`M.zones`).
+-- **The pen of the sheep**: a ring of fence round a court of four cells with one cell left open for the gate, on the
+-- clear four-by-four block nearest the front left of the room. The court is marked in `E.areas.pen`, so the flock
+-- walks into it at Vespers and out of it at Lauds, and `room_gen` reserves it from later props. A cell the layout
+-- cannot take (a path, a door, another prop) only opens the ring further. A room with no clear court has no pen.
 function M.pen(E)
   if E.x1 - E.x0 < 3 or E.y1 - E.y0 < 3 then return false end
-  local r0, c0 = E.y1 - 3, math.min(E.x0 + 2, E.x1 - 3)
+  local base_r, base_c = E.y1 - 3, math.min(E.x0 + 2, E.x1 - 3)
+  local r0, c0, best_ring, best_d = nil, nil, -1, nil
+  for r = E.y0, E.y1 - 3 do
+    for c = E.x0, E.x1 - 3 do
+      local court_ok = true
+      for rr = r + 1, r + 2 do
+        for cc = c + 1, c + 2 do
+          if E.free_cell(rr, cc) == nil then court_ok = false; break end
+        end
+        if not court_ok then break end
+      end
+      if court_ok then
+        local ring = 0
+        for cc = c, c + 3 do
+          if E.free_cell(r, cc) ~= nil then ring = ring + 1 end
+          if E.free_cell(r + 3, cc) ~= nil then ring = ring + 1 end
+        end
+        for rr = r + 1, r + 2 do
+          if E.free_cell(rr, c) ~= nil then ring = ring + 1 end
+          if E.free_cell(rr, c + 3) ~= nil then ring = ring + 1 end
+        end
+        local d = math.abs(r - base_r) + math.abs(c - base_c)
+        if ring > best_ring or (ring == best_ring and (best_d == nil or d < best_d)) then
+          r0, c0, best_ring, best_d = r, c, ring, d
+        end
+      end
+    end
+  end
+  if r0 == nil then return false end
   local gate = c0 + 1
   for c = c0, c0 + 3 do
     E.place(r0, c, 'fence_ne')
@@ -99,7 +127,7 @@ local function layout_farm(E)
   border_trees(E, { 'tree_oak', 'tree_birch', 'bush' }, 30)
   if E.areas ~= nil then
     E.areas.field = { y0 + 1, x0 + 1, y1 - 1, x1 - 1, 'floor_crops floor_plowed' }
-    E.areas.home = { y0, x0, y0 + 4, x0 + 4 }
+    E.areas.home = { y0, x0, math.min(y1, y0 + 4), math.min(x1, x0 + 4) }
   end
 end
 
@@ -510,6 +538,11 @@ local function layout_forest(E, deep)
         end
       end
     end
+  end
+  if E.role.feature ~= nil then
+    local cells = { { r = E.cy, c = E.cx } }
+    for _, cell in ipairs(E.near(E.cy, E.cx)) do cells[#cells + 1] = cell end
+    E.place_any(cells, E.pick(E.role.feature))
   end
   E.place_any(E.near(E.cy, E.cx), E.pick({ 'skull', 'bones' }))
 end

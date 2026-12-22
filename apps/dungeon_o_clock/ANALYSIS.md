@@ -15,7 +15,7 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | File | Role |
 |---|---|
 | `dungeon_o_clock.lua` | Entry file: room builder, camera, view cache, save/load, drawing, touch, combat loop |
-| `dungeon_gen.lua` | Dungeon plan generator (`make_world`) and catacombs generator (`make_catacombs`), both scaled by difficulty |
+| `dungeon_gen.lua` | Dungeon plan generator (`make_world`, with the fixed tavern beside the start) and catacombs generator (`make_catacombs`), both scaled by difficulty |
 | `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty |
 | `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower, forge and castle treasury |
 | `roles.lua` | Theme palettes and wall variants |
@@ -25,9 +25,9 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | `minimap.lua` | Circular war map, hour sign, full-page map |
 | `tile_anchors.lua` | Generated tile names, per-zone anchor boxes and pack paths |
 | `probe.lua` | Probe log of a level, loaded with `require('probe')` |
-| `settings.lua` | Settings and drawer pages, silhouette slider, difficulty picker and bag key |
+| `settings.lua` | Settings page, silhouette slider, difficulty picker, game-page item grid and the Drawer trade page |
 | `difficulty.lua` | Difficulty profiles, current/plan value and generator helpers |
-| `items.lua` | Coins, four-slot drawer, floor pickups, saved item lines and shopkeeper Buy/Sell menus |
+| `items.lua` | Coins, four-slot drawer, floor pickups, saved item and shop purse lines, change hook, sprites and two-sided shop trades |
 | `dialogue.lua` | Parser of `res/dialogues.txt`, speaker entries by hour/theme/story place, branching replies and the room story places |
 | `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (21,416 B) |
 
@@ -35,28 +35,28 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 98,299 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **3 B** |
-| `room_gen.lua` | 60,244 B | 65,536 B (`kModuleCap`) | **5,292 B** |
+| `dungeon_o_clock.lua` | 98,298 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **4 B** |
+| `room_gen.lua` | 62,874 B | 65,536 B (`kModuleCap`) | **2,662 B** |
 | `tile_anchors.lua` | 57,891 B | 65,536 B | 7,645 B |
-| `script.lua` | 50,013 B | 65,536 B | 15,523 B |
-| `layouts_extra.lua` | 31,791 B | 65,536 B | 33,745 B |
-| `minimap.lua` | 32,688 B | 65,536 B | 32,848 B |
-| `dungeon_gen.lua` | 23,851 B | 65,536 B | 41,685 B |
-| `enemy.lua` | 16,628 B | 65,536 B | 48,908 B |
+| `script.lua` | 51,032 B | 65,536 B | 14,504 B |
+| `layouts_extra.lua` | 33,048 B | 65,536 B | 32,488 B |
+| `minimap.lua` | 33,227 B | 65,536 B | 32,309 B |
+| `dungeon_gen.lua` | 24,935 B | 65,536 B | 40,601 B |
+| `settings.lua` | 18,076 B | 65,536 B | 47,460 B |
+| `enemy.lua` | 17,169 B | 65,536 B | 48,367 B |
 | `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
 | `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
-| `settings.lua` | 9,293 B | 65,536 B | 56,243 B |
+| `items.lua` | 10,419 B | 65,536 B | 55,117 B |
 | `grid.lua` | 7,846 B | 65,536 B | 57,690 B |
 | `battle.lua` | 7,474 B | 65,536 B | 58,062 B |
-| `items.lua` | 7,118 B | 65,536 B | 58,418 B |
-| `probe.lua` | 6,771 B | 65,536 B | 58,765 B |
+| `probe.lua` | 6,824 B | 65,536 B | 58,712 B |
 | `sprites.lua` | 2,106 B | 65,536 B | 63,430 B |
 | `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
 
-- The entry file has **3 bytes** of margin on 21/12/2026 after the view block stopped capturing floor
-  pickups (they are drawn by `combat.draw` over the scene): the room connectivity flood and the surface
-  placement live in `grid.lua` and `room_gen.lua`, and the dead `social.lua` was removed. Any growth must
-  still move code to a module first. `room_gen.lua` has a 5,292-byte margin after its forge and treasure
+- The entry file has **4 bytes** of margin on 21/12/2026 after the view block stopped capturing floor
+  pickups (they are drawn by `combat.draw` over the scene) and the fresh-game clock sentinel was kept on one
+  line: the room connectivity flood and the surface placement live in `grid.lua` and `room_gen.lua`, and the
+  dead `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has a 2,662-byte margin after its forge and treasure
   layouts moved to `layouts_extra.lua`.
 - The thirteen packs sum **2,840,226 B** (the shared `creatures.tpk` 550,979 B plus twelve zone packs
   of 169,935 to 198,956 B). The pack preload ceiling is 1 MiB on PSRAM boards
@@ -223,9 +223,11 @@ clock in `minimap.lua`:
 - `kCycleMs = 3 hours of wall clock`; each hour lasts `10,800,000 / 8 = 1,350,000 ms` = **22 min
   30 s**. A game day is one 3-hour wall-clock cycle, so there are **8 bells per game day**.
 - `minimap.now_ms()` reads `time.now_ms()` (the board clock) when it is valid, otherwise
-  `sys.time_ms()`. The index is `((t % kCycleMs) * 8 // kCycleMs) + 1`; `day()` counts cycles from
-  the saved `mini.day_at` (the first Matins of the run, stored as `day_at` in `game.txt`), so the day
-  number keeps turning while the game is closed.
+  `sys.time_ms()`. The hour index and `day()` count from the saved `mini.day_at` (the first Matins
+  of the run, stored as `day_at` in `game.txt`) when it is set, so both keep turning while the game
+  is closed; a save without it keeps the old wall-clock absolute hour. A new game writes the
+  sentinel `-1`, which `minimap` resolves to one hour before now so the run opens at Lauds, the
+  first daylight hour.
 - `minimap.hour_page()` calls `hour_tick` once while building the page, and the run loop
   (`dungeon_o_clock.lua:2707`) calls `minimap.hour_tick(kMini)` every 20 ms. On the first call
   (`mini.hour == 0`) it sets the index and returns no bell; afterwards, when the index changes it
@@ -243,15 +245,16 @@ clock in `minimap.lua`:
     hour);
   - calls `show(...)` to put it in `at` / out of `at` and update `blocked`, and hides it when the
     task is `sleep`;
-  - sets `e.want_talk = (act ~= 'sleep') and M.talks_at(variant, hour)` unless it is respecting a
-    corpse.
+  - sets `e.want_talk = (act ~= 'sleep') and (M.talks_at(variant, hour) or M.trades_at(variant, hour))`
+    unless it is respecting a corpse, so an awake shopkeeper is available at every hour; an idle one draws
+    the `$` trade bubble, a talker the `!` of the sprite, a signpost `i` and respect `:-(`.
 - Other rooms are not updated while the player is away. `script.hour` is also called at the end of
   `build_room()` (line 650) and when the page is rebuilt (`build_page`, line 1588), so a room
   applies the current hour when it is entered or the page is built again; the `levels.txt` record
   keeps the previous `visible` and `want_talk` flags until then.
 
-A consequence worth knowing: the hour is wall-clock based, so a game left closed for hours comes back
-in the hour of the real clock, not where it was left. Only `day_at` keeps the day count.
+A consequence worth knowing: a run's clock is counted from its first Matins and keeps turning with the
+game closed; an old save without `day_at` still follows the wall clock.
 
 ## 6. Suggested order of work
 

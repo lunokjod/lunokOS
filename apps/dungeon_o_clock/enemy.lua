@@ -55,6 +55,15 @@ function M.set_want_talk(e, on)
   e.want_talk = on and true or false
 end
 
+-- **The symbol inside the bubble**: a shopkeeper shows `$` so the trade is known without opening him, while a
+-- signpost shows `i`, respect shows `:-(`, and an ordinary talker leaves the `!` of the sprite.
+function M.bubble_symbol(e)
+  if e == nil or not M.want_talk(e) then return nil end
+  if e.bubble_text ~= nil and e.bubble_text ~= '' then return e.bubble_text end
+  if script.is_shopkeeper(e.variant) then return '$' end
+  return nil
+end
+
 -- **The sign is 84 px, 9 mm of the paper**, standing 90 px over the ground point of the character: its box is what
 -- the sprite covers and what the finger has to hit.
 local kTalk = { w = 84, h = 84, up = 90 }
@@ -121,7 +130,7 @@ function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if signed(ctx, e) then
-      paint_bubble(canvas, sprite, M.talk_box(e, cam_x, cam_y), e.bubble_text)
+      paint_bubble(canvas, sprite, M.talk_box(e, cam_x, cam_y), M.bubble_symbol(e))
     end
   end
   local signs = ctx.areas ~= nil and ctx.areas.signs or nil

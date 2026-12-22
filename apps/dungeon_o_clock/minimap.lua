@@ -14,6 +14,7 @@ local root_canvas = {
 -- twenty-two minutes and a half of the wall clock, and the bell says when it turns.
 M.hours = { 'Matins', 'Lauds', 'Prime', 'Terce', 'Sext', 'None', 'Vespers', 'Compline' }
 local kCycleMs = 3 * 60 * 60 * 1000
+local kHourMs = kCycleMs // 8
 
 -- **The sign of the hour**, centred on the ring and just above it: as wide as the minimap, so it reads as hers.
 -- A rule over and a rule under, a small cross on each side of the word, and the word in the middle at scale 3 —
@@ -57,10 +58,24 @@ function M.now_ms()
   return t
 end
 
+-- **The run's clock**: a fresh game sets `day_at` to `-1`, and the first Matins is put one hour before now so
+-- the new run opens at Lauds, the first daylight hour. An old save without the field keeps the wall clock.
+local function cycle_at(mini, t)
+  local at = mini.day_at
+  if at == -1 then
+    at = t - kHourMs
+    if at == -1 then at = -2 end
+    mini.day_at = at
+  end
+  return at
+end
+
 -- The hour whose turn it is, and the sentence of the bell when it has turned since the last look.
 function M.hour_tick(mini)
   local t = M.now_ms()
-  local index = ((t % kCycleMs) * 8 // kCycleMs) + 1
+  local at = cycle_at(mini, t)
+  local elapsed = (at ~= nil and at ~= 0 and t >= at) and (t - at) or t
+  local index = ((elapsed % kCycleMs) * 8 // kCycleMs) + 1
   if index == mini.hour then return nil end
   local first = mini.hour == 0
   mini.hour = index
@@ -74,8 +89,8 @@ end
 -- kept in the save, and the day is the cycle counted from there.
 function M.day(mini)
   local t = M.now_ms()
-  local at = mini.day_at
-  if at == nil or at <= 0 or t < at then
+  local at = cycle_at(mini, t)
+  if at == nil or at == 0 or t < at then
     at = t - (t % kCycleMs)
     mini.day_at = at
   end

@@ -8,7 +8,7 @@ M.peaceful = {
   castle_garden = true, abbey_garden = true,
   abbey_scriptorium = true, abbey_refectory = true, abbey_kitchen = true,
   abbey_dorm = true, abbey_church = true,
-  village = true, farm = true,
+  village = true, farm = true, tavern = true,
   castle_chapel = true, castle_chamber = true, castle_treasury = true,
 }
 
@@ -140,6 +140,7 @@ M.zones = {
   abbey_church = { 'monk', 'monk', 'monk' },
   village = { 'farmer', 'farmwoman', 'merchant', 'blacksmith', 'carpenter',
               'tavern_keeper', 'town_guard', 'dog', 'cat' },
+  tavern = { 'tavern_keeper', 'merchant', 'blacksmith' },
   farm = { 'farmer', 'farmwoman', 'horse', 'sheep', 'dog', 'cat' },
   castle_chapel = { 'monk', 'nobleman' },
   castle_chamber = { 'nobleman', 'town_guard' },
@@ -388,7 +389,7 @@ function M.spawn(E)
     state = (state * 1664525 + 1013904223) % 4294967296
     return (state // 65536) % n
   end
-  local made = 0
+  local made, used = 0, {}
   for _ = 1, want * 5 do
     if made >= want or #cells == 0 then break end
     local cell = table.remove(cells, prnd(#cells) + 1)
@@ -398,7 +399,14 @@ function M.spawn(E)
         if M.can_walk('npc_' .. choices[i]) then name = choices[i]; break end
       end
     end
-    if name == nil then name = choices[prnd(#choices) + 1] end
+    if name == nil then
+      local start = prnd(#choices)
+      name = choices[start + 1]
+      for step = 0, #choices - 1 do
+        local candidate = choices[(start + step) % #choices + 1]
+        if not used[candidate] then name = candidate; break end
+      end
+    end
     local variant = 'npc_' .. name
     local info = M.stats_for(variant)
     local e = {
@@ -416,6 +424,7 @@ function M.spawn(E)
     E.blocked[cell.idx] = false
     if ok then
       made = made + 1
+      used[name] = true
     else
       E.combat.at[cell.idx] = nil
       E.combat.enemies[#E.combat.enemies] = nil
@@ -442,10 +451,7 @@ function M.act(variant, hour, theme, e)
   return (hours ~= nil and hours[hour]) or 'stand'
 end
 
-function M.talks_at(variant, hour, ctx, e)
-  local info = M.npcs[M.canonical_variant(variant)]
-  if info == nil or info.animal then return false end
-  if not kDialogue.talks_at(info.kind, hour, ctx) then return false end
+local function chosen_of_kind(variant, hour, ctx, e)
   if e ~= nil and ctx ~= nil and ctx.enemies ~= nil then
     local key, same, rank = M.canonical_variant(variant), 0, 0
     for i = 1, #ctx.enemies do
@@ -458,6 +464,23 @@ function M.talks_at(variant, hour, ctx, e)
     if same > 1 and rank ~= ((hour or 0) + (ctx.seed or 0)) % same then return false end
   end
   return true
+end
+
+function M.is_shopkeeper(variant)
+  local info = M.npcs[M.canonical_variant(variant)]
+  return info ~= nil and info.kind ~= nil and kItems.shop(info.kind) ~= nil
+end
+
+function M.talks_at(variant, hour, ctx, e)
+  local info = M.npcs[M.canonical_variant(variant)]
+  if info == nil or info.animal then return false end
+  if not kDialogue.talks_at(info.kind, hour, ctx) then return false end
+  return chosen_of_kind(variant, hour, ctx, e)
+end
+
+function M.trades_at(variant, hour, ctx, e)
+  if not M.is_shopkeeper(variant) then return false end
+  return chosen_of_kind(variant, hour, ctx, e)
 end
 
 local function prnd(e, n, seed)
@@ -578,7 +601,8 @@ function M.hour(ctx, hour)
       local act = M.task(ctx, e, M.act(e.variant, hour, ctx.theme, e))
       show(ctx, e, shown and act ~= 'sleep')
       if e.respect_until == nil then
-        e.want_talk = (act ~= 'sleep') and M.talks_at(e.variant, hour, ctx, e)
+        local available = M.talks_at(e.variant, hour, ctx, e) or M.trades_at(e.variant, hour, ctx, e)
+        e.want_talk = (act ~= 'sleep') and available
       end
     end
   end
@@ -1101,7 +1125,7 @@ do
     return (name:gsub('_', ' ')), kDialogue.say(name) or 'Nothing to say just now.'
   end
   local panel, panel_obj, node, pending, swallow = nil, nil, nil, nil, false
-  local shop_kind, shop_root = nil, nil
+  local shop_kind = nil
   local buttons = {}
   local function text_w(s)
     local w = ui.text_width and ui.text_width(s, kScale)
@@ -1224,7 +1248,7 @@ do
     if title == nil then return end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
     local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx) or nil
-    shop_kind, shop_root = nil, nil
+    shop_kind = nil
     node = base
     if base ~= nil and kItems.shop(kind) ~= nil then
       local given = base.options or {}
@@ -1234,7 +1258,7 @@ do
       options[#options + 1] = { label = 'Sell', shop = 'sell' }
       if #given > 0 then options[#options + 1] = given[#given] end
       node = { text = base.text, options = options }
-      shop_kind, shop_root = kind, node
+      shop_kind = kind
     end
     if node ~= nil then text = node.text or text end
     pending, swallow = nil, false
@@ -1297,23 +1321,16 @@ do
     local opt = node.options ~= nil and node.options[pick] or nil
     if opt == nil then return end
     note('social pick ' .. tostring(opt.label or ''))
-    local mode, message = opt.shop, nil
-    if opt.buy ~= nil then
-      mode = 'buy'
-      local _, said = kItems.buy(shop_kind, opt.buy)
-      message = said
-    elseif opt.sell ~= nil then
-      mode = 'sell'
-      local _, said = kItems.sell(opt.sell)
-      message = said
+    if opt.shop ~= nil and shop_kind ~= nil then
+      local kind, title = shop_kind, social.title
+      social.close(true)
+      local ok, view = pcall(require, 'settings')
+      if ok and view ~= nil and view.open_trade ~= nil then
+        view.open_trade(kind, title, opt.shop)
+      end
+      return
     end
-    if mode ~= nil then
-      node = kItems.menu(shop_kind, mode, shop_root, message)
-      note('social say ' .. tostring(node.text or ''))
-      note('social options ' .. tostring(#(node.options or {})))
-      show_node(social.title, node.text or '')
-      if panel ~= nil then ui.present('du') end
-    elseif opt.next ~= nil then
+    if opt.next ~= nil then
       node = opt.next
       note('social say ' .. tostring(node.text or ''))
       note('social options ' .. tostring(#(node.options or {})))
@@ -1327,7 +1344,11 @@ do
   function social.close(silent)
     if panel == nil and panel_obj == nil then return end
     if panel_obj ~= nil then
-      panel_obj.want_talk = false
+      if panel_obj.variant ~= nil and M.is_shopkeeper(panel_obj.variant) then
+        panel_obj.want_talk = true
+      else
+        panel_obj.want_talk = false
+      end
       if panel_obj.variant ~= nil then panel_obj.bubble_text = nil end
       panel_obj = nil
     end
@@ -1335,7 +1356,7 @@ do
     social.title, social.text, social.lines = nil, nil, nil
     social.max_lines, social.max_opts = nil, nil
     node, pending, swallow = nil, nil, false
-    shop_kind, shop_root = nil, nil
+    shop_kind = nil
     if not silent then
       local c = M.hour_ctx ~= nil and M.hour_ctx.map_canvas or nil
       if c ~= nil then c:invalidate() end

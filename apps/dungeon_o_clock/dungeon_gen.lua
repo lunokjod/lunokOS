@@ -7,7 +7,7 @@ local PITCH_X, PITCH_Y = 24, 20
 local CORRIDOR_LINKS = 6
 
 M.zones = {
-  { id = 'forest', cells = { { 2, 3 }, { 3, 3 }, { 4, 3 } } },
+  { id = 'forest', cells = { { 2, 3 }, { 3, 3 }, { 4, 3 }, { 2, 2 } } },
   { id = 'castle', cells = {
       { 1, 2 }, { 1, 3 }, { 1, 4 }, { 2, 4 }, { 3, 4 }, { 4, 4 } } },
   -- **The abbey quarter**: the whole bottom row and the dormitory above it, six rooms instead of two courts.
@@ -15,7 +15,7 @@ M.zones = {
       { 1, 5 }, { 2, 5 }, { 3, 5 }, { 4, 5 }, { 5, 5 }, { 5, 4 } } },
   { id = 'catacombs', cells = {
       { 1, 1 }, { 2, 1 }, { 3, 1 }, { 4, 1 }, { 5, 1 },
-      { 2, 2 }, { 3, 2 }, { 4, 2 }, { 5, 2 }, { 5, 3 } } },
+      { 3, 2 }, { 4, 2 }, { 5, 2 }, { 5, 3 } } },
 }
 
 M.specific = {
@@ -36,6 +36,7 @@ M.specific = {
 }
 
 M.secondary = {
+  { zone = 'forest', gc = 2, gr = 2, role = 'tavern', design = 'tavern', name = 'tavern' },
   { zone = 'forest', gc = 3, gr = 3, role = 'garden', design = 'walled_garden', name = 'walled_garden' },
   { zone = 'forest', gc = 4, gr = 3, role = 'forest_deep', design = 'deep_wood', name = 'deep_wood' },
   { zone = 'castle', gc = 2, gr = 4, role = 'castle_guard', design = 'guardroom', name = 'guardroom' },
@@ -131,6 +132,8 @@ local function size_designed(room, design, rnd, delta)
   elseif design == 'cellblock' then
     rnd(5)
     room.w, room.h = 9 + rnd(3), 6 + rnd(3)
+  elseif design == 'tavern' then
+    room.w, room.h = 10 + rnd(3), 8 + rnd(3)
   end
   apply_room_delta(room, delta)
 end
@@ -232,9 +235,9 @@ local function build_world(the_seed, delta)
     end
   end
 
-  local function add_hdoor(left, right)
+  local function add_hdoor(left, right, forced)
     local m = math.min(left.h, right.h)
-    local lr = (m > 2) and (2 + rnd(m - 2)) or 1
+    local lr = forced or ((m > 2) and (2 + rnd(m - 2)) or 1)
     local variant = (rnd(2) == 0) and 'arch' or 'door'
     local a = { side = 'right', r = lr, c = left.w + 1, fr = lr, fc = left.w,
                 to_room = right.id, edge = 'nw', variant = variant }
@@ -245,9 +248,9 @@ local function build_world(the_seed, delta)
     right.doors.left = b
     right.door_list[#right.door_list + 1] = b
   end
-  local function add_vdoor(top, bottom)
+  local function add_vdoor(top, bottom, forced)
     local m = math.min(top.w, bottom.w)
-    local lc = (m > 2) and (2 + rnd(m - 2)) or 1
+    local lc = forced or ((m > 2) and (2 + rnd(m - 2)) or 1)
     local variant = (rnd(2) == 0) and 'arch' or 'door'
     local a = { side = 'bottom', r = top.h + 1, c = lc, fr = top.h, fc = lc,
                 to_room = bottom.id, edge = 'ne', variant = variant }
@@ -260,13 +263,16 @@ local function build_world(the_seed, delta)
   end
   local function add_corridor(a, b, horiz)
     local c = { role = 'corridor', doors = {}, door_list = {}, horizontal = horiz,
+                zone = (a.zone == b.zone and a.zone) or 'catacombs',
                 link_a = a.id, link_b = b.id }
     if horiz then
       c.w, c.h = 6 + rnd(4), 5 + rnd(2)
+      if c.w == c.h then c.w = c.w + 1 end
       c.x = (a.x + a.w + b.x - c.w) // 2
       c.y = a.y + (a.h - c.h) // 2
     else
       c.w, c.h = 5 + rnd(2), 6 + rnd(4)
+      if c.w == c.h then c.h = c.h + 1 end
       c.x = a.x + (a.w - c.w) // 2
       c.y = (a.y + a.h + b.y - c.h) // 2
     end
@@ -275,8 +281,17 @@ local function build_world(the_seed, delta)
     c.cx = c.x + (c.w - 1) // 2
     c.cy = c.y + (c.h - 1) // 2
     rooms[c.id] = c
-    if horiz then add_hdoor(a, c); add_hdoor(c, b)
-    else add_vdoor(a, c); add_vdoor(c, b) end
+    if horiz then
+      local m = math.min(a.h, c.h, b.h)
+      local lane = (m > 2) and (2 + rnd(m - 2)) or 1
+      add_hdoor(a, c, lane)
+      add_hdoor(c, b, lane)
+    else
+      local m = math.min(a.w, c.w, b.w)
+      local lane = (m > 2) and (2 + rnd(m - 2)) or 1
+      add_vdoor(a, c, lane)
+      add_vdoor(c, b, lane)
+    end
     return c
   end
 
@@ -326,6 +341,8 @@ local function build_world(the_seed, delta)
       add_vdoor(link[1], link[2])
     end
   end
+  -- The tavern opens directly onto the forest clearing so the shopkeepers are found at the start.
+  add_vdoor(table_grid[2][2], table_grid[3][2])
   local start_room, exit_room = 12, 5
   local min_x, min_y, max_x, max_y = nil, nil, nil, nil
   for i = 1, #rooms do
@@ -510,9 +527,9 @@ local function cat_build(the_seed, edges, roles, sizes)
       rooms[id] = room
     end
   end
-  local function add_hdoor(left, right)
+  local function add_hdoor(left, right, forced)
     local m = math.min(left.h, right.h)
-    local lr = (m > 2) and (2 + rnd(m - 2)) or 1
+    local lr = forced or ((m > 2) and (2 + rnd(m - 2)) or 1)
     local variant = (rnd(2) == 0) and 'arch' or 'door'
     local a = { side = 'right', r = lr, c = left.w + 1, fr = lr, fc = left.w,
                 to_room = right.id, edge = 'nw', variant = variant }
@@ -523,9 +540,9 @@ local function cat_build(the_seed, edges, roles, sizes)
     right.doors.left = b
     right.door_list[#right.door_list + 1] = b
   end
-  local function add_vdoor(top, bottom)
+  local function add_vdoor(top, bottom, forced)
     local m = math.min(top.w, bottom.w)
-    local lc = (m > 2) and (2 + rnd(m - 2)) or 1
+    local lc = forced or ((m > 2) and (2 + rnd(m - 2)) or 1)
     local variant = (rnd(2) == 0) and 'arch' or 'door'
     local a = { side = 'bottom', r = top.h + 1, c = lc, fr = top.h, fc = lc,
                 to_room = bottom.id, edge = 'ne', variant = variant }
@@ -542,10 +559,12 @@ local function cat_build(the_seed, edges, roles, sizes)
                 link_a = a.id, link_b = b.id }
     if horiz then
       c.w, c.h = 6 + rnd(4), 5 + rnd(2)
+      if c.w == c.h then c.w = c.w + 1 end
       c.x = (a.x + a.w + b.x - c.w) // 2
       c.y = a.y + (a.h - c.h) // 2
     else
       c.w, c.h = 5 + rnd(2), 6 + rnd(4)
+      if c.w == c.h then c.h = c.h + 1 end
       c.x = a.x + (a.w - c.w) // 2
       c.y = (a.y + a.h + b.y - c.h) // 2
     end
@@ -555,11 +574,15 @@ local function cat_build(the_seed, edges, roles, sizes)
     c.cy = c.y + (c.h - 1) // 2
     rooms[c.id] = c
     if horiz then
-      add_hdoor(a, c)
-      add_hdoor(c, b)
+      local m = math.min(a.h, c.h, b.h)
+      local lane = (m > 2) and (2 + rnd(m - 2)) or 1
+      add_hdoor(a, c, lane)
+      add_hdoor(c, b, lane)
     else
-      add_vdoor(a, c)
-      add_vdoor(c, b)
+      local m = math.min(a.w, c.w, b.w)
+      local lane = (m > 2) and (2 + rnd(m - 2)) or 1
+      add_vdoor(a, c, lane)
+      add_vdoor(c, b, lane)
     end
   end
   local corridors = 0

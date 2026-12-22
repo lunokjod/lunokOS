@@ -124,8 +124,13 @@ local function layout_corridor(E)
   for i = 1, #E.portals do
     local p = E.portals[i]
     if p.kind == 'door' then
-      if horiz then lane_r = p.foot_r else lane_c = p.foot_c end
-      break
+      if horiz and (p.side == 'left' or p.side == 'right') then
+        lane_r = p.foot_r
+        break
+      elseif not horiz and (p.side == 'top' or p.side == 'bottom') then
+        lane_c = p.foot_c
+        break
+      end
     end
   end
   -- **A carpet down the lane and a colonnade down both sides**: the columns stand one cell in from the walls, so
@@ -737,7 +742,7 @@ local function layout_garden(E, formal)
   local function paint(r, c, name)
     if r < y0 or r > y1 or c < x0 or c > x1 then return end
     local idx = E.index_of(r, c)
-    if E.floor_at[idx] ~= nil then E.floor_at[idx] = name end
+    if E.floor_at[idx] ~= nil and not E.protected_cells[idx] then E.floor_at[idx] = name end
   end
   local function variant(list, r, c)
     return list[((r * 3 + c * 5) % #list) + 1]
@@ -788,6 +793,7 @@ local function layout_garden(E, formal)
 
   local feature = formal and 'well_open' or 'well_roofed'
   if not E.place(cy, cx, feature) then E.place(cy, cx, 'castle_floor_basin') end
+  if not formal then extra_layouts.pen(E) end
 
   if formal then
     local columns = { { cy - 2, cx - 2 }, { cy - 2, cx + 2 },
@@ -819,7 +825,6 @@ local function layout_garden(E, formal)
                    { cy + 1, cx - 2 }, { cy + 1, cx + 2 } }
     for i = 1, #urns do E.place(urns[i][1], urns[i][2], 'castle_floor_urn') end
   else
-    extra_layouts.pen(E)
     local corners = { { y0 + 1, x0 + 1 }, { y0 + 1, x1 - 1 },
                       { y1 - 1, x0 + 1 }, { y1 - 1, x1 - 1 } }
     for i = 1, #corners do
@@ -906,6 +911,59 @@ local function shape_room(E)
   end
   local function idx_at(lr, lc)
     return E.index_of(y0 + lr - 1, x0 + lc - 1)
+  end
+  -- Closed rooms keep non-protected floor apart from door and stair cells: free pockets that only open through
+  -- protected cells cannot be reached by the monsters, so they are cut out of the footprint.
+  local pruned = {}
+  if not role.open then
+    local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+    local seen, comps = {}, {}
+    local function free(idx)
+      return E.floor_at[idx] ~= nil and not E.protected_cells[idx] and
+        not E.blocked[idx] and E.cell_obj[idx] == nil
+    end
+    for lr = 1, h do
+      for lc = 1, w do
+        local idx = idx_at(lr, lc)
+        if free(idx) and not seen[idx] then
+          seen[idx] = true
+          local comp, q, head = { idx }, { { lr, lc } }, 1
+          while head <= #q do
+            local at = q[head]
+            head = head + 1
+            for i = 1, 4 do
+              local nr, nc = at[1] + dirs[i][1], at[2] + dirs[i][2]
+              if inside(nr, nc) then
+                local n = idx_at(nr, nc)
+                if not seen[n] and free(n) then
+                  seen[n] = true
+                  comp[#comp + 1] = n
+                  q[#q + 1] = { nr, nc }
+                end
+              end
+            end
+          end
+          comps[#comps + 1] = comp
+        end
+      end
+    end
+    if #comps > 1 then
+      local best = 1
+      for i = 2, #comps do
+        if #comps[i] > #comps[best] then best = i end
+      end
+      for i = 1, #comps do
+        if i ~= best then
+          for j = 1, #comps[i] do
+            local idx = comps[i][j]
+            pruned[#pruned + 1] = idx
+            E.floor_at[idx] = nil
+            E.blocked[idx] = true
+            if E.room_at ~= nil then E.room_at[idx] = nil end
+          end
+        end
+      end
+    end
   end
   local keep = {}
   for lr = 1, h do
@@ -1003,8 +1061,13 @@ local function shape_room(E)
     for i = 1, #E.portals do
       local p = E.portals[i]
       if p.kind == 'door' then
-        lane = horiz and (p.foot_r - y0 + 1) or (p.foot_c - x0 + 1)
-        break
+        if horiz and (p.side == 'left' or p.side == 'right') then
+          lane = p.foot_r - y0 + 1
+          break
+        elseif not horiz and (p.side == 'top' or p.side == 'bottom') then
+          lane = p.foot_c - x0 + 1
+          break
+        end
       end
     end
     local want = 1 + srnd(2)
@@ -1070,13 +1133,22 @@ local function shape_room(E)
       count = 0
     end
   end
-  if count > 0 then
-    for i = 1, #removed do
-      local idx = removed[i]
+  if count > 0 or #pruned > 0 then
+    for i = 1, #pruned do
+      local idx = pruned[i]
       E.cell_wall_ne[idx], E.cell_wall_nw[idx] = nil, nil
       E.cell_wall_se[idx], E.cell_wall_sw[idx] = nil, nil
       E.cell_wallprop[idx], E.cell_obj[idx] = nil, nil
       E.cell_surf[idx], E.cell_rug[idx] = nil, nil
+    end
+    if count > 0 then
+      for i = 1, #removed do
+        local idx = removed[i]
+        E.cell_wall_ne[idx], E.cell_wall_nw[idx] = nil, nil
+        E.cell_wall_se[idx], E.cell_wall_sw[idx] = nil, nil
+        E.cell_wallprop[idx], E.cell_obj[idx] = nil, nil
+        E.cell_surf[idx], E.cell_rug[idx] = nil, nil
+      end
     end
     if E.floor_cells ~= nil then
       local write = 0
@@ -1090,6 +1162,7 @@ local function shape_room(E)
       for i = write + 1, #E.floor_cells do E.floor_cells[i] = nil end
     end
   end
+  count = count + #pruned
   if not role.open then
     local theme = room.role
     local map_rows = E.rows or (y0 + h - 1)
@@ -1236,6 +1309,8 @@ function M.decorate(E)
 
   local function free_cell(r, c)
     if not inside(r, c) then return nil end
+    local pen = E.areas and E.areas.pen
+    if pen ~= nil and r >= pen[1] and r <= pen[3] and c >= pen[2] and c <= pen[4] then return nil end
     local idx = ix(r, c)
     if fa[idx] == nil or bl[idx] or E.protected_cells[idx] or
        reserved[idx] or E.cell_obj[idx] ~= nil then

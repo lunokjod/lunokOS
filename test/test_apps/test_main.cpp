@@ -4282,8 +4282,8 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(zones, "abbey"), zones);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(zones, "catacombs"), zones);
   TEST_ASSERT_EQUAL_INT_MESSAGE(10, specific, summary);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(8, secondary, summary);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(7, fill, summary);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(9, secondary, summary);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(6, fill, summary);
 
   DungeonArchRoom rooms[32];
   const int nrooms = dungeon_read_arch_rooms(g_out, rooms, 32);
@@ -4323,6 +4323,15 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_EQUAL_STRING("specific", r->tier);
   TEST_ASSERT_EQUAL_STRING("clearing", r->design);
   TEST_ASSERT_TRUE_MESSAGE(r->w >= 13 && r->h >= 11, "the forest clearing must be the largest outdoor room");
+  r = dungeon_arch_room(rooms, nrooms, 7);
+  TEST_ASSERT_NOT_NULL(r);
+  TEST_ASSERT_EQUAL_STRING("forest", r->zone);
+  TEST_ASSERT_EQUAL_STRING("secondary", r->tier);
+  TEST_ASSERT_EQUAL_STRING("tavern", r->role);
+  TEST_ASSERT_EQUAL_STRING("tavern", r->design);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, r->gc, "the tavern must sit in the column of the clearing");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, r->gr, "the tavern must sit directly above the clearing");
+  TEST_ASSERT_TRUE_MESSAGE(r->w >= 10 && r->h >= 8, "the tavern must have room for the three shopkeepers");
   r = dungeon_arch_room(rooms, nrooms, 13);
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("forest", r->zone);
@@ -4439,8 +4448,236 @@ void test_the_dungeon_o_clock_architect_fills_remaining_rooms(void) {
     TEST_ASSERT_EQUAL_STRING("catacombs", r.zone);
     TEST_ASSERT_EQUAL_STRING("fill", r.design);
   }
-  TEST_ASSERT_EQUAL_INT_MESSAGE(7, fills, "the architect must leave seven fill rooms");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(6, fills, "the architect must leave six fill rooms");
 
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **Every corridor link is built as one corridor**: it carries its zone, its long axis matches its size so the
+// room layout can read the orientation, and the two doors of the link share the same lane across it.
+void test_the_dungeon_o_clock_corridors_align_their_doors_and_zones(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "genprobe",
+                           "{\"title\":\"Generator probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local dungeon = require('dungeon_gen')\n"
+                           "local bad = 0\n"
+                           "for _, diff in ipairs({ 'debug', 'easy', 'normal', 'hard', 'insane' }) do\n"
+                           "  for seed = 1, 12 do\n"
+                           "    local worlds = { dungeon.make_world(seed, diff), dungeon.make_catacombs(seed, diff) }\n"
+                           "    for _, w in ipairs(worlds) do\n"
+                           "      if not (w.all_reachable and w.exit_reachable and w.exit_two_ways) then bad = bad + 1 end\n"
+                           "      for _, r in ipairs(w.rooms) do\n"
+                           "        if r.role == 'corridor' and r.link_a ~= nil then\n"
+                           "          if r.zone == nil then bad = bad + 1 end\n"
+                           "          if r.w == r.h then bad = bad + 1 end\n"
+                           "          if (r.horizontal == true) ~= (r.w > r.h) then bad = bad + 1 end\n"
+                           "          local d = r.door_list\n"
+                           "          if #d ~= 2 then bad = bad + 1\n"
+                           "          elseif r.horizontal and d[1].r ~= d[2].r then bad = bad + 1\n"
+                           "          elseif not r.horizontal and d[1].c ~= d[2].c then bad = bad + 1 end\n"
+                           "        end\n"
+                           "      end\n"
+                           "    end\n"
+                           "  end\n"
+                           "end\n"
+                           "print('genprobe bad ' .. bad)\n"
+                           "while true do sys.delay(20):await() end\n"));
+  static const char* const kModules[] = {"difficulty.lua", "roles.lua", "dungeon_gen.lua"};
+  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
+    char host[128], disk[128];
+    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
+    snprintf(disk, sizeof(disk), "/apps/genprobe/%s", kModules[i]);
+    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+  }
+  pump_captured(900, g_out, sizeof(g_out), "run genprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "genprobe bad 0"), g_out);
+  close_any_app();
+  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
+    char disk[128];
+    snprintf(disk, sizeof(disk), "/apps/genprobe/%s", kModules[i]);
+    storage->remove(disk);
+  }
+  storage->remove("/apps/genprobe/app.lua");
+  storage->remove("/apps/genprobe/manifest.json");
+  storage->remove("/apps/genprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **A room whose door feet enclose a corner cell is cut clean**: the old pocket between two doors made the
+// protected-respecting flood fail and left a room with no carvings or furniture; the room now builds connected.
+void test_the_dungeon_o_clock_rooms_cut_off_door_pockets(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=1 room=4\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int room = 0, cols = 0, rows = 0, connected = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &connected),
+                           g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, room, g_out);
+  TEST_ASSERT_EQUAL_STRING("dining", theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, connected, "the corner pocket must not break the room");
+  char landing[64] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_line(g_out, "[dungeon_o_clock] landing ", landing, sizeof(landing)), g_out);
+  int blocked_props = -1;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(landing, "blocked=%d", &blocked_props), landing);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, blocked_props, "no object may stand in front of a door");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **Layouts respect protected floor and keep the deep wood's feature**: a protected garden cell keeps its floor,
+// and the deep wood places its dead tree in the middle instead of leaving the feature to chance.
+void test_the_dungeon_o_clock_layouts_keep_protected_floor_and_forest_feature(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "layoutprobe",
+                           "{\"title\":\"Layout probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local rooms = require('room_gen')\n"
+                           "local roles = require('roles')\n"
+                           "local function make(theme, w, h, pr, pc)\n"
+                           "  local cols, rows = w, h\n"
+                           "  local function index_of(r, c) return (r - 1) * cols + c end\n"
+                           "  local floor_at, blocked, room_at, protected_cells, floor_cells = {}, {}, {}, {}, {}\n"
+                           "  for r = 1, h do for c = 1, w do\n"
+                           "    local idx = index_of(r, c)\n"
+                           "    floor_at[idx], blocked[idx], room_at[idx] = 'floor_marker', false, 1\n"
+                           "    floor_cells[#floor_cells + 1] = idx\n"
+                           "  end end\n"
+                           "  if pr ~= nil then protected_cells[index_of(pr, pc)] = true end\n"
+                           "  local room = { id = 1, plan_id = 1, role = theme, x = 1, y = 1, w = w, h = h, seed = 42 }\n"
+                           "  room.cx, room.cy = 1 + (w - 1) // 2, 1 + (h - 1) // 2\n"
+                           "  local E = { room = room, rec = {}, role = roles[theme], portals = {},\n"
+                           "    floor_at = floor_at, blocked = blocked, protected_cells = protected_cells,\n"
+                           "    room_at = room_at, portal_at = {}, floor_cells = floor_cells,\n"
+                           "    cell_obj = {}, cell_surf = {}, cell_rug = {}, cell_wall_ne = {}, cell_wall_nw = {},\n"
+                           "    cell_wall_se = {}, cell_wall_sw = {}, cell_wallprop = {}, rows = rows, cols = cols,\n"
+                           "    index_of = index_of, path_exists = function() return true end,\n"
+                           "    surface_lift = 44, altar_lift = 46, areas = {}, difficulty = 'normal',\n"
+                           "    rnd = function(n) return n - 1 end, pick = function(list) return list[#list] end }\n"
+                           "  rooms.decorate(E)\n"
+                           "  return E, room, index_of\n"
+                           "end\n"
+                           "local garden, grow, gidx = make('abbey_garden', 11, 9, 5, 6)\n"
+                           "local mid = gidx(grow.cy, grow.cx)\n"
+                           "print('garden floor ' .. tostring(garden.floor_at[mid] == 'floor_marker'))\n"
+                           "local deep, droom, didx = make('forest_deep', 11, 9, nil, nil)\n"
+                           "print('deep feature ' .. tostring(deep.cell_obj[didx(droom.cy, droom.cx)] == 'tree_dead'))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "script.lua",
+                                         "roles.lua", "layouts_extra.lua", "tile_anchors.lua", "room_gen.lua"};
+  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
+    char host[128], disk[128];
+    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
+    snprintf(disk, sizeof(disk), "/apps/layoutprobe/%s", kModules[i]);
+    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+  }
+  pump_captured(500, g_out, sizeof(g_out), "run layoutprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "garden floor true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "deep feature true"), g_out);
+  close_any_app();
+  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
+    char disk[128];
+    snprintf(disk, sizeof(disk), "/apps/layoutprobe/%s", kModules[i]);
+    storage->remove(disk);
+  }
+  storage->remove("/apps/layoutprobe/app.lua");
+  storage->remove("/apps/layoutprobe/manifest.json");
+  storage->remove("/apps/layoutprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The tavern is a door away from the start and holds the three shopkeepers**: the clearing opens directly to
+// room 7, the tavern, with the tavern keeper, the merchant and the blacksmith all present.
+void test_the_dungeon_o_clock_tavern_is_beside_the_start_with_the_shopkeepers(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  static const char* const kPacks[] = {"forest", "castle", "abbey", "catacombs", "feast"};
+  dungeon_install_app_packs(storage, kPacks, 5);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  DungeonPortal portals[16];
+  const int nportals = dungeon_read_portals(g_out, portals, 16);
+  bool next_to_tavern = false;
+  for (int i = 0; i < nportals; ++i) {
+    if (strcmp(portals[i].kind, "door") == 0 && portals[i].to == 7) next_to_tavern = true;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(next_to_tavern, "the start room must open directly into the tavern");
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7, room, g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("tavern", theme, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, conn, g_out);
+  DungeonNpc npcs[16];
+  const int npc_count = dungeon_read_npcs(g_out, npcs, 16);
+  bool keeper = false, merchant = false, smith = false;
+  for (int i = 0; i < npc_count; ++i) {
+    if (strcmp(npcs[i].variant, "npc_tavern_keeper") == 0) keeper = true;
+    if (strcmp(npcs[i].variant, "npc_merchant") == 0) merchant = true;
+    if (strcmp(npcs[i].variant, "npc_blacksmith") == 0) smith = true;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(keeper, "the tavern must hold the tavern keeper");
+  TEST_ASSERT_TRUE_MESSAGE(merchant, "the tavern must hold the merchant");
+  TEST_ASSERT_TRUE_MESSAGE(smith, "the tavern must hold the blacksmith");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   dungeon_remove_installed_app(storage);
@@ -5253,6 +5490,58 @@ void test_the_dungeon_o_clock_counts_the_days_while_it_is_closed(void) {
   dungeon_remove_installed_app(storage);
 }
 
+// **A new game opens at Lauds**: the run's clock starts at the first daylight hour, whatever the wall clock says,
+// and the following bell turns with the run and not with the absolute cycle.
+void test_the_dungeon_o_clock_new_game_opens_at_lauds(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  const int64_t kMatins = 1767225600000LL;
+  const int64_t kHour = 3 * 60 * 60 * 1000 / 8;
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(kMatins + 4320000));
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  char hour_line[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_line(g_out, "[dungeon_o_clock] hour ", hour_line, sizeof(hour_line)), g_out);
+  int hour = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(hour_line, "%d", &hour), hour_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, hour, "a new game opens at Lauds, the first daylight hour");
+  DungeonState first;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &first), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, first.days, "a new game opens on day 1");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char saved_clock[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved_clock, sizeof(saved_clock)),
+                           "the run must save its clock");
+  TEST_ASSERT_NULL_MESSAGE(strstr(saved_clock, "day_at=-1"), saved_clock);
+
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(kMatins + 4320000 + kHour + 60000));
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  hour_line[0] = '\0';
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_line(g_out, "[dungeon_o_clock] hour ", hour_line, sizeof(hour_line)), g_out);
+  hour = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(hour_line, "%d", &hour), hour_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(3, hour, "the run's clock turns from Lauds to Prime");
+  DungeonState later;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &later), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, later.days, "the first day is still running");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
 // **The forest crossroads lists the ways with signposts**: the surface has no gatehouse, the clearing paints a path
 // from the entrance to a crossroads and from there to every door, and five signposts around it carry an info bubble
 // that opens the social panel with their text.
@@ -5397,6 +5686,21 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
   // The cycle is eight hours every three, so this epoch's own hour is Matins and Terce is an hour and a fifth later.
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
 
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  // **A save from before the run clock has no day_at**: dropping the field makes this load read the wall clock,
+  // which is Terce; the fresh game itself opens at Lauds.
+  char saved_clock[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved_clock, sizeof(saved_clock)),
+                           "the fresh run must save its clock");
+  const size_t saved_len = strlen(saved_clock);
+  TEST_ASSERT_TRUE_MESSAGE(saved_len + 10 < sizeof(saved_clock), "the save is too large to patch");
+  snprintf(saved_clock + saved_len, sizeof(saved_clock) - saved_len, "day_at=0\n");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", saved_clock));
+  kernel::vfs::Dropped retimed;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", retimed);
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   int room = 0, cols = 0, rows = 0, conn = 0;
@@ -5643,20 +5947,14 @@ void test_the_dungeon_o_clock_new_game_dialog_keeps_and_restarts(void) {
                            "the back key must return to the game page");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=game"), state);
 
-  const int bag_y = static_cast<int>(view.height) - 16 - 3 * line - 8 - 84 + 42;
+  const int grid_x = 16 + 42;
+  const int grid_y = static_cast<int>(view.height) - 16 - 3 * line - 8 - 84 + 42;
   capture_begin();
-  tap_a_page_point(panel, view, 16 + 42, bag_y, 800);
+  tap_a_page_point(panel, view, grid_x, grid_y, 800);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_live_shape(state, sizeof(state)),
-                           "the bag key must open the drawer page");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=settings"), state);
-  capture_begin();
-  tap_a_page_point(panel, view, 16 + 42, 16 + 42, 800);
-  capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_live_shape(state, sizeof(state)),
-                           "the drawer back key must return to the game page");
+                           "tapping the item grid must keep the game page");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=game"), state);
 
   capture_begin();
@@ -6701,7 +6999,8 @@ void test_the_dungeon_o_clock_npcs_have_stats_relations_and_monster_hours(void) 
 }
 
 // **An hour of the office gives every person of the room the task of its schedule**: the farmer sleeps at Matins
-// and walks to the field the room marked at Prime, a bat is out only at Matins, and the dog wanders at any hour.
+// and walks to the field the room marked at Prime, a bat is out only at Matins, the dog wanders at any hour and
+// an idle shopkeeper carries the `$` trade bubble at any awake hour, even without a dialogue entry.
 void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -6835,7 +7134,32 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "console.print('pen ' .. tostring(sheep.goal ~= nil and sheep.goal.r >= 3 and sheep.goal.c <= 2) .. ' ' ..\n"
       "  tostring(sheep.act))\n"
       "script.task(ctx2, horse, 'home')\n"
-      "console.print('yard ' .. tostring(horse.goal ~= nil and horse.goal.r <= 2) .. ' ' .. tostring(horse.act))\n";
+      "console.print('yard ' .. tostring(horse.goal ~= nil and horse.goal.r <= 2) .. ' ' .. tostring(horse.act))\n"
+      "local shop = { variant = 'npc_merchant', r = 1, c = 1, hp = 1, alive = true, neutral = true }\n"
+      "local shop_ctx = { enemies = { shop }, at = {}, blocked = {},\n"
+      "  index_of = function(r, c) return (r - 1) * 4 + c end,\n"
+      "  floor_at = {}, protected_cells = {}, portal_at = {}, seed = 7, cols = 4, rows = 4,\n"
+      "  is_floor = function() return true end, theme = 'village' }\n"
+      "script.hour(shop_ctx, 4)\n"
+      "shop.action = 'idle'\n"
+      "console.print('tradebubble ' .. tostring(script.is_shopkeeper(shop.variant)) .. ' ' ..\n"
+      "  tostring(shop.want_talk) .. ' ' .. tostring(enemy.want_talk(shop)) .. ' ' ..\n"
+      "  tostring(enemy.bubble_symbol(shop)) .. ' ' .. tostring(enemy.bubble_symbol(farmer)))\n"
+      "shop.action = 'walk'\n"
+      "console.print('tradewalk ' .. tostring(enemy.want_talk(shop)) .. ' ' ..\n"
+      "  tostring(enemy.bubble_symbol(shop)))\n"
+      "shop.action = 'idle'\n"
+      "script.social.open(shop)\n"
+      "local function has_title(title)\n"
+      "  for _, c in ipairs(ui.tree()) do if c.title == title then return true end end\n"
+      "  return false\n"
+      "end\n"
+      "console.print('tradeopen ' .. tostring(script.social.is_open()) .. ' ' ..\n"
+      "  tostring(has_title('Buy')) .. ' ' .. tostring(has_title('Sell')) .. ' ' .. tostring(has_title('Farewell')))\n"
+      "script.social.close()\n"
+      "console.print('tradekeep ' .. tostring(shop.want_talk))\n"
+      "script.hour(shop_ctx, 1)\n"
+      "console.print('tradesleep ' .. tostring(shop.want_talk) .. ' ' .. tostring(shop.visible))\n";
   TEST_ASSERT_TRUE(add_app(storage, "hour_probe",
                            "{\"title\":\"Hour\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
@@ -6879,6 +7203,11 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rel_match true true false true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rel_pack 2 2 true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pen true home"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradebubble true true true $ nil"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradewalk false nil"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradeopen true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradekeep true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradesleep false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "yard true home"), g_out);
   storage->remove("/apps/hour_probe/enemy.lua");
   storage->remove("/apps/hour_probe/script.lua");
@@ -6928,7 +7257,7 @@ void test_the_dungeon_o_clock_sheep_rooms_have_a_pen(void) {
     kernel::vfs::Dropped gone;
     kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
     char cmd[96];
-    snprintf(cmd, sizeof(cmd), "run dungeon_o_clock \"probe seed=7 room=%d\"", kRooms[i]);
+    snprintf(cmd, sizeof(cmd), "run dungeon_o_clock \"probe seed=3 room=%d\"", kRooms[i]);
     pump_captured(3000, g_out, sizeof(g_out), cmd);
     TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
     TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
@@ -17716,9 +18045,114 @@ void test_the_dungeon_o_clock_shop_menus_and_transactions(void) {
   kernel::boot(hal::platform());
 }
 
+// **The trade balances items and coins between the two drawers**: the shopkeeper's purse pays for what it
+// buys, the player pays the difference for what they take, and a full drawer, an empty purse or an unknown
+// shopkeeper leave the two sides untouched; the shopkeeper purses survive a save.
+void test_the_dungeon_o_clock_trade_between_player_and_npc(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "tradeprobe",
+                           "{\"title\":\"Trade probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local items = require('items')\n"
+                           "items.new_run()\n"
+                           "print('purse ' .. items.shop_coins('merchant') .. ' ' ..\n"
+                           "  items.shop_coins('blacksmith') .. ' ' .. items.shop_coins('tavern_keeper'))\n"
+                           "items.load_save({ coins = '30', bag = 'potion,scroll', collected = '' })\n"
+                           "local q1 = items.trade_quote('merchant', {}, { [1] = true })\n"
+                           "print('buyquote ' .. tostring(q1.ok) .. ' ' .. q1.player_pay .. ' ' .. q1.npc_pay .. ' ' ..\n"
+                           "  tostring(q1.reason))\n"
+                           "local ok1 = items.trade('merchant', {}, { [1] = true })\n"
+                           "print('bought ' .. tostring(ok1) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.shop_coins('merchant') .. ' ' .. items.bag()[3])\n"
+                           "local q2 = items.trade_quote('merchant', { [1] = true }, {})\n"
+                           "print('sellquote ' .. tostring(q2.ok) .. ' ' .. q2.player_pay .. ' ' .. q2.npc_pay)\n"
+                           "local ok2 = items.trade('merchant', { [1] = true }, {})\n"
+                           "print('sold ' .. tostring(ok2) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.shop_coins('merchant'))\n"
+                           "local q3 = items.trade_quote('merchant', { [1] = true }, { [2] = true })\n"
+                           "print('swapquote ' .. tostring(q3.ok) .. ' ' .. q3.player_pay .. ' ' .. q3.npc_pay)\n"
+                           "local ok3 = items.trade('merchant', { [1] = true }, { [2] = true })\n"
+                           "print('swapped ' .. tostring(ok3) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.bag()[1] .. ' ' .. items.bag()[2] .. ' ' .. items.shop_coins('merchant'))\n"
+                           "items.load_save({ coins = '100', bag = 'potion,scroll,key,goblet', collected = '' })\n"
+                           "local qf = items.trade_quote('merchant', {}, { [1] = true })\n"
+                           "print('full ' .. tostring(qf.ok) .. ' ' .. tostring(qf.reason))\n"
+                           "local okf = items.trade('merchant', {}, { [1] = true })\n"
+                           "print('fulltrade ' .. tostring(okf) .. ' ' .. items.coins() .. ' ' .. #items.bag())\n"
+                           "items.load_save({ coins = '2', bag = '', collected = '' })\n"
+                           "local qp = items.trade_quote('blacksmith', {}, { [1] = true })\n"
+                           "print('poor ' .. tostring(qp.ok) .. ' ' .. tostring(qp.reason))\n"
+                           "local okp = items.trade('blacksmith', {}, { [1] = true })\n"
+                           "print('poortrade ' .. tostring(okp) .. ' ' .. items.coins() .. ' ' .. #items.bag())\n"
+                           "local qn = items.trade_quote('farmer', {}, { [1] = true })\n"
+                           "print('nosh ' .. tostring(qn.ok) .. ' ' .. tostring(qn.reason))\n"
+                           "items.load_save({ coins = '0', bag = 'jewel', collected = '',\n"
+                           "  shops = 'merchant:0;blacksmith:40;tavern_keeper:35' })\n"
+                           "local qc = items.trade_quote('merchant', { [1] = true }, {})\n"
+                           "print('npccoins ' .. tostring(qc.ok) .. ' ' .. tostring(qc.reason) .. ' ' ..\n"
+                           "  items.shop_coins('merchant'))\n"
+                           "items.load_save({ coins = '0', bag = 'jewel', collected = '',\n"
+                           "  shops = 'merchant:60;blacksmith:40;tavern_keeper:35' })\n"
+                           "local qe = items.trade_quote('merchant', { [1] = true }, { [1] = true })\n"
+                           "print('evenquote ' .. tostring(qe.ok) .. ' ' .. qe.player_pay .. ' ' .. qe.npc_pay)\n"
+                           "local oke = items.trade('merchant', { [1] = true }, { [1] = true })\n"
+                           "print('even ' .. tostring(oke) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.bag()[1] .. ' ' .. items.shop_coins('merchant'))\n"
+                           "items.load_save({ coins = '20', bag = '', collected = '' })\n"
+                           "items.trade('merchant', {}, { [1] = true })\n"
+                           "print('wallet ' .. items.coins() .. ' ' .. items.shop_coins('merchant'))\n"
+                           "local line = items.save_line()\n"
+                           "local v = {}\n"
+                           "for k, value in line:gmatch('([%a_]+)=([^\\n]*)') do v[k] = value end\n"
+                           "items.new_run()\n"
+                           "print('reset ' .. items.coins() .. ' ' .. #items.bag() .. ' ' .. items.shop_coins('merchant'))\n"
+                           "items.load_save(v)\n"
+                           "print('persist ' .. items.coins() .. ' ' .. #items.bag() .. ' ' .. items.bag()[1] .. ' ' ..\n"
+                           "  items.shop_coins('merchant'))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/tradeprobe/items.lua"));
+  pump_captured(160, g_out, sizeof(g_out), "run tradeprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "purse 60 40 35"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buyquote true 12 0 nil"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bought true 18 3 72 potion"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sellquote true 0 5"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sold true 23 2 67"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "swapquote true 6 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "swapped true 17 2 potion scroll 73"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "full false The drawer is full."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fulltrade false 100 4"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poor false Not enough coins."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poortrade false 2 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nosh false No shop here."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "npccoins false The shopkeeper cannot pay. 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "evenquote true 0 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "even true 0 1 potion 60"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wallet 8 72"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 0 60"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "persist 8 1 potion 72"), g_out);
+  close_any_app();
+  storage->remove("/apps/tradeprobe/items.lua");
+  storage->remove("/apps/tradeprobe/app.lua");
+  storage->remove("/apps/tradeprobe/manifest.json");
+  storage->remove("/apps/tradeprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **The shop dialogue answers with real buttons**: the three shopkeeper kinds add Buy and Sell beside their
-// talk and Farewell, the farmer keeps only his three words, and clicking Buy, an item, Back, Sell, another
-// item or Farewell moves the purse, the drawer and the panel as the finger would.
+// talk and Farewell, the farmer keeps only his three words, and choosing Buy or Sell closes the dialogue and
+// asks the Drawer trade page for that shopkeeper.
 void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -17733,6 +18167,7 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
                            "\"boards\":[\"esp32\"]}",
                            "local items = require('items')\n"
                            "local script = require('script')\n"
+                           "local settings = require('settings')\n"
                            "local function find(title)\n"
                            "  for _, c in ipairs(ui.tree()) do\n"
                            "    if c.title == title and c.x ~= nil then return c end\n"
@@ -17764,42 +18199,52 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
                            "  return table.concat(t, ',')\n"
                            "end\n"
                            "items.new_run()\n"
+                           "local caps = ui.caps()\n"
+                           "local W, H = caps.width, caps.height\n"
+                           "local mini = { size = 224, x = W - 16 - 224, y = H - 16 - 224,\n"
+                           "  button_w = 84, button_h = 84, gap = 8, hint_lines = 3,\n"
+                           "  settings_view = false, open_settings = false, close_settings = false, swallow = false }\n"
+                           "local function discard(w) if w ~= nil then w:release() end return w end\n"
+                           "settings.main_button(discard, mini, W, 16, 16, function() return true end)\n"
+                           "settings.grid, settings.grid_rect = nil, nil\n"
+                           "local function close_trade()\n"
+                           "  mini.open_settings = false\n"
+                           "  settings.close(mini, function() end, function() end, function() end, function() end)\n"
+                           "  mini.settings_view = false\n"
+                           "end\n"
                            "items.load_save({ coins = '30', bag = '', collected = '' })\n"
                            "print('merchant ' .. tostring(open('merchant')) .. ' ' .. tostring(has('Buy')) .. ' ' ..\n"
                            "  tostring(has('Sell')) .. ' ' .. tostring(has('Farewell')))\n"
                            "print('root ' .. titles())\n"
-                           "print('buyopen ' .. tostring(pick('Buy')))\n"
-                           "print('buymenu ' .. titles())\n"
-                           "print('buyitem ' .. tostring(pick('Potion 12c')))\n"
-                           "print('bought ' .. items.coins() .. ' ' .. #items.bag())\n"
-                           "print('back ' .. tostring(pick('Back')) .. ' ' .. tostring(has('Buy')) .. ' ' .. tostring(has('Sell')))\n"
-                           "print('sellopen ' .. tostring(pick('Sell')))\n"
-                           "print('sellmenu ' .. titles())\n"
-                           "print('sellitem ' .. tostring(pick('Potion 5c')))\n"
-                           "print('sold ' .. items.coins() .. ' ' .. #items.bag())\n"
-                           "pick('Back')\n"
-                           "print('farewell ' .. tostring(pick('Farewell')) .. ' ' .. tostring(script.social.is_open()))\n"
-                           "print('blacksmith ' .. tostring(open('blacksmith')) .. ' ' .. tostring(has('Buy')) .. ' ' .. tostring(has('Sell')))\n"
+                           "print('buyopen ' .. tostring(pick('Buy')) .. ' ' .. tostring(script.social.is_open()) .. ' ' ..\n"
+                           "  tostring(settings.trade ~= nil and settings.trade.kind or 'none') .. ' ' ..\n"
+                           "  tostring(mini.open_settings))\n"
+                           "print('buykept ' .. items.coins() .. ' ' .. #items.bag())\n"
+                           "close_trade()\n"
+                           "print('sellopen ' .. tostring(open('merchant')) .. ' ' .. tostring(pick('Sell')) .. ' ' ..\n"
+                           "  tostring(settings.trade ~= nil and settings.trade.kind or 'none') .. ' ' ..\n"
+                           "  tostring(mini.open_settings))\n"
+                           "close_trade()\n"
+                           "print('blacksmith ' .. tostring(open('blacksmith')) .. ' ' .. tostring(has('Buy')) .. ' ' ..\n"
+                           "  tostring(has('Sell')))\n"
                            "pick('Buy')\n"
-                           "print('blackstock ' .. titles())\n"
-                           "pick('Back'); pick('Farewell')\n"
-                           "print('tavern ' .. tostring(open('tavern_keeper')) .. ' ' .. tostring(has('Buy')) .. ' ' .. tostring(has('Sell')))\n"
+                           "print('blacktrade ' ..\n"
+                           "  tostring(settings.trade ~= nil and settings.trade.kind or 'none') .. ' ' ..\n"
+                           "  tostring(mini.open_settings))\n"
+                           "close_trade()\n"
+                           "print('tavern ' .. tostring(open('tavern_keeper')) .. ' ' .. tostring(has('Buy')) .. ' ' ..\n"
+                           "  tostring(has('Sell')))\n"
                            "pick('Buy')\n"
-                           "print('tavernstock ' .. titles())\n"
-                           "pick('Back'); pick('Farewell')\n"
+                           "print('taverntrade ' ..\n"
+                           "  tostring(settings.trade ~= nil and settings.trade.kind or 'none'))\n"
+                           "close_trade()\n"
                            "print('farmer ' .. tostring(open('farmer')) .. ' ' .. tostring(has('Buy')) .. ' ' ..\n"
                            "  tostring(has('Sell')) .. ' ' .. tostring(has('Farewell')))\n"
                            "pick('Farewell')\n"
-                           "items.load_save({ coins = '1', bag = '', collected = '' })\n"
-                           "open('tavern_keeper'); pick('Buy')\n"
-                           "print('poor ' .. tostring(pick('Ale 3c')) .. ' ' .. items.coins() .. ' ' .. #items.bag())\n"
-                           "pick('Back'); pick('Farewell')\n"
-                           "items.load_save({ coins = '100', bag = 'potion,scroll,key,goblet', collected = '' })\n"
-                           "open('merchant'); pick('Buy')\n"
-                           "print('full ' .. tostring(pick('Potion 12c')) .. ' ' .. items.coins() .. ' ' .. #items.bag())\n"
-                           "pick('Back'); pick('Farewell')\n"
+                           "print('farmerclose ' .. tostring(script.social.is_open()))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "script.lua"};
+  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "script.lua",
+                                         "settings.lua", "tile_anchors.lua"};
   for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
     char host[128], disk[128];
     snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
@@ -17813,30 +18258,17 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "merchant true true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "root Ask news,Ask wares,Buy,Farewell,Sell"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buyopen true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(
-      strstr(g_out, "buymenu Back,Hourglass 18c,Jewel 25c,Potion 12c,Scroll 10c"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buyitem true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bought 18 1"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sellopen true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sellmenu Back,Potion 5c"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sellitem true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sold 23 0"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farewell true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buyopen true false merchant true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buykept 30 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sellopen true true merchant true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "blacksmith true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "blackstock Back,Goblet 14c,Iron key 8c"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "blacktrade blacksmith true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tavern true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tavernstock Ale 3c,Back,Bread 4c,Cheese 5c,Goblet 14c"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "taverntrade tavern_keeper"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmer true false false true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poor true 1 0"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "full true 100 4"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmerclose false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Merchant"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social options 5"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social say Bought Potion. 18c."), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social say Sold Potion for 5 coins. 23c."), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social say Not enough coins. 1c."), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social say The drawer is full. 100c."), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Smith"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Keeper"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Farmer"), g_out);
@@ -17859,10 +18291,10 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
   kernel::boot(hal::platform());
 }
 
-// **The bag key and the drawer page**: the gear opens Settings and the bag opens Drawer over the paused game,
-// the page shows the purse and the four slots with their sell values, its back key closes it, and the Settings
-// page still carries the New game key and the silhouette slider.
-void test_the_dungeon_o_clock_drawer_page_and_bag_key(void) {
+// **The drawer grid and the trade page**: the gear opens Settings, the grid is display-only and swallows a
+// tap without opening a page, and a shopkeeper opens the Drawer with the player and NPC item grids, both coin
+// entries, a coin-balanced trade and its back key; the Settings page still carries New game and the slider.
+void test_the_dungeon_o_clock_drawer_trade_page(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
   opts.board = "m5stack-paper";
@@ -17882,7 +18314,8 @@ void test_the_dungeon_o_clock_drawer_page_and_bag_key(void) {
                            "local W, H = caps.width, caps.height\n"
                            "local margin, bw, bh, gap = 16, 84, 84, 8\n"
                            "local line = ui.line_height(4) or 44\n"
-                           "local mini = { button_w = bw, button_h = bh, gap = gap, hint_lines = 3,\n"
+                           "local mini = { size = 224, x = W - margin - 224, y = H - margin - 224,\n"
+                           "  button_w = bw, button_h = bh, gap = gap, hint_lines = 3,\n"
                            "  settings_view = false, open_settings = false, close_settings = false, swallow = false }\n"
                            "local widgets = {}\n"
                            "local function keep(w)\n"
@@ -17893,22 +18326,6 @@ void test_the_dungeon_o_clock_drawer_page_and_bag_key(void) {
                            "  for _, w in ipairs(widgets) do w:release() end\n"
                            "  widgets = {}\n"
                            "end\n"
-                           "settings.drawer = false\n"
-                           "local gear_y = margin + line + gap\n"
-                           "settings.main_button(keep, mini, W, margin, gear_y, function() return true end)\n"
-                           "ui.present('du')\n"
-                           "local gear = ui.tap(W - margin - bw + bw // 2, gear_y + bh // 2)\n"
-                           "print('gear ' .. tostring(gear ~= nil) .. ' ' .. tostring(settings.drawer) .. ' ' .. tostring(mini.open_settings))\n"
-                           "mini.open_settings = false\n"
-                           "local bag_y = H - margin - 3 * line - gap - bh\n"
-                           "local bag = ui.tap(margin + bw // 2, bag_y + bh // 2)\n"
-                           "print('bag ' .. tostring(bag ~= nil) .. ' ' .. tostring(settings.drawer) .. ' ' .. tostring(mini.open_settings))\n"
-                           "release()\n"
-                           "mini.open_settings = false\n"
-                           "mini.swallow = false\n"
-                           "settings.drawer = true\n"
-                           "settings.show(keep, mini, W, H, margin)\n"
-                           "ui.present('du')\n"
                            "local function find_text(text)\n"
                            "  for _, c in ipairs(ui.tree()) do if c.text == text then return true end end\n"
                            "  return false\n"
@@ -17917,35 +18334,141 @@ void test_the_dungeon_o_clock_drawer_page_and_bag_key(void) {
                            "  for _, c in ipairs(ui.tree()) do if c.title == title then return true end end\n"
                            "  return false\n"
                            "end\n"
-                           "print('drawer ' .. tostring(find_text('Drawer')) .. ' ' .. tostring(find_text('Coins 17')) .. ' ' ..\n"
-                           "  tostring(find_text('Buy and sell at shopkeepers.')))\n"
-                           "print('slots ' .. tostring(find_title('1 Potion  5c')) .. ' ' .. tostring(find_title('2 Scroll  4c')) .. ' ' ..\n"
-                           "  tostring(find_title('Empty slot 3')) .. ' ' .. tostring(find_title('Empty slot 4')))\n"
+                           "local gear_y = margin + line + gap\n"
+                           "settings.main_button(keep, mini, W, margin, gear_y, function() return true end)\n"
+                           "ui.present('du')\n"
+                           "local g = settings.grid_rect\n"
+                           "print('grid ' .. tostring(settings.grid ~= nil) .. ' ' ..\n"
+                           "  tostring(g ~= nil and g.cell >= 65 and g.w == 2 * g.cell + g.gap and g.h == 2 * g.cell + g.gap))\n"
+                           "local gear = ui.tap(W - margin - bw + bw // 2, gear_y + bh // 2)\n"
+                           "print('gear ' .. tostring(gear ~= nil) .. ' ' .. tostring(settings.trade == nil) .. ' ' ..\n"
+                           "  tostring(mini.open_settings))\n"
+                           "mini.open_settings = false\n"
+                           "mini.swallow = false\n"
+                           "local clean = settings.grid:draw()\n"
+                           "items.buy('merchant', 'potion')\n"
+                           "local dirty = settings.grid:draw()\n"
+                           "print('refresh ' .. tostring(clean) .. ' ' .. tostring(dirty))\n"
+                           "items.load_save({ coins = '17', bag = 'potion,scroll', collected = '' })\n"
+                           "mini.swallow = false\n"
+                           "local grid = g ~= nil and ui.tap(g.x + g.cell // 2, g.y + g.cell // 2) or nil\n"
+                           "print('gridtap ' .. tostring(grid ~= nil) .. ' ' .. tostring(settings.trade == nil) .. ' ' ..\n"
+                           "  tostring(mini.open_settings) .. ' ' .. tostring(mini.swallow))\n"
+                           "release()\n"
+                           "settings.grid, settings.grid_rect = nil, nil\n"
+                           "mini.swallow = false\n"
+                           "mini.open_settings = false\n"
+                           "print('opentrade ' .. tostring(settings.open_trade('merchant', 'Merchant', 'buy')) .. ' ' ..\n"
+                           "  tostring(settings.trade ~= nil) .. ' ' .. tostring(mini.open_settings))\n"
+                           "mini.open_settings = false\n"
+                           "mini.swallow = false\n"
+                           "mini.settings_view = true\n"
+                           "settings.show(keep, mini, W, H, margin)\n"
+                           "ui.present('du')\n"
+                           "local t = settings.trade\n"
+                           "local tr = settings.trade_rect\n"
+                           "local cells = 0\n"
+                           "for i = 1, 4 do\n"
+                           "  if settings.trade_cells.you[i] ~= nil then cells = cells + 1 end\n"
+                           "  if settings.trade_cells.npc[i] ~= nil then cells = cells + 1 end\n"
+                           "end\n"
+                           "print('tradeui ' .. tostring(find_text('Drawer')) .. ' ' .. tostring(find_text('You')) .. ' ' ..\n"
+                           "  tostring(find_text('Merchant')) .. ' ' ..\n"
+                           "  tostring(find_text('Choose items from either side.')) .. ' ' .. tostring(find_title('Trade')) .. ' ' ..\n"
+                           "  cells .. ' ' .. tostring(settings.trade_coins.you ~= nil and settings.trade_coins.npc ~= nil))\n"
+                           "local c1 = ui.tap(tr.you_grid_x + tr.cell // 2, tr.grid_y + tr.cell // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('sel ' .. tostring(c1 ~= nil) .. ' ' .. tostring(t.you[1]) .. ' ' ..\n"
+                           "  tostring(find_text('Merchant pays 5 coins.')))\n"
+                           "local tb = ui.tap(W // 2, tr.trade_y + bh // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('sold ' .. tostring(tb ~= nil) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.shop_coins('merchant') .. ' ' .. tostring(find_text('Trade done.')))\n"
+                           "local n1 = ui.tap(tr.npc_grid_x + tr.cell // 2, tr.grid_y + tr.cell // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('buyquote ' .. tostring(n1 ~= nil) .. ' ' .. tostring(t.npc[1]) .. ' ' ..\n"
+                           "  tostring(find_text('You pay 12 coins.')))\n"
+                           "local tb2 = ui.tap(W // 2, tr.trade_y + bh // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('bought ' .. tostring(tb2 ~= nil) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.shop_coins('merchant') .. ' ' .. items.bag()[2])\n"
+                           "local c3 = ui.tap(tr.you_grid_x + tr.cell // 2, tr.grid_y + tr.cell // 2)\n"
+                           "settings.tick(mini)\n"
+                           "local n3 = ui.tap(tr.npc_grid_x + tr.cell + gap + tr.cell // 2, tr.grid_y + tr.cell // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('swapquote ' .. tostring(t.you[1]) .. ' ' .. tostring(t.npc[2]) .. ' ' ..\n"
+                           "  tostring(find_text('You pay 6 coins.')))\n"
+                           "local tb3 = ui.tap(W // 2, tr.trade_y + bh // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('swapped ' .. tostring(tb3 ~= nil) .. ' ' .. items.coins() .. ' ' .. #items.bag() .. ' ' ..\n"
+                           "  items.bag()[1])\n"
+                           "local n4 = ui.tap(tr.npc_grid_x + tr.cell + gap + tr.cell // 2,\n"
+                           "  tr.grid_y + tr.cell + gap + tr.cell // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('poorquote ' .. tostring(t.npc[4]) .. ' ' .. tostring(find_text('Not enough coins.')))\n"
+                           "local tb4 = ui.tap(W // 2, tr.trade_y + bh // 2)\n"
+                           "settings.tick(mini)\n"
+                           "print('poor ' .. tostring(tb4 ~= nil) .. ' ' .. items.coins() .. ' ' ..\n"
+                           "  tostring(find_text('Not enough coins.')))\n"
                            "local back = ui.tap(margin + bw // 2, margin + bh // 2)\n"
                            "print('back ' .. tostring(back ~= nil) .. ' ' .. tostring(mini.close_settings))\n"
                            "release()\n"
                            "mini.close_settings = false\n"
-                           "settings.drawer = false\n"
+                           "settings.close(mini, function() end, function() end, function() end, function() end)\n"
                            "settings.show(keep, mini, W, H, margin)\n"
                            "ui.present('du')\n"
                            "print('settings ' .. tostring(find_text('Settings')) .. ' ' .. tostring(find_title('New game')) .. ' ' ..\n"
                            "  tostring(find_text('Entity silhouette')))\n"
+                           "release()\n"
+                           "mini.open_settings = false\n"
+                           "settings.main_button(keep, mini, W, margin, gear_y, function() return true end)\n"
+                           "ui.present('du')\n"
+                           "local gr = settings.grid_rect\n"
+                           "print('grid_view ' .. gr.x .. ' ' .. gr.y .. ' ' .. gr.cell .. ' ' .. gr.gap)\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "settings.lua"};
+  static const char* const kModules[] = {"difficulty.lua", "items.lua", "settings.lua", "tile_anchors.lua"};
   for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
     char host[128], disk[128];
     snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
     snprintf(disk, sizeof(disk), "/apps/draweruiprobe/%s", kModules[i]);
     TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
   }
+  dungeon_install_packs(kDungeonAreaPacks, 4);
   pump_captured(160, g_out, sizeof(g_out), "run draweruiprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gear true false true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bag true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "drawer true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "slots true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "grid true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gear true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "refresh false true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gridtap true true false true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "opentrade true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "tradeui true true true true true 8 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sel true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sold true 22 1 55 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buyquote true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bought true 10 2 67 potion"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "swapquote true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "swapped true 4 2 potion"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poorquote true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poor true 4 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings true true true"), g_out);
+  int gx = 0, gy = 0, cell = 0, gap = 0;
+  const char* grid_view = strstr(g_out, "grid_view ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(grid_view, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(grid_view, "grid_view %d %d %d %d", &gx, &gy, &cell, &gap), grid_view);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(65, cell, "a grid cell is a finger target");
+  uint32_t first_ink = 0;
+  uint32_t empty_ink = 0;
+  const int empty_y = gy + cell + gap;
+  for (int y = 3; y < cell - 3; ++y) {
+    for (int x = 3; x < cell - 3; ++x) {
+      if (page_level(static_cast<uint16_t>(gx + x), static_cast<uint16_t>(gy + y)) == 0) ++first_ink;
+      if (page_level(static_cast<uint16_t>(gx + x), static_cast<uint16_t>(empty_y + y)) == 0) ++empty_ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(0, first_ink, "the first grid cell must draw its item icon");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, empty_ink, "an empty grid cell must stay empty");
   close_any_app();
   for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
     char disk[128];
@@ -17955,6 +18478,7 @@ void test_the_dungeon_o_clock_drawer_page_and_bag_key(void) {
   storage->remove("/apps/draweruiprobe/app.lua");
   storage->remove("/apps/draweruiprobe/manifest.json");
   storage->remove("/apps/draweruiprobe");
+  dungeon_remove_packs();
   opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
@@ -18178,7 +18702,7 @@ void test_the_dungeon_o_clock_story_places_are_generated(void) {
     storage->remove("/data/dungeon_o_clock/levels.txt");
     kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
     char cmd[96];
-    snprintf(cmd, sizeof(cmd), "run dungeon_o_clock \"probe seed=7 room=%d\"", cases[i].room);
+    snprintf(cmd, sizeof(cmd), "run dungeon_o_clock \"probe seed=3 room=%d\"", cases[i].room);
     pump_captured(3000, g_out, sizeof(g_out), cmd);
     TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
     TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
@@ -34793,8 +35317,9 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_social_close_clears_the_bubble_and_mutes_animals);
   RUN_TEST(test_the_dungeon_o_clock_items_save_load);
   RUN_TEST(test_the_dungeon_o_clock_shop_menus_and_transactions);
+  RUN_TEST(test_the_dungeon_o_clock_trade_between_player_and_npc);
   RUN_TEST(test_the_dungeon_o_clock_shop_dialogue_buttons);
-  RUN_TEST(test_the_dungeon_o_clock_drawer_page_and_bag_key);
+  RUN_TEST(test_the_dungeon_o_clock_drawer_trade_page);
   RUN_TEST(test_the_dungeon_o_clock_hud_shows_the_coins);
   RUN_TEST(test_every_app_of_the_repository_declares_its_boards);
   RUN_TEST(test_every_app_of_the_repository_carries_an_icon);
@@ -34864,6 +35389,10 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_peopled_peaceful_rooms_are_neutral);
   RUN_TEST(test_the_dungeon_o_clock_architect_designs_zones_and_shapes);
   RUN_TEST(test_the_dungeon_o_clock_architect_fills_remaining_rooms);
+  RUN_TEST(test_the_dungeon_o_clock_corridors_align_their_doors_and_zones);
+  RUN_TEST(test_the_dungeon_o_clock_rooms_cut_off_door_pockets);
+  RUN_TEST(test_the_dungeon_o_clock_layouts_keep_protected_floor_and_forest_feature);
+  RUN_TEST(test_the_dungeon_o_clock_tavern_is_beside_the_start_with_the_shopkeepers);
   RUN_TEST(test_the_dungeon_o_clock_rejects_a_stale_saved_room);
   RUN_TEST(test_the_dungeon_o_clock_discards_stale_room_records);
   RUN_TEST(test_the_dungeon_o_clock_opens_the_full_map_and_restores_it);
@@ -34874,6 +35403,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_camera_turns_one_page_at_a_time);
   RUN_TEST(test_the_dungeon_o_clock_monsters_see_across_the_room);
   RUN_TEST(test_the_dungeon_o_clock_counts_the_days_while_it_is_closed);
+  RUN_TEST(test_the_dungeon_o_clock_new_game_opens_at_lauds);
   RUN_TEST(test_the_dungeon_o_clock_forest_crossroads_have_info_signs);
   RUN_TEST(test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk);
   RUN_TEST(test_the_dungeon_o_clock_new_game_dialog_keeps_and_restarts);

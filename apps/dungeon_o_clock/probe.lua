@@ -126,6 +126,7 @@ function M.layout(E)
     end
   end
   E.log(E.fmt(E.tag .. 'landing blocked=%d', blocked_props))
+  E.log(E.fmt(E.tag .. 'hour %d', E.mini.hour or 0))
   E.log(E.fmt(E.tag .. 'cache hit=%d miss=%d', E.cache.hits, E.cache.misses))
   E.say()
   E.state()
