@@ -251,8 +251,9 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   to its `enemies` (`'player'` for the knight, the attacker's variant for another character), so on its next turn it
   targets him with `enemy_ai.target` and attacks or gives chase. Monsters also attack the neutral prisoners of the
   underground rooms, who flee the same way. **A neutral NPC stops while the knight is within four tiles with a clear
-  line of sight** (`script.respect_tiles`), as a sign of respect; when the knight leaves the range it resumes its
-  task. Monsters are not affected: they keep their hunt. The minimap draws a neutral NPC as an empty ring (11 px across, ring 2 px
+  line of sight** (`script.respect_tiles`, `script.pauses_for_respect`), as a sign of respect; when the knight leaves
+  the range it resumes its task. A neutral NPC that is fleeing or has the knight as an enemy keeps running or
+  defending; monsters are not affected: they keep their hunt. The minimap draws a neutral NPC as an empty ring (11 px across, ring 2 px
   wide) and a hostile monster as a solid black disc of 11 px; a monster the knight kills leaves an **x** at its cell
   and keeps it — the record carries the `slain` flag — so the kill stays on the war map after the fight and after the
   room is rebuilt. **The x is painted after the knight's own mark**, over the paper halo of his target: a kill is
@@ -281,7 +282,8 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   reads as visible.
   **A person can also have something to say** (`want_talk`, `enemy_ai.want_talk`/`set_want_talk`): the hour of the
   office turns it on and off with the schedule (`script.talks`: today the farmer at Terce and None and the town guard
-  at Vespers), the record carries it as a seventh field, and a record written before it reads as no. With the flag on,
+  at Vespers), the record carries that flag as a seventh field even while the character is walking, and a record
+  written before it reads as no. With the flag on,
   a speech bubble with an exclamation mark (the `npc_talk` sprite, 84 px — 9 mm of the paper, the smallest thing a
   finger may touch) stands 90 px over the head of the person, drawn over the whole view so that no wall hides it,
   and its box is both the sprite and the finger's target: tapping it walks the knight to that person as a tap on any

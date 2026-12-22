@@ -611,6 +611,15 @@ local function sees_within(ctx, e, pr, pc, range)
   return true
 end
 
+-- **Whether a neutral NPC gives way to the knight**: within four tiles with a line of sight, unless it is fleeing or has the knight as an enemy.
+function M.pauses_for_respect(ctx, e, pr, pc)
+  if e == nil or M.is_monster_npc(e.variant) then return false end
+  if e.fleeing or M.is_enemy(e, M.PLAYER) then return false end
+  if e.respect_until ~= nil then return true end
+  if pr == nil or pc == nil then return false end
+  return sees_within(ctx, e, pr, pc, M.respect_tiles)
+end
+
 local function sees_corpse(ctx, e, c)
   local dr, dc = c.r - e.r, c.c - e.c
   local adr, adc = math.abs(dr), math.abs(dc)
@@ -704,10 +713,7 @@ function M.step(ctx, e, step)
       e.respect_until, e.bubble_text = nil, nil
       e.want_talk = false
     end
-    if ctx.player_r ~= nil and ctx.player_c ~= nil and
-       sees_within(ctx, e, ctx.player_r, ctx.player_c, M.respect_tiles) then
-      return nil
-    end
+    if M.pauses_for_respect(ctx, e, ctx.player_r, ctx.player_c) then return nil end
     local corpse, best = nil, nil
     for i = 1, #ctx.enemies do
       local c = ctx.enemies[i]

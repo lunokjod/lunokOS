@@ -141,7 +141,7 @@ end
 function M.pack(e)
   local variant = script.canonical_variant(e.variant)
   local base = string.format('%s,%d,%d,%d,%s,%d,%d', variant, e.r, e.c, e.hp,
-                             e.alive and '1' or '0', M.shown(e) and 1 or 0, M.want_talk(e) and 1 or 0)
+                             e.alive and '1' or '0', M.shown(e) and 1 or 0, e.want_talk == true and 1 or 0)
   local friends, enemies = script.ensure_relations(e)
   local killed = e.slain and '1' or ''
   if #friends == 0 and #enemies == 0 then
@@ -156,7 +156,7 @@ end
 function M.record(e)
   local friends, enemies = script.ensure_relations(e)
   return { variant = script.canonical_variant(e.variant), r = e.r, c = e.c, hp = e.hp, alive = e.alive,
-           visible = M.shown(e), want_talk = M.want_talk(e), friends = friends, enemies = enemies,
+           visible = M.shown(e), want_talk = e.want_talk == true, friends = friends, enemies = enemies,
            slain = e.slain == true }
 end
 
@@ -210,6 +210,7 @@ end
 -- **The nearest enemy of the list that the eyes reach**: the player or another character (a monster sees the
 -- townsfolk, a guard sees monsters, a dog sees cats).
 function M.target(ctx, e, player_r, player_c)
+  if script.pauses_for_respect(ctx, e, player_r, player_c) then return nil end
   local best, bestd = nil, nil
   local function consider(r, c, obj)
     if not M.sees(ctx, e, r, c) then return end

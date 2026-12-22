@@ -6735,10 +6735,13 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "script.hour(ctx, 4)\n"
       "console.print('terce ' .. tostring(farmer.act) .. ' ' .. tostring(enemy.want_talk(farmer)) .. ' ' ..\n"
       "  tostring(script.talks_at('npc_town_guard', 7)) .. ' ' .. tostring(script.talks_at('npc_dog', 4)))\n"
-      "local walker = { variant = 'npc_farmer', action = 'idle', want_talk = true }\n"
+      "local walker = { variant = 'npc_farmer', r = 1, c = 1, hp = 1, alive = true, action = 'idle', want_talk = true }\n"
       "console.print('bubble ' .. tostring(enemy.want_talk(walker)))\n"
       "walker.action = 'walk'\n"
-      "console.print('walking ' .. tostring(enemy.want_talk(walker)))\n"
+      "local saved_walker = {}\n"
+      "enemy.unpack(enemy.pack(walker), saved_walker)\n"
+      "console.print('walking ' .. tostring(enemy.want_talk(walker)) .. ' ' ..\n"
+      "  tostring(saved_walker[1].want_talk) .. ' ' .. tostring(enemy.record(walker).want_talk))\n"
       "walker.action = 'idle'\n"
       "console.print('idle ' .. tostring(enemy.want_talk(walker)))\n"
       "local animal = { variant = 'npc_dog', action = 'idle', want_talk = true }\n"
@@ -6764,6 +6767,22 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "local monster2 = { variant = 'npc_skeleton_unarmed', r = 1, c = 1, alive = true, visible = true,\n"
       "  goal = { r = 1, c = 10 } }\n"
       "console.print('monster4 ' .. tostring(advances(monster2, grid_ctx(1, 5))))\n"
+      "local dog = { variant = 'npc_dog', r = 1, c = 1, alive = true, visible = true, neutral = true }\n"
+      "local cat = { variant = 'npc_cat', r = 1, c = 8, alive = true, visible = true, neutral = true }\n"
+      "local near_ctx = grid_ctx(1, 5)\n"
+      "near_ctx.enemies = { dog, cat }\n"
+      "local far_ctx = grid_ctx(1, 6)\n"
+      "far_ctx.enemies = { dog, cat }\n"
+      "console.print('dog_respect ' .. tostring(enemy.target(near_ctx, dog, 1, 5) == nil) .. ' ' ..\n"
+      "  tostring(enemy.target(far_ctx, dog, 1, 6) == cat))\n"
+      "local guard = { variant = 'npc_town_guard', r = 1, c = 1, alive = true, visible = true, neutral = true }\n"
+      "script.set_relations(guard, {}, { 'player' })\n"
+      "local guard_ctx = grid_ctx(1, 5)\n"
+      "guard_ctx.enemies = { guard }\n"
+      "local monster_ctx = grid_ctx(1, 5)\n"
+      "monster_ctx.enemies = { monster2 }\n"
+      "console.print('combat_target ' .. tostring(enemy.target(guard_ctx, guard, 1, 5) ~= nil) .. ' ' ..\n"
+      "  tostring(enemy.target(monster_ctx, monster2, 1, 5) ~= nil))\n"
       "script.hour(ctx, 5)\n"
       "console.print('sext ' .. tostring(enemy.want_talk(farmer)))\n"
       "enemy.set_want_talk(farmer, true)\n"
@@ -6840,7 +6859,7 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "compline false wander"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "terce field true true false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bubble true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walking false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walking false true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "animal false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "near4 false"), g_out);
@@ -6848,6 +6867,8 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "near5 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nearwall true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monster4 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dog_respect true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "combat_target true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sext false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pack true false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "flock home wander wander home home"), g_out);
