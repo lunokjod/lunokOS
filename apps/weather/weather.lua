@@ -89,8 +89,8 @@ local kBody = scale_for(43)
 local kTitle = scale_for(57)
 local kBig = scale_for(96)
 
--- The margin, the gear and the strip are the house's numbers —the same as the Jellyfin—: a finger gets 48 px of gear and
--- 63 px of tab, and the page of the app starts under them (docs/30, docs/45).
+-- The margin, the two header keys and the strip are the house's numbers —the same as the Jellyfin—: the keys share
+-- 56 × 48 px and the strip 63 px, and the page of the app starts under them (docs/30, docs/45).
 local Margin = 12
 local GearW, GearH = 56, 48
 local TabH = 63
@@ -108,16 +108,17 @@ end
 
 -- **The text written and not yet kept is shape and not data** (0.199.4): the keyboard band changes the height of the view and the
 -- page is made again, and what the boxes hold must come from the app and not from the control that has gone (docs/30).
-local kLayout = 'v2'
+local kLayout = 'v3'
 local kStateBytes = 1024
 local state_block = nil
 
 local page = 'main'    -- 'main' (Now), 'days', 'hours' or 'settings'
 local focus_ = ''      -- the name of the control where the circle was
 local typed = nil      -- what is being written and has not been kept
-local asked = nil      -- what a hook has asked for and the loop does: 'gear', 'save' or 'tab'
+local asked = nil      -- what a hook has asked for and the loop does: 'gear', 'refresh', 'save' or 'tab'
 local asked_tab = 0    -- which tab the finger has asked for, when `asked` is 'tab'
-local again = false    -- the whole work has to be done again (the credentials have changed)
+local again = false    -- the whole work has to be done again (the credentials have changed or refresh asked)
+local forced = false   -- the next work is a manual refresh and ignores the three hours and the retry wait
 local note = ''        -- the only line that the Settings page has to say that a thing has not gone well
 local current = { appid = '', lat = '', lon = '' }   -- what the file says right now
 local painted_ = ''    -- the page that is on the glass: changing it wants a clean pass
@@ -177,7 +178,7 @@ local kFields = {
   { name = 'lon', says = 'Longitude, for example 2.1483' },
 }
 
-local gear, strip, save_button = nil, nil, nil
+local gear, refresh_button, strip, save_button = nil, nil, nil, nil
 local lists = {}          -- what the page of the glass has of lists (one)
 local boxes, captions = {}, {}
 
@@ -187,6 +188,7 @@ local Pages = { 'main', 'days', 'hours' }
 
 local function let_go()
   if gear ~= nil then gear:release() gear = nil end
+  if refresh_button ~= nil then refresh_button:release() refresh_button = nil end
   if strip ~= nil then strip:release() strip = nil end
   if save_button ~= nil then save_button:release() save_button = nil end
   for _, one in ipairs(lists) do one:release() end
@@ -205,6 +207,19 @@ local function build_gear()
     save_state()
   end
   gear:place(wid - Margin - GearW, Margin)
+end
+
+-- The refresh key shares the gear's size and carries only the circular-arrow icon; the loop asks for both answers again.
+local function build_refresh()
+  refresh_button = ui.button(GearW, GearH)
+  if refresh_button == nil then return end
+  refresh_button.icon = 'reboot'
+  refresh_button.on_click = function()
+    focus_ = 'refresh'
+    asked = 'refresh'
+    save_state()
+  end
+  refresh_button:place(wid - Margin - 2 * GearW - Gap, Margin)
 end
 
 -- **The strip of tabs is the one of the system** (0.199.7): three pages —what it does now, the days and the hours— and the finger and the dial
@@ -1204,6 +1219,7 @@ local function paint()
   let_go()
   ui.clear(PAPER)
   build_gear()
+  build_refresh()
   build_strip()
 
   if page == 'settings' then
@@ -1221,6 +1237,8 @@ local function paint()
   local target = nil
   if focus_ == 'gear' then
     target = gear
+  elseif focus_ == 'refresh' then
+    target = refresh_button
   elseif focus_ == 'strip' then
     target = strip
   elseif focus_ == 'save' then
@@ -1380,7 +1398,7 @@ local function put_it_back(kept, path)
   fs.rename(kept, path)
 end
 
-local function the_work()
+local function the_work(force)
   if CONFIG == nil then
     say('this app has no ground on this board')
     place = ''
@@ -1431,13 +1449,18 @@ local function the_work()
     say('the two answers are of another place: they are asked for again')
     fresh = false
   end
+  local force_now = force == true
+  if force_now then
+    say('the refresh button asks for both answers again')
+    fresh = false
+  end
   local downloaded = false
 
   -- **And if the last attempt did not get through, it is not asked again within the same power-on** (0.200.73): what is on the disk is
   -- painted the same, and the page says when it will be tried again instead of repeating two downloads that do not fit (docs/30, docs/75).
   local kept = read_kept()
   local mono_now = time.mono_ms and time.mono_ms() or 0
-  if not fresh and kept ~= nil and kept.ok == 0 and kept.mono ~= nil and mono_now >= kept.mono then
+  if not force_now and not fresh and kept ~= nil and kept.ok == 0 and kept.mono ~= nil and mono_now >= kept.mono then
     local since = math.floor((mono_now - kept.mono) / 1000)
     if since < kRetryAfterFailure then
       say(string.format('the last try did not get through %d s ago: it is not asked again yet', since))
@@ -1453,9 +1476,10 @@ local function the_work()
   if fresh then
     say('the two answers are younger than 3 h: nothing is downloaded')
   else
-    say(string.format('downloading the two answers (now.json %s, forecast.json %s)',
-                      now_age == nil and 'not there or undated' or 'older than 3 h',
-                      forecast_age == nil and 'not there or undated' or 'older than 3 h'))
+    local why_now = (now_age == nil) and 'not there or undated' or 'older than 3 h'
+    local why_forecast = (forecast_age == nil) and 'not there or undated' or 'older than 3 h'
+    if force_now then why_now, why_forecast = 'asked by the refresh', 'asked by the refresh' end
+    say(string.format('downloading the two answers (now.json %s, forecast.json %s)', why_now, why_forecast))
     -- The place that is already had stays up while it is downloaded: the page must not empty itself to go and fetch two answers.
     place = word(fs.read(NOW_JSON) or '', 'name') or ''
     notice = 'Downloading'
@@ -1642,6 +1666,9 @@ while true do
     end
     paint()
     save_state()
+  elseif asked == 'refresh' then
+    asked = nil
+    again, forced = true, true
   elseif asked == 'tab' then
     asked = nil
     local which = Pages[asked_tab]
@@ -1658,6 +1685,8 @@ while true do
 
   if again then
     again = false
-    the_work()
+    local force = forced
+    forced = false
+    the_work(force)
   end
 end

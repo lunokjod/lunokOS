@@ -10,11 +10,16 @@ local kThicknessMin, kThicknessMax = 0, 5
 local kGridCols = 2
 local kGridCellMax = 84
 local kGridCellMin = 65
+-- Two options need two rows: a shorter card put Use and Drop side by side and cut their words.
+local kItemMenuW, kItemMenuH = 260, 240
 
 M.thickness = 0
 M.mini = nil
 M.grid = nil
 M.grid_rect = nil
+M.grid_cells = nil
+M.item_menu = nil
+M.item_action = nil
 M.trade = nil
 M.trade_rect = nil
 M.trade_cells = nil
@@ -29,7 +34,18 @@ local function line_height()
 end
 
 kItems.on_change(function()
-  if M.grid ~= nil then M.grid:invalidate() end
+  if M.grid_cells ~= nil then
+    local bag = kItems.bag()
+    for i = 1, #M.grid_cells do
+      local cell = M.grid_cells[i]
+      if cell ~= nil then
+        cell.focusable = bag[i] ~= nil
+        cell:invalidate()
+      end
+    end
+  elseif M.grid ~= nil then
+    M.grid:invalidate()
+  end
   if M.trade ~= nil then M.refresh_trade() end
 end)
 
@@ -69,24 +85,17 @@ local function grid_metrics(mini, W, H, margin, line)
   return { x = margin, y = bottom - h, w = w, h = h, cell = cell, gap = gap, cols = cols, rows = rows }
 end
 
-local function draw_grid(canvas)
+local function draw_grid_cell(canvas, index)
   local rect = M.grid_rect
-  if rect == nil then return end
-  local cell, gap, cols = rect.cell, rect.gap, rect.cols
-  local bag = kItems.bag()
+  local cell = (rect ~= nil and rect.cell) or canvas.width
   canvas:clear(15)
-  for i = 1, kItems.slots() do
-    local col = (i - 1) % cols
-    local row = (i - 1) // cols
-    local x, y = col * (cell + gap), row * (cell + gap)
-    canvas:frame(x, y, cell, cell, 0)
-    canvas:frame(x + 1, y + 1, cell - 2, cell - 2, 0)
-    local id = bag[i]
-    local sprite = id ~= nil and kItems.sprite(id) or nil
-    if sprite ~= nil then
-      local pad = math.max(8, cell // 7)
-      draw_sprite(canvas, sprite, x + pad, y + pad, cell - 2 * pad, cell - 2 * pad)
-    end
+  canvas:frame(0, 0, cell, cell, 0)
+  canvas:frame(1, 1, cell - 2, cell - 2, 0)
+  local id = kItems.bag()[index]
+  local sprite = id ~= nil and kItems.sprite(id) or nil
+  if sprite ~= nil then
+    local pad = math.max(8, cell // 7)
+    draw_sprite(canvas, sprite, pad, pad, cell - 2 * pad, cell - 2 * pad)
   end
 end
 
@@ -138,10 +147,67 @@ end
 
 load_settings()
 
+local function close_item_menu()
+  local card = M.item_menu
+  M.item_menu = nil
+  if card ~= nil and M.mini ~= nil and M.mini.dialog == card then
+    M.mini.dialog = nil
+    card:release()
+  end
+end
+
+local function open_item_menu(mini, index, x, y)
+  local id = kItems.bag()[index]
+  if id == nil then return end
+  close_item_menu()
+  local opts = {}
+  if kItems.usable(id) then opts[#opts + 1] = 'Use' end
+  if kItems.droppable(id) then opts[#opts + 1] = 'Drop' end
+  if #opts == 0 then return end
+  local menu = ui.menu(kItemMenuW, kItemMenuH)
+  if menu == nil then return end
+  menu.title = kItems.label(id)
+  menu.items = opts
+  menu.index = 1
+  local caps = ui.caps()
+  local W = (caps ~= nil and caps.width) or 540
+  local H = (caps ~= nil and caps.height) or 892
+  local mx = x
+  if mx + kItemMenuW > W - 12 then mx = W - 12 - kItemMenuW end
+  if mx < 12 then mx = 12 end
+  local my = y - kItemMenuH - 8
+  if my < 12 then my = 12 end
+  if my + kItemMenuH > H - 12 then my = H - 12 - kItemMenuH end
+  if my < 12 then my = 12 end
+  menu:place(mx, my)
+  ui.present()
+  menu.on_pick = function(self, which)
+    local pick = opts[which]
+    self:release()
+    M.item_menu = nil
+    if mini.dialog == self then mini.dialog = nil end
+    if pick == 'Use' then
+      M.item_action = { action = 'use', slot = index }
+    elseif pick == 'Drop' then
+      M.item_action = { action = 'drop', slot = index }
+    end
+    mini.swallow = true
+  end
+  menu.on_cancel = function(self)
+    if mini.dialog == self then mini.dialog = nil end
+    M.item_menu = nil
+  end
+  M.item_menu = menu
+  mini.dialog = menu
+  mini.swallow = true
+end
+
 function M.main_button(keep, mini, w, margin, y, ready)
   M.mini = mini
+  close_item_menu()
   M.grid = nil
   M.grid_rect = nil
+  M.grid_cells = nil
   local key = ui.button(mini.button_w, mini.button_h)
   if key == nil then return end
   key.background = 15
@@ -161,18 +227,32 @@ function M.main_button(keep, mini, w, margin, y, ready)
   local H = (caps ~= nil and caps.height) or 892
   local line = line_height()
   local rect = grid_metrics(mini, w, H, margin, line)
-  local grid = ui.canvas(rect.w, rect.h)
-  if grid == nil then return end
   M.grid_rect = rect
-  grid:place(rect.x, rect.y)
-  grid.focusable = true
-  grid.on_draw = function(canvas) draw_grid(canvas) end
-  grid.on_click = function() mini.swallow = true end
-  keep(grid)
-  M.grid = grid
+  M.grid_cells = {}
+  for i = 1, kItems.slots() do
+    local slot = i
+    local col = (i - 1) % rect.cols
+    local row = (i - 1) // rect.cols
+    local cx = rect.x + col * (rect.cell + rect.gap)
+    local cy = rect.y + row * (rect.cell + rect.gap)
+    local cell = ui.canvas(rect.cell, rect.cell)
+    if cell ~= nil then
+      cell:place(cx, cy)
+      cell.focusable = kItems.bag()[i] ~= nil
+      cell.on_draw = function(canvas) draw_grid_cell(canvas, slot) end
+      cell.on_click = function()
+        mini.swallow = true
+        open_item_menu(mini, slot, cx, cy)
+      end
+      keep(cell)
+      M.grid_cells[i] = cell
+    end
+  end
+  M.grid = M.grid_cells[1]
 end
 
 local function close_card()
+  close_item_menu()
   if M.card ~= nil then
     M.card:release()
     M.card = nil
@@ -248,6 +328,7 @@ function M.refresh_trade()
 end
 
 function M.open_trade(kind, title, mode)
+  close_item_menu()
   if kItems.shop(kind) == nil then return false end
   local mini = M.mini
   if mini == nil then return false end
@@ -436,7 +517,21 @@ function M.show(keep, mini, W, H, margin)
 end
 
 function M.tick(mini)
-  if mini == nil or not mini.settings_view then return end
+  if mini == nil then return end
+  if M.item_action ~= nil then
+    local req = M.item_action
+    M.item_action = nil
+    local ctx = mini.item_ctx ~= nil and mini.item_ctx() or nil
+    local ok, said, effect
+    if req.action == 'use' then
+      ok, said, effect = kItems.use(req.slot, ctx)
+    elseif req.action == 'drop' then
+      ok, said = kItems.drop(req.slot, ctx)
+    end
+    if ok and effect == 'map' then mini.open_map = true end
+    if said ~= nil and mini.item_changed ~= nil then mini.item_changed(said) end
+  end
+  if not mini.settings_view then return end
   if M.trade ~= nil then
     local t = M.trade
     if M.trade_pick ~= nil then
@@ -504,10 +599,12 @@ function M.tick(mini)
 end
 
 function M.open(mini, W, H, margin, keep, save, fast, wait, release, quiet, probe, state)
+  M.mini = mini
   close_card()
   release()
   M.grid = nil
   M.grid_rect = nil
+  M.grid_cells = nil
   local caps = ui.caps()
   if caps ~= nil then W, H = caps.width, caps.height end
   mini.settings_view = true
@@ -524,7 +621,9 @@ function M.open(mini, W, H, margin, keep, save, fast, wait, release, quiet, prob
 end
 
 function M.close(mini, save, build, sync, show)
+  M.mini = mini
   close_card()
+  M.grid_cells = nil
   M.selector = nil
   M.trade = nil
   M.trade_pick = nil

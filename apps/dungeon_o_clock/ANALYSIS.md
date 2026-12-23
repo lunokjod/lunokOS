@@ -16,19 +16,20 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 |---|---|
 | `dungeon_o_clock.lua` | Entry file: room builder, camera, view cache, save/load, drawing, touch, combat loop |
 | `dungeon_gen.lua` | Dungeon plan generator (`make_world`, with the fixed tavern beside the start) and catacombs generator (`make_catacombs`), both scaled by difficulty |
-| `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty |
+| `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty and the HUD counter text including `Missions done/possible` |
 | `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower, forge and castle treasury |
 | `roles.lua` | Theme palettes and wall variants |
 | `grid.lua` | Dirt path painting, the knight's shortest path, the room connectivity check and the camera of a cell |
-| `script.lua` | Who lives in the room, schedules of the eight hours, relations, tasks, enemy counts scaled by difficulty, floor item placement and the social/shop dialogue (`script.social` is used from here) |
+| `script.lua` | Who lives in the room, schedules of the eight hours, relations, tasks, enemy counts scaled by difficulty, floor item and mission chest placement, mission talker/chest hooks and the social/shop dialogue (`script.social` is used from here) |
 | `enemy.lua` | Line of sight, step towards a target, character records, speech bubbles |
 | `page.lua` | Cover of the hole left by a closed overlay: paper and repaint of the widgets under the box, in `du` |
 | `minimap.lua` | Circular war map, hour sign, full-page map |
 | `tile_anchors.lua` | Generated tile names, per-zone anchor boxes and pack paths |
-| `probe.lua` | Probe log of a level, loaded with `require('probe')` |
-| `settings.lua` | Settings page, silhouette slider, difficulty picker, game-page item grid and the Drawer trade page |
+| `probe.lua` | Probe log of a level including the active mission line, loaded with `require('probe')` |
+| `settings.lua` | Settings page, silhouette slider, difficulty picker, game-page item slots with their Use/Drop menu and the Drawer trade page |
 | `difficulty.lua` | Difficulty profiles, current/plan value and generator helpers |
-| `items.lua` | Coins, four-slot drawer, floor pickups, saved item and shop purse lines, change hook, sprites and two-sided shop trades |
+| `items.lua` | Coins, typed four-slot drawer with use and drop effects, dynamic quest items, floor pickups, saved item, purse, mission and dropped lines, change hook, sprites and two-sided shop trades |
+| `missions.lua` | Deterministic surface mission generator, giver key option, chest placement and opening, mission state and save line |
 | `dialogue.lua` | Parser of `res/dialogues.txt`, speaker entries by hour/theme/story place, branching replies and the room story places |
 | `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (21,416 B) |
 
@@ -36,31 +37,33 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 96,270 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **2,032 B** |
-| `room_gen.lua` | 62,874 B | 65,536 B (`kModuleCap`) | **2,662 B** |
+| `dungeon_o_clock.lua` | 97,100 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **1,202 B** |
+| `room_gen.lua` | 63,022 B | 65,536 B (`kModuleCap`) | **2,514 B** |
 | `tile_anchors.lua` | 57,891 B | 65,536 B | 7,645 B |
-| `script.lua` | 52,075 B | 65,536 B | 13,461 B |
+| `script.lua` | 53,597 B | 65,536 B | 11,939 B |
 | `layouts_extra.lua` | 33,048 B | 65,536 B | 32,488 B |
 | `minimap.lua` | 33,227 B | 65,536 B | 32,309 B |
 | `dungeon_gen.lua` | 24,935 B | 65,536 B | 40,601 B |
-| `settings.lua` | 18,076 B | 65,536 B | 47,460 B |
-| `enemy.lua` | 19,964 B | 65,536 B | 45,572 B |
+| `settings.lua` | 20,986 B | 65,536 B | 44,550 B |
+| `enemy.lua` | 20,084 B | 65,536 B | 45,452 B |
 | `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
 | `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
-| `items.lua` | 10,419 B | 65,536 B | 55,117 B |
+| `items.lua` | 17,836 B | 65,536 B | 47,700 B |
+| `missions.lua` | 13,056 B | 65,536 B | 52,480 B |
 | `grid.lua` | 10,098 B | 65,536 B | 55,438 B |
 | `battle.lua` | 7,474 B | 65,536 B | 58,062 B |
-| `probe.lua` | 6,824 B | 65,536 B | 58,712 B |
+| `probe.lua` | 7,378 B | 65,536 B | 58,158 B |
 | `sprites.lua` | 2,106 B | 65,536 B | 63,430 B |
 | `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
 | `page.lua` | 1,423 B | 65,536 B | 64,113 B |
 
-- The entry file has **2,032 bytes** of margin on 22/12/2026 after the camera of a cell moved to `grid.lua`
-  (`cam_for`) and the social panel cover moved to `page.lua`, so the speech bubbles and the panel are repainted
-  by their own box without growing past the cap: the room
+- The entry file has **1,202 bytes** of margin on 23/12/2026 after the camera of a cell moved to `grid.lua`
+  (`cam_for`), the social panel cover moved to `page.lua`, and the mission generator, dialogue option and chest
+  state live in `missions.lua`, so the speech bubbles and the panel are repainted by their own box without
+  growing past the cap: the room
   connectivity flood, the surface placement and the camera live in `grid.lua` and `room_gen.lua`, and the dead
-  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has a 2,662-byte margin after its forge and treasure
-  layouts moved to `layouts_extra.lua`.
+  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has a 2,514-byte margin after its forge and treasure
+  layouts moved to `layouts_extra.lua` and the mission counter uses `missions.counts`.
 - The thirteen packs sum **2,840,226 B** (the shared `creatures.tpk` 550,979 B plus twelve zone packs
   of 169,935 to 198,956 B). The pack preload ceiling is 1 MiB on PSRAM boards
   (`kPackPreloadPsramBytes`); only `creatures.tpk` exceeds the 512 KiB budget without PSRAM.

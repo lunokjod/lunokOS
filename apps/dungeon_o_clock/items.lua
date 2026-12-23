@@ -6,18 +6,23 @@ local kSlots = 4
 local fmt = string.format
 
 local kCatalog = {
-  potion = { label = 'Potion', sprite = 'potion', buy = 12, sell = 5 },
-  scroll = { label = 'Scroll', sprite = 'scroll_rolled', buy = 10, sell = 4 },
-  key = { label = 'Iron key', sprite = 'keys_ring', buy = 8, sell = 3 },
-  goblet = { label = 'Goblet', sprite = 'goblet_ornate', buy = 14, sell = 6 },
-  hourglass = { label = 'Hourglass', sprite = 'hourglass_wood', buy = 18, sell = 8 },
-  bread = { label = 'Bread', sprite = 'plate_bread_nw_se', buy = 4, sell = 1 },
-  ale = { label = 'Ale', sprite = 'tankard_wood', buy = 3, sell = 1 },
-  cheese = { label = 'Cheese', sprite = 'castle_table_cheese_nw_se', buy = 5, sell = 2 },
-  jewel = { label = 'Jewel', sprite = 'castle_table_jewel_box_nw_se', buy = 25, sell = 12 },
+  potion = { label = 'Potion', sprite = 'potion', type = 'consumable', heal = 2, buy = 12, sell = 5 },
+  scroll = { label = 'Scroll', sprite = 'scroll_rolled', type = 'tool', use = 'map', buy = 10, sell = 4 },
+  key = { label = 'Iron key', sprite = 'keys_ring', type = 'tool', use = 'coins', amount = 12, buy = 8, sell = 3 },
+  goblet = { label = 'Goblet', sprite = 'goblet_ornate', type = 'valuable', buy = 14, sell = 6 },
+  hourglass = { label = 'Hourglass', sprite = 'hourglass_wood', type = 'tool', use = 'freeze', ms = 15000, buy = 18, sell = 8 },
+  bread = { label = 'Bread', sprite = 'plate_bread_nw_se', type = 'consumable', heal = 1, buy = 4, sell = 1 },
+  ale = { label = 'Ale', sprite = 'tankard_wood', type = 'consumable', heal = 1, buy = 3, sell = 1 },
+  cheese = { label = 'Cheese', sprite = 'castle_table_cheese_nw_se', type = 'consumable', heal = 1, buy = 5, sell = 2 },
+  jewel = { label = 'Jewel', sprite = 'castle_table_jewel_box_nw_se', type = 'valuable', buy = 25, sell = 12 },
 }
 
 local kOrder = { 'potion', 'scroll', 'key', 'goblet', 'hourglass', 'bread', 'ale', 'cheese', 'jewel' }
+local dynamic = {}
+
+local function item_of(id)
+  return kCatalog[id] or dynamic[id]
+end
 local kShops = {
   merchant = { 'potion', 'scroll', 'hourglass', 'jewel' },
   blacksmith = { 'key', 'goblet' },
@@ -26,7 +31,7 @@ local kShops = {
 local kShopCoins = { merchant = 60, blacksmith = 40, tavern_keeper = 35 }
 local kShopOrder = { 'merchant', 'blacksmith', 'tavern_keeper' }
 
-local state = { coins = 0, bag = {}, collected = {}, active = {}, shops = {} }
+local state = { coins = 0, bag = {}, collected = {}, active = {}, shops = {}, dropped = {}, last_player = nil }
 local on_change = nil
 
 local function default_shops()
@@ -99,22 +104,60 @@ function M.populate(E)
       else
         local id = kOrder[(hash(seed + 13, cell.r, cell.c) % #kOrder) + 1]
         record = { kind = 'item', id = id, key = key }
-        E.cell_obj[cell.idx] = kCatalog[id].sprite
+        E.cell_obj[cell.idx] = item_of(id).sprite
       end
       if item_at ~= nil then item_at[cell.idx] = true end
       here[cell.idx] = record
     end
   end
   state.active[seed] = here
+  local dropped = state.dropped[seed]
+  if dropped ~= nil then
+    local list = {}
+    for idx, one in pairs(dropped) do list[#list + 1] = { idx = idx, id = one.id } end
+    for i = 1, #list do
+      local one = list[i]
+      local id = one.id
+      if item_of(id) ~= nil then
+        local at = one.idx
+        local free = E.floor_at[at] ~= nil and not E.blocked[at] and
+          (E.portal_at == nil or E.portal_at[at] == nil) and E.cell_obj[at] == nil and
+          (item_at == nil or item_at[at] == nil) and here[at] == nil
+        if not free then
+          at = nil
+          for j = 1, #cells do
+            local c = cells[j].idx
+            if here[c] == nil and E.cell_obj[c] == nil and (item_at == nil or item_at[c] == nil) then
+              at = c
+              break
+            end
+          end
+        end
+        if at ~= nil then
+          here[at] = { kind = 'item', id = id, dropped = true }
+          E.cell_obj[at] = item_of(id).sprite
+          if item_at ~= nil then item_at[at] = true end
+          if at ~= one.idx then dropped[one.idx], dropped[at] = nil, one end
+        end
+      end
+    end
+  end
 end
 
 function M.collect(ctx)
   if ctx == nil or ctx.seed == nil or ctx.cell_obj == nil then return false end
+  local previous = state.last_player
+  if ctx.player_r ~= nil and ctx.player_c ~= nil then
+    state.last_player = { r = ctx.player_r, c = ctx.player_c }
+  end
   local here = state.active[ctx.seed]
   if here == nil then return false end
   local idx = ctx.index_of(ctx.player_r, ctx.player_c)
   local record = here[idx]
   if record == nil then return false end
+  if record.dropped and previous ~= nil and previous.r == ctx.player_r and previous.c == ctx.player_c then
+    return false
+  end
   if record.kind == 'coins' then
     state.coins = state.coins + record.amount
   else
@@ -122,7 +165,12 @@ function M.collect(ctx)
     state.bag[#state.bag + 1] = record.id
   end
   here[idx] = nil
-  state.collected[record.key] = true
+  if record.dropped then
+    local dropped = state.dropped[ctx.seed]
+    if dropped ~= nil then dropped[idx] = nil end
+  else
+    state.collected[record.key] = true
+  end
   ctx.cell_obj[idx] = nil
   if ctx.combat ~= nil and ctx.combat.item_at ~= nil then ctx.combat.item_at[idx] = nil end
   invalidate(ctx)
@@ -142,23 +190,151 @@ function M.slots()
   return kSlots
 end
 
+function M.register(id, def)
+  if type(id) ~= 'string' or id == '' or type(def) ~= 'table' or kCatalog[id] ~= nil then return false end
+  dynamic[id] = def
+  return true
+end
+
+function M.type(id)
+  local item = item_of(id)
+  return item ~= nil and (item.type or 'valuable') or nil
+end
+
+function M.usable(id)
+  local item = item_of(id)
+  return item ~= nil and (item.heal ~= nil or item.use ~= nil)
+end
+
+function M.droppable(id)
+  local item = item_of(id)
+  return item ~= nil and item.quest ~= true
+end
+
+function M.space()
+  return kSlots - #state.bag
+end
+
+function M.count(id)
+  local count = 0
+  for i = 1, #state.bag do
+    if state.bag[i] == id then count = count + 1 end
+  end
+  return count
+end
+
+function M.give(id)
+  local item = item_of(id)
+  if item == nil then return false, 'Nothing there.' end
+  if #state.bag >= kSlots then return false, 'The drawer is full.' end
+  state.bag[#state.bag + 1] = id
+  notify()
+  return true, 'Received ' .. item.label .. '.'
+end
+
+function M.take(id)
+  for i = 1, #state.bag do
+    if state.bag[i] == id then
+      table.remove(state.bag, i)
+      notify()
+      return true
+    end
+  end
+  return false
+end
+
+function M.add_coins(amount)
+  amount = math.max(0, math.floor(tonumber(amount) or 0))
+  state.coins = state.coins + amount
+  notify()
+  return state.coins
+end
+
+function M.use(slot, ctx)
+  local id = state.bag[slot]
+  if id == nil then return false, 'Nothing there.' end
+  local item = item_of(id)
+  if item == nil then return false, 'Nothing there.' end
+  if item.quest then return false, 'That is needed for a task.' end
+  local said, effect
+  if item.type == 'consumable' and item.heal ~= nil then
+    local combat = ctx ~= nil and ctx.combat or nil
+    if combat == nil or combat.hp == nil then return false, 'There is no one to use it on.' end
+    local max = combat.max_hp or combat.hp
+    if combat.hp >= max then return false, 'Already at full health.' end
+    local before = combat.hp
+    combat.hp = math.min(max, combat.hp + item.heal)
+    combat.hurt = 0
+    said = string.format('%s restores %d health.', item.label, combat.hp - before)
+  elseif item.use == 'map' then
+    said, effect = 'The scroll opens the map.', 'map'
+  elseif item.use == 'freeze' then
+    local combat = ctx ~= nil and ctx.combat or nil
+    if combat == nil then return false, 'There is no one to use it on.' end
+    local ms = item.ms or 15000
+    local until_ = sys.time_ms() + ms
+    if combat.freeze_until == nil or combat.freeze_until < until_ then combat.freeze_until = until_ end
+    said = string.format('The hourglass freezes the room for %d seconds.', ms / 1000)
+  elseif item.use == 'coins' then
+    local coins = item.amount or 0
+    state.coins = state.coins + coins
+    said = string.format('The key opens a hidden strongbox: %d coins.', coins)
+  else
+    return false, 'That is only worth coins.'
+  end
+  table.remove(state.bag, slot)
+  notify()
+  return true, said, effect
+end
+
+function M.drop(slot, ctx)
+  local id = state.bag[slot]
+  if id == nil then return false, 'Nothing there.' end
+  if not M.droppable(id) then return false, 'That is needed for a task.' end
+  if ctx == nil or ctx.index_of == nil or ctx.player_r == nil or ctx.player_c == nil then
+    return false, 'There is nowhere to drop it.'
+  end
+  local idx = ctx.index_of(ctx.player_r, ctx.player_c)
+  local combat = ctx.combat
+  local here = state.active[ctx.seed]
+  local taken = (ctx.blocked ~= nil and ctx.blocked[idx]) or
+    (ctx.portal_at ~= nil and ctx.portal_at[idx] ~= nil) or
+    (ctx.cell_obj ~= nil and ctx.cell_obj[idx] ~= nil) or
+    (combat ~= nil and combat.pickup_at ~= nil and combat.pickup_at[idx] ~= nil) or
+    (here ~= nil and here[idx] ~= nil)
+  if taken then return false, 'There is no room to drop it here.' end
+  table.remove(state.bag, slot)
+  if ctx.seed ~= nil then
+    state.dropped[ctx.seed] = state.dropped[ctx.seed] or {}
+    state.dropped[ctx.seed][idx] = { id = id }
+    state.active[ctx.seed] = here or {}
+    state.active[ctx.seed][idx] = { kind = 'item', id = id, dropped = true }
+  end
+  if ctx.cell_obj ~= nil then ctx.cell_obj[idx] = item_of(id).sprite end
+  if combat ~= nil and combat.item_at ~= nil then combat.item_at[idx] = true end
+  state.last_player = { r = ctx.player_r, c = ctx.player_c }
+  invalidate(ctx)
+  notify()
+  return true, 'Dropped ' .. M.label(id) .. '.'
+end
+
 function M.label(id)
-  local item = kCatalog[id]
+  local item = item_of(id)
   return item ~= nil and item.label or tostring(id)
 end
 
 function M.sell_value(id)
-  local item = kCatalog[id]
-  return item ~= nil and item.sell or 0
+  local item = item_of(id)
+  return item ~= nil and not item.quest and item.sell or 0
 end
 
 function M.buy_value(id)
-  local item = kCatalog[id]
+  local item = item_of(id)
   return item ~= nil and item.buy or 0
 end
 
 function M.sprite(id)
-  local item = kCatalog[id]
+  local item = item_of(id)
   return item ~= nil and item.sprite or nil
 end
 
@@ -184,6 +360,11 @@ function M.trade_quote(kind, you, npc)
   local bag = state.bag
   for slot = 1, kSlots do
     if you[slot] and bag[slot] ~= nil then
+      local item = item_of(bag[slot])
+      if item ~= nil and item.quest then
+        quote.reason = 'That is needed for a task.'
+        return quote
+      end
       quote.give = quote.give + M.sell_value(bag[slot])
       quote.player_count = quote.player_count + 1
     end
@@ -251,9 +432,11 @@ function M.menu(kind, mode, root, message)
     else
       for i = 1, #state.bag do
         local id = state.bag[i]
-        options[#options + 1] = { label = fmt('%s %dc', M.label(id), M.sell_value(id)), sell = i }
+        if M.droppable(id) then
+          options[#options + 1] = { label = fmt('%s %dc', M.label(id), M.sell_value(id)), sell = i }
+        end
       end
-      text = message or 'Choose something to sell.'
+      text = message or (#options == 0 and 'Nothing to sell.' or 'Choose something to sell.')
     end
   end
   options[#options + 1] = { label = 'Back', next = root }
@@ -263,7 +446,7 @@ end
 
 function M.buy(kind, id)
   local stock = kShops[kind]
-  local item = kCatalog[id]
+  local item = item_of(id)
   if stock == nil or item == nil then return false, 'Not for sale.' end
   local found = false
   for i = 1, #stock do
@@ -281,7 +464,8 @@ end
 function M.sell(slot)
   local id = state.bag[slot]
   if id == nil then return false, 'Nothing there.' end
-  local item = kCatalog[id]
+  local item = item_of(id)
+  if item ~= nil and item.quest then return false, 'That is needed for a task.' end
   local value = item ~= nil and item.sell or 0
   table.remove(state.bag, slot)
   state.coins = state.coins + value
@@ -298,20 +482,39 @@ function M.save_line()
     local kind = kShopOrder[i]
     shops[i] = kind .. ':' .. tostring(M.shop_coins(kind))
   end
-  return 'coins=' .. tostring(state.coins) .. '\nbag=' .. table.concat(state.bag, ',') ..
+  local dropped = {}
+  for seed, list in pairs(state.dropped) do
+    for idx, one in pairs(list) do
+      dropped[#dropped + 1] = string.format('%s,%d,%s', tostring(seed), idx, tostring(one.id))
+    end
+  end
+  table.sort(dropped)
+  local line = 'coins=' .. tostring(state.coins) .. '\nbag=' .. table.concat(state.bag, ',') ..
     '\ncollected=' .. table.concat(keys, ';') .. '\nshops=' .. table.concat(shops, ';')
+  if #dropped > 0 then line = line .. '\ndropped=' .. table.concat(dropped, ';') end
+  return line
 end
 
 function M.load_save(v)
   if v == nil then return end
   state.coins = math.max(0, math.floor(tonumber(v.coins) or 0))
   state.bag = {}
-  for id in tostring(v.bag or ''):gmatch('[%a]+') do
-    if kCatalog[id] ~= nil and #state.bag < kSlots then state.bag[#state.bag + 1] = id end
+  for id in tostring(v.bag or ''):gmatch('[^,]+') do
+    id = id:gsub('^%s+', ''):gsub('%s+$', '')
+    if item_of(id) ~= nil and #state.bag < kSlots then state.bag[#state.bag + 1] = id end
   end
   state.collected = {}
   for key in tostring(v.collected or ''):gmatch('[^;]+') do state.collected[key] = true end
   state.active = {}
+  state.dropped = {}
+  state.last_player = nil
+  for seed, idx, id in tostring(v.dropped or ''):gmatch('(%d+),(%d+),([^;,]+)') do
+    local s, i = tonumber(seed), tonumber(idx)
+    if s ~= nil and i ~= nil and item_of(id) ~= nil then
+      state.dropped[s] = state.dropped[s] or {}
+      state.dropped[s][i] = { id = id }
+    end
+  end
   state.shops = default_shops()
   for kind, value in tostring(v.shops or ''):gmatch('([%a_]+):(%d+)') do
     if state.shops[kind] ~= nil then
@@ -326,7 +529,10 @@ function M.new_run()
   state.bag = {}
   state.collected = {}
   state.active = {}
+  state.dropped = {}
+  state.last_player = nil
   state.shops = default_shops()
+  dynamic = {}
   notify()
 end
 

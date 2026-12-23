@@ -508,13 +508,17 @@ function M.repaint_bubble(obj, old_box)
   return true
 end
 
-function M.respect_marks()
+function M.respect_marks(now)
   local before, box = nil, nil
   local enemies = view.enemies()
   for i = 1, #enemies do
     local e = enemies[i]
     if e.respect_dirty then box = view.box_union(box, M.bubble_box(e)) end
-    if before == nil and (e.respect_dirty or e.respect_until ~= nil) then before = M.view_marks() end
+    if before == nil and e.respect_until ~= nil and
+       (not e.alive or (now ~= nil and now >= e.respect_until) or
+        (e.bubble_text == ':-(' and e.want_talk ~= true)) then
+      before = M.view_marks()
+    end
   end
   return before, box
 end

@@ -2,6 +2,7 @@ local M = {}
 local kDifficulty = require('difficulty')
 local kItems = require('items')
 local kDialogue = require('dialogue')
+local kMissions = require('missions')
 
 M.peaceful = {
   forest = true, forest_deep = true, garden = true,
@@ -93,6 +94,7 @@ function M.is_day(hour)
 end
 
 M.hour_ctx = nil
+M.notify = nil
 
 -- **The abbey in each hour**: the church keeps the office, the scriptorium reads and copies, the refectory
 -- lays and clears the tables, the kitchen cooks and washes, the dormitory makes the beds and sweeps, and the
@@ -377,7 +379,7 @@ function M.spawn(E)
       local idx = E.index_of(r, c)
       if E.floor_at[idx] ~= nil and not E.protected_cells[idx] and not E.blocked[idx] and
          E.portal_at[idx] == nil and E.combat.at[idx] == nil and E.cell_obj[idx] == nil and
-         E.combat.pickup_at[idx] == nil then
+         E.combat.pickup_at[idx] == nil and (E.landing == nil or not E.landing[idx]) then
         cells[#cells + 1] = { r = r, c = c, idx = idx }
       end
     end
@@ -474,7 +476,9 @@ end
 function M.talks_at(variant, hour, ctx, e)
   local info = M.npcs[M.canonical_variant(variant)]
   if info == nil or info.animal then return false end
-  if not kDialogue.talks_at(info.kind, hour, ctx) then return false end
+  if not kMissions.talks_at(info.kind, ctx) and not kDialogue.talks_at(info.kind, hour, ctx) then
+    return false
+  end
   return chosen_of_kind(variant, hour, ctx, e)
 end
 
@@ -671,6 +675,9 @@ end
 function M.respect_tick(ctx, now)
   now = now or now_ms()
   local changed = kItems.collect(ctx)
+  local mission_changed, mission_said = kMissions.tick(ctx)
+  if mission_changed then changed = true end
+  if mission_said ~= nil and M.notify ~= nil then M.notify(mission_said) end
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if e.respect_dirty then e.respect_dirty, changed = nil, true end
@@ -992,7 +999,8 @@ function M.populate(E)
       for c = ox + 1, ox + rw do
         local idx = index_of(r, c)
         if floor_at[idx] ~= nil and not protected_cells[idx] and not blocked[idx] and
-           at[idx] == nil and cell_obj[idx] == nil and combat.pickup_at[idx] == nil then
+           at[idx] == nil and cell_obj[idx] == nil and combat.pickup_at[idx] == nil and
+           (E.landing == nil or not E.landing[idx]) then
           cells[#cells + 1] = { r = r, c = c, idx = idx }
         end
       end
@@ -1076,6 +1084,7 @@ end
 function M.spawn_npcs(E)
   if E.rec.enemies == nil and M.spawn(E) > 0 then assign_patrol(E) end
   kItems.populate(E)
+  kMissions.place_chest(E)
 end
 
 -- **The social panel and the signposts of the forest crossroads**: kept here, with the rest of the cast, so the
@@ -1179,6 +1188,14 @@ do
       buttons[i]:place(0, 4096)
     end
   end
+  local function release_panel()
+    for i = 1, #buttons do buttons[i]:release() end
+    buttons = {}
+    if panel ~= nil then
+      panel:release()
+      panel = nil
+    end
+  end
   local function place_buttons(opts)
     if #buttons == 0 then return end
     local x0, y0 = kMargin, social.y0
@@ -1186,6 +1203,7 @@ do
     for i = 1, #buttons do
       local b = buttons[i]
       if i <= #opts then
+        b:resize(social.w - 2 * pad, btn_h)
         b.title = opts[i].label or ''
         b.focusable = true
         b.framed = true
@@ -1249,17 +1267,27 @@ do
     if title == nil then return end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
     local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx) or nil
+    local mission_opt = kind ~= nil and kMissions.option(kind, M.hour_ctx) or nil
+    local shop = kind ~= nil and kItems.shop(kind) ~= nil
     shop_kind = nil
     node = base
-    if base ~= nil and kItems.shop(kind) ~= nil then
-      local given = base.options or {}
+    if base ~= nil or mission_opt ~= nil or shop then
+      local given = (base ~= nil and base.options) or {}
       local options = {}
-      for i = 1, #given - 1 do options[#options + 1] = given[i] end
-      options[#options + 1] = { label = 'Buy', shop = 'buy' }
-      options[#options + 1] = { label = 'Sell', shop = 'sell' }
-      if #given > 0 then options[#options + 1] = given[#given] end
-      node = { text = base.text, options = options }
-      shop_kind = kind
+      local last = #given
+      local farewell = nil
+      if last > 0 and given[last].next == nil then
+        farewell, last = given[last], last - 1
+      end
+      for i = 1, last do options[#options + 1] = given[i] end
+      if mission_opt ~= nil then options[#options + 1] = mission_opt end
+      if shop then
+        options[#options + 1] = { label = 'Buy', shop = 'buy' }
+        options[#options + 1] = { label = 'Sell', shop = 'sell' }
+        shop_kind = kind
+      end
+      if farewell ~= nil then options[#options + 1] = farewell end
+      node = { text = (base ~= nil and base.text) or kDialogue.say(kind) or text, options = options }
     end
     if node ~= nil then text = node.text or text end
     pending, swallow = nil, false
@@ -1342,6 +1370,13 @@ do
       end
       return
     end
+    if opt.mission_give ~= nil then
+      local ok, said = kMissions.give(opt.mission_give)
+      if ok and said ~= nil and M.notify ~= nil then M.notify(said) end
+      if not ok and said ~= nil then
+        opt.next = { text = said, options = { { label = 'Farewell' } } }
+      end
+    end
     if opt.next ~= nil then
       node = opt.next
       note('social say ' .. tostring(node.text or ''))
@@ -1352,6 +1387,10 @@ do
       social.close()
       swallow = true
     end
+  end
+  function social.release()
+    if panel ~= nil or panel_obj ~= nil then social.close(true) end
+    release_panel()
   end
   function social.close(silent)
     if panel == nil and panel_obj == nil then return end

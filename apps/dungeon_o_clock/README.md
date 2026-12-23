@@ -27,7 +27,7 @@ knight walks over them. The tiles are drawn at the normal display size; when a r
 stays in the middle of the glass and the room scrolls around him, and the view never leaves the room's own extent. The deepest catacombs hold the down staircase:
 it opens a separate underground labyrinth of three catacombs floors, each a 3 x 3 grid of rooms and corridors with its
 own monsters and neutral prisoner NPCs, chained by stairs; the down staircase of the last floor completes the dungeon,
-shows the counters of cleared dungeons, discovered rooms and killed monsters, and generates the next dungeon.
+shows the counters of cleared dungeons, discovered rooms, killed monsters and missions, and generates the next dungeon.
 
 ## The game
 
@@ -353,11 +353,12 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   turn and turn back in one paint.
 - **No top bar; circular war map.** The page has no title and no back button. The first line shows the current
   dungeon number and, on the right, one heart per remaining hit —a full heart for each HP left and an empty outline
-  for each lost hit— and the counters take three lines: `Day D Cleared N` (the day of the run and dungeons
+  for each lost hit— and the counters take five lines: `Day D Cleared N` (the day of the run and dungeons
   completed), `Kills M/T` (monsters killed in the current dungeon against the total monsters of the current dungeon
-  plan) and `Rooms X/Y` (discovered rooms against the total rooms of the current dungeon plan), followed by the
-  current room role (for example `Rooms 4/31 Kitchen`). The counter label reserves the right column for the Settings
-  key and allows a fourth row when the room role wraps; the map canvas starts below that header block. The
+  plan), `Rooms X/Y` (discovered rooms against the total rooms of the current dungeon plan), followed by the
+  current room role (for example `Rooms 4/31 Kitchen`), `Missions A/P` (completed missions against the possible
+  missions of the current dungeon seed, from `missions.counts`) and `Coins C` (the purse). The counter label
+  reserves the right column for the Settings key; the map canvas starts below that header block. The
   three taps stay given to the page (the map reads taps). A circular war map sits in the
   bottom-right corner of the page outside the map canvas, so it covers no tile: a 224 px canvas (24 mm) showing a
   local view of the known dungeon plan centred on the knight (he is always the filled mark at the
@@ -397,10 +398,11 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   below the hearts and right-aligned after the `Day D Cleared N` line; it carries only the system `settings` gear
   icon, with no word. A 2 x 2 grid of four square item slots sits at the bottom left, above the hint and to the left
   of the war map: each cell is 9 mm (83 px, docs/93) when the space allows and never under 7 mm (65 px), drawn as a
-  two-pixel ink frame on paper with the item sprite of the drawer slot fitted inside and empty cells left empty. The
-  grid is one focusable `ui.canvas` segment that invalidates itself when `items.lua` reports a change. A tap on the
-  grid is consumed and never walks the knight standing under it, but it does not open any page: the Drawer is the
-  trade page that only a shopkeeper opens. The gear pauses the game, releases the game page and opens a full-page
+  two-pixel ink frame on paper with the item sprite of the drawer slot fitted inside and empty cells left empty. Each
+  slot is its own focusable `ui.canvas` segment that invalidates itself when `items.lua` reports a change. A tap on a
+  slot is consumed and never walks the knight standing under it; it opens a `ui.menu` card over the paused game with
+  a vertical list of `Use` when the item has an effect and `Drop` (260 x 240 px, two full-width rows of 82 px), and
+  the action is applied in the game loop. The gear pauses the game, releases the game page and opens a full-page
   settings view with the system `back` key and the title `Settings` in its header, washed to paper with `ui.clear`.
   The settings view holds three options. **New game** is a full-width framed button with the `reboot` icon at the left and its word; pressing it
   opens the system `ui.dialog` card `Are you sure?` with `Keep` as the default door and `New game` as the other.
@@ -428,12 +430,21 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   direct ring scan). Character and object damage boxes grow by the same thickness (the picture box of the sprite
   at the feet of the character), so a moving sprite never clips its ring, and the night inversion is applied after
   the map so the ring follows the paper/ink of the hour.
-- **Coins, drawer and shops.** The fourth line of the counters label shows the coin purse (`Coins N`). `items.lua`
+- **Coins, drawer and shops.** The fifth line of the counters label shows the coin purse (`Coins N`), after the
+  `Missions A/P` counter of the current dungeon (`0/1` before the chest is opened, `1/1` after). `items.lua`
   keeps the coins and the four-slot drawer, places one coin pile and one object on deterministic free floor cells
   of each built room (the first room of the run leaves the knight with seed money), and collects a pickup when the
   knight enters its cell; collected cells are remembered for the run and saved in `game.txt` as `coins=`, `bag=`,
-  `collected=` and `shops=`. A full drawer leaves a floor object in place. The game page shows the drawer as the
-  2 x 2 icon grid in the bottom-left corner. The `merchant`, `blacksmith` and `tavern_keeper` kinds are
+  `collected=`, `shops=` and, when an item is lying on a floor, `dropped=`. A full drawer leaves a floor object in
+  place. Every item has a type and a function in the catalogue: `consumable` items (`potion` restores 2 health;
+  `bread`, `cheese` and `ale` restore 1), `tool` items (`scroll` opens the full map, `hourglass` freezes enemies for
+  15 seconds, and `key` opens a hidden strongbox for 12 coins), and `valuable` items (`goblet`, `jewel`) that are
+  only worth selling. `Use` consumes an item and applies its effect; `Drop` leaves it on the knight's floor cell,
+  where it stays until collected after stepping away and coming back and survives the save. A mission key
+  (`missionkey<seed>1`) is a `quest` item registered by `missions.lua` with the `keys_ring` sprite: it has no
+  `Use` or `Drop` action, cannot be dropped or selected in a trade (`items.droppable` is false and
+  `trade_quote` refuses it with `That is needed for a task.`), and is consumed when its mission chest opens. The game page shows the
+  drawer as the 2 x 2 icon grid in the bottom-left corner. The `merchant`, `blacksmith` and `tavern_keeper` kinds are
   shopkeepers: their dialogue adds `Buy` and `Sell` choices (the other kinds keep only their talk and `Farewell`),
   and both close the dialogue and open the Drawer trade page over the paused game with the system `back` key and
   the title `Drawer`. The page is split in two columns, `You` on the left and the shopkeeper on the right: each
@@ -449,6 +460,18 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   grows when the player buys and shrinks when it pays for what it buys. Old saves without the item fields start
   with zero coins, an empty drawer and the three default purses; **New game** clears the purse, drawer, collected
   pickups and resets the purses.
+- **Missions and the map.** Each surface dungeon generates one deterministic mission from its plan and seed
+  (`missions.lua`, described under *The mission generator*). An existing NPC in a reachable room is the giver;
+  while the mission is offered or given and that NPC is awake, its talk bubble stays visible even outside its
+  usual dialogue window, and the dialogue gains an `Ask for the chest key` (or `Ask about the task` / `Ask for
+  the key again`) option before `Farewell` and, on a shopkeeper, before `Buy` and `Sell`. Choosing it hands over
+  the mission key if the drawer has room; a full drawer leaves the mission offered and says so in the reply.
+  The target room holds a `chest` cell object placed on a free floor cell, drawn dynamically so the cached ground
+  never keeps it. Walking onto the chest without the key says it is locked; with the key it consumes the key,
+  opens the chest, grants its reward (coins or a catalogue item, depending on the mission) and marks the mission
+  done. A chest whose item reward cannot fit in the drawer stays closed until space is free. Mission state and
+  chest cell are saved in `game.txt` as the optional `missions=seed:state,r,c;...` line; old saves without it
+  generate a fresh mission when their room is built.
 - **The social panel and the signposts.** Each signpost of the forest crossroads carries the same 84 px speech
   bubble as a person who wants to talk, but with an information `i`. Tapping a signpost opens the social panel in
   the lower-left area, to the left of the minimap and the hour sign: a 6-line bordered canvas with the title and the
@@ -460,7 +483,10 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   theme and generated story place; a speaker with no matching entry has nothing to say in that hour, and when a
   room holds several people of the same kind only one of them carries the bubble at a time. A quiet (idle) awake
   shopkeeper always carries a `$` bubble even when the hour has no dialogue entry, so the trade is known without
-  opening him: the root falls back to his `say` line with `Buy`, `Sell` and `Farewell`. Ordinary talkers keep the
+  opening him: the root falls back to his `say` line with `Buy`, `Sell` and `Farewell`. A mission giver carries
+  the ordinary talk bubble while its mission is active and awake, and its root gains the mission option described
+  under *Missions and the map*; the mission reply is followed by `Farewell`, and a shopkeeper keeps `Buy` and
+  `Sell` beside it. Ordinary talkers keep the
   `!` of the bubble sprite, signposts show `i` and respect shows `:-(`; a walking or sleeping shopkeeper shows no
   bubble. The panel and its keys are released and the page repainted when the
   interaction ends, on the next tap outside the interaction and when the page is released; **closing the panel hides
@@ -468,9 +494,11 @@ shows the counters of cleared dungeons, discovered rooms and killed monsters, an
   signpost's `want_talk` is set false, while a shopkeeper keeps `want_talk` true so his `$` trade bubble remains
   until the hour or the room changes; only the box of that bubble is invalidated to clear the old bubble pixels or
   repaint the new symbol (`social.bubble_box` and `social.repaint` are the app's hooks into `enemy_ai.bubble_box`
-  and `enemy_ai.repaint_bubble`). The panel is a `ui.control` kept for the whole game and hidden off the view
+  and `enemy_ai.repaint_bubble`). The panel is a `ui.control` kept while the page lives and hidden off the view
   instead of released; closing it covers its old box in `du` from `page.lua` (paper and the repaint of every
-  widget under it), so no release wash of `gl16` is left on the page. When the hour bell or the end of a respect
+  widget under it), so no release wash of `gl16` is left on the page. `social.release` releases the panel and its
+  buttons with the rest of the page, so a page rebuilt after the full map, Settings or a resize creates them again
+  on top of the new widgets. When the hour bell or the end of a respect
   turns a bubble on or off, the app
   snapshots the boxes with `enemy_ai.view_marks` before the change and invalidates only the union of the boxes that
   changed (`enemy_ai.box_between`); only the turn between Matins and the daylight, which inverts the whole view,
@@ -782,9 +810,39 @@ their shapes and the fill-only slots.
     corridor must be reachable from the start room and the exit room must keep at least two independent routes from
     the start (no single intermediate room and no single doorway separates them); otherwise the generator takes the
     next seed and regenerates the whole map, up to 32 attempts. Each room level reserves the three cells of approach
-    in front of every door and staircase as its landing: no blocking prop is placed there, a staircase cannot land
-    on another door's landing, and prison cells are kept out of it too. **A door is never covered**: no wall prop
-    hangs on the wall of a landing cell either, so nothing stands on either side of a doorway or a staircase.
+    in front of every door and staircase as its landing: no blocking prop is placed there, no monster or townsperson
+    is spawned on it, a staircase cannot land on another door's landing, and prison cells are kept out of it too.
+    **A door is never covered**: no wall prop hangs on the wall of a landing cell either, so nothing stands on either
+    side of a doorway or a staircase.
+### The mission generator
+
+`missions.lua` derives one mission per surface dungeon seed when `build_room` calls `missions.enter_world`; the
+catacombs floors get no mission yet (`layer = 'under'` leaves `missions.current` nil). The generator runs on the
+already validated `world` plan, so every room is reachable from the start:
+
+- **Giver.** The candidate rooms are those whose role has an existing first walkable kind in `script.zones`
+  (`farmer`, `gardener`, `monk`, `tavern_keeper`, `nobleman`, `merchant`) and whose room is distinct from the
+  start clearing when possible. Candidates are ordered by BFS distance from `world.start` and room id; a
+  deterministic hash chooses among the three nearest, so the giver is an existing NPC kind the room's spawn
+  already guarantees.
+- **Target.** A different, reachable non-corridor room of at least 30 cells is chosen from the same plan with
+  another deterministic hash; if no such room exists the remaining reachable rooms are tried. The chest cannot
+  block a path because it is placed as a non-blocking cell object, not a solid prop, and the key is handed out
+  by the giver before any lock is involved. `target_kind` is `chest` in this slice; the field leaves room for
+  the locked door target later.
+- **Reward.** A deterministic hash selects coins (12 to 24) or a catalogue item (`potion`, `scroll`, `hourglass`
+  or `jewel`). The mission record also accepts `needs_item`, so a later generator step can make a mission reward
+  the requirement of another mission without changing the dialogue or chest path.
+- **Map application and saving.** `script.spawn_npcs` calls `missions.place_chest` after `items.populate`, on the
+  target room only. It picks a free floor cell away from blocked or protected cells, portals, landings, existing
+  props, enemies, hearts and pickups, writes `chest` in `cell_obj` and marks it in `combat.item_at` so it is
+  drawn as a dynamic object and never baked into a cached ground. When the knight stands on it, `respect_tick`
+  calls `missions.tick`: without the key it says the chest is locked; with the key it consumes the quest item,
+  clears the object, grants the reward and marks the mission done. `missions.counts(seed)` feeds the HUD
+  `Missions A/P` counter (`0/1` while offered or given, `1/1` when done, `0/0` on a floor without a mission such
+  as the catacombs). `missions=` stores the state and chest cell
+  per seed; a save without the line generates a fresh mission deterministically on load.
+
 12. **Creature placement follows the terrain (design decision, still to apply to the generator).**
     - The forests hold bats and boars: the denser the trees, the more creatures the forest has.
     - Wolves belong to zones with low vegetation and few trees: the plains and the crop plots (the vegetable
@@ -989,6 +1047,13 @@ kills=0
 cleared_seeds=
 ```
 
+The item lines are `difficulty=...`, `coins=`, `bag=`, `collected=`, `shops=`, optional `dropped=`, and the
+optional mission line `missions=<seed>:<offered|given|done>:<r>,<c>;...`. The `<r>,<c>` pair is the placed chest
+cell in the target room, or `0,0` before placement or after it is opened. The line is absent from old saves and
+from a run whose current layer is the catacombs; the loader accepts that and generates the surface mission when
+the room is built. A mission key in `bag=` is a registered dynamic item id such as `missionkey71` and is loaded
+after `missions.enter_world` registers it.
+
 `room` is the local room level id inside the current dungeon plan; `size` is the width x height of the single room
 map window, including a doorway threshold row or column when present. The loader rebuilds the room from the plan and
 its saved level record, checks that the saved level record exists and matches the plan's room (width, height, theme
@@ -1106,6 +1171,12 @@ end
   `Sell` and `Farewell` when the hour has no entry. Both shop keys close the dialogue and open the Drawer trade
   page for that shopkeeper; closing that panel leaves the `$` bubble in place while the shopkeeper stays idle and
   awake. Their extra story entries use the same two-plus-`Farewell` shape.
+- **The mission option.** When the active mission belongs to the speaker's room and kind, `script.social.open`
+  inserts the mission option returned by `missions.option` before the trailing `Farewell` and before the shop
+  keys, measures its reply node with the rest of the tree, and `script.social.tick` calls `missions.give` when
+  the option carries `mission_give`. The dialogue stays open on the reply; `Farewell` closes it. The option is
+  not written in `res/dialogues.txt`: it is derived from the current mission so the file stays static and the
+  old spoken entries keep their hours, branches and places.
 
 ## The probe
 
@@ -1138,7 +1209,10 @@ with the camera, HP, counters and current room:
 
 A view change that shows the loading panel (a cache miss) prints `[dungeon_o_clock] loading`. The state line is printed
 again when a walk finishes and after changing room or dungeon; `dir=` is the facing of the knight. The `mask=` field
-of the combat line says whether the last draw painted the visibility mask of the knight (1) or not (0).
+of the combat line says whether the last draw painted the visibility mask of the knight (1) or not (0). On a surface
+level with an active mission the probe also prints `[dungeon_o_clock] mission seed=<seed> giver=<room>/<kind>
+target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-or-amount>`; the chest cell is
+`0,0` until the target room is built or after the chest has been opened.
 
 ## Files
 
@@ -1158,16 +1232,23 @@ of the combat line says whether the last draw painted the visibility mask of the
     knight's shortest-path search, the room connectivity check `connected` and the camera of a cell `cam_for`).
   - `script.lua` — **the gionista**: who is in the room and what each one does. The zone monster pools and their
     stats, how many monsters a room wants (`enemy_wanted`, scaled by the difficulty), the deterministic patrol routes, the placement of the
-    hostile monsters and of the neutral townsfolk and underground prisoners (`populate`, `spawn_npcs`), the friends and enemies lists of every
+    hostile monsters and of the neutral townsfolk and underground prisoners (`populate`, `spawn_npcs`, which also
+    calls `missions.place_chest`), the friends and enemies lists of every
     character (`set_relations`, `apply_relations`, `is_friend`, `is_enemy`), the attack reaction (`is_armed`,
     `is_attackable`, `attacked`: the unarmed flee and the armed or monsters answer), the peaceful roles and the cast
-    of every theme, and **the script of the eight hours of the office** — the schedule of every kind, the theme-aware
+    of every theme, the mission talker check in `talks_at`, the chest opening tick in `respect_tick`, the mission
+    option in the social panel, and **the script of the eight hours of the office** — the schedule of every kind, the theme-aware
     monk hours (`monk_hours`), the task it gives (walk to the field, yard, altar, table, shelf, hearth, wash or
     bed, patrol, wander, sleep), the cell of a marked area it picks for each person, the sign of the one who has
     something to say, and the step of each task; and **the social panel and the signposts** (`script.social`): the
     five crossroads signs and their positions, the title and text of every sign and of the twelve speaking
     neutral townsperson kinds (the prisoner included; the four animals never speak), the wrapped bordered panel
     drawn at the bottom left beside the minimap, and its open and close transitions (the next tap ends the interaction).
+  - `missions.lua` — **the mission generator and state**: the deterministic surface mission derived from the
+    current world plan (giver room and kind, target chest room, key id, coins or item reward), the quest key
+    registration in `items.lua`, the chest placement on a free cell of the target room, the dialogue option
+    and `give`, the chest-opening `tick`, the completed/possible mission count for the HUD, and the optional
+    `missions=` save line; loaded with `require('missions')` by the script, room and entry modules.
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
   bubbles over the people who want to talk and over the signposts of the crossroads, including the `$` symbol of an
@@ -1181,10 +1262,10 @@ of the combat line says whether the last draw painted the visibility mask of the
 - `probe.lua`: the probe log of a level — the lines the tests read about the world, the view, the room, the
   portals, the cache and the grid — and the `perf` line of the probe mode (counts and milliseconds of the base
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
-  the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) — loaded
-  with `require('probe')` so the entry file keeps a margin under `kSourceCap` (6,824 bytes here; the entry file
-  is 96,270 bytes, a 2,032-byte margin under the 98,302-byte ceiling), and `page.lua` (1,423 bytes) is the cover
-  of the hole the social panel leaves.
+  the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) and the
+  `mission` line of the active surface mission — loaded with `require('probe')` so the entry file keeps a margin
+  under `kSourceCap` (7,378 bytes here; the entry file is 97,100 bytes, a 1,202-byte margin under the
+  98,302-byte ceiling), and `page.lua` (1,423 bytes) is the cover of the hole the social panel leaves.
 - `page.lua`: the cover of a hole an overlay leaves on the page — paints paper over the old box of the social
   panel and invalidates every widget that overlaps it (the map canvas through `mark_partial`), all in `du`.
 - `battle.lua`: the combat queue of the turn — the group walk of the enemies in `kWalk.paints` paints, the
@@ -1207,7 +1288,8 @@ of the combat line says whether the last draw painted the visibility mask of the
   clips the minimap inside its
   ring and the full view inside the page area with the prominent knight target mark, and builds the map-view system
   back key and the full map page.
-- `settings.lua`: the gear key and the 2 x 2 item grid of the game page, the full-page settings view with its back
+- `settings.lua`: the gear key, the four slot canvases of the game-page drawer and their `Use`/`Drop` menu (a
+  quest item with neither action opens no menu), the full-page settings view with its back
   key and title, the New game button and its confirmation card, the entity-silhouette slider, the difficulty
   selector with its system picker, and the Drawer trade page with the two coin entries, the two icon grids, the
   balancing status line, the Trade key and the back key — the thickness and difficulty live in
@@ -1215,11 +1297,13 @@ of the combat line says whether the last draw painted the visibility mask of the
   `kSourceCap`.
 - `difficulty.lua`: the five difficulty profiles (`debug`, `easy`, `normal`, `hard`, `insane`), the current and
   plan difficulty values, and the helpers used by the generators and the hearts of a room.
-- `items.lua`: the coin purse, the four-slot drawer, the item catalogue and prices, the deterministic floor pickups,
-  the persisted `coins=`, `bag=`, `collected=` and `shops=` lines, the change hook and sprite accessor, the
+- `items.lua`: the coin purse, the four-slot drawer, the typed item catalogue with prices and effects (`use` and
+  `drop`), the dynamic registered items (`register`, `give`, `take`, `count`, `add_coins`, `space` and
+  `droppable` for the quest keys), the deterministic floor pickups and persisted dropped items,
+  the persisted `coins=`, `bag=`, `collected=`, `shops=` and `dropped=` lines, the change hook and sprite accessor, the
   `trade_quote` and `trade` two-sided exchanges with the shopkeeper purses, and the legacy Buy/Sell menu helpers of
   the three shopkeeper kinds (`merchant`, `blacksmith`, `tavern_keeper`); loaded with `require('items')` by the
-  room, script, settings and entry modules.
+  room, script, missions, settings and entry modules.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
 - **No `res/tiles/` in the repository**: the thirteen `TPK2` packs are looked for first in the app's own
   `res/tiles/` and then in `/sd/data/dungeon_o_clock/`: `creatures` (708 `CRP2` sprites cut in their `RLE2`

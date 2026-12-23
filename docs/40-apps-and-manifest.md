@@ -1190,8 +1190,9 @@ the service has answered is stored in **`/data/weather/forecast.txt`** and the p
 is less than eight hours old, which is what makes three calls cost nine a day instead of a hundred and forty-four. The age that
 counts is **the file's** (`fs.stat`), not the one the file says of itself; a page that stays open looks at the clock
 every five minutes and refreshes itself when the deadline expires, and the line below the title says how old the sky being looked at is.
-**The refresh button is only there when the last request has failed** (the owner: *"The refresh button only if the request has
-failed"*). What the service says when it says no is read and translated —`Invalid API key (401)`,
+**The refresh key sits next to the gear on every page** (1.9.7): a `ui.button` with the system's circular-arrow mark
+(`reboot`) and no word asks for both answers again at once, even before the three hours have passed or while the retry wait
+after a failed attempt is still running. What the service says when it says no is read and translated —`Invalid API key (401)`,
 `too many calls today (429)`— because a number alone does not tell a person what is wrong. And the drawings of the conditions are
 **shapes of the system** —the sun with eight rays, the moon with the bite, the cloud with three teeth and what falls from below—, not
 pictures: thirty-two icons of the API are thirty-two pictures the board would have to store and scale (docs/30, docs/45, docs/75).
@@ -1222,7 +1223,7 @@ list UI widget"*):
 **Three pages and everything the service says** (0.199.7, the owner: *"forecast.json has several days of information, I do not believe that only the days
 and the temperature are said. Use all the information and show me a more complete interface with ALL the data"*):
 
-- **`Now`, `Days` and `Hours` with the system strip** and the cog on the right, with Jellyfin's sizes. `Now` is the answer
+- **`Now`, `Days` and `Hours` with the system strip** and the gear and refresh keys on the right, with Jellyfin's sizes. `Now` is the answer
   of now with **the name of every number** (thirteen rows: what it feels like, the minimum and the maximum, the sky, the humidity, the pressure with the
   sea level and the ground level, the wind with the direction and the gusts, the clouds, the visibility, the rain and the snow of the hour and of
   the three hours, the coordinates, the country and the time of the response). **The sun is not there as a row** (1.9.2): what was

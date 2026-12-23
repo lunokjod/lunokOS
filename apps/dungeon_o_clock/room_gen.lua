@@ -6,6 +6,7 @@ local script = require('script')
 local kDifficulty = require('difficulty')
 local kItems = require('items')
 local kDialogue = require('dialogue')
+local kMissions = require('missions')
 
 local M = {}
 local kStepX, kStepY = 64, 32
@@ -1230,8 +1231,9 @@ function M.counter_text(cleared, kills, world, levels, seed, room_id, days, leve
   local role = room_id ~= nil and world.rooms[room_id] and world.rooms[room_id].role
   local name = role_names[role]
   local suffix = (name ~= nil) and (' ' .. name) or ''
-  return string.format('Day %d Cleared %d\nKills %d/%d\nRooms %d/%d%s\nCoins %d', days or 1, cleared, kills,
-                       monsters, seen, total, suffix, kItems.coins())
+  local missions_done, missions_total = kMissions.counts(seed)
+  return string.format('Day %d Cleared %d\nKills %d/%d\nRooms %d/%d%s\nMissions %d/%d\nCoins %d', days or 1,
+                       cleared, kills, monsters, seen, total, suffix, missions_done, missions_total, kItems.coins())
 end
 
 local function wall_solid(name)

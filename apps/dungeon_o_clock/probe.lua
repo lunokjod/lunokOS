@@ -24,9 +24,12 @@ function M.layout(E)
   E.log(E.fmt(E.tag .. 'view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d',
     E.view[1], E.view[2], E.view[3], E.view[4], E.view[5], E.view[6], E.view[7], E.view[8], -E.view[9], -E.view[10]))
   if E.combat ~= nil and E.combat.item_at ~= nil then
+    local chest = E.mission ~= nil and E.mission.chest or nil
     for idx in pairs(E.combat.item_at) do
       local r, c = (idx - 1) // E.cols + 1, (idx - 1) % E.cols + 1
-      E.log(E.fmt(E.tag .. 'item %d,%d', r, c))
+      if chest == nil or chest.r ~= r or chest.c ~= c then
+        E.log(E.fmt(E.tag .. 'item %d,%d', r, c))
+      end
     end
   end
   local theme = (E.room ~= nil) and E.room.role or 'none'
@@ -127,6 +130,14 @@ function M.layout(E)
   end
   E.log(E.fmt(E.tag .. 'landing blocked=%d', blocked_props))
   E.log(E.fmt(E.tag .. 'hour %d', E.mini.hour or 0))
+  if E.mission ~= nil then
+    local m, chest = E.mission, E.mission.chest
+    local reward = m.reward or {}
+    E.log(E.fmt(E.tag .. 'mission seed=%d giver=%d/%s target=%d/%s state=%s chest=%d,%d reward=%s:%s',
+      m.seed, m.giver_room, m.giver_kind, m.target_room, m.target_kind, m.state,
+      chest and chest.r or 0, chest and chest.c or 0, reward.kind or 'none',
+      tostring(reward.id or reward.amount)))
+  end
   E.log(E.fmt(E.tag .. 'cache hit=%d miss=%d', E.cache.hits, E.cache.misses))
   E.say()
   E.state()

@@ -28,6 +28,7 @@ local script = require('script')
 local architect = require('dungeon_gen')
 local social = script.social
 kMini.settings = require('settings')
+kMini.missions = require('missions')
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -171,11 +172,12 @@ local function npc_ctx()
   return { index_of = index_of, is_floor = is_floor, cols = cols, rows = rows, room_at = room_at,
     floor_at = floor_at, blocked = blocked, protected_cells = protected_cells, portal_at = portal_at,
     protected_pass = role ~= nil and role.open == true, at = combat.at, hour = kMini.hour,
-    cell_obj = cell_obj, cell_wallprop = cell_wallprop,
+    cell_obj = cell_obj, cell_wallprop = cell_wallprop, room_id = current_room,
     player_r = player_r, player_c = player_c, enemies = combat.enemies, areas = room_areas,
     theme = room_list[1] and room_list[1].role or nil, combat = combat,
     seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room, map_canvas = map_canvas }
 end
+kMini.item_ctx = npc_ctx
 local make_world = architect.make_world
 local paths = { dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } } }
 local connected_ctx = {}
@@ -205,6 +207,7 @@ end
 local function build_room(room_id)
   combat.build_serial = (combat.build_serial or 0) + 1
   cache.cam_room = nil
+  if world.rooms ~= nil then kMini.missions.enter_world(world, game_seed, layer) end
   local pr = world.rooms[room_id]
   tile_anchors.zone = script.pack(pr.role, pr.zone, tile_anchors.has)
   if kProbe then log(fmt(tag .. 'pack room=%d theme=%s zone=%s', room_id, pr.role, tile_anchors.zone)) end
@@ -547,6 +550,7 @@ local function build_room(room_id)
     oy = oy, ox = ox, rw = rw, rh = rh,
     index_of = index_of, floor_at = floor_at, blocked = blocked, room_at = room_at,
     protected_cells = protected_cells, portal_at = portal_at, cell_obj = cell_obj,
+    landing = rooms.portal_landing(portals, index_of, cols, rows),
     combat = combat, path_exists = path_exists, rnd = rnd,
     stepx = kStepX, stepy = kStepY, difficulty = kDifficulty.current(),
   }
@@ -754,6 +758,7 @@ local function save_game()
     'cleared_seeds=' .. table.concat(done, ','),
     kDifficulty.save_line(),
     kItems.save_line(),
+    kMini.missions.save_line(),
   }, '\n') .. '\n'
   local next_levels = levels_text()
   local staged_levels = false
@@ -839,7 +844,6 @@ local function load_game()
   end
   local wseed = (lay == 'under') and architect.under_seed(sd, uf) or sd
   kDifficulty.load_save(v)
-  kItems.load_save(v)
   local candidate = (lay == 'under') and architect.make_catacombs(wseed) or make_world(sd)
   if candidate.rooms[room] == nil then return false end
   local pr_room = candidate.rooms[room]
@@ -858,6 +862,9 @@ local function load_game()
   for seed in tostring(v.cleared_seeds or ''):gmatch('%d+') do cleared_levels[tonumber(seed)] = true end
   world = candidate
   current_room = room
+  kMini.missions.load_save(v)
+  kMini.missions.enter_world(candidate, wseed, lay)
+  kItems.load_save(v)
   build_room(current_room)
   local pidx = index_of(pr, pc)
   if floor_at[pidx] == nil or blocked[pidx] or portal_at[pidx] ~= nil or combat.at[pidx] ~= nil then
@@ -907,6 +914,7 @@ local function fresh_game(start_seed)
   dungeon_seed, layer, ufloor = game_seed, 'surface', 0
   if sys ~= nil and sys.gc ~= nil then sys.gc('full') end
   kDifficulty.new_run()
+  kMini.missions.new_run()
   kItems.new_run()
   world = make_world(game_seed)
   current_room = (kProbe and room_arg ~= nil and world.rooms[room_arg] ~= nil) and room_arg or world.start
@@ -927,6 +935,7 @@ local function fresh_game(start_seed)
   player_dir = 'se'
   combat.hp = combat.max_hp
   combat.hurt = 0
+  combat.freeze_until = nil
   clear_walk()
   sync_draw_to_player()
   view_room = room_of_player()
@@ -1417,7 +1426,7 @@ local function release_page()
     kMini.dialog:release()
     kMini.dialog = nil
   end
-  social.close(true)
+  social.release()
   for _, widget in ipairs(widgets) do widget:release() end
   widgets = {}
   map_canvas, minimap_canvas, status_label, counters_label, hint_label, hearts_canvas = nil, nil, nil, nil, nil, nil
@@ -1449,6 +1458,13 @@ local function update_texts()
     rooms.counter_text(cleared, kills, world, levels, game_seed, current_room, minimap.day(kMini)))
   cache.set_text(hint_label, hint)
 end
+kMini.item_changed = function(said)
+  if said ~= nil then hint = said end
+  update_texts()
+  if map_canvas ~= nil then map_canvas:invalidate() end
+  perf.call('present', ui.present, kFastMode)
+end
+script.notify = kMini.item_changed
 cache.page_has_damage = function()
   if ui.damage() > 0 then return true end
   for _, widget in ipairs(widgets) do
@@ -1461,7 +1477,7 @@ local function measure(width, height)
   local line = ui.line_height(4)
   if line == nil or line <= 0 then line = 44 end
   l4 = line
-  local top = kMargin + 5 * l4 + 16
+  local top = kMargin + 6 * l4 + 16
   kMini.x = W - kMargin - kMini.size
   kMini.y = H - kMargin - kMini.size
   local hint_top = H - kMargin - kMini.hint_lines * l4
@@ -1491,10 +1507,10 @@ local function build_page()
     status_label.color, status_label.background = kInk, kPaper
     status_label:place(kMargin, kMargin)
   end
-  counters_label = keep(ui.label(W - 2 * kMargin - kMini.button_w, 4 * l4))
+  counters_label = keep(ui.label(W - 2 * kMargin - kMini.button_w, 5 * l4))
   if counters_label ~= nil then
     counters_label.scale = 4
-    counters_label.lines = 4
+    counters_label.lines = 5
     counters_label.align, counters_label.valign = 'left', 'top'
     counters_label.color, counters_label.background = kInk, kPaper
     counters_label:place(kMargin, kMargin + l4)
@@ -1708,7 +1724,8 @@ social.cover = page.cover
 local function say_layout()
   if not kProbe then return end
   require('probe').layout({ log = log, fmt = fmt, tag = tag, mini = kMini, world = world, rooms = rooms,
-    architect = architect, floors = floor_cells, floor = floor_at, blocked = blocked, cell_obj = cell_obj,
+    architect = architect, mission = kMini.missions.current(),
+    floors = floor_cells, floor = floor_at, blocked = blocked, cell_obj = cell_obj,
     cell_wallprop = cell_wallprop,
     portal_at = portal_at, entrance = entrance_idx, portals = portals, cols = cols, rows = rows,
     index_of = index_of, room_at = room_at, view_room = view_room, floor_count = floor_count,
@@ -2149,7 +2166,7 @@ combat.draw = function(canvas, clip)
     local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
     return x + g[1] > hx - 52 and x < hx + 52 and y + g[2] > hy - 52 and y < hy + 52
   end
-  -- Walls painted over the knight are bitten; props stay.
+  -- A front wall that would hide the knight stays in the cached scene and the merge skips it.
   local function bites(s)
     return s.front and near(s) and after(s, kx, ky + char_dy)
   end
@@ -2304,6 +2321,7 @@ combat.say = function() enemy_ai.report(combat, kProbe) end
 combat.restart_after_death = function()
   combat.hp = combat.max_hp
   combat.hurt = 0
+  combat.freeze_until = nil
   steps = 0
   local kept = {}
   for key, rec in pairs(levels) do
@@ -2362,6 +2380,10 @@ combat.finish_enemy_turn = function()
   end)
 end
 combat.start_enemy_turn = function()
+  if combat.freeze_until ~= nil and sys.time_ms() < combat.freeze_until then
+    combat.busy = false
+    return
+  end
   combat.turn_t0 = kProbe and sys.time_ms() or nil
   combat.turn_p0 = perf.present_n
   local ctx = npc_ctx()
@@ -2580,7 +2602,7 @@ function run()
       gesture = touch.gesture()
     end
     if social.is_open() then social.tick() end
-    if kMini.settings_view then kMini.settings.tick(kMini) end
+    kMini.settings.tick(kMini)
     if not kMini.settings_view and not social.is_open() then
       kMini.bell = minimap.hour_tick(kMini)
       if kMini.bell then hint = kMini.bell; update_texts(); combat.hour_change() end
@@ -2616,7 +2638,7 @@ function run()
     if kMini.dialog == nil and not kMini.map_view and not kMini.settings_view and not social.is_open() then
       local now = sys.time_ms()
       if room_list[1] ~= nil then
-        local before, start = enemy_ai.respect_marks()
+        local before, start = enemy_ai.respect_marks(now)
         if script.respect_tick(npc_ctx(), now) and map_canvas ~= nil then
           update_texts()
           local box = enemy_ai.respect_box(before, start)
