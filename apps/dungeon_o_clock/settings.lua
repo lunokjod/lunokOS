@@ -86,16 +86,19 @@ local function grid_metrics(mini, W, H, margin, line)
 end
 
 local function draw_grid_cell(canvas, index)
+  local caps = canvas:caps()
   local rect = M.grid_rect
-  local cell = (rect ~= nil and rect.cell) or canvas.width
+  local w = (caps ~= nil and caps.width) or ((rect ~= nil and rect.cell) or 0)
+  local h = (caps ~= nil and caps.height) or w
+  if w <= 2 or h <= 2 then return end
   canvas:clear(15)
-  canvas:frame(0, 0, cell, cell, 0)
-  canvas:frame(1, 1, cell - 2, cell - 2, 0)
+  canvas:frame(0, 0, w, h, 0)
+  canvas:frame(1, 1, w - 2, h - 2, 0)
   local id = kItems.bag()[index]
   local sprite = id ~= nil and kItems.sprite(id) or nil
   if sprite ~= nil then
-    local pad = math.max(8, cell // 7)
-    draw_sprite(canvas, sprite, pad, pad, cell - 2 * pad, cell - 2 * pad)
+    local pad = math.max(8, math.min(w, h) // 7)
+    draw_sprite(canvas, sprite, pad, pad, w - 2 * pad, h - 2 * pad)
   end
 end
 
@@ -528,7 +531,10 @@ function M.tick(mini)
     elseif req.action == 'drop' then
       ok, said = kItems.drop(req.slot, ctx)
     end
-    if ok and effect == 'map' then mini.open_map = true end
+    if ok and effect == 'map' then
+      mini.settings_view = false
+      mini.open_map = true
+    end
     if said ~= nil and mini.item_changed ~= nil then mini.item_changed(said) end
   end
   if not mini.settings_view then return end

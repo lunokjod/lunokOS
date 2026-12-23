@@ -6,18 +6,52 @@ local kSlots = 4
 local fmt = string.format
 
 local kCatalog = {
-  potion = { label = 'Potion', sprite = 'potion', type = 'consumable', heal = 2, buy = 12, sell = 5 },
-  scroll = { label = 'Scroll', sprite = 'scroll_rolled', type = 'tool', use = 'map', buy = 10, sell = 4 },
-  key = { label = 'Iron key', sprite = 'keys_ring', type = 'tool', use = 'coins', amount = 12, buy = 8, sell = 3 },
-  goblet = { label = 'Goblet', sprite = 'goblet_ornate', type = 'valuable', buy = 14, sell = 6 },
-  hourglass = { label = 'Hourglass', sprite = 'hourglass_wood', type = 'tool', use = 'freeze', ms = 15000, buy = 18, sell = 8 },
+  potion = { label = 'Potion', sprite = 'item_potion_round', type = 'consumable', heal = 2, buy = 12, sell = 5 },
+  scroll = { label = 'Scroll', sprite = 'item_scroll_rolled', type = 'tool', use = 'map', buy = 10, sell = 4 },
+  key = { label = 'Iron key', sprite = 'item_key_iron', type = 'tool', use = 'coins', amount = 12, buy = 8, sell = 3 },
+  goblet = { label = 'Goblet', sprite = 'item_goblet', type = 'valuable', buy = 14, sell = 6 },
+  hourglass = { label = 'Hourglass', sprite = 'item_hourglass', type = 'tool', use = 'freeze', ms = 15000, buy = 18, sell = 8 },
   bread = { label = 'Bread', sprite = 'plate_bread_nw_se', type = 'consumable', heal = 1, buy = 4, sell = 1 },
   ale = { label = 'Ale', sprite = 'tankard_wood', type = 'consumable', heal = 1, buy = 3, sell = 1 },
   cheese = { label = 'Cheese', sprite = 'castle_table_cheese_nw_se', type = 'consumable', heal = 1, buy = 5, sell = 2 },
-  jewel = { label = 'Jewel', sprite = 'castle_table_jewel_box_nw_se', type = 'valuable', buy = 25, sell = 12 },
+  jewel = { label = 'Jewel', sprite = 'item_jewel_box', type = 'valuable', buy = 25, sell = 12 },
+  tonic = { label = 'Tonic', sprite = 'item_potion_tall', type = 'consumable', heal = 3, buy = 18, sell = 8 },
+  elixir = { label = 'Elixir', sprite = 'item_elixir', type = 'consumable', heal = 4, buy = 28, sell = 12 },
+  salve = { label = 'Salve', sprite = 'item_salve_jar', type = 'consumable', heal = 1, buy = 6, sell = 2 },
+  gem = { label = 'Gem', sprite = 'item_gem', type = 'valuable', buy = 30, sell = 14 },
+  crown = { label = 'Crown', sprite = 'item_crown', type = 'valuable', buy = 60, sell = 30 },
+  silver_ingot = { label = 'Silver ingot', sprite = 'item_silver_ingot', type = 'valuable', buy = 40, sell = 18 },
+  water_flask = { label = 'Water flask', sprite = 'item_flask_water', type = 'valuable', buy = 8, sell = 3 },
+  seed_pouch = { label = 'Seed pouch', sprite = 'item_seed_pouch', type = 'valuable', buy = 7, sell = 3 },
+  herb_bundle = { label = 'Herb bundle', sprite = 'item_herb_bundle', type = 'valuable', buy = 9, sell = 4 },
+  lamp_oil = { label = 'Lamp oil', sprite = 'item_lamp_oil', type = 'valuable', buy = 10, sell = 4 },
+  salt_pouch = { label = 'Salt pouch', sprite = 'item_salt_pouch', type = 'valuable', buy = 6, sell = 2 },
+  rope_coil = { label = 'Rope coil', sprite = 'item_rope_coil', type = 'valuable', buy = 8, sell = 3 },
+  bell_hand = { label = 'Hand bell', sprite = 'item_bell_hand', type = 'valuable', buy = 11, sell = 5 },
+  wheat_sheaf = { label = 'Wheat sheaf', sprite = 'item_wheat_sheaf', type = 'valuable', buy = 8, sell = 3 },
+  candle_blessed = { label = 'Blessed candle', sprite = 'item_candle_blessed', type = 'valuable', buy = 9, sell = 4 },
+  prayer_beads = { label = 'Prayer beads', sprite = 'item_prayer_beads', type = 'valuable', buy = 12, sell = 5 },
+  holy_water = { label = 'Holy water', sprite = 'item_holy_water', type = 'valuable', buy = 14, sell = 6 },
+  incense_bundle = { label = 'Incense bundle', sprite = 'item_incense_bundle', type = 'valuable', buy = 10, sell = 4 },
+  book_chronicle = { label = 'Abbey chronicle', sprite = 'item_book_chronicle', type = 'valuable', buy = 35, sell = 15 },
+  signet_ring = { label = 'Signet ring', sprite = 'item_signet_ring', type = 'valuable', buy = 24, sell = 10 },
+  spell_scroll_light = { label = 'Scroll of Light', sprite = 'item_scroll_spell_light', type = 'valuable', buy = 22, sell = 9 },
+  spell_scroll_heal = { label = 'Scroll of Healing', sprite = 'item_scroll_spell_heal', type = 'consumable', heal = 3, buy = 24, sell = 10 },
+  spell_scroll_time = { label = 'Scroll of Time', sprite = 'item_scroll_spell_time', type = 'tool', use = 'freeze', ms = 15000, buy = 24, sell = 10 },
+  spell_scroll_way = { label = 'Scroll of Wayfinding', sprite = 'item_scroll_spell_way', type = 'tool', use = 'map', buy = 20, sell = 8 },
+  spell_scroll_fire = { label = 'Scroll of Fire', sprite = 'item_scroll_spell_fire', type = 'valuable', buy = 22, sell = 9 },
+  spell_scroll_frost = { label = 'Scroll of Frost', sprite = 'item_scroll_spell_frost', type = 'valuable', buy = 22, sell = 9 },
+  spell_scroll_storm = { label = 'Scroll of Storm', sprite = 'item_scroll_spell_storm', type = 'valuable', buy = 22, sell = 9 },
+  spell_scroll_ward = { label = 'Scroll of Ward', sprite = 'item_scroll_spell_ward', type = 'valuable', buy = 22, sell = 9 },
 }
 
-local kOrder = { 'potion', 'scroll', 'key', 'goblet', 'hourglass', 'bread', 'ale', 'cheese', 'jewel' }
+local kOrder = {
+  'potion', 'scroll', 'key', 'goblet', 'hourglass', 'bread', 'ale', 'cheese', 'jewel',
+  'tonic', 'elixir', 'salve', 'gem', 'water_flask', 'seed_pouch', 'herb_bundle', 'lamp_oil',
+  'salt_pouch', 'rope_coil', 'bell_hand', 'wheat_sheaf', 'candle_blessed', 'prayer_beads',
+  'holy_water', 'incense_bundle', 'signet_ring', 'spell_scroll_light', 'spell_scroll_heal',
+  'spell_scroll_time',
+}
 local dynamic = {}
 
 local function item_of(id)
@@ -67,11 +101,13 @@ local function cell_free(E, idx)
   local combat = E.combat
   return E.floor_at[idx] ~= nil and not E.blocked[idx] and not E.protected_cells[idx] and
     (E.portal_at == nil or E.portal_at[idx] == nil) and E.cell_obj[idx] == nil and
+    (E.cell_wall_se == nil or E.cell_wall_se[idx] == nil) and
+    (E.cell_wall_sw == nil or E.cell_wall_sw[idx] == nil) and
     (combat == nil or ((combat.at == nil or combat.at[idx] == nil) and
       (combat.pickup_at == nil or combat.pickup_at[idx] == nil)))
 end
 
-function M.populate(E)
+function M.populate(E, forced)
   if E == nil or E.cell_obj == nil or E.floor_at == nil then return end
   if E.combat ~= nil then E.combat.item_at = {} end
   local item_at = E.combat ~= nil and E.combat.item_at or nil
@@ -93,6 +129,7 @@ function M.populate(E)
     return a.c < b.c
   end)
   local want = (E.theme == 'corridor' or E.theme == 'trail') and 1 or 2
+  if forced ~= nil and want < 2 then want = 2 end
   for i = 1, math.min(want, #cells) do
     local cell = cells[i]
     local key = tostring(seed) .. ':' .. tostring(cell.r) .. ',' .. tostring(cell.c)
@@ -102,7 +139,12 @@ function M.populate(E)
         record = { kind = 'coins', amount = 2 + (hash(seed + 7, cell.r, cell.c) % 5), key = key }
         E.cell_obj[cell.idx] = 'coins'
       else
-        local id = kOrder[(hash(seed + 13, cell.r, cell.c) % #kOrder) + 1]
+        local id
+        if forced ~= nil and item_of(forced) ~= nil then
+          id = forced
+        else
+          id = kOrder[(hash(seed + 13, cell.r, cell.c) % #kOrder) + 1]
+        end
         record = { kind = 'item', id = id, key = key }
         E.cell_obj[cell.idx] = item_of(id).sprite
       end
@@ -155,7 +197,9 @@ function M.collect(ctx)
   local idx = ctx.index_of(ctx.player_r, ctx.player_c)
   local record = here[idx]
   if record == nil then return false end
-  if record.dropped and previous ~= nil and previous.r == ctx.player_r and previous.c == ctx.player_c then
+  -- A dropped item stays until the knight steps away: neither the drop nor a save loaded on it picks it up.
+  if record.dropped and (previous == nil or
+     (previous.r == ctx.player_r and previous.c == ctx.player_c)) then
     return false
   end
   if record.kind == 'coins' then
@@ -272,7 +316,8 @@ function M.use(slot, ctx)
     local combat = ctx ~= nil and ctx.combat or nil
     if combat == nil then return false, 'There is no one to use it on.' end
     local ms = item.ms or 15000
-    local until_ = sys.time_ms() + ms
+    local now = (sys ~= nil and sys.time_ms ~= nil) and sys.time_ms() or 0
+    local until_ = now + ms
     if combat.freeze_until == nil or combat.freeze_until < until_ then combat.freeze_until = until_ end
     said = string.format('The hourglass freezes the room for %d seconds.', ms / 1000)
   elseif item.use == 'coins' then

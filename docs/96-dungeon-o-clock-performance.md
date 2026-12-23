@@ -525,7 +525,7 @@ Phase 0/3 are still open (the owner will run them on the board with `probe` mode
   cell in the T5S3 model) or `paints = 1` (one ink a cell, without the walk cycle).
 - **Statics inside the 1-bit view block (point 2).** `draw_base` now composes the whole still
   scene — floors, rugs and the statics (walls, wall props, props, doors, thresholds, stairs) in
-  depth order — and the block captures it (22 044 B on the 524 × 334 window). Floor pickups are
+  depth order — and the block captures it (26 532 B on the 524 × 402 window). Floor pickups are
   painted by `combat.draw` over the scene instead of being captured, so collecting one cannot
   leave a ghost in a cached view. A partial frame is:
   blit of the dirty rectangle, the fight disc, pickups, characters, and only
@@ -535,8 +535,9 @@ Phase 0/3 are still open (the owner will run them on the board with `probe` mode
   returning props are painted when the disc appears, moves or goes. The knight is painted over
   the front walls that sort after him and no wall is bitten. The silhouette
   thickness is painted into the block, so it enters the cache signature (`thick=%d`) and a
-  change of the setting drops the views. The default map geometry at load time now matches the
-  measured one (524 × 334), so the boot signature no longer differs from the view signature.
+  change of the setting drops the views. The boot measures the page before `cache_prepare()` so
+  the cache signature is the measured one (524 × 402), and the boot signature no longer differs
+  from the view signature.
   The per-cell floor stamp on a base rebuild remains open.
 - **Validated in the emulator** (`xvfb-run`, targeted `test_apps` cases): the Lua compile test,
   `turn_costs_one_paint`, `combat_hurts_and_restarts_after_death`,

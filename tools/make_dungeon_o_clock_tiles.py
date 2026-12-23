@@ -5,8 +5,9 @@
 #  Builds the 2-bit RLE packs of Dungeon o'Clock from the generated 2x sheets
 #  under `res/source/`: the zone pack of every zone (forest, castle, abbey,
 #  catacombs and the eight new wings) with the zone's generated tiles and the
-#  shared heart and sign sprites, and one `creatures` pack shared by all of them
-#  with the knight, the sixteen townsfolk and every monster of the game.
+#  shared heart and sign sprites, one `creatures` pack shared by all of them
+#  with the knight, the sixteen townsfolk and every monster of the game, and
+#  one `items` pack shared by all of them with the 128 item and mission objects.
 #  Every sprite is cut to its ink: the AABB is trimmed and its placement box
 #  follows the cut, and `tile_anchors.lua` maps each logical name to its pack
 #  and placement box. The trimmed sprites of a pack are packed side by side in
@@ -52,6 +53,7 @@ SOURCE = os.path.join(APP, "res", "source")
 # 12,4, so the app carries none. The emulator's card directory is where a build puts them.
 OUT = os.path.join(ROOT, "emulator", "sd", "data", "dungeon_o_clock")
 CREATURES_PACK = "creatures"
+ITEMS_PACK = "items"
 
 # **How an atlas is packed**: the screens of one pack are trimmed and laid side by side in shelves this wide,
 # and an atlas is closed before its RLE2 payload passes the cap. The cap is small on purpose: the kernel
@@ -98,7 +100,7 @@ def knight_2x_spans(counts, threshold):
     return out
 
 
-def knight_2x_bitmap(crop):
+def knight_2x_bitmap(crop, alpha_min=128):
     """Trim the transparent RGBA crop and reduce it to ink, paper and alpha."""
     w, h = crop.size
     px = crop.load()
@@ -107,7 +109,7 @@ def knight_2x_bitmap(crop):
     for y in range(h):
         for x in range(w):
             red, green, blue, alpha = px[x, y]
-            if alpha >= 128:
+            if alpha >= alpha_min:
                 grey = (red * 299 + green * 587 + blue * 114) // 1000
                 op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
     return out
@@ -177,18 +179,25 @@ def build_knight_2x_frames(path):
 
 NPC_2X_NAMES = (
     "farmer", "farmwoman", "blacksmith", "merchant", "carpenter", "tavern_keeper",
-    "monk", "nobleman", "gardener", "town_guard", "castle_knight",
+    "monk", "monk_fat", "monk_old", "nobleman", "gardener", "town_guard", "castle_knight",
     "horse", "sheep", "dog", "cat", "prisoner",
 )
-NPC_2X_TARGET = {"horse": 76, "sheep": 52, "dog": 42, "cat": 32}
+# The watchman's spear over a full-size body makes the guard 100 px; the fat monk is deliberately short.
+NPC_2X_TARGET = {"monk_fat": 80, "town_guard": 100, "horse": 76, "sheep": 52, "dog": 42, "cat": 32}
 NPC_2X_ROWS = (("idle", 0), ("walk", 0), ("walk", 1))
+NPC_2X_ACTIONS = {
+    "monk": (("idle", 0), ("walk", 0), ("walk", 1), ("pray", 0), ("sit", 0), ("sleep", 0)),
+    "monk_fat": (("idle", 0), ("walk", 0), ("walk", 1), ("pray", 0), ("sit", 0), ("sleep", 0)),
+    "monk_old": (("idle", 0), ("walk", 0), ("walk", 1), ("pray", 0), ("sit", 0), ("sleep", 0)),
+}
+NPC_2X_ALPHA = {"monk_old": 200}
 SKELETON_2X_ROWS = (("idle", 0), ("walk", 0), ("walk", 1), ("attack", 0),
                     ("attack", 2), ("hit", 0), ("death", 0), ("death", 2))
-def character_2x_frame(crop, target_h, label, scale=None):
-    bbox = crop.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+def character_2x_frame(crop, target_h, label, scale=None, alpha_min=128):
+    bbox = crop.getchannel("A").point(lambda v: 255 if v >= alpha_min else 0).getbbox()
     if bbox is None:
         raise SystemExit("empty character pose: %s" % label)
-    art = knight_2x_bitmap(crop.crop(bbox))
+    art = knight_2x_bitmap(crop.crop(bbox), alpha_min)
     if scale is None:
         scale = float(target_h) / max(1, art.height)
     w = max(1, int(round(art.width * scale)))
@@ -211,9 +220,9 @@ def character_2x_frame(crop, target_h, label, scale=None):
     return frame
 
 
-def sheet_bands(sheet, rows, columns, label):
+def sheet_bands(sheet, rows, columns, label, alpha_min=128):
     w, h = sheet.size
-    mask = sheet.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+    mask = sheet.getchannel("A").point(lambda v: 255 if v >= alpha_min else 0)
     raw = mask.tobytes()
     row_counts = [raw.count(255, y * w, (y + 1) * w) for y in range(h)]
     row_bands = knight_2x_spans(row_counts, 2)
@@ -232,15 +241,27 @@ def sheet_bands(sheet, rows, columns, label):
 
 def build_npc_2x_frames(name, path):
     sheet = Image.open(path).convert("RGBA")
-    row_bands, col_bands = sheet_bands(sheet, 3, 4, path)
+    rows = NPC_2X_ACTIONS.get(name, NPC_2X_ROWS)
+    alpha_min = NPC_2X_ALPHA.get(name, 128)
+    target = NPC_2X_TARGET.get(name, 88)
+    row_bands, col_bands = sheet_bands(sheet, len(rows), 4, path, alpha_min)
+    scale = None
+    if name in NPC_2X_ACTIONS:
+        y0, y1 = row_bands[0]
+        x0, x1 = col_bands[0]
+        cell = sheet.crop((x0, y0, x1 + 1, y1 + 1))
+        bbox = cell.getchannel("A").point(lambda v: 255 if v >= alpha_min else 0).getbbox()
+        if bbox is None:
+            raise SystemExit("empty character pose: %s idle se" % name)
+        scale = float(target) / max(1, bbox[3] - bbox[1])
     made = {}
-    for ri, (action, index) in enumerate(NPC_2X_ROWS):
+    for ri, (action, index) in enumerate(rows):
         y0, y1 = row_bands[ri]
         for ci, direction in enumerate(KNIGHT_DIRECTIONS):
             x0, x1 = col_bands[ci]
             cell = sheet.crop((x0, y0, x1 + 1, y1 + 1))
             label = "%s %s %s" % (name, action, direction)
-            frame = character_2x_frame(cell, NPC_2X_TARGET.get(name, 88), label)
+            frame = character_2x_frame(cell, target, label, scale, alpha_min)
             made["npc_%s_%s_%s_%d" % (name, action, direction, index)] = frame
     return made
 
@@ -258,7 +279,8 @@ def cast_npc_frames(all_frames):
     the routines of the hours walk them across the room."""
     selected = {}
     for name, frame in all_frames.items():
-        if "_idle_" in name or "_walk_" in name:
+        if ("_idle_" in name or "_walk_" in name or "_pray_" in name or
+                "_sit_" in name or "_sleep_" in name):
             selected[name] = frame
     return selected
 
@@ -815,7 +837,7 @@ def pack_atlases(atlases, path):
 
 def main():
     parser = argparse.ArgumentParser(description="Build the generated 2x packs of Dungeon o'Clock")
-    parser.add_argument("--out", default=OUT, help="folder for the thirteen packs")
+    parser.add_argument("--out", default=OUT, help="folder for the fourteen packs")
     parser.add_argument("--sheets-only", action="store_true",
                         help="write the PNG contact sheets of the packs already on the card, without repacking")
     parser.add_argument("--atlas-png", action="store_true",
@@ -823,7 +845,7 @@ def main():
     args = parser.parse_args()
     import dungeon_new_tiles
     if args.sheets_only:
-        for pack in (CREATURES_PACK,) + dungeon_new_tiles.ZONE_ORDER:
+        for pack in (CREATURES_PACK, ITEMS_PACK) + dungeon_new_tiles.ZONE_ORDER:
             pack_path = os.path.join(args.out, pack + ".tpk")
             if not os.path.exists(pack_path):
                 raise SystemExit("no pack to draw: %s" % pack_path)
@@ -833,7 +855,7 @@ def main():
                                            os.path.getsize(sheet_path)))
         return
     if args.atlas_png:
-        for pack in (CREATURES_PACK,) + dungeon_new_tiles.ZONE_ORDER:
+        for pack in (CREATURES_PACK, ITEMS_PACK) + dungeon_new_tiles.ZONE_ORDER:
             pack_path = os.path.join(args.out, pack + ".tpk")
             if not os.path.exists(pack_path):
                 raise SystemExit("no pack to draw: %s" % pack_path)

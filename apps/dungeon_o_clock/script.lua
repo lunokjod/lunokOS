@@ -10,7 +10,7 @@ M.peaceful = {
   abbey_scriptorium = true, abbey_refectory = true, abbey_kitchen = true,
   abbey_dorm = true, abbey_church = true,
   village = true, farm = true, tavern = true,
-  castle_chapel = true, castle_chamber = true, castle_treasury = true,
+  castle_chapel = true, castle_chamber = true, castle_treasury = true, castle_feast = true,
 }
 
 -- **Every NPC has hearts and attack strength**, townsfolk and NPC-monster alike: one record per kind holds
@@ -28,12 +28,13 @@ local function add_npc(kind, info)
 end
 local cast = {
   farmer = {}, farmwoman = {}, blacksmith = {}, merchant = {}, carpenter = {},
-  tavern_keeper = {}, monk = {}, nobleman = {}, gardener = {},
+  tavern_keeper = {}, monk = {}, monk_fat = {}, monk_old = {}, nobleman = {}, gardener = {},
   town_guard = { hp = 3, armed = true }, castle_knight = { hp = 3, armed = true },
   horse = { animal = true }, sheep = { animal = true }, dog = { animal = true },
   cat = { animal = true }, prisoner = { mobile = false },
 }
 for kind, info in pairs(cast) do add_npc(kind, info) end
+for _, k in ipairs({ 'monk_fat', 'monk_old' }) do M.npcs['npc_' .. k].kind = 'monk' end
 local monster_npcs = {
   skeleton_unarmed = { hp = 1 }, skeleton_sword = { hp = 2 }, skeleton_axe = { hp = 3 },
   wolf = { hp = 1 }, boar = { hp = 2 }, giant_spider = { hp = 2 }, living_armor = { hp = 2 },
@@ -136,10 +137,10 @@ M.zones = {
   castle_garden = { 'gardener', 'nobleman', 'cat' },
   abbey_garden = { 'monk', 'gardener', 'sheep' },
   abbey_scriptorium = { 'monk', 'monk', 'monk' },
-  abbey_refectory = { 'monk', 'monk', 'monk' },
-  abbey_kitchen = { 'monk', 'monk', 'monk' },
-  abbey_dorm = { 'monk', 'monk', 'monk' },
-  abbey_church = { 'monk', 'monk', 'monk' },
+  abbey_refectory = { 'monk', 'monk_fat', 'monk' },
+  abbey_kitchen = { 'monk', 'monk_fat', 'monk' },
+  abbey_dorm = { 'monk', 'monk_old', 'monk' },
+  abbey_church = { 'monk', 'monk_old', 'monk' },
   village = { 'farmer', 'farmwoman', 'merchant', 'blacksmith', 'carpenter',
               'tavern_keeper', 'town_guard', 'dog', 'cat' },
   tavern = { 'tavern_keeper', 'merchant', 'blacksmith' },
@@ -147,6 +148,7 @@ M.zones = {
   castle_chapel = { 'monk', 'nobleman' },
   castle_chamber = { 'nobleman', 'town_guard' },
   castle_treasury = { 'merchant', 'castle_knight', 'nobleman' },
+  castle_feast = { 'nobleman', 'castle_knight', 'tavern_keeper' },
 }
 
 function M.is_peaceful(role)
@@ -379,7 +381,9 @@ function M.spawn(E)
       local idx = E.index_of(r, c)
       if E.floor_at[idx] ~= nil and not E.protected_cells[idx] and not E.blocked[idx] and
          E.portal_at[idx] == nil and E.combat.at[idx] == nil and E.cell_obj[idx] == nil and
-         E.combat.pickup_at[idx] == nil and (E.landing == nil or not E.landing[idx]) then
+         E.combat.pickup_at[idx] == nil and (E.landing == nil or not E.landing[idx]) and
+         (E.cell_wall_se == nil or E.cell_wall_se[idx] == nil) and
+         (E.cell_wall_sw == nil or E.cell_wall_sw[idx] == nil) then
         cells[#cells + 1] = { r = r, c = c, idx = idx }
       end
     end
@@ -391,7 +395,7 @@ function M.spawn(E)
     state = (state * 1664525 + 1013904223) % 4294967296
     return (state // 65536) % n
   end
-  local made, used = 0, {}
+  local made, used, seq = 0, {}, {}
   for _ = 1, want * 5 do
     if made >= want or #cells == 0 then break end
     local cell = table.remove(cells, prnd(#cells) + 1)
@@ -425,6 +429,8 @@ function M.spawn(E)
     local ok = E.path_exists()
     E.blocked[cell.idx] = false
     if ok then
+      e.slot = seq[variant] or 0
+      seq[variant] = e.slot + 1
       made = made + 1
       used[name] = true
     else
@@ -444,13 +450,29 @@ function M.act(variant, hour, theme, e)
     local tasks = M.monk_hours[theme][hour] or M.monk_hours[theme][1]
     if type(tasks) == 'table' then
       local slot = 1
-      if e ~= nil then slot = ((e.r * 31 + e.c * 17) % #tasks) + 1 end
+      if e ~= nil then
+        local key = (e.slot ~= nil) and (e.slot * 17 + 1) or (e.r * 31 + e.c * 17)
+        slot = (key % #tasks) + 1
+      end
       return tasks[slot]
     end
     return tasks
   end
   local hours = M.schedules[name]
   return (hours ~= nil and hours[hour]) or 'stand'
+end
+
+-- **The visible pose of a monk at the end of its task**: praying at the altar, sitting at the table or
+-- resting at the bed; the sprite only changes its action row when the walk has ended.
+function M.pose(e)
+  if e == nil or e.goal ~= nil or e.action ~= 'idle' then return nil end
+  local info = M.npcs[M.canonical_variant(e.variant)]
+  if info == nil or info.kind ~= 'monk' then return nil end
+  local act = e.act
+  if act == 'pray' or act == 'sing' or act == 'kneel' then return 'pray' end
+  if act == 'eat' or act == 'read' or act == 'copy' then return 'sit' end
+  if act == 'rest' then return 'sleep' end
+  return nil
 end
 
 local function chosen_of_kind(variant, hour, ctx, e)
@@ -1083,7 +1105,7 @@ end
 
 function M.spawn_npcs(E)
   if E.rec.enemies == nil and M.spawn(E) > 0 then assign_patrol(E) end
-  kItems.populate(E)
+  kItems.populate(E, kMissions.item_for_room(E.rec ~= nil and E.rec.room or nil))
   kMissions.place_chest(E)
 end
 

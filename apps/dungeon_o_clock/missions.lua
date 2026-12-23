@@ -22,6 +22,142 @@ local kRewards = {
   { kind = 'item', id = 'jewel' },
 }
 
+-- **The stories of the missions**: each giver kind has its own little tales, drawn from the new item sprites.
+-- A story asks for one item before the key (`needs_item`, consumed when the key changes hands), names the key
+-- sprite and gives the chest's reward. The text is short because it rides in the reply of the mission option.
+local kStories = {
+  farmer = {
+    {
+      id = 'field_bell', title = 'The Field Bell', needs_item = 'bell_hand',
+      key_sprite = 'item_key_iron', key_label = 'Chest key',
+      ask = 'Something is eating the wheat at night. A hand bell would warn the field.',
+      give = 'Ring it if the rats come back.',
+      open = 'The field chest yields its harvest.',
+      reward = { kind = 'item', id = 'wheat_sheaf' },
+    },
+    {
+      id = 'dry_seed', title = 'The Dry Seed', needs_item = 'seed_pouch',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The west field wants sowing before the rain. Bring a dry seed pouch.',
+      give = 'Sow it by the well when the frost lifts.',
+      open = 'The seed chest smells of dry earth.',
+      reward = { kind = 'item', id = 'salve' },
+    },
+    {
+      id = 'old_scarecrow', title = 'The Old Scarecrow', needs_item = 'rope_coil',
+      key_sprite = 'item_key_rusty', key_label = 'Chest key',
+      ask = 'The scarecrow lost its post. Bring a coil of rope to tie it again.',
+      give = 'At dusk the crows go quiet and the field stirs.',
+      open = 'The scarecrow\'s purse was hidden in the chest.',
+      reward = { kind = 'coins', min = 14, max = 22 },
+    },
+  },
+  gardener = {
+    {
+      id = 'cloister_herbs', title = 'The Cloister Herbs', needs_item = 'herb_bundle',
+      key_sprite = 'item_key_room', key_label = 'Chest key',
+      ask = 'The beds want mint and sage. Bring me a bundle of herbs.',
+      give = 'The kitchen will thank you before Sext.',
+      open = 'The herb chest holds a sealed vial.',
+      reward = { kind = 'item', id = 'elixir' },
+    },
+    {
+      id = 'cold_water', title = 'The Cold Water', needs_item = 'water_flask',
+      key_sprite = 'item_key_gold', key_label = 'Chest key',
+      ask = 'The beds want watering. Bring me a full water flask.',
+      give = 'The well is cold enough to wake the dead.',
+      open = 'A tonic was wrapped in linen at the bottom.',
+      reward = { kind = 'item', id = 'tonic' },
+    },
+  },
+  monk = {
+    {
+      id = 'abbey_chronicle', title = 'The Abbey Chronicle', needs_item = 'candle_blessed',
+      key_sprite = 'item_skeleton_key', key_label = 'Chest key',
+      ask = 'The oldest page is missing from our chronicle. Bring a blessed candle for the vault.',
+      give = 'The chronicle names a well that never dried.',
+      open = 'The lost chronicle lies open on the velvet.',
+      reward = { kind = 'item', id = 'book_chronicle' },
+    },
+    {
+      id = 'chapel_bell', title = 'The Chapel Bell', needs_item = 'prayer_beads',
+      key_sprite = 'item_key_gold', key_label = 'Chest key',
+      ask = 'The chapel bell waits for the office. Bring me the prayer beads.',
+      give = 'The office is kept at the eighth hour.',
+      open = 'A vial of holy water rests among the candles.',
+      reward = { kind = 'item', id = 'holy_water' },
+    },
+    {
+      id = 'last_page', title = 'The Last Page', needs_item = 'incense_bundle',
+      key_sprite = 'item_key_room', key_label = 'Chest key',
+      ask = 'The ink dries on the last page. Bring incense for the copy room.',
+      give = 'Keep to the wall on the stairs below.',
+      open = 'A scroll of light is rolled in the chest.',
+      reward = { kind = 'item', id = 'spell_scroll_light' },
+    },
+  },
+  tavern_keeper = {
+    {
+      id = 'hooded_guest', title = 'The Hooded Guest',
+      key_sprite = 'item_key_room', key_label = 'Chest key',
+      give = 'The hooded guest paid for a room and never came down. His key is yours.',
+      open = 'A goblet from the stranger lies inside.',
+      remind = 'The door upstairs is still locked.',
+      reward = { kind = 'item', id = 'goblet' },
+    },
+    {
+      id = 'locked_room', title = 'The Locked Room',
+      key_sprite = 'item_key_rusty', key_label = 'Chest key',
+      give = "The key was never on the hook. Try the old chest for the stranger's things.",
+      open = 'A flask of tonic still stands upright.',
+      remind = 'The key is not on the hook, but the chest keeps hope.',
+      reward = { kind = 'item', id = 'tonic' },
+    },
+  },
+  merchant = {
+    {
+      id = 'lost_caravan', title = 'The Lost Caravan', needs_item = 'lamp_oil',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'My caravan lost lamp oil in the river mud. Bring a flask and I will make it worth your while.',
+      give = 'The cart went down beyond the bridge.',
+      open = 'Silver from the caravan lies in the chest.',
+      reward = { kind = 'item', id = 'silver_ingot' },
+    },
+    {
+      id = 'market_salt', title = 'The Market Salt', needs_item = 'salt_pouch',
+      key_sprite = 'item_key_gold', key_label = 'Chest key',
+      ask = 'The best salt never reached my stall. Bring a salt pouch and the key is yours.',
+      give = 'The merchant keeps the best salt under the counter.',
+      open = 'A cut gem was sewn into the lining.',
+      reward = { kind = 'item', id = 'gem' },
+    },
+  },
+  nobleman = {
+    {
+      id = 'vault_lamp', title = 'The Vault Lamp', needs_item = 'lamp_oil',
+      key_sprite = 'item_key_gold', key_label = 'Chest key',
+      ask = 'The vault is dark and the treasurer counts every coin twice. Bring lamp oil for the lamp.',
+      give = 'One day a coin will buy a lamp for the vault.',
+      open = 'The crown of the absent king rests on the velvet.',
+      reward = { kind = 'item', id = 'crown' },
+    },
+    {
+      id = 'kings_signet', title = "The King's Signet", needs_item = 'signet_ring',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The king rode north and left his seal behind. Bring the signet ring to the hall.',
+      give = 'The watch keeps his chair warm and his cup empty.',
+      open = "The treasurer pays only those who bring the king's mark.",
+      remind = 'The king has not returned; his seal still opens the hall.',
+      reward = { kind = 'coins', min = 20, max = 32 },
+    },
+  },
+}
+
+local kStoryById = {}
+for _, list in pairs(kStories) do
+  for i = 1, #list do kStoryById[list[i].id] = list[i] end
+end
+
 local state = {
   missions = {},
   saved = {},
@@ -43,14 +179,15 @@ local function key_id(seed)
   return 'missionkey' .. tostring(seed) .. '1'
 end
 
-local function register_key_id(id)
+local function register_key_id(id, label, sprite)
   kItems.register(id, {
-    label = 'Chest key', sprite = 'keys_ring', type = 'quest', quest = true, buy = 0, sell = 0,
+    label = label or 'Chest key', sprite = sprite or 'item_key_chest',
+    type = 'quest', quest = true, buy = 0, sell = 0,
   })
 end
 
 local function register_key(mission)
-  register_key_id(mission.key_id)
+  register_key_id(mission.key_id, mission.key_label, mission.key_sprite)
 end
 
 local function distances(world)
@@ -101,8 +238,7 @@ local function choose_giver(world, seed, dist)
     return a.id < b.id
   end)
   if #list == 0 then return nil end
-  local span = math.min(#list, 3)
-  return list[(hash(seed, 11) % span) + 1]
+  return list[(hash(seed, 11) % #list) + 1]
 end
 
 local function choose_target(world, seed, giver_id, dist)
@@ -133,11 +269,21 @@ local function choose_target(world, seed, giver_id, dist)
   return list[(hash(seed, 29) % #list) + 1]
 end
 
-local function choose_reward(seed)
-  local pick = kRewards[(hash(seed, 41) % #kRewards) + 1]
+local function choose_story(kind, seed)
+  local list = kStories[kind] or kStories.farmer
+  return list[(hash(seed, 17) % #list) + 1]
+end
+
+local function choose_reward(seed, story)
+  local pick = story ~= nil and story.reward or nil
+  if pick == nil then
+    pick = kRewards[(hash(seed, 41) % #kRewards) + 1]
+  end
   if pick.kind == 'coins' then
-    local span = pick.max - pick.min + 1
-    return { kind = 'coins', amount = pick.min + (hash(seed, 43) % span) }
+    local min = pick.min or 12
+    local max = pick.max or 24
+    local span = max - min + 1
+    return { kind = 'coins', amount = min + (hash(seed, 43) % span) }
   end
   return { kind = 'item', id = pick.id }
 end
@@ -159,17 +305,23 @@ function M.generate(world, seed)
   if target == nil then
     target = { id = giver.id, room = world.rooms[giver.id] }
   end
+  local story = choose_story(giver.kind, seed)
   local mission = {
     seed = seed,
     id = 'm1',
     giver_room = giver.id,
     giver_kind = giver.kind,
+    story = story.id,
+    title = story.title,
     target_kind = 'chest',
     target_room = target.id,
     target_name = room_name(target.room),
+    needs_item = story.needs_item,
     key_id = key_id(seed),
+    key_label = story.key_label or 'Chest key',
+    key_sprite = story.key_sprite or 'item_key_chest',
     state = 'offered',
-    reward = choose_reward(seed),
+    reward = choose_reward(seed, story),
     chest = nil,
   }
   register_key(mission)
@@ -186,6 +338,8 @@ local function free_cell(E, r, c)
   if E.portal_at ~= nil and E.portal_at[idx] ~= nil then return nil end
   if E.landing ~= nil and E.landing[idx] then return nil end
   if E.cell_obj ~= nil and E.cell_obj[idx] ~= nil then return nil end
+  if (E.cell_wall_se ~= nil and E.cell_wall_se[idx] ~= nil) or
+     (E.cell_wall_sw ~= nil and E.cell_wall_sw[idx] ~= nil) then return nil end
   local combat = E.combat
   if combat ~= nil then
     if combat.at ~= nil and combat.at[idx] ~= nil then return nil end
@@ -228,10 +382,15 @@ local function active_mission()
   return m
 end
 
+local function kind_of(kind)
+  if kind == 'monk_fat' or kind == 'monk_old' then return 'monk' end
+  return kind
+end
+
 function M.talks_at(kind, ctx)
   local m = active_mission()
   if m == nil or ctx == nil or ctx.room_id == nil then return false end
-  if ctx.room_id ~= m.giver_room or kind ~= m.giver_kind or m.state == 'done' then return false end
+  if ctx.room_id ~= m.giver_room or kind_of(kind) ~= m.giver_kind or m.state == 'done' then return false end
   return true
 end
 
@@ -242,17 +401,23 @@ end
 function M.option(kind, ctx)
   local m = active_mission()
   if m == nil or ctx == nil or ctx.room_id == nil then return nil end
-  if ctx.room_id ~= m.giver_room or kind ~= m.giver_kind or m.state == 'done' then return nil end
+  if ctx.room_id ~= m.giver_room or kind_of(kind) ~= m.giver_kind or m.state == 'done' then return nil end
+  local story = kStoryById[m.story]
   local needs = m.needs_item
-  local has_needs = needs == nil or kItems.count(needs) > 0
+  local paid = m.state == 'given'
+  local has_needs = paid or needs == nil or kItems.count(needs) > 0
   local has_key = kItems.count(m.key_id) > 0
   if m.state == 'offered' or (m.state == 'given' and not has_key) then
     local can_give = has_needs and kItems.space() > 0
     local text
     if not has_needs then
       text = string.format('Bring me %s first.', kItems.label(needs))
+      if story ~= nil and story.ask ~= nil and m.needs_item == story.needs_item then
+        text = text .. ' ' .. story.ask
+      end
     elseif can_give then
       text = string.format('Take this key. %s', key_message(m))
+      if story ~= nil and story.give ~= nil then text = text .. ' ' .. story.give end
     else
       text = 'Your drawer is full. Make room and come back for the key.'
     end
@@ -262,9 +427,11 @@ function M.option(kind, ctx)
       next = { text = text, options = { { label = 'Farewell' } } },
     }
   end
+  local text = key_message(m)
+  if story ~= nil and story.remind ~= nil then text = text .. ' ' .. story.remind end
   return {
     label = 'Ask about the task',
-    next = { text = key_message(m), options = { { label = 'Farewell' } } },
+    next = { text = text, options = { { label = 'Farewell' } } },
   }
 end
 
@@ -275,13 +442,18 @@ function M.give(id)
   if m.state ~= 'offered' and not (m.state == 'given' and not has_key) then
     return false, 'There is nothing more to give.'
   end
-  if m.needs_item ~= nil and kItems.count(m.needs_item) == 0 then
+  local paid = m.state == 'given'
+  if not paid and m.needs_item ~= nil and kItems.count(m.needs_item) == 0 then
     return false, string.format('Bring me %s first.', kItems.label(m.needs_item))
   end
   local ok, said = kItems.give(m.key_id)
   if not ok then return false, said end
+  if not paid and m.needs_item ~= nil then kItems.take(m.needs_item) end
   m.state = 'given'
-  return true, string.format('Take this key. %s', key_message(m))
+  local story = kStoryById[m.story]
+  local out = string.format('Take this key. %s', key_message(m))
+  if story ~= nil and story.give ~= nil then out = out .. ' ' .. story.give end
+  return true, out
 end
 
 function M.tick(ctx)
@@ -297,8 +469,9 @@ function M.tick(ctx)
   if state.on_chest == at then return false end
   state.on_chest = at
   if ctx.cell_obj == nil or ctx.cell_obj[idx] == nil then return false end
+  local story = kStoryById[m.story]
   if kItems.count(m.key_id) == 0 then
-    return true, 'The chest is locked. You need its key.'
+    return true, (story ~= nil and story.locked) or 'The chest is locked. You need its key.'
   end
   local reward = m.reward or { kind = 'coins', amount = 10 }
   if reward.kind == 'item' and kItems.space() < 1 then
@@ -318,6 +491,7 @@ function M.tick(ctx)
     kItems.add_coins(amount)
     said = string.format('The chest opens. You find %d coins.', amount)
   end
+  if story ~= nil and story.open ~= nil then said = said .. ' ' .. story.open end
   ctx.cell_obj[idx] = nil
   m.state = 'done'
   m.chest = nil
@@ -356,6 +530,15 @@ function M.current()
   return state.current
 end
 
+-- **The item the giver asks for waits in its own room**: the floor pickup of the giver's room is that item,
+-- so the player does not have to search a whole dungeon for the one story good that cannot be bought.
+function M.item_for_room(room_id)
+  local m = state.current
+  if m == nil or m.state == 'done' or room_id == nil then return nil end
+  if m.needs_item ~= nil and m.giver_room == room_id then return m.needs_item end
+  return nil
+end
+
 function M.for_seed(seed)
   return state.missions[seed]
 end
@@ -383,16 +566,30 @@ function M.load_save(v)
 end
 
 function M.save_line()
-  local seeds = {}
-  for seed in pairs(state.missions) do seeds[#seeds + 1] = seed end
+  local seeds, seen = {}, {}
+  local function add(list)
+    for seed in pairs(list) do
+      if not seen[seed] then seen[seed] = true; seeds[#seeds + 1] = seed end
+    end
+  end
+  add(state.missions)
+  add(state.saved)
   table.sort(seeds)
   local rows = {}
   for i = 1, #seeds do
     local seed = seeds[i]
-    local m = state.missions[seed]
     local r, c = 0, 0
-    if m.chest ~= nil then r, c = m.chest.r, m.chest.c end
-    rows[#rows + 1] = string.format('%d:%s:%d,%d', seed, m.state or 'offered', r, c)
+    local m = state.missions[seed]
+    local status = 'offered'
+    if m ~= nil then
+      status = m.state or 'offered'
+      if m.chest ~= nil then r, c = m.chest.r, m.chest.c end
+    else
+      local s = state.saved[seed]
+      status = s.state or 'offered'
+      if s.chest ~= nil then r, c = s.chest.r, s.chest.c end
+    end
+    rows[#rows + 1] = string.format('%d:%s:%d,%d', seed, status, r, c)
   end
   return 'missions=' .. table.concat(rows, ';')
 end

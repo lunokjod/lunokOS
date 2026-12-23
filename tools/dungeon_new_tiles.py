@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# Builds the four zone packs and tile_anchors.lua from the generated 2x sheets.
+# Builds the creatures, items and twelve zone packs and tile_anchors.lua from the generated 2x sheets.
 
+import math
 import os
 
 from PIL import Image
@@ -236,7 +237,7 @@ FURNISH_SLOTS = {
         None, ("castle_gothic_wardrobe_facing_se", 100, 124),
         ("castle_chest_of_drawers_facing_sw", 92, 88), ("castle_chest_of_drawers_facing_se", 92, 88),
         ("castle_linen_cupboard_facing_sw", 88, 108), ("castle_linen_cupboard_facing_se", 88, 108),
-        ("castle_bed_four_poster_facing_sw", 148, 160), ("castle_bed_four_poster_facing_se", 148, 160),
+        ("castle_bed_four_poster_facing_sw", 132, 140), ("castle_bed_four_poster_facing_se", 132, 140),
         None, None,
         ("bed_wood_ne_sw", 156, 124), ("bed_wood_nw_se", 156, 138),
         ("stool_wood", 40, 42), ("coffin_closed_ne_sw", 130, 92),
@@ -260,6 +261,101 @@ FURNISH_SLOTS = {
 }
 FURNISH_BOX = dict((slot[0], (slot[1], slot[2])) for slots in FURNISH_SLOTS.values()
                    for slot in slots if slot is not None)
+
+# The dorm table slot is a small 56x56 table, while the shared table box follows the 84x84 long tables of the
+# other zone sheets.
+CAT_BOX_BY_ZONE = {
+    "dorm": {"table": (56, 56, 28, 42)},
+    "feast": {"table": (84, 91, 42, 70)},
+    "abbey": {"chair": (48, 68, 24, 57)},
+}
+
+# **The two item sheets** (prompt_items_player.md and prompt_items_quest.md): the small carry items and the
+# mission and story objects, one shared `items.tpk` for every zone because the drawer and the floor pickups
+# are the same in all twelve.
+ITEMS_SLOTS = {
+    "prompt_items_player": [
+        ("item_potion_round", 22, 24), ("item_potion_tall", 18, 30), ("item_potion_square", 20, 26), ("item_potion_bulb", 22, 22),
+        ("item_potion_small", 14, 20), ("item_elixir", 24, 30), ("item_vial_poison", 16, 24), ("item_salve_jar", 22, 18),
+        ("item_retort_small", 18, 26), ("item_flask_water", 20, 26), ("item_bottle_empty", 16, 24), ("item_powder_pouch", 20, 18),
+        ("item_herb_pouch", 20, 20), ("item_incense_bundle", 20, 22), ("item_smelling_salts", 16, 18), ("item_candle_blessed", 12, 22),
+        ("item_scroll_rolled", 28, 18), ("item_scroll_open", 32, 18), ("item_scroll_sealed", 26, 20), ("item_scroll_blank", 28, 16),
+        ("item_parchment_folded", 24, 18), ("item_scroll_case", 26, 14), ("item_letter_sealed", 26, 18), ("item_deed", 28, 20),
+        ("item_scroll_spell_fire", 28, 22), ("item_scroll_spell_light", 28, 22), ("item_scroll_spell_ward", 28, 22), ("item_scroll_spell_heal", 28, 22),
+        ("item_scroll_spell_way", 28, 22), ("item_scroll_spell_time", 28, 22), ("item_scroll_spell_frost", 28, 22), ("item_scroll_spell_storm", 28, 22),
+        ("item_book_closed", 20, 26), ("item_book_open", 28, 20), ("item_book_spell", 22, 28), ("item_book_grimoire", 22, 30),
+        ("item_book_journal", 20, 26), ("item_book_prayer", 18, 24), ("item_book_bestiary", 20, 28), ("item_books_stack", 26, 24),
+        ("item_wand", 10, 36), ("item_staff", 14, 46), ("item_orb", 20, 20), ("item_sigil_stone", 18, 18),
+        ("item_talisman", 18, 24), ("item_amulet", 18, 22), ("item_crystal", 16, 24), ("item_charm_bag", 18, 20),
+        ("item_compass", 20, 20), ("item_tinderbox", 20, 18), ("item_lockpick_set", 24, 14), ("item_spyglass", 28, 12),
+        ("item_lantern", 18, 26), ("item_hourglass", 24, 30), ("item_inkwell_quill", 18, 24), ("item_shovel", 16, 38),
+        ("item_gem", 16, 18), ("item_jewel_box", 28, 22), ("item_crown", 24, 22), ("item_goblet", 14, 22),
+        ("item_gold_ring", 16, 16), ("item_silver_ingot", 26, 16), ("item_gold_ingot", 24, 16), ("item_coin_pouch", 20, 20),
+    ],
+    "prompt_items_quest": [
+        ("item_key_iron", 26, 16), ("item_key_chest", 26, 18), ("item_key_gate", 28, 18), ("item_key_rusty", 24, 16),
+        ("item_key_gold", 26, 18), ("item_skeleton_key", 28, 16), ("item_key_room", 24, 16), ("item_key_broken", 22, 16),
+        ("item_seal_wax", 18, 18), ("item_wax_stick", 20, 12), ("item_signet_ring", 18, 18), ("item_seal_impression", 18, 18),
+        ("item_token_guard", 18, 18), ("item_token_merchant", 18, 18), ("item_token_abbey", 18, 18), ("item_medallion", 20, 22),
+        ("item_letter_open", 26, 18), ("item_letter_folded", 24, 16), ("item_writ", 26, 18), ("item_map_fragment", 28, 20),
+        ("item_map_rolled", 30, 16), ("item_ledger", 22, 26), ("item_charter", 30, 20), ("item_contract", 26, 18),
+        ("item_book_chronicle", 20, 28), ("item_holy_water", 16, 24), ("item_prayer_beads", 20, 22), ("item_censer", 20, 22),
+        ("item_reliquary", 20, 24), ("item_relic_bone", 20, 18), ("item_saint_medal", 18, 18), ("item_chalice", 14, 24),
+        ("item_lamp_oil", 20, 28), ("item_salt_pouch", 20, 18), ("item_herb_bundle", 26, 24), ("item_seed_pouch", 20, 20),
+        ("item_rope_coil", 26, 18), ("item_bell_hand", 18, 22), ("item_wheat_sheaf", 24, 26), ("item_bucket", 20, 22),
+        ("item_sword", 26, 28), ("item_bellows_patch", 20, 16), ("item_oak_plank", 30, 14), ("item_hammer", 22, 18),
+        ("item_chisel", 10, 22), ("item_saw", 28, 14), ("item_leather_roll", 22, 18), ("item_timber_beam", 30, 16),
+        ("item_scepter", 14, 40), ("item_orb_royal", 18, 20), ("item_idol", 18, 26), ("item_strongbox", 26, 22),
+        ("item_coffer", 26, 22), ("item_seal_royal", 18, 18), ("item_ring_royal", 16, 16), ("item_bottle_perfume", 14, 20),
+        ("item_barley_sack", 22, 20), ("item_flour_sack", 22, 20), ("item_onion_bunch", 20, 22), ("item_bone", 22, 14),
+        ("item_stew_bowl", 22, 16), ("item_apple", 14, 16), ("item_candle_tallow", 12, 22), ("item_coin_stack", 22, 16),
+    ],
+}
+ITEM_BOX = dict((slot[0], (slot[1], slot[2])) for slots in ITEMS_SLOTS.values()
+                for slot in slots if slot is not None)
+
+# **The Cistercian abbey additions**: the 64 tiles of prompt_zone_abbey_cloister and the eight empty bed
+# and chair pieces of prompt_furnish_abbey. Both live in the abbey pack; the furniture sheet is a 4 x 2 grid.
+ABBEY_CLOISTER_SLOTS = [
+    ("arcade_ne", 72, 132), ("arcade_nw", 72, 132), ("arcade_plain_ne", 72, 132), ("arcade_plain_nw", 72, 132),
+    ("arcade_corner", 128, 132), ("cloister_pier", 40, 96), ("arcade_parapet_ne", 72, 132), ("arcade_parapet_nw", 72, 132),
+    ("wall_plain_a_ne", 72, 132), ("wall_plain_a_nw", 72, 132), ("wall_plain_b_ne", 72, 132), ("wall_plain_b_nw", 72, 132),
+    ("wall_plain_c_ne", 72, 132), ("wall_plain_c_nw", 72, 132), ("wall_plain_corner", 128, 132), ("wall_bench_corner", 128, 132),
+    ("wall_bench_ne", 72, 132), ("wall_bench_nw", 72, 132), ("wall_bench_b_ne", 72, 132), ("wall_bench_b_nw", 72, 132),
+    ("wall_blind_arcade_ne", 72, 132), ("wall_blind_arcade_nw", 72, 132), ("wall_armarium_ne", 72, 132), ("wall_armarium_nw", 72, 132),
+    ("wall_lancet_ne", 72, 132), ("wall_lancet_nw", 72, 132), ("wall_oculus_ne", 72, 132), ("wall_oculus_nw", 72, 132),
+    ("wall_aumbry_ne", 72, 132), ("wall_aumbry_nw", 72, 132), ("door_round_ne", 72, 132), ("door_round_nw", 72, 132),
+    ("lavatorium_wall_ne", 72, 84), ("lavatorium_wall_nw", 72, 84), ("wall_lavatorium_ne", 72, 132), ("wall_lavatorium_nw", 72, 132),
+    ("arch_round_ne", 72, 132), ("arch_round_nw", 72, 132), ("arch_double_ne", 72, 132), ("arch_double_nw", 72, 132),
+    ("floor_slab_c", 128, 64), ("floor_slab_worn", 128, 64), ("floor_slab_tomb_a", 128, 64), ("floor_slab_tomb_b", 128, 64),
+    ("floor_cloister_tile", 128, 64), ("floor_cobble_b", 128, 64), ("floor_grass_b", 128, 64), ("floor_flower_b", 128, 64),
+    ("lavatorium", 96, 132), ("garth_cross", 44, 96), ("bench_stone", 72, 52), ("hedge_low_ne", 72, 48),
+    ("hedge_low_nw", 72, 48), ("hedge_corner", 72, 48), ("planter_herb", 72, 48), ("tree_yew", 100, 140),
+    ("floor_mosaic_abbey", 128, 64), ("floor_inlay_abbey", 128, 64), ("floor_checker_abbey", 128, 64),
+    ("altar_plain_nw_se", 84, 106), ("choir_stall_ne_sw", 76, 100), ("choir_stall_nw_se", 76, 100),
+    ("scriptorium_desk_nw_se", 84, 72), ("abbey_table_nw_se", 84, 84),
+]
+# **The missing hedge orientations**: the sheet draws only NE/NW; the south and east borders use the same
+# box hedge mirrored, as the shared fence tiles do.
+ABBEY_HEDGE_SLOTS = [
+    ("hedge_low_se", 72, 64), ("hedge_low_sw", 72, 64),
+    ("hedge_corner_e", 80, 96), ("hedge_corner_w", 80, 96), ("hedge_corner_s", 144, 64),
+]
+ABBEY_FURNISH_SLOTS = [
+    ("bed_abbey_head_ne", 148, 112), ("bed_abbey_head_sw", 148, 112),
+    ("bed_abbey_head_nw", 148, 112), ("bed_abbey_head_se", 148, 112),
+    ("chair_abbey_facing_sw", 48, 70), ("chair_abbey_facing_se", 48, 70),
+    ("chair_abbey_facing_ne", 48, 46), ("chair_abbey_facing_nw", 48, 46),
+]
+ABBEY_CHAIR_SLOTS = {slot[0] for slot in ABBEY_FURNISH_SLOTS if slot[0].startswith("chair_abbey_")}
+# **The replacement cloister arcade**: full-height seamless bays of prompt_arcade_abbey, overriding the old low
+# arcade slots of the cloister sheet once the sheet is present.
+ABBEY_ARCADE_SLOTS = [
+    ("arcade_ne", 72, 132), ("arcade_nw", 72, 132),
+    ("arcade_plain_ne", 72, 132), ("arcade_plain_nw", 72, 132),
+    ("arcade_corner", 128, 132), ("arcade_plain_corner", 128, 132),
+    ("arcade_parapet_ne", 72, 132), ("arcade_parapet_nw", 72, 132),
+]
 
 # **The down stairwell** the sheets draw as a block: the correction sheet has three slots in one row (castle,
 # abbey, catacombs), a flat opening in the floor like the old atlas had, and its box is the diamond of one cell:
@@ -359,27 +455,35 @@ PAL = {
         "coins": "chest",
     },
     "abbey": {
-        "floor_slab_a": "slab_a", "floor_slab_b": "slab_b", "floor_slab_c": "slab_a",
-        "floor_rough": "slab_b", "floor_cracked": "cobblestone_b", "floor_brick": "cobblestone_a",
-        "floor_wood": "slab_a", "floor_checker": "slab_a", "floor_mosaic": "slab_b",
-        "floor_inlay": "slab_b", "floor_grate": "gravel", "floor_grass": "grass_a",
-        "floor_dirt": "dirt", "floor_cobble": "cobblestone_a", "floor_gravel": "gravel",
+        "floor_slab_a": "floor_slab_worn", "floor_slab_b": "floor_slab_c", "floor_slab_c": "floor_slab_c",
+        "floor_rough": "floor_slab_worn", "floor_cracked": "floor_slab_worn", "floor_brick": "cobblestone_a",
+        "floor_wood": "slab_a", "floor_checker": "floor_checker_abbey", "floor_mosaic": "floor_mosaic_abbey",
+        "floor_inlay": "floor_inlay_abbey", "floor_grate": "gravel", "floor_grass": "floor_grass_b",
+        "floor_dirt": "dirt", "floor_cobble": "floor_cobble_b", "floor_gravel": "gravel",
         "floor_sand": "dirt", "floor_leaf": "dirt", "floor_roots": "dirt",
-        "floor_flower": "wildflower_a", "floor_plowed": "plowed_ne_sw", "floor_crops": "crops_ne_sw",
+        "floor_flower": "floor_flower_b", "floor_plowed": "plowed_ne_sw", "floor_crops": "crops_ne_sw",
         "floor_plowed_ne_sw": "plowed_ne_sw", "floor_plowed_nw_se": "plowed_nw_se",
         "floor_crops_ne_sw": "crops_ne_sw", "floor_crops_nw_se": "crops_nw_se",
-        "floor_path": "cobblestone_b", "floor_water": "cobblestone_b",
+        "floor_path": "floor_cobble_b", "floor_water": "floor_cobble_b",
         "rug_runner": "straw_rug", "rug_carpet": "straw_rug", "rug_bordered": "straw_rug",
         "rug_checker": "straw_rug", "rug_striped": "straw_rug", "rug_straw": "straw_rug",
         "rug_round": "straw_rug",
-        "wall_ne": "fresco_ne", "wall_nw": "fresco_nw", "wall_se": "fresco_ne",
-        "wall_sw": "fresco_nw", "wall_corner": "wall_corner", "wall_alt_ne": "gothic_ne",
-        "wall_alt_nw": "gothic_nw", "wall_cracked_ne": "cracked_wall",
-        "wall_cracked_nw": "cracked_wall", "wall_reinforced_ne": "fresco_ne",
-        "wall_reinforced_nw": "fresco_nw", "wall_ruined_ne": "ruined_wall",
-        "wall_ruined_nw": "ruined_wall", "wall_low_ne": "low_wall", "wall_low_nw": "low_wall",
-        "arch_ne": "arch_ne", "door_open_ne": "door_open", "door_barred_ne": "door_open",
-        "door_barred_nw": "door_open", "fence": "low_wall", "wood_gate": "arch_ne",
+        "wall_ne": "wall_plain_a_ne", "wall_nw": "wall_plain_a_nw", "wall_se": "wall_plain_a_ne",
+        "wall_sw": "wall_plain_a_nw", "wall_corner": "wall_plain_corner", "wall_alt_ne": "wall_plain_b_ne",
+        "wall_alt_nw": "wall_plain_b_nw", "wall_alt_se": "wall_plain_b_ne", "wall_alt_sw": "wall_plain_b_nw",
+        "wall_cracked_ne": "wall_plain_c_ne", "wall_cracked_nw": "wall_plain_c_nw",
+        "wall_cracked_se": "wall_plain_c_ne", "wall_cracked_sw": "wall_plain_c_nw",
+        "wall_reinforced_ne": "wall_bench_ne", "wall_reinforced_nw": "wall_bench_nw",
+        "wall_reinforced_se": "wall_bench_ne", "wall_reinforced_sw": "wall_bench_nw",
+        "wall_ruined_ne": "wall_plain_c_ne", "wall_ruined_nw": "wall_plain_c_nw",
+        "wall_ruined_se": "wall_plain_c_ne", "wall_ruined_sw": "wall_plain_c_nw",
+        "wall_low_ne": "arcade_ne", "wall_low_nw": "arcade_nw",
+        "wall_low_se": "arcade_plain_ne", "wall_low_sw": "arcade_plain_nw",
+        "arch_ne": "arch_round_ne", "arch_nw": "arch_round_nw",
+        "door_open_ne": "door_round_ne", "door_open_nw": "door_round_nw",
+        "door_barred_ne": "door_round_ne", "door_barred_nw": "door_round_nw",
+        "fence": "hedge_low_ne", "wood_gate": "arch_double_ne",
+        "wood_gate_ne": "arch_double_ne", "wood_gate_nw": "arch_double_nw",
         "bridge": "platform", "railing": "railing_ne", "cliff": "platform",
         "stairs_up": "stairs_up", "stairs_down": "stairs_down", "platform": "platform",
         "torch": "torch", "sconce": "sconce", "lantern": "lantern", "fireplace": "torch",
@@ -391,12 +495,12 @@ PAL = {
         "boulder": "stone_pot", "rubble": "low_wall", "log": "bench_a", "signpost": "trough",
         "hay_bale": "sack", "trough": "trough", "cart": "handcart", "stall": "bench_a",
         "building": "ruined_wall", "well_open": "well_open", "well_roofed": "well_roofed",
-        "column": "column_round", "throne": "saint_se", "table": "bench_a", "bench": "bench_a",
-        "chair": "bench_b", "stool": "bench_b", "chest": "crate", "barrel": "barrel",
+        "column": "cloister_pier", "throne": "saint_se", "table": "abbey_table_nw_se", "bench": "bench_stone",
+        "chair": "chair_abbey_facing_se", "stool": "bench_b", "chest": "crate", "barrel": "barrel",
         "crate": "crate", "barrel_stack": "barrel", "crate_stack": "crate",
         "armor_stand": "saint_se", "training_dummy": "saint_sw", "brazier": "torch",
         "candelabra": "lantern", "cabinet": "sack", "shelf": "crate", "bookcase": "tapestry",
-        "bed": "bench_a", "desk": "bench_b", "statue": "saint_se", "altar": "saint_se",
+        "bed": "bench_a", "desk": "bench_b", "statue": "saint_se", "altar": "altar_plain_nw_se",
         "lectern": "bench_a", "kneeler": "bench_a", "sarcophagus": "stone_pot",
         "coffin": "stone_pot", "bones": "stone_pot", "cage": "crate",
         "iron_maiden": "saint_sw", "pillory": "low_wall", "torture_rack": "bench_a",
@@ -773,6 +877,45 @@ def path_art(zone, mask, arts):
     return arts.get("path_cross", straight)
 
 
+def key_white_background(sheet):
+    """Cut the white paper connected to the border out of an opaque sheet, keeping paper inside closed outlines."""
+    w, h = sheet.size
+    px = sheet.load()
+    seen = bytearray(w * h)
+    stack = []
+    def light(x, y):
+        red, green, blue, alpha = px[x, y]
+        return alpha >= 128 and (red * 299 + green * 587 + blue * 114) // 1000 >= 128
+    for x in range(w):
+        for y in (0, h - 1):
+            if not seen[y * w + x] and light(x, y):
+                seen[y * w + x] = 1
+                stack.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if not seen[y * w + x] and light(x, y):
+                seen[y * w + x] = 1
+                stack.append((x, y))
+    while stack:
+        x, y = stack.pop()
+        red, green, blue, _ = px[x, y]
+        px[x, y] = (red, green, blue, 0)
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                i = ny * w + nx
+                if not seen[i] and light(nx, ny):
+                    seen[i] = 1
+                    stack.append((nx, ny))
+    return sheet
+
+
+def load_sheet(path):
+    sheet = Image.open(path).convert("RGBA")
+    if sheet.getchannel("A").getextrema()[0] == 255:
+        sheet = key_white_background(sheet)
+    return sheet
+
+
 def resize_ink(art, w, h):
     if art.size == (w, h):
         return art
@@ -817,9 +960,13 @@ def category_art(mg, zone, category, arts):
     else:
         slot, flip = slot_spec(zone, category)
         art = arts[slot]
-        if flip:
+        if flip or (zone, category) in CATEGORY_FLIP:
             art = art.transpose(Image.FLIP_LEFT_RIGHT)
-    box = CAT_BOX.get(category)
+    if (zone, category) in CATEGORY_WARP:
+        art = tile_perspective(art)
+    box = CAT_BOX_BY_ZONE.get(zone, {}).get(category)
+    if box is None:
+        box = CAT_BOX.get(category)
     if box is None:
         return art, tile_box_for(category, art)
     w, h, ax, ay = box
@@ -832,7 +979,16 @@ def category_art(mg, zone, category, arts):
         # The cottage is a billboard on one cell: its footprint is the 2:1 diamond of its own width, not the
         # 128 px depth the old 552-wide box carried.
         return resize_ink(art, sw, sh), furnish_box(sw, sh)
-    return resize_ink(art, sw, sh), (sw, sh, sw // 2, max(1, ay - (h - sh)))
+    art = resize_ink(art, sw, sh)
+    if (zone, category) in CATEGORY_PERSPECTIVE:
+        art = tile_perspective(art)
+        target = CATEGORY_PERSPECTIVE[(zone, category)]
+        if target is not None and art.width != target:
+            h2 = max(1, int(round(art.height * target / float(art.width))))
+            art = resize_ink(art, target, h2)
+        sw, sh = art.size
+        return art, furnish_box(sw, sh)
+    return art, (sw, sh, sw // 2, max(1, ay - (h - sh)))
 
 
 EDGE_NE_SLOTS = {
@@ -855,7 +1011,7 @@ def slot_sign(name):
     # a name of its own (`plaster_ne`, `timber_ne`, `stone_ne`, `cloth_ne`, `hedge_ne`, `balustrade_sw`), and a name
     # the signer does not know is a pair the extraction leaves as it came, which is how five sheets ended up with the
     # second wall of a room sloping the other way.
-    if not any(key in name for key in ("wall", "arch", "door", "fence", "gate",
+    if not any(key in name for key in ("wall", "arch", "arcade", "door", "fence", "gate",
                                        "railing", "portcullis", "low_wall",
                                        "ruined", "cracked", "wainscot", "fresco",
                                        "gothic", "royal", "carved",
@@ -992,8 +1148,8 @@ def clean_cell(cell):
     return out
 
 
-def sheet_cells(mg, sheet):
-    """Return the 64 inclusive crop boxes of an 8x8 zone sheet, row by row."""
+def sheet_cells(mg, sheet, cols_count=8, rows_count=8):
+    """Return the inclusive crop boxes of a zone or furnishing sheet, row by row."""
     w, h = sheet.size
     mask = sheet.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
     raw = mask.tobytes()
@@ -1004,28 +1160,30 @@ def sheet_cells(mg, sheet):
             if raw[base + x]:
                 cols[x] += 1
     col_bands = mg.knight_2x_spans(cols, 2)
-    if len(col_bands) != 8:
-        col_bands = [(round(i * w / 8), round((i + 1) * w / 8) - 1) for i in range(8)]
+    if len(col_bands) != cols_count:
+        col_bands = [(round(i * w / cols_count), round((i + 1) * w / cols_count) - 1)
+                     for i in range(cols_count)]
     rows_by_col = []
     for x0, x1 in col_bands:
         counts = [raw.count(255, y * w + x0, y * w + x1 + 1) for y in range(h)]
         spans = mg.knight_2x_spans(counts, 0)
-        rows_by_col.append(spans if len(spans) == 8 else None)
+        rows_by_col.append(spans if len(spans) == rows_count else None)
     if all(spans is not None for spans in rows_by_col):
         cells = [[(col_bands[ci][0], rows_by_col[ci][ri][0],
-                   col_bands[ci][1], rows_by_col[ci][ri][1]) for ci in range(8)]
-                 for ri in range(8)]
+                   col_bands[ci][1], rows_by_col[ci][ri][1]) for ci in range(cols_count)]
+                 for ri in range(rows_count)]
     else:
-        rows = mg.knight_2x_spans([raw.count(255, y * w, (y + 1) * w) for y in range(h)], 2)
-        if len(rows) != 8:
-            rows = [(round(i * h / 8), round((i + 1) * h / 8) - 1) for i in range(8)]
-        cells = [[(col_bands[ci][0], rows[ri][0], col_bands[ci][1], rows[ri][1])
-                  for ci in range(8)] for ri in range(8)]
+        row_bands = mg.knight_2x_spans([raw.count(255, y * w, (y + 1) * w) for y in range(h)], 2)
+        if len(row_bands) != rows_count:
+            row_bands = [(round(i * h / rows_count), round((i + 1) * h / rows_count) - 1)
+                         for i in range(rows_count)]
+        cells = [[(col_bands[ci][0], row_bands[ri][0], col_bands[ci][1], row_bands[ri][1])
+                  for ci in range(cols_count)] for ri in range(rows_count)]
     return cells
 
 
 def extract_zone_tiles(mg, zone, path):
-    sheet = Image.open(path).convert("RGBA")
+    sheet = load_sheet(path)
     cells = sheet_cells(mg, sheet)
     arts = {}
     for ri in range(8):
@@ -1047,14 +1205,139 @@ def furnish_box(w, h):
     return (w, h, w // 2, max(1, h - w // 4))
 
 
-def extract_furnish(mg, path, slots):
-    """The 64 props of one furnishing sheet, each cut out of its slot and scaled to the size its prompt asked."""
-    sheet = Image.open(path).convert("RGBA")
-    cells = sheet_cells(mg, sheet)
+FURNISH_WARDROBES = {
+    "castle_bookcase_carved_facing_sw", "castle_bookcase_carved_facing_se",
+    "castle_bookcase_carved_facing_ne", "castle_bookcase_carved_facing_nw",
+    "castle_display_cabinet_facing_sw", "castle_display_cabinet_facing_se",
+    "castle_armoire_facing_sw", "castle_armoire_facing_se",
+    "castle_wardrobe_facing_sw", "castle_wardrobe_facing_se",
+    "castle_gothic_wardrobe_facing_sw", "castle_gothic_wardrobe_facing_se",
+    "castle_chest_of_drawers_facing_sw", "castle_chest_of_drawers_facing_se",
+    "castle_linen_cupboard_facing_sw", "castle_linen_cupboard_facing_se",
+    "castle_sideboard_facing_sw", "castle_sideboard_facing_se",
+}
+# The castle cabinets of the room-furniture sheet came out at about 3:1; measure their boundary lines and
+# shear/scale each one to the room's 2:1 axes with vertical sides and its original height.
+FURNISH_SQUEEZE = 0.72
+# These pieces were drawn with their front on the wrong isometric face; mirror them to match their facing name.
+FURNISH_FLIP = {
+    "castle_wardrobe_facing_sw", "castle_wardrobe_facing_se",
+    "castle_gothic_wardrobe_facing_sw", "castle_gothic_wardrobe_facing_se",
+    "castle_chest_of_drawers_facing_sw", "castle_chest_of_drawers_facing_se",
+    "castle_sideboard_facing_sw", "castle_sideboard_facing_se",
+    "castle_bookcase_carved_facing_sw", "castle_bookcase_carved_facing_se",
+    "castle_bookcase_carved_facing_ne", "castle_bookcase_carved_facing_nw",
+}
+# The feast high-back chair was drawn off the room's 2:1 axes; warp it back like the cabinets.
+CATEGORY_PERSPECTIVE = {("feast", "chair"): None}
+# The feast trestle was drawn along the NW-SE diagonal; mirror it to run along the NE bank rows.
+CATEGORY_FLIP = {("feast", "table")}
+# The feast trestle also has shallow 0.35/0.42 top edges; warp it to the room's 2:1 axes before sizing it.
+CATEGORY_WARP = {("feast", "table")}
+
+
+def furnish_boundary(art):
+    w, h = art.size
+    alpha = art.getchannel("A").load()
+    pts = []
+    for y in range(h):
+        for x in range(w):
+            if alpha[x, y] < 128:
+                continue
+            if (x == 0 or y == 0 or x == w - 1 or y == h - 1 or
+                    alpha[x - 1, y] < 128 or alpha[x + 1, y] < 128 or
+                    alpha[x, y - 1] < 128 or alpha[x, y + 1] < 128):
+                pts.append((x, y))
+    return pts
+
+
+def furnish_slope(pts, positive):
+    best_count, best_s = 0, 0.5
+    for step in range(27):
+        slope = 0.20 + step * 0.025
+        signed = slope if positive else -slope
+        hist = {}
+        for x, y in pts:
+            key = math.floor((y - signed * x) / 1.2)
+            hist[key] = hist.get(key, 0) + 1
+        count = max(hist.values()) if hist else 0
+        if count > best_count:
+            best_count, best_s = count, slope
+    return best_s
+
+
+def furnish_perspective(art, name):
+    if name not in FURNISH_WARDROBES:
+        return art
+    pts = furnish_boundary(art)
+    s_pos, s_neg = furnish_slope(pts, True), furnish_slope(pts, False)
+    w, h = art.size
+    d = (s_neg - s_pos) / 2.0
+    a = h / (h + abs(d) * w)
+    k = a * (s_pos + s_neg)
+    b = a * d
+    if not (0.5 < k < 1.1 and 0.5 < a < 1.05):
+        a, k, b = 1.0, FURNISH_SQUEEZE, 0.0
+    nw = max(1, int(round(w * k)))
+    ys = [a * y + b * (x - w / 2) for x in (0, w) for y in (0, h)]
+    min_y, max_y = min(ys), max(ys)
+    nh = max(1, int(math.ceil(max_y - min_y)))
+    cy = -min_y
+    warped = art.transform((nw, nh), Image.Transform.AFFINE,
+                           (1.0 / k, 0, w / 2 - (nw / 2) / k,
+                            -b / (a * k), 1.0 / a, b * (nw / 2) / (a * k) - cy / a),
+                           resample=Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", (nw, nh), (0, 0, 0, 0))
+    sp, op = warped.load(), out.load()
+    for y in range(nh):
+        for x in range(nw):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    if name in FURNISH_FLIP:
+        out = out.transpose(Image.FLIP_LEFT_RIGHT)
+    return out
+
+
+def tile_perspective(art):
+    pts = furnish_boundary(art)
+    s_pos, s_neg = furnish_slope(pts, True), furnish_slope(pts, False)
+    w, h = art.size
+    d = (s_neg - s_pos) / 2.0
+    a = h / (h + abs(d) * w)
+    k = a * (s_pos + s_neg)
+    b = a * d
+    if not (0.5 < k < 1.3 and 0.5 < a < 1.05):
+        return art
+    nw = max(1, int(round(w * k)))
+    ys = [a * y + b * (x - w / 2) for x in (0, w) for y in (0, h)]
+    min_y, max_y = min(ys), max(ys)
+    nh = max(1, int(math.ceil(max_y - min_y)))
+    cy = -min_y
+    warped = art.transform((nw, nh), Image.Transform.AFFINE,
+                           (1.0 / k, 0, w / 2 - (nw / 2) / k,
+                            -b / (a * k), 1.0 / a, b * (nw / 2) / (a * k) - cy / a),
+                           resample=Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", (nw, nh), (0, 0, 0, 0))
+    sp, op = warped.load(), out.load()
+    for y in range(nh):
+        for x in range(nw):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    return out
+
+
+def extract_furnish(mg, path, slots, cols_count=8, rows_count=8, raw=()):
+    """The props of one furnishing sheet, each cut out of its slot and scaled to the size its prompt asked."""
+    sheet = load_sheet(path)
+    cells = sheet_cells(mg, sheet, cols_count, rows_count)
     arts = {}
-    for ri in range(8):
-        for ci in range(8):
-            slot = slots[ri * 8 + ci]
+    for ri in range(rows_count):
+        for ci in range(cols_count):
+            slot = slots[ri * cols_count + ci]
             if slot is None:
                 continue
             name, w, h = slot
@@ -1063,11 +1346,221 @@ def extract_furnish(mg, path, slots):
             bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
             if bbox is None:
                 raise SystemExit("empty %s slot %d,%d" % (name, ri + 1, ci + 1))
-            art = resize_ink(mg.knight_2x_bitmap(cell.crop(bbox)), w, h)
+            art = mg.knight_2x_bitmap(cell.crop(bbox))
+            if name not in raw:
+                art = resize_ink(art, w, h)
             # The sheet draws the sarcophagus along NW-SE; its name and layout expect NE-SW.
             if name == "sarcophagus_effigy_ne_sw":
                 art = art.transpose(Image.FLIP_LEFT_RIGHT)
             arts[name] = art
+    return arts
+
+
+def abbey_slot_box(name, w, h):
+    if name.startswith("floor_"):
+        return (w, h, w // 2, h // 2)
+    panel = name.startswith(("wall_", "arcade_", "door_", "arch_", "lavatorium_wall_", "hedge_"))
+    if panel:
+        if name == "hedge_corner":
+            return (128, 64, 64, 52)
+        if name == "hedge_corner_e":
+            return (80, 96, 8, 52)
+        if name == "hedge_corner_w":
+            return (80, 96, 72, 52)
+        if name == "hedge_corner_s":
+            return (144, 64, 72, 20)
+        if name.startswith("hedge_low_"):
+            if name.endswith("_ne"):
+                return (w, 64, 8, 52)
+            if name.endswith("_nw"):
+                return (w, 64, 64, 52)
+            if name.endswith("_se"):
+                return (w, 64, w, 20)
+            if name.endswith("_sw"):
+                return (w, 64, 0, 20)
+        if name.endswith("_ne"):
+            return (w, h, 8, h - 4)
+        if name.endswith("_nw"):
+            return (w, h, 64, h - 4)
+        if name.endswith("_corner"):
+            return (w, h, w // 2, h - 4)
+    return furnish_box(w, h)
+
+
+def hedge_perspective(art, name):
+    """Warp a straight clipped hedge to the 2:1 grid: its long edges are ~0.37 slope where the grid is 0.5."""
+    top, bottom = arcade_env_line(art, True), arcade_env_line(art, False)
+    if top is None or bottom is None:
+        out = Image.new("RGBA", (art.width, 64), (0, 0, 0, 0))
+        out.alpha_composite(art, (0, 8))
+        return out
+    st, tt = top
+    sb, tb = bottom
+    target = 0.5 if name.endswith("_ne") else -0.5
+    b = target - (st + sb) / 2
+    off = 8
+    warped = art.transform((art.width, 64), Image.Transform.AFFINE,
+                           (1, 0, 0, -b, 1, 36 * b - off), resample=Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", (art.width, 64), (0, 0, 0, 0))
+    sp, op = warped.load(), out.load()
+    for y in range(64):
+        for x in range(art.width):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    return out
+
+
+def extract_abbey_cloister(mg, path):
+    sheet = load_sheet(path)
+    cells = sheet_cells(mg, sheet, 8, 8)
+    arts = {}
+    for ri in range(8):
+        for ci in range(8):
+            name, w, h = ABBEY_CLOISTER_SLOTS[ri * 8 + ci]
+            x0, y0, x1, y1 = cells[ri][ci]
+            cell = clean_cell(sheet.crop((x0, y0, x1 + 1, y1 + 1)))
+            bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+            if bbox is None:
+                raise SystemExit("empty abbey_cloister slot %s %d,%d" % (name, ri + 1, ci + 1))
+            art = mg.knight_2x_bitmap(cell.crop(bbox))
+            art = normalize_edge_orientation(name, art)
+            art = resize_ink(art, w, h)
+            if name.startswith(("wall_", "door_", "arch_")):
+                art = wall_perspective(art, name)
+            if name.startswith("hedge_low_"):
+                art = hedge_perspective(art, name)
+            arts[name] = art
+    def corner(nw, ne):
+        out = Image.new("RGBA", (128, 132), (0, 0, 0, 0))
+        out.alpha_composite(arts[nw], (0, 0))
+        out.alpha_composite(arts[ne], (56, 0))
+        return out
+    for corner_name, nw, ne in (
+        ("wall_plain_corner", "wall_plain_a_nw", "wall_plain_a_ne"),
+        ("wall_bench_corner", "wall_bench_nw", "wall_bench_ne"),
+    ):
+        if nw in arts and ne in arts:
+            arts[corner_name] = corner(nw, ne)
+    for name, src in (("hedge_low_se", "hedge_low_ne"), ("hedge_low_sw", "hedge_low_nw")):
+        if src in arts:
+            arts[name] = arts[src].copy()
+    def corner_art(parts):
+        xmin = min(x for _, x, _ in parts)
+        ymin = min(y for _, _, y in parts)
+        xmax = max(x + art.width for art, x, _ in parts)
+        ymax = max(y + art.height for art, _, y in parts)
+        out = Image.new("RGBA", (xmax - xmin, ymax - ymin), (0, 0, 0, 0))
+        for art, x, y in parts:
+            out.alpha_composite(art, (x - xmin, y - ymin))
+        return out
+    nw, ne = arts.get("hedge_low_nw"), arts.get("hedge_low_ne")
+    se, sw = arts.get("hedge_low_se"), arts.get("hedge_low_sw")
+    if nw is not None and ne is not None and se is not None and sw is not None:
+        arts["hedge_corner"] = corner_art([(nw, -64, -52), (ne, -8, -52)])
+        arts["hedge_corner_e"] = corner_art([(ne, -8, -52), (sw, 0, -20)])
+        arts["hedge_corner_w"] = corner_art([(se, -72, -20), (nw, -64, -52)])
+        arts["hedge_corner_s"] = corner_art([(se, -72, -20), (sw, 0, -20)])
+    return arts
+
+
+def arcade_env_line(im, top):
+    alpha = im.getchannel("A")
+    w, h = im.size
+    pts = []
+    for x in range(10, w - 10):
+        ys = [y for y in range(h) if alpha.getpixel((x, y)) >= 128]
+        if ys:
+            pts.append((x, min(ys) if top else max(ys)))
+    if len(pts) < 4:
+        return None
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    den = sum((x - mx) ** 2 for x in xs)
+    if den == 0:
+        return None
+    slope = sum((x - mx) * (y - my) for x, y in pts) / den
+    return slope, my - slope * mx
+
+
+def warp_vertical(art, a, b, c):
+    """Vertical scale and shear: output (x, y) reads input at x, (y - b*x - c)/a, keeping columns vertical."""
+    w, h = art.size
+    warped = art.transform((w, h), Image.Transform.AFFINE, (1, 0, 0, -b / a, 1 / a, -c / a),
+                           resample=Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sp, op = warped.load(), out.load()
+    for y in range(h):
+        for x in range(w):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    return out
+
+
+def arcade_perspective(art, name):
+    """Warp a straight arcade bay to the 2:1 grid: the generated art is ~0.37 slope where the wall grid is 0.5."""
+    if name.endswith("_corner"):
+        return art
+    top, bottom = arcade_env_line(art, True), arcade_env_line(art, False)
+    if top is None or bottom is None:
+        return art
+    st, tt = top
+    sb, tb = bottom
+    if abs(st - sb) > 0.08 or abs(tb - tt) < 20:
+        return art
+    ne = name.endswith("_ne")
+    target_slope, top_int, bot_int = (0.5, -4.0, 96.0) if ne else (-0.5, 32.0, 132.0)
+    a = (bot_int - top_int) / (tb - tt)
+    if not (0.5 < a < 1.5):
+        return art
+    b = target_slope - a * (st + sb) / 2
+    c = top_int - a * tt
+    return warp_vertical(art, a, b, c)
+
+
+def wall_perspective(art, name):
+    """Warp a straight wall or opening panel to the 2:1 grid, using its cornice line (the base may carry benches)."""
+    if name.endswith("_corner") or art.height != 132:
+        return art
+    top = arcade_env_line(art, True)
+    if top is None:
+        return art
+    st, tt = top
+    ne = name.endswith("_ne")
+    target_slope, top_int, a = (0.5, -4.0, 0.960) if ne else (-0.5, 32.0, 0.943)
+    b = target_slope - a * st
+    c = top_int - a * tt
+    return warp_vertical(art, a, b, c)
+
+
+def extract_abbey_arcade(mg, path):
+    sheet = load_sheet(path)
+    cells = sheet_cells(mg, sheet, 4, 2)
+    arts = {}
+    for ri in range(2):
+        for ci in range(4):
+            name, w, h = ABBEY_ARCADE_SLOTS[ri * 4 + ci]
+            x0, y0, x1, y1 = cells[ri][ci]
+            cell = clean_cell(sheet.crop((x0, y0, x1 + 1, y1 + 1)))
+            bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+            if bbox is None:
+                raise SystemExit("empty abbey_arcade slot %s %d,%d" % (name, ri + 1, ci + 1))
+            art = mg.knight_2x_bitmap(cell.crop(bbox))
+            art = normalize_edge_orientation(name, art)
+            art = resize_ink(art, w, h)
+            arts[name] = arcade_perspective(art, name)
+    for corner_name, nw, ne in (
+        ("arcade_corner", "arcade_nw", "arcade_ne"),
+        ("arcade_plain_corner", "arcade_plain_nw", "arcade_plain_ne"),
+    ):
+        out = Image.new("RGBA", (128, 132), (0, 0, 0, 0))
+        out.alpha_composite(arts[nw], (0, 0))
+        out.alpha_composite(arts[ne], (56, 0))
+        arts[corner_name] = out
     return arts
 
 
@@ -1076,7 +1569,7 @@ def extract_stairs_down(mg):
     path = os.path.join(mg.SOURCE, STAIRS_DOWN_SHEET)
     if not os.path.exists(path):
         return None
-    sheet = Image.open(path).convert("RGBA")
+    sheet = load_sheet(path)
     w, h = sheet.size
     out = {}
     for zone, column in STAIRS_DOWN_COLUMN.items():
@@ -1134,9 +1627,10 @@ def build_monster_frames(mg, name, target):
     return made
 
 
-def write_anchors(mg, geom, creature_geom, path):
+def write_anchors(mg, geom, creature_geom, item_geom, path):
     keys = sorted({name for zone in ZONE_ORDER for name in geom[zone]})
     ckeys = sorted(creature_geom)
+    ikeys = sorted(item_geom)
     # **One list of names and one list of boxes for the twelve zones**: written out as name=number pairs the same
     # anchors took 115 kB, and a module may carry 64 kB.
     boxes, index, rows = [], {}, {}
@@ -1155,46 +1649,54 @@ def write_anchors(mg, geom, creature_geom, path):
         "-- Generated by tools/make_dungeon_o_clock_tiles.py; do not edit.",
         "local M = {}",
         "M.zone = 'forest'",
-        "-- **The packs of a zone and the one shared pack of the characters**: the app's own `res/tiles` first",
-        "-- and `/sd/data/dungeon_o_clock/` when the app does not carry the pack, so a small install can leave",
-        "-- them on the card and a card brings the rest and the cast.",
+        "-- **The packs of a zone and the shared packs of the characters and the items**: the app's own `res/tiles`",
+        "-- first and `/sd/data/dungeon_o_clock/` when the app does not carry the pack, so a small install can",
+        "-- leave them on the card and a card brings the rest, the cast and the items.",
         "local packs = {",
     ]
     for zone in ZONE_ORDER:
         lines.append("  %s = '%s.tpk'," % (zone, zone))
     lines.append("}")
     lines.append("local creatures = '%s.tpk'" % mg.CREATURES_PACK)
+    lines.append("local items = '%s.tpk'" % mg.ITEMS_PACK)
+    def chunk(values, width=32):
+        return [",".join(values[i:i + width]) + "," for i in range(0, len(values), width)]
+
     lines.append("local kName = {")
-    for i in range(0, len(keys), 8):
-        lines.append("  %s," % ", ".join("'%s'" % k for k in keys[i:i + 8]))
+    lines.extend(chunk(["'%s'" % k for k in keys]))
     lines.append("}")
     lines.append("local kBox = {")
-    for i in range(0, len(boxes), 4):
-        lines.append("  %s," % ", ".join(str(v) for v in boxes[i:i + 4]))
+    lines.extend(chunk([str(v) for v in boxes], 24))
     lines.append("}")
     lines.append("local geom = {")
     for zone in ZONE_ORDER:
         lines.append("  %s = {" % zone)
-        row = rows[zone]
-        for i in range(0, len(row), 16):
-            lines.append("    %s," % ", ".join(row[i:i + 16]))
+        lines.extend(chunk(rows[zone], 64))
         lines.append("  },")
     lines.append("}")
     lines.append("local kCreature = {")
-    for i in range(0, len(ckeys), 8):
-        lines.append("  %s," % ", ".join("'%s'" % k for k in ckeys[i:i + 8]))
+    lines.extend(chunk(["'%s'" % k for k in ckeys], 16))
     lines.append("}")
     lines.append("local kCBox = {")
     cboxes = [creature_geom[name] for name in ckeys]
-    for i in range(0, len(cboxes), 4):
-        lines.append("  %s," % ", ".join(str(v) for v in cboxes[i:i + 4]))
+    lines.extend(chunk([str(v) for v in cboxes], 24))
+    lines.append("}")
+    lines.append("local kItem = {")
+    lines.extend(chunk(["'%s'" % k for k in ikeys], 16))
+    lines.append("}")
+    lines.append("local kItemBox = {")
+    iboxes = [item_geom[name] for name in ikeys]
+    lines.extend(chunk([str(v) for v in iboxes], 24))
     lines.append("}")
     lines.append("""local kAt = {}
 for i = 1, #kName do kAt[kName[i]] = i end
 local kCat = {}
 for i = 1, #kCreature do kCat[kCreature[i]] = i end
+local kItemAt = {}
+for i = 1, #kItem do kItemAt[kItem[i]] = i end
 local zone_paths, zone_boxes, zone_name = {}, {}, nil
 local cboxes = {}
+local itemboxes = {}
 local kApp = '/res/tiles/'
 local kCard = '/sd/data/dungeon_o_clock/'
 local kBase = {}
@@ -1227,6 +1729,7 @@ end
 -- once for each pack and kept in `kBase`.
 function M.path(name)
   if kCat[name] ~= nil then return pack_dir(creatures) .. creatures .. '#' .. name end
+  if kItemAt[name] ~= nil then return pack_dir(items) .. items .. '#' .. name end
   local paths = zone_cache()
   local p = paths[name]
   if p == nil then
@@ -1247,6 +1750,12 @@ function M.box(name)
   if at ~= nil then
     local g = cboxes[name]
     if g == nil then g = decode(kCBox[at]); cboxes[name] = g end
+    return g
+  end
+  local i = kItemAt[name]
+  if i ~= nil then
+    local g = itemboxes[name]
+    if g == nil then g = decode(kItemBox[i]); itemboxes[name] = g end
     return g
   end
   local _, boxes = zone_cache()
@@ -1296,12 +1805,57 @@ def build(mg, out_dir=None):
                 if name in zone_arts[zone]:
                     zone_arts[zone][name] = art
         print("shared: %d slots taken from prompt_shared.png" % len(shared))
+    abbey_extra_arts = {}
+    abbey_extra_geom = {}
+    cloister_path = os.path.join(mg.SOURCE, "prompt_zone_abbey_cloister.png")
+    if os.path.exists(cloister_path):
+        extra = extract_abbey_cloister(mg, cloister_path)
+        zone_arts["abbey"].update(extra)
+        for name, w, h in ABBEY_CLOISTER_SLOTS + ABBEY_HEDGE_SLOTS:
+            art, box = mg.trim_box(extra[name], abbey_slot_box(name, w, h))
+            abbey_extra_arts[name] = art
+            abbey_extra_geom[name] = packed_box(*box)
+    arcade_path = os.path.join(mg.SOURCE, "prompt_arcade_abbey.png")
+    if os.path.exists(arcade_path):
+        extra = extract_abbey_arcade(mg, arcade_path)
+        zone_arts["abbey"].update(extra)
+        for name, w, h in ABBEY_ARCADE_SLOTS:
+            art, box = mg.trim_box(extra[name], abbey_slot_box(name, w, h))
+            abbey_extra_arts[name] = art
+            abbey_extra_geom[name] = packed_box(*box)
+    abbey_furnish_path = os.path.join(mg.SOURCE, "prompt_furnish_abbey.png")
+    if os.path.exists(abbey_furnish_path):
+        extra = extract_furnish(mg, abbey_furnish_path, ABBEY_FURNISH_SLOTS, 4, 2, ABBEY_CHAIR_SLOTS)
+        zone_arts["abbey"].update(extra)
+        for name, w, h in ABBEY_FURNISH_SLOTS:
+            art = extra[name]
+            if name in ABBEY_CHAIR_SLOTS:
+                art = resize_ink(tile_perspective(art), w, h)
+                art, box = mg.trim_box(art, furnish_box(w, h))
+                zone_arts["abbey"][name] = art
+            else:
+                art, box = mg.trim_box(art, furnish_box(w, h))
+            abbey_extra_arts[name] = art
+            abbey_extra_geom[name] = packed_box(*box)
     furnish_arts = {}
     for stem, slots in FURNISH_SLOTS.items():
         furnish_arts.update(extract_furnish(mg, os.path.join(mg.SOURCE, stem + ".png"), slots))
     furnish_trim = {}
     for name in sorted(FURNISH_BOX):
-        furnish_trim[name] = mg.trim_box(furnish_arts[name], furnish_box(*FURNISH_BOX[name]))
+        art = furnish_perspective(furnish_arts[name], name)
+        w, h = FURNISH_BOX[name]
+        if art.size != (w, h):
+            w, h = art.size
+        furnish_trim[name] = mg.trim_box(art, furnish_box(w, h))
+    item_arts = {}
+    for stem, slots in ITEMS_SLOTS.items():
+        item_arts.update(extract_furnish(mg, os.path.join(mg.SOURCE, stem + ".png"), slots))
+    item_trim = {}
+    item_geom = {}
+    for name in sorted(ITEM_BOX):
+        art, box = mg.trim_box(item_arts[name], furnish_box(*ITEM_BOX[name]))
+        item_trim[name] = art
+        item_geom[name] = packed_box(*box)
     stairs_arts = extract_stairs_down(mg)
     geom = {}
     tile_arts = {}
@@ -1320,6 +1874,11 @@ def build(mg, out_dir=None):
             art, box = furnish_trim[name]
             tile_arts[zone][name] = art
             geom[zone][name] = packed_box(*box)
+        if zone == "abbey" or zone == "feast":
+            for name in sorted(abbey_extra_arts):
+                if zone == "abbey" or name.find("chair_abbey_") != -1:
+                    tile_arts[zone][name] = abbey_extra_arts[name]
+                    geom[zone][name] = abbey_extra_geom[name]
 
     creature_arts = {}
     creature_geom = {}
@@ -1357,12 +1916,13 @@ def build(mg, out_dir=None):
         print("%s: contact sheet %d bytes" % (os.path.relpath(sheet_path, mg.ROOT), os.path.getsize(sheet_path)))
 
     write_pack(mg.CREATURES_PACK, creature_arts)
+    write_pack(mg.ITEMS_PACK, item_trim)
     for zone in ZONE_ORDER:
         sprites = dict(tile_arts[zone])
         sprites.update(ui)
         write_pack(zone, sprites)
     anchors_path = os.path.join(mg.APP, "tile_anchors.lua")
-    size = write_anchors(mg, geom, creature_geom, anchors_path)
+    size = write_anchors(mg, geom, creature_geom, item_geom, anchors_path)
     print("%s: %d bytes" % (os.path.relpath(anchors_path, mg.ROOT), size))
 
 
@@ -1437,7 +1997,7 @@ PAL.update({
         "rug_striped": "rug_striped", "sack": "sack", "sarcophagus": "crate", "sconce": "sconce",
         "shelf": "shelves", "shield": "tapestry", "signpost": "banner", "skull": "banner",
         "stairs_down": "stairs_down", "stairs_up": "stairs_up", "stall": "trestle", "statue": "sideboard",
-        "stool": "stool", "stump": "crate", "table": "table", "tapestry": "tapestry",
+        "stool": "stool", "stump": "crate", "table": "trestle", "tapestry": "tapestry",
         "throne": "chair", "torch": "torch", "torture_rack": "crate", "training_dummy": "crate",
         "tree_birch": "oak", "tree_dead": "oak", "tree_fruit": "oak", "tree_oak": "oak",
         "tree_pine": "oak", "trough": "crate", "wall_alt_ne": "plaster_ne", "wall_alt_nw": "plaster_nw",

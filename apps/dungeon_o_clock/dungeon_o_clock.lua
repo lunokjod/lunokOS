@@ -82,7 +82,7 @@ local shape_cuts = 0
 local map_connected = false
 local W, H = 540, 892
 local l4 = 44
-local map_x, map_y, map_w, map_h = 0, 0, 524, 334
+local map_x, map_y, map_w, map_h = 0, 0, 524, 402
 local cache_reset
 local loading_view = false
 local hint = kDefaultHint
@@ -550,6 +550,7 @@ local function build_room(room_id)
     oy = oy, ox = ox, rw = rw, rh = rh,
     index_of = index_of, floor_at = floor_at, blocked = blocked, room_at = room_at,
     protected_cells = protected_cells, portal_at = portal_at, cell_obj = cell_obj,
+    cell_wall_se = cell_wall_se, cell_wall_sw = cell_wall_sw,
     landing = rooms.portal_landing(portals, index_of, cols, rows),
     combat = combat, path_exists = path_exists, rnd = rnd,
     stepx = kStepX, stepy = kStepY, difficulty = kDifficulty.current(),
@@ -1107,7 +1108,7 @@ local function draw_base(canvas)
     local g = s.g
     local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
     if not s.pickup and x + g[1] > 0 and x < map_w and y + g[2] > 0 and y < map_h then
-      sprites.draw(canvas, x, y, s.name, nil, nil, sprites.entity(s.name))
+      sprites.draw(canvas, x, y, s.name, nil, nil, s.pickup or sprites.entity(s.name))
     end
   end
   last_visible = visible
@@ -2047,11 +2048,13 @@ combat.player_sprite = function()
 end
 combat.enemy_sprite = function(e, frame)
   local v = script.sprite_base(e.variant)
-  if not script.is_monster_npc(e.variant) and e.action ~= 'idle' and e.action ~= 'walk' then
-    return v .. '_idle_' .. e.dir .. '_0'
+  local a = e.action
+  if not script.is_monster_npc(e.variant) then
+    if a ~= 'idle' and a ~= 'walk' then a = 'idle'
+    elseif a == 'idle' then a = script.pose(e) or 'idle' end
   end
-  local base = v .. '_' .. e.action .. '_' .. e.dir .. '_'
-  if e.action == 'idle' then return base .. '0' end
+  local base = v .. '_' .. a .. '_' .. e.dir .. '_'
+  if a == 'idle' or a == 'pray' or a == 'sit' or a == 'sleep' then return base .. '0' end
   return base .. tostring(frame or e.anim_frame)
 end
 combat.static_cache = { build = -1, room = -1, list = {} }
@@ -2134,8 +2137,8 @@ combat.draw = function(canvas, clip)
   local grow = kMini.settings.thickness
   local chars = {}
   local char_dy = char.feet
-  local function add_char(wx, wy, name)
-    local ch = { wx = wx, wy = wy, dy = char_dy, rank = 100, name = name, char = true }
+  local function add_char(wx, wy, name, laid)
+    local ch = { wx = wx, wy = wy, dy = char_dy, rank = 100, name = name, char = true, laid = laid }
     chars[#chars + 1] = ch
     local g = tile_box(name)
     if g ~= nil then
@@ -2148,13 +2151,19 @@ combat.draw = function(canvas, clip)
   for i = 1, #combat.enemies do
     local e = combat.enemies[i]
     if enemy_ai.shown(e) and room_at[index_of(e.r, e.c)] == view_room then
-      add_char(e.draw_x, e.draw_y, combat.enemy_sprite(e))
+      add_char(e.draw_x, e.draw_y, combat.enemy_sprite(e), not e.alive)
     end
   end
   local fb = cache.foe_box()
   local fx, fy = nil, nil
   if fb then fx, fy = fb[1] + foe_r + cam_x, fb[2] + foe_r + cam_y end
   table.sort(chars, draw_before)
+  -- A corpse lies on the floor: it is painted before every living character, whatever its depth.
+  local laid, live = {}, {}
+  for i = 1, #chars do
+    local ch = chars[i]
+    if ch.laid then laid[#laid + 1] = ch else live[#live + 1] = ch end
+  end
   local kx, ky = walk.draw_x, walk.draw_y
   local hx, hy = kx - cam_x, ky - cam_y - 38
   local function after(s, ax, ay)
@@ -2204,7 +2213,7 @@ combat.draw = function(canvas, clip)
         if x ~= nil then
           local g = s.g
           if x < b[1] + b[3] and x + g[1] > b[1] and y < b[2] + b[4] and y + g[2] > b[2] then
-            sprites.draw(canvas, x, y, s.name, nil, nil, sprites.entity(s.name))
+            sprites.draw(canvas, x, y, s.name, nil, nil, s.pickup or sprites.entity(s.name))
           end
         end
       end
@@ -2288,6 +2297,23 @@ combat.draw = function(canvas, clip)
       end
     end
   end
+  local function merge(list)
+    local si, ci, n = 1, 1, #list
+    while si <= ns or ci <= n do
+      local s, ch = statics[si], list[ci]
+      if ch ~= nil and (s == nil or draw_before(ch, s)) then
+        draw_char(ch)
+        ci = ci + 1
+      else
+        if pick[si] and not s.portal and not (masked and bites(s)) then
+          local x, y = static_xy(s)
+          if x ~= nil then sprites.draw(canvas, x, y, s.name, nil, nil, s.pickup or sprites.entity(s.name)) end
+        end
+        si = si + 1
+      end
+    end
+  end
+  merge(laid)
   for i = 1, #combat.pickups do
     local p = combat.pickups[i]
     if room_at[p.idx] == view_room then
@@ -2300,21 +2326,7 @@ combat.draw = function(canvas, clip)
       end
     end
   end
-  local si, ci = 1, 1
-  while si <= ns or ci <= nc do
-    local s = statics[si]
-    local ch = chars[ci]
-    if ch ~= nil and (s == nil or draw_before(ch, s)) then
-      draw_char(ch)
-      ci = ci + 1
-    else
-      if pick[si] and not s.portal and not (masked and bites(s)) then
-        local x, y = static_xy(s)
-        if x ~= nil then sprites.draw(canvas, x, y, s.name, nil, nil, sprites.entity(s.name)) end
-      end
-      si = si + 1
-    end
-  end
+  merge(live)
   enemy_ai.draw_talk(npc_ctx(), cam_x, cam_y, canvas, sprites.draw)
 end
 combat.say = function() enemy_ai.report(combat, kProbe) end
@@ -2524,10 +2536,11 @@ function boot()
     shape = nil
   end
   map_serial = map_serial + 1
+  -- The cache signature is the measured page, so the geometry is taken before the index is read.
+  local caps = ui.caps()
+  if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
   cache_prepare()
   if shape ~= nil and (shape.page == 'map' or shape.page == 'settings') then
-    local caps = ui.caps()
-    if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
     sync_view()
     cache.open_view((shape.page == 'map') and minimap or kMini.settings, quiet_return)
     quiet_return = false

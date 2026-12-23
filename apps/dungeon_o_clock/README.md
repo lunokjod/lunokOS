@@ -236,7 +236,9 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
 - **Neutral townsfolk in the peaceful zones.** The peaceful rooms hold two to four neutral townsfolk from the
   generated 2x cast adapted from the `prompt_npc_*.png` sheets — `farmer`, `farmwoman`, `blacksmith`, `merchant`,
   `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `horse`, `sheep`,
-  `dog`, `cat` and the `prisoner` of the prison cells and the underground floors — chosen by the seed.
+  `dog`, `cat` and the `prisoner` of the prison cells and the underground floors — chosen by the seed. The cast
+  shares the 88 px human height; the fat monk is 80 px and the town guard 100 px so his body matches the other
+  humans under the taller spear.
   Forest and deep forest take the farmer with a dog; the gardens take the gardener, cat or sheep; the village takes
   the full village cast; the tavern beside the start takes the tavern keeper, the merchant and the blacksmith; the
   farm takes the farmer, farmwoman and animals; the castle chapel and chamber take the
@@ -334,16 +336,16 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   there through Compline and Matins; the dog and
   the cat wander at every hour. Every sheep searches for its way from another corner of the four sides it can walk
   (`enemy_ai.step_toward`), so two of them taking the same length go by lines that are not the same line. A person that walks to a point stays there until the next hour turns, and the
-  **areas** it walks to are marked by the generator: the crop beds of the farm (`layout_farm`) and of the open
-  gardens (`layout_garden`) as the `field`, the barn corner of the farm as the `home`, the pen of the sheep as the
-  `pen`, and the altar, aisle, tables, shelves, hearth, wash tubs and beds of the abbey rooms (`altar`, `aisle`,
-  `table`, `shelf`, `hearth`, `wash`, `bed`) as the places of the task of the hour (`script.task_areas`); an
-  optional fifth field of an area is the set of substrings of the tile name that belong to it — `floor_crops`
-  `floor_plowed` — so a farmer works a planted cell and never the dirt path. **The pen is a ring of fence round a
-  court of four free cells with one cell open for the gate** (`layouts_extra.pen`), in the front left of the room
-  when it fits: the farm and the abbey cloister — the two rooms whose cast carries sheep — place it on a clear
-  four-by-four block, the court stays reserved from later props, and a cell the layout cannot take (a path, a
-  door, another prop) only opens the ring further. The bell of the hour applies the
+  **areas** it walks to are marked by the generator: the crop beds of the farm (`layout_farm`) and the herb beds
+  of the abbey cloister (`layouts_extra.cloister`) as the `field`, the barn corner of the farm as the `home`, the pen
+  of the sheep as the `pen`, and the altar, aisle, tables, shelves, hearth, wash tubs and beds of the abbey rooms
+  (`altar`, `aisle`, `table`, `shelf`, `hearth`, `wash`, `bed`) as the places of the task of the hour
+  (`script.task_areas`); an optional fifth field of an area is the set of substrings of the tile name that
+  belong to it — `floor_crops` `floor_plowed` — so a farmer works a planted cell and never the dirt path.
+  **The pen is a ring of fence round a court of four free cells with one cell open for the gate**
+  (`layouts_extra.pen`), in the front left of the room when it fits: the farm places it on a clear four-by-four
+  block, the court stays reserved from later props, and a cell the layout cannot take (a path, a door, another
+  prop) only opens the ring further. The cloister places the same pen on a clear four-by-four block, ringed with the fence tiles. The bell of the hour applies the
   whole schedule at once (`enemy_ai.hour`, also run when a room is built and when the page is rebuilt), and a
   room with no marked area leaves the person standing. The
   giant bat is out only at Matins and the wolf only at Vespers (dusk). **From Matins until Lauds the whole view is drawn inverted** — every present
@@ -421,7 +423,8 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   behaviour exactly. The current difficulty applies to newly built rooms and their enemies; the dungeon plan keeps
   its own `plan_difficulty` (saved in `game.txt`, `Normal` for old saves) until **New game** takes the current one.
 - **Entity silhouette.** When the slider is above zero, characters and important objects — chests, weapon racks,
-  armour stands, unrolled maps, potions, rolled scrolls, key rings, coins and mortars — draw through the kernel
+  armour stands, unrolled maps, potions, rolled scrolls, key rings, coins, mortars and the `item_*` objects of
+  `items.tpk`; **every floor pickup (`combat.item_at`) is an entity whatever its sprite name** — draw through the kernel
   `canvas:image(..., true, thickness, 15)` primitive, which streams the sprite's opacity rows through a bounded row
   window, dilates them and paints the outer ring in paper after the sprite, skipping the sprite's own opaque pixels.
   It reuses the same tilepack sprites, so no extra tileset weight is added; the app passes the thickness and a level
@@ -437,13 +440,23 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   knight enters its cell; collected cells are remembered for the run and saved in `game.txt` as `coins=`, `bag=`,
   `collected=`, `shops=` and, when an item is lying on a floor, `dropped=`. A full drawer leaves a floor object in
   place. Every item has a type and a function in the catalogue: `consumable` items (`potion` restores 2 health;
-  `bread`, `cheese` and `ale` restore 1), `tool` items (`scroll` opens the full map, `hourglass` freezes enemies for
-  15 seconds, and `key` opens a hidden strongbox for 12 coins), and `valuable` items (`goblet`, `jewel`) that are
-  only worth selling. `Use` consumes an item and applies its effect; `Drop` leaves it on the knight's floor cell,
-  where it stays until collected after stepping away and coming back and survives the save. A mission key
-  (`missionkey<seed>1`) is a `quest` item registered by `missions.lua` with the `keys_ring` sprite: it has no
-  `Use` or `Drop` action, cannot be dropped or selected in a trade (`items.droppable` is false and
-  `trade_quote` refuses it with `That is needed for a task.`), and is consumed when its mission chest opens. The game page shows the
+  `bread`, `cheese` and `ale` restore 1; `tonic`, `elixir`, `salve` and `spell_scroll_heal` restore more),
+  `tool` items (`scroll` opens the full map, `hourglass` freezes enemies for 15 seconds, `key` opens a hidden
+  strongbox for 12 coins, and `spell_scroll_time` and `spell_scroll_way` repeat the hourglass and the map),
+  and `valuable` items (`goblet`, `jewel`, `gem`, `crown`, `silver_ingot`, the story goods and the other spell
+  scrolls) that are only worth selling. The existing items draw from the shared `items.tpk` with their own
+  `item_*` sprites (`item_potion_round`, `item_scroll_rolled`, `item_key_iron`, `item_goblet`, `item_hourglass`,
+  `item_jewel_box`), and the catalogue adds the mission goods (`water_flask`, `seed_pouch`, `herb_bundle`,
+  `lamp_oil`, `salt_pouch`, `rope_coil`, `bell_hand`, `wheat_sheaf`, `candle_blessed`, `prayer_beads`,
+  `holy_water`, `incense_bundle`, `signet_ring`, `book_chronicle`): the floor pickups `kOrder` can hand out the new
+  goods too. `Use` consumes an item and applies its effect; `Drop` leaves it on the knight's floor cell,
+  where it stays until collected after stepping away and coming back and survives the save (a save loaded with the
+  knight standing on it does not pick it up until he steps away). A mission key
+  (`missionkey<seed>1`) is a `quest` item registered by `missions.lua` with the chest-key sprite of its story
+  (`item_key_chest` by default, `item_key_room`, `item_key_gold`, `item_key_iron`, `item_key_rusty` or
+  `item_skeleton_key`): it has no `Use` or `Drop` action, cannot be dropped or selected in a trade
+  (`items.droppable` is false and `trade_quote` refuses it with `That is needed for a task.`), and is consumed
+  when its mission chest opens. The game page shows the
   drawer as the 2 x 2 icon grid in the bottom-left corner. The `merchant`, `blacksmith` and `tavern_keeper` kinds are
   shopkeepers: their dialogue adds `Buy` and `Sell` choices (the other kinds keep only their talk and `Farewell`),
   and both close the dialogue and open the Drawer trade page over the paused game with the system `back` key and
@@ -465,13 +478,16 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   while the mission is offered or given and that NPC is awake, its talk bubble stays visible even outside its
   usual dialogue window, and the dialogue gains an `Ask for the chest key` (or `Ask about the task` / `Ask for
   the key again`) option before `Farewell` and, on a shopkeeper, before `Buy` and `Sell`. Choosing it hands over
-  the mission key if the drawer has room; a full drawer leaves the mission offered and says so in the reply.
-  The target room holds a `chest` cell object placed on a free floor cell, drawn dynamically so the cached ground
+  the mission key if the drawer has room; a story with a `needs_item` first asks the player to bring that item
+  (`Bring me <item> first.`) and consumes it when the key changes hands; a full drawer leaves the mission offered
+  and says so in the reply. The story text of the mission (its title, ask, give, remind and open lines) rides in
+  those replies, so the mission tells a small tale about the giver's room and the item it wants. The target room
+  holds a `chest` cell object placed on a free floor cell, drawn dynamically so the cached ground
   never keeps it. Walking onto the chest without the key says it is locked; with the key it consumes the key,
-  opens the chest, grants its reward (coins or a catalogue item, depending on the mission) and marks the mission
-  done. A chest whose item reward cannot fit in the drawer stays closed until space is free. Mission state and
-  chest cell are saved in `game.txt` as the optional `missions=seed:state,r,c;...` line; old saves without it
-  generate a fresh mission when their room is built.
+  opens the chest, grants its reward (coins or a catalogue item, depending on the story) and marks the mission
+  done; the chest open line adds the story's `open` sentence. A chest whose item reward cannot fit in the drawer
+  stays closed until space is free. Mission state and chest cell are saved in `game.txt` as the optional
+  `missions=seed:state,r,c;...` line; old saves without it generate a fresh mission when their room is built.
 - **The social panel and the signposts.** Each signpost of the forest crossroads carries the same 84 px speech
   bubble as a person who wants to talk, but with an information `i`. Tapping a signpost opens the social panel in
   the lower-left area, to the left of the minimap and the hour sign: a 6-line bordered canvas with the title and the
@@ -591,7 +607,8 @@ their shapes and the fill-only slots.
    around doors, stairs, paths and entrance. The open rooms (`garden`, `village`, `farm`, `river`, `mountain` and
    `shrine`) cut up to 34 % with three to five side bays plus a jagged outer border; `forest` and `forest_deep` keep
    only the chamfered corners, so the wood is a plain clearing whose floor is not cut into thin strips, and the three
-   forest zones grow their tree belt along the actual carved boundary instead of the bounding rectangle.
+   forest zones grow their tree belt along the actual carved boundary instead of the bounding rectangle. The abbey
+   cloister (`abbey_garden`) keeps its full rectangle so its four walkways and the central garden stay whole.
    Walls are then rebuilt on every exposed edge: NE/NW variants and inner
    `wall_corner_edges_ne_nw` corners on the back edges, and SE/SW front variants on every exposed edge of the room —
    the last row and column of the map grid included, so a room with no door below or to its right is still walled
@@ -626,10 +643,13 @@ their shapes and the fill-only slots.
    coffins, sarcophagi, cages and rubble; their down staircase stands in a clear interior cell with its foot one cell
    inside. The two walled interior-garden themes reuse the castle masonry and walls: `castle_garden` lays a stone
    ambulatory and cobble cross paths around a lawn and flower parterre with a central open well, diagonal columns,
-   king/queen/lion statues, clipped bushes, benches, urns and oak trees; `abbey_garden` lays a stone cloister
-   ambulatory and cobble cross around ploughed/crop herb beds with a central roofed well, four corner columns, fruit
-   trees, saint statues, benches, herb bushes, a handcart, trough, pot, basket and sack. Every interior theme has its
-   own coherent layout, described under item 7.
+   king/queen/lion statues, clipped bushes, benches, urns and oak trees; `abbey_garden` is a rectangular cloister:
+   a stone walk on all four sides of a central garden, an arcade (open or plain bays) on every garden edge, plain
+   outer walls where the doors open onto the walk, a cobble cross, crop beds, lawn and flower patches, a yew, clipped
+   low hedges along the garth border in front of the arcades, herb planters and benches on the outer walk against the
+   walls; no wall hangings, and the lavatorium, cross, beds, hedges, planters, arcade bays and task areas move a
+   little from room to room while the cross paths stay open. Every interior theme has its own coherent layout,
+   described under item 7.
 4. **Prison cells.** Inside the prison room two or three cells are cut along the left wall and then the top wall:
    each cell is a blocked floor cell with a grate or cracked floor, a barred door edge and wall, and its own standing
    `npc_prisoner` spawned inside it; each cell is kept only if the route between every portal foot and the entrance
@@ -658,7 +678,10 @@ their shapes and the fill-only slots.
 7. **Coherent themed layouts without blocking the way.** Decoration lives in `room_gen.lua`, with the extra layouts
    in `layouts_extra.lua`, called once per room with the build state. Every theme has a fixed architectural
    grammar instead of random props: pieces stand against the
-   NE and NW walls or in planned rows, door approaches keep a three-cell clear landing, and every solid placement is
+   NE and NW walls or in planned rows, and the tall cabinets (wardrobes, armoires, cupboards, display cabinets,
+   sideboards, chests of drawers and carved bookcases) are accepted only with the plain wall behind their facing
+   or next to another cabinet, never in a wall corner or against a front wall that would hide them; door
+   approaches keep a three-cell clear landing, and every solid placement is
    still accepted only if the breadth-first search reaches every walkable cell for the knight and every
    skeleton-reachable cell for the skeleton graph; in open rooms the protected path cells belong to that graph,
    while portal cells do not. Closed rooms cut away any free corner pocket that protected door or stair cells would
@@ -709,8 +732,10 @@ their shapes and the fill-only slots.
      with two chairs, standing candelabra, two tabletop pieces, loose books and scrolls nearby, lecterns at both
      ends, planters and urns in the corners, a carpet down the central aisle and a checker rug under every table;
      this is the one room where furniture is allowed in the middle.
-   - **Castle wing:** the Great Hall places two banks of long heraldic banquet tables around a fleur-de-lis runner
-     with high-back chairs, roast, bread, cheese, fruit, goblets and candelabra, sideboards, fireplaces and banners;
+   - **Castle wing:** the Great Hall places two banks of four plain trestle tables around a fleur-de-lis runner
+     with aligned rows of chairs facing the tables on both sides, at most two dishes per table, served by a
+     nobleman, a castle knight and a tavern keeper, with roast, bread, cheese, fruit, goblets and candelabra,
+     sideboards, fireplaces and banners;
      the Guardroom lines castle weapon racks, armour stands, training dummies, targets, crates, barrels and chests
      around a map table with stools under heraldic banners, shields, crossed halberds and torches; the Royal Chapel
      uses mosaic floor, stained-glass/fresco castle walls, a columned nave, rows of kneelers, candle altar, lectern,
@@ -722,10 +747,21 @@ their shapes and the fill-only slots.
      parterre blocks with flower borders along the paths. Round and fluted columns mark the bed corners, with
      king/queen/lion statues, clipped bushes, benches, floor urns and oak trees; paintings, tapestries, banners,
      sconces and lanterns dress the castle walls. The layout remains for any fill room given the theme.
-   - **Abbey cloister gardens:** a stone ambulatory and cobble cross paths frame 2 x 2 crop and ploughed herb beds
-     around a central 3 x 3 landing with a roofed well. Four cloister corner columns, saint statues, fruit trees,
-     herb bushes, benches, a handcart, trough, pot, basket and sack furnish the garth; cross tapestries, sconces and
-     lanterns hang on the castle walls.
+   - **Abbey cloister:** `layouts_extra.cloister` keeps the room's full rectangle and builds a stone ambulatory
+     two cells wide (one cell in the smallest rooms) round a central garden. A tall open arcade of seamless
+     `arcade_ne`/`arcade_nw` or `arcade_plain_ne`/`arcade_plain_nw` bays (72 x 132 px, wide enough for a monk to
+     walk through) stands on all four edges of the garth, with one open bay at the middle of each side where the
+     cross path enters and the matching corner bay at the north corner. The outer walls are plain Cistercian panels
+     (plain ashlar, stone benches, blind arcades, book cupboards, lancets, oculi and aumbries) where the doors open
+     onto the walk; no tapestries or paintings hang. The garth always keeps its cobble cross paths and the clipped
+     low hedges on the garth border in front of the arcades, with `hedge_corner` at the corners, but the layout
+     varies from room to room: the roofed lavatorium sits at the centre, at one side of the centre or on the walk;
+     the stone cross takes the centre or a side; the crop beds vary between four, two opposite or none; the arcade
+     uses arched or plain bays; the yew, 1..4 herb planters and the flowers move between the inner corners; and
+     one or two stone benches stand on the outer walk against the walls,
+     never across a passage. The sheep pen keeps a clear four-by-four block ringed with fence tiles, and the
+     `altar`, `field` and `aisle` areas follow the chosen features so monks and the gardener walk to different
+     places and activities.
    - **Deepest catacombs:** two rows of columns flank the aisle with braziers between them, sarcophagi and coffins
      line the top and left walls, cages, iron maidens, pillories and torture racks occupy the corners, and passable
      skulls, bones and rubble cover the floor below skull trophies, chains, hanging cages and unlit iron/wood torches.
@@ -767,8 +803,9 @@ their shapes and the fill-only slots.
    - **Tower:** raised central platform, stone railings, stairs at the top and bottom, stone bridges at the sides,
      columns, braziers and castle banners.
    The furniture helpers work on the real footprint, not on the bounding rectangle: beds, shelves, cupboards, beds
-   and racks follow every exposed NE/NW edge, front-edge storage follows bottom/right cuts, and wall props mount on
-   every valid wall segment. A solid wall piece never stands in the cell next to another solid prop or to a piece of
+   and racks follow every exposed NE/NW edge, front-edge storage is skipped because a front wall would cross it,
+   and wall props mount on every valid wall segment. No floor prop, pickup or mission chest is placed on a cell
+   with a front wall (`wall_se`/`wall_sw`), so chests, coins and clutter stay clear of the front walls. A solid wall piece never stands in the cell next to another solid prop or to a piece of
    an adjacent wall, so sideboards, wardrobes, shelves and racks stay spread instead of piling at the corners. Each carved footprint is checked with the same breadth-first connectivity test and is
    reverted as a rectangle if any floor cell, portal foot or enemy route would be cut off.
    Small flat floor items — skulls, bones, plates, coins, scrolls, loose rubble and the other tabletop props the source
@@ -777,7 +814,9 @@ their shapes and the fill-only slots.
    cell; a solid prop is added only if the breadth-first search still reaches every walkable cell for the knight and,
    in a room with skeletons, every unprotected cell for them. In open rooms a skeleton can also cross protected path
    cells, while portal cells stay closed. Wall props mount only on straight, cracked, reinforced,
-   ruined or low walls, or carved castle walls, never on protected cells, corners or openings. Surface props sit on
+   ruined or low walls, or carved castle walls, never on protected cells, corners or openings. A fireplace needs a
+   plain wall — base, plain, cracked or reinforced — and moves to the nearest plain wall slot when the requested
+   cell is decorated. Surface props sit on
    tables, altars and workbenches, and prisons keep their barred walls and floor if a cell is rolled back.
 8. **Skeletons, hearts and saved rooms.** Every non-peaceful room holds two or three skeletons, corridors hold one or
    two, and the castle and the deepest catacombs add one more up to three; the peaceful rooms — forest, deep forest,
@@ -823,16 +862,29 @@ already validated `world` plan, so every room is reachable from the start:
 - **Giver.** The candidate rooms are those whose role has an existing first walkable kind in `script.zones`
   (`farmer`, `gardener`, `monk`, `tavern_keeper`, `nobleman`, `merchant`) and whose room is distinct from the
   start clearing when possible. Candidates are ordered by BFS distance from `world.start` and room id; a
-  deterministic hash chooses among the three nearest, so the giver is an existing NPC kind the room's spawn
-  already guarantees.
+  deterministic hash chooses among all of them, so the giver is an existing NPC kind the room's spawn already
+  guarantees and the abbey, the castle chamber and the tavern all come into play.
+- **Story.** Each giver kind has its own list in `kStories` (`missions.lua`): the farmer's bell, seed and
+  scarecrow, the gardener's herbs and water, the monk's chronicle, chapel bell and last page, the tavern keeper's
+  hooded guest and locked room, the nobleman's vault lamp and signet ring, and the merchant's caravan and salt.
+  A deterministic hash (`seed` with salt 17) picks one. A story carries `needs_item` (consume-on-give; the item
+  is one of the new catalogue goods, for example `bell_hand`, `seed_pouch`, `herb_bundle`, `water_flask`,
+  `candle_blessed`, `prayer_beads`, `incense_bundle`, `lamp_oil`, `salt_pouch` or `signet_ring`), the key's
+  label and `item_key_*` sprite and the reward: a fixed catalogue item from the new sprites (`wheat_sheaf`,
+  `salve`, `elixir`, `tonic`, `book_chronicle`, `holy_water`, `spell_scroll_light`, `silver_ingot`, `gem`,
+  `crown`, `goblet`) or a coin range. The mission record keeps `story`, `title`, `needs_item`, `key_label` and
+  `key_sprite`, so the probe, the drawer and the saves see the same story every time. For a story with a needed
+  item, `missions.item_for_room(giver_room)` hands the item to `items.populate` so the second floor pickup of the
+  giver's room is that item: the good waits where the giver stands and never hides across the dungeon.
 - **Target.** A different, reachable non-corridor room of at least 30 cells is chosen from the same plan with
   another deterministic hash; if no such room exists the remaining reachable rooms are tried. The chest cannot
   block a path because it is placed as a non-blocking cell object, not a solid prop, and the key is handed out
   by the giver before any lock is involved. `target_kind` is `chest` in this slice; the field leaves room for
   the locked door target later.
-- **Reward.** A deterministic hash selects coins (12 to 24) or a catalogue item (`potion`, `scroll`, `hourglass`
-  or `jewel`). The mission record also accepts `needs_item`, so a later generator step can make a mission reward
-  the requirement of another mission without changing the dialogue or chest path.
+- **Reward.** The story's reward is fixed (an item) or a deterministic coin range; a story without a reward
+  falls back to the old hash over coins (12 to 24) and `potion`, `scroll`, `hourglass` and `jewel`. The
+  `needs_item` of the story is checked in the dialogue and consumed when the key is handed over, and the mission
+  record still accepts an override for a later generator step that chains one mission's reward into another.
 - **Map application and saving.** `script.spawn_npcs` calls `missions.place_chest` after `items.populate`, on the
   target room only. It picks a free floor cell away from blocked or protected cells, portals, landings, existing
   props, enemies, hearts and pickups, writes `chest` in `cell_obj` and marks it in `combat.item_at` so it is
@@ -850,13 +902,14 @@ already validated `world` plan, so every room is reachable from the start:
 
 ## The drawing and the tileset
 
-The app reads its transparent sprites from thirteen 2-bit RLE packs, built from the generated 2x sheets. Each
+The app reads its transparent sprites from fourteen 2-bit RLE packs, built from the generated 2x sheets. Each
 pack is looked for first in the app's own `res/tiles/` and, if it is not there, in `/sd/data/dungeon_o_clock/` on
 the SD card: a **`creatures.tpk` shared by every zone** with the knight, the townsfolk and every monster of the
-game (708 sprites, 550 979 bytes), and a zone pack of tiles each: `forest.tpk` (196 816 bytes), `castle.tpk`
-(198 258), `abbey.tpk` (189 918), `catacombs.tpk` (189 350), `throne.tpk` (198 956), `feast.tpk` (191 753),
-`kitchen.tpk` (169 935), `barracks.tpk` (190 543), `stable.tpk` (185 849), `alchemy.tpk` (194 496), `dorm.tpk`
-(186 756) and `courtyard.tpk` (196 617) — 2,8 MB of packs together against a 12,4 MB littlefs that already holds
+game (768 sprites, 598 478 bytes), an **`items.tpk` shared by every zone** with the 128 `item_*` objects of the
+drawer and the missions (23 258 bytes), and a zone pack of tiles each: `forest.tpk` (191 400 bytes), `castle.tpk`
+(194 924), `abbey.tpk` (254 017), `catacombs.tpk` (185 561), `throne.tpk` (194 800), `feast.tpk` (191 340),
+`kitchen.tpk` (165 444), `barracks.tpk` (186 904), `stable.tpk` (181 775), `alchemy.tpk` (190 930), `dorm.tpk`
+(182 652) and `courtyard.tpk` (191 516) — 2,9 MB of packs together against a 12,4 MB littlefs that already holds
 5,9 MB of apps, so the repository carries none of them (`tools/make_dungeon_o_clock_tiles.py` writes them to
 `emulator/sd/data/dungeon_o_clock/`, the card of the emulator, and the card of the board is filled from there).
 Every pack is written next to a `<pack>.png` contact sheet — every sprite the pack carries, trimmed, named and drawn
@@ -870,12 +923,14 @@ theme wants a pack neither has falls back to the pack of its area, so an app or 
 still plays the whole dungeon.
 **The tiles have their own
 names**: 177 generated categories (`wall_ne`, `wall_alt_ne`, `floor_brick`, `path_ne_se`, `rug_runner`…) and the 87
-furnishing props, which are their own art and appear in every zone — 264 tile names, each one a real picture in the
-zone pack, plus `heart_full`, `heart_empty`, the `npc_talk` sign and the `minimap_frame` medallion (268 sprites a
-zone pack). There is no alias table: the room generators ask for those names directly, and a name that has no box is
+furnishing props, which are their own art and appear in every zone — 264 shared tile names, plus the 77
+Cistercian abbey additions in `abbey.tpk` (341 tile names there), each one a real picture in the zone pack, plus
+`heart_full`, `heart_empty`, the `npc_talk` sign and the `minimap_frame` medallion (268 sprites in the eleven
+other zone packs, 345 in `abbey.tpk`). There is no alias table: the room generators ask for those names directly, and a name that has no box is
 logged. **Every sprite is cut to its ink**: the extractor trims each frame to the bounding box of its drawn
 pixels and moves the box's anchor with the cut, so a trimmed sprite is drawn at the exact place its padded frame
-was; the characters live once in `creatures.tpk` and their boxes are in `tile_anchors.lua` too. The trimmed
+was; the characters live once in `creatures.tpk` and the item objects once in `items.tpk`, and their boxes are in
+`tile_anchors.lua` too. The trimmed
 sprites of a pack are packed side by side in `RLE2` atlases (`build_atlases`: shelves 1 024 px wide, **an atlas
 stays under 16 KiB** of RLE2 payload so the kernel walks a short sheet when it cuts a sprite out, and two names of
 the same drawing share one rectangle). Each sprite's directory payload is a 24-byte `CRP2` descriptor —atlas
@@ -887,10 +942,11 @@ bytes, `tools/lz4_block.py`; a compressed atlas cuts a zone pack by about a fift
 the pack keeps the compressed atlas on the card and in the preloaded memory, and the kernel unpacks it into the
 scratch when a sprite is cut from it (`lib/lz4`, `decode_rle2_crop`). Each pack stays
 under the 1 MiB preload ceiling the kernel gives a board with PSRAM. The room builder sets
-`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (57,891 bytes)
-resolves each tile name to its zone's pack path and packed width/height/anchor box and each character name to
-`creatures.tpk` and its own box. The anchors carry one list of the 264 tile names with a row of indices per zone,
-and one list of the 708 character names with their boxes: written out as `["name"]=number` pairs the twelve zones
+`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (62,038 bytes)
+resolves each tile name to its zone's pack path and packed width/height/anchor box, each character name to
+`creatures.tpk` and its own box, and each item name to `items.tpk` and its own box. The anchors carry one list of
+the 341 tile names with a row of indices per zone, one list of the 768 character names with their boxes and one
+list of the 128 item names with their boxes: written out as `["name"]=number` pairs the twelve zones
 took 117 855 bytes, over the 64 KB a module may carry. All sprites are two-colour (black ink on white paper,
 transparent elsewhere) and each atlas is an `RLE2` image: two bits per pixel (0 transparent, 1 ink, 2 paper) with
 row runs, a transparent-row token and a repeated-row token. The pack is `TPK2`: a small FNV-1a hash table and a fixed
@@ -900,8 +956,9 @@ caches decoded `/apps/` pictures in a bounded LRU (`canvas_image`, 64 entries, 1
 keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into memory when there is room.
 
 - **Generated tiles and zone aliases.** `tools/make_dungeon_o_clock_tiles.py` now reads the `prompt_zone_*.png`,
-  `prompt_player_knight.png`, `prompt_npc_*.png` and `prompt_enemy_*.png` sheets under `res/source/`, extracts
-  every tile/prop/character frame to 1-bit ink and paper, writes the creatures pack and the twelve zone packs and
+  `prompt_items_player.png`, `prompt_items_quest.png`, `prompt_player_knight.png`, `prompt_npc_*.png` and
+  `prompt_enemy_*.png` sheets under `res/source/`, extracts every tile/prop/character/item frame to 1-bit ink and
+  paper, writes the creatures, items and twelve zone packs and
   regenerates `tile_anchors.lua`. Every tile is normalized to the scale-checked box of the grid (`CAT_BOX` in
   `tools/dungeon_new_tiles.py`): floors, ground and paths are 128 x 64 diamonds, rugs 100 x 52, wall panels,
   arches, doors and barred doors 72 x 132 with the standard NE/NW/SE/SW anchors, the corner 128 x 132, fences
@@ -943,7 +1000,10 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   character occludes it while one behind does not; front walls have a rank above the characters so they also occlude a
   character standing behind an interior cut. Portal cells keep the door frame or staircase in the first pass under
   every character, so a doorway never hides a character standing on its foot or crossing it, including arrival from a
-  bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside the current section are never
+  bottom or right door. **A corpse lies on the floor**: every dead character is painted in a first merge pass of
+  its own, before pickups and before every living character, and each pass keeps the depth order against the
+  statics (a prop or wall in front of the corpse still covers it). A monster that fell in front of the knight
+  therefore never covers him, and a living monster in front of him still does. Cells outside the current section are never
   handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite bounds are the tight frame and
   its anchor, culled against the map window and, on a partial redraw, against the dirty rectangle.
 - **The knight drawn over the front walls.** The cached scene already holds the floors, rugs and statics of the
@@ -967,8 +1027,8 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
 - **Cached scene of the view.** Each room and camera caches its **whole still scene** —floors, rugs and the
   statics (walls, wall props, props, doors, thresholds and staircases) in depth order— in a session block named
   `t<room>_<camx>_<camy>` (camera in four biased hex digits) with a 16-byte header — the magic and the camera the
-  block was taken at, packed as two 32-bit numbers — and one bit per pixel (ink 0 and paper 15 only; 66 × 334 =
-  22 044 B on the 524 × 334 window), at most twelve views (about 265 KB). The floor pickups are not in the block:
+  block was taken at, packed as two 32-bit numbers — and one bit per pixel (ink 0 and paper 15 only; 66 × 402 =
+  26 532 B on the 524 × 402 window), at most twelve views (about 318 KB). The floor pickups are not in the block:
   `combat.draw` paints them over it in depth order, so collecting one never leaves a ghost in a cached scene. A later look at the same room and camera —the map page
   closing, combat starting, a camera turned back— reuses the scene with one `canvas:blit` of the dirty rectangle.
   Over the blitted scene `combat.draw` paints only the moving things: the characters, the pickups, the fight disc
@@ -1049,9 +1109,10 @@ cleared_seeds=
 
 The item lines are `difficulty=...`, `coins=`, `bag=`, `collected=`, `shops=`, optional `dropped=`, and the
 optional mission line `missions=<seed>:<offered|given|done>:<r>,<c>;...`. The `<r>,<c>` pair is the placed chest
-cell in the target room, or `0,0` before placement or after it is opened. The line is absent from old saves and
-from a run whose current layer is the catacombs; the loader accepts that and generates the surface mission when
-the room is built. A mission key in `bag=` is a registered dynamic item id such as `missionkey71` and is loaded
+cell in the target room, or `0,0` before placement or after it is opened. The line carries every mission the run
+knows, both the ones already entered and the ones loaded and still waiting to be entered, so saving under the
+catacombs keeps the surface missions; it is absent only from old saves, and the loader then generates the surface
+mission when the room is built. A mission key in `bag=` is a registered dynamic item id such as `missionkey71` and is loaded
 after `missions.enter_world` registers it.
 
 `room` is the local room level id inside the current dungeon plan; `size` is the width x height of the single room
@@ -1227,8 +1288,8 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   - `room_gen.lua` — **the room generator**: the per-theme coherent room layouts and the shared placement,
     wall-dressing, rug and prison-cell helpers, and the decoration of the room (`decorate`), with its parts
     `roles.lua` (the palettes: floors, walls, rugs and wall props of every theme, all named with the real tiles),
-    `layouts_extra.lua` (the library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop,
-    tavern, study, tower, forge and castle-treasury layouts) and `grid.lua` (the dirt path of a door link, the
+    `layouts_extra.lua` (the abbey cloister, library, village, farm, river, mountain, shrine, ruins, traps,
+    alchemist, workshop, tavern, study, tower, forge and castle-treasury layouts) and `grid.lua` (the dirt path of a door link, the
     knight's shortest-path search, the room connectivity check `connected` and the camera of a cell `cam_for`).
   - `script.lua` — **the gionista**: who is in the room and what each one does. The zone monster pools and their
     stats, how many monsters a room wants (`enemy_wanted`, scaled by the difficulty), the deterministic patrol routes, the placement of the
@@ -1244,11 +1305,13 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
     five crossroads signs and their positions, the title and text of every sign and of the twelve speaking
     neutral townsperson kinds (the prisoner included; the four animals never speak), the wrapped bordered panel
     drawn at the bottom left beside the minimap, and its open and close transitions (the next tap ends the interaction).
-  - `missions.lua` — **the mission generator and state**: the deterministic surface mission derived from the
-    current world plan (giver room and kind, target chest room, key id, coins or item reward), the quest key
-    registration in `items.lua`, the chest placement on a free cell of the target room, the dialogue option
-    and `give`, the chest-opening `tick`, the completed/possible mission count for the HUD, and the optional
-    `missions=` save line; loaded with `require('missions')` by the script, room and entry modules.
+  - `missions.lua` — **the mission generator and state**: the deterministic surface mission and its story
+    derived from the current world plan (giver room and kind, story id and title, `needs_item`, target chest
+    room, key id, key label and `item_key_*` sprite, coins or item reward), the quest key registration in
+    `items.lua`, the chest placement on a free cell of the target room, the dialogue option and `give` (with
+    the story lines and the item handed over), the chest-opening `tick`, the completed/possible mission count
+    for the HUD, and the optional `missions=` save line; loaded with `require('missions')` by the script, room
+    and entry modules.
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
   bubbles over the people who want to talk and over the signposts of the crossroads, including the `$` symbol of an
@@ -1264,7 +1327,7 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
   the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) and the
   `mission` line of the active surface mission — loaded with `require('probe')` so the entry file keeps a margin
-  under `kSourceCap` (7,378 bytes here; the entry file is 97,100 bytes, a 1,202-byte margin under the
+  under `kSourceCap` (7,378 bytes here; the entry file is 97,739 bytes, a 563-byte margin under the
   98,302-byte ceiling), and `page.lua` (1,423 bytes) is the cover of the hole the social panel leaves.
 - `page.lua`: the cover of a hole an overlay leaves on the page — paints paper over the old box of the social
   panel and invalidates every widget that overlaps it (the map canvas through `mark_partial`), all in `du`.
@@ -1275,8 +1338,9 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   entry file stays under the source ceiling; its name-group lists carry the castle wall edges, wall props and
   rugs used by the per-theme layouts.
 - `tile_anchors.lua`: generated by `tools/make_dungeon_o_clock_tiles.py`; maps each logical tile name to the
-  current zone's generated anchor box and pack path and each character name to the shared `creatures.tpk` and
-  its own anchor box — loaded with `require('tile_anchors')`; the room builder sets its `zone`.
+  current zone's generated anchor box and pack path, each character name to the shared `creatures.tpk` and its
+  own anchor box, and each item name to the shared `items.tpk` and its own anchor box — loaded with
+  `require('tile_anchors')`; the room builder sets its `zone`.
 - `sprites.lua`: the hand-written entity registry (`sprites.entity`), the silhouette-aware `sprites.draw` wrapper,
   the picture-box helper (`sprites.sprite_box`, `sprites.pad_box`) and the clip checker
   (`sprites.clip_touches`) used by characters, important objects, partial repaints and static culling.
@@ -1305,26 +1369,37 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   the three shopkeeper kinds (`merchant`, `blacksmith`, `tavern_keeper`); loaded with `require('items')` by the
   room, script, missions, settings and entry modules.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
-- **No `res/tiles/` in the repository**: the thirteen `TPK2` packs are looked for first in the app's own
-  `res/tiles/` and then in `/sd/data/dungeon_o_clock/`: `creatures` (708 `CRP2` sprites cut in their `RLE2`
-  atlases) and the zone packs (`forest`, `castle`, `abbey`, `catacombs`, `throne`, `feast`, `kitchen`, `barracks`,
-  `stable`, `alchemy`, `dorm`, `courtyard` — 268 each), built by `tools/make_dungeon_o_clock_tiles.py`. `creatures` holds 36 generated knight frames under the old `knight_*`
-  names (the idle and the three walk poses of the four sides), 192 NPC frames (the same poses of the four sides
-  of the sixteen names) and 480 monster frames (the 32 frames of each of the twelve monsters and the three
-  skeletons). Every zone pack holds 264 tile names (the 177 generated categories of the zone and the 87
-  furnishing props, which are their own art in every zone) plus `heart_full`, `heart_empty`, the `npc_talk` sign
-  and the `minimap_frame` medallion.
+- **No `res/tiles/` in the repository**: the fourteen `TPK2` packs are looked for first in the app's own
+  `res/tiles/` and then in `/sd/data/dungeon_o_clock/`: `creatures` (768 `CRP2` sprites cut in their `RLE2`
+  atlases), `items` (128 `CRP2` sprites of the two item sheets) and the zone packs (`forest`, `castle`, `abbey`, `catacombs`, `throne`, `feast`, `kitchen`, `barracks`,
+  `stable`, `alchemy`, `dorm`, `courtyard` — 268 each, and 345 in `abbey`), built by `tools/make_dungeon_o_clock_tiles.py`. `creatures` holds 36 generated knight frames under the old `knight_*`
+  names (the idle and the three walk poses of the four sides), 252 NPC frames (idle and two walk poses in the
+  four sides of the eighteen names, plus the six-row monk sheets with pray, sit and sleep) and 480 monster
+  frames (the 32 frames of each of the twelve monsters and the three skeletons). Every zone pack holds 264 tile
+  names (the 177 generated categories of the zone and the 87 furnishing props), `abbey` holds 72 more (the 64
+  Cistercian additions, the eight replacement arcade bays and the eight empty beds and chairs, one slot shared with a category) plus `heart_full`,
+  `heart_empty`, the `npc_talk` sign and the `minimap_frame` medallion.
 - `res/source/`: the prompts and generated PNG sheets of the player (`prompt_player_knight.md`/`.png`), the 15
   NPCs (`prompt_npc_*.md`/`.png`, including the underground `prompt_npc_prisoner.md`/`.png`), the 12 monsters plus
   the 3 skeletons (`prompt_enemy_*.md`/`.png`) and the twelve
   zones (`prompt_zone_forest.md`/`.png`, `castle`, `abbey`, `catacombs` and the eight new ones: `throne` (royal
   throne hall), `feast` (great dining hall), `kitchen` (kitchen and bakehouse), `barracks` (barracks and guard
   room), `stable` (stable and paddock), `alchemy` (alchemist laboratory), `dorm` (dormitory and bedchamber) and
-  `courtyard` (interior courtyard with a fountain)); each prompt asks for one transparent PNG sheet, gives the exact
-  cell or slot position of every tile and stays under 2000 characters. The 64 slot names of every zone are in
+  `courtyard` (interior courtyard with a fountain)); each prompt asks for one transparent PNG sheet and gives the
+  exact cell or slot position of every tile. The 64 slot names of every zone are in
   `tools/dungeon_new_tiles.py` (`SLOT_ROWS`) and its palette (`PAL`) tells which slot answers a category the sheet
   has none of its own for (`throne` hangs a `banner` where the game asks for `chains`, `courtyard` puts a `trellis`
-  where it asks for a `shelf`). All thirteen packs are built today.
+  where it asks for a `shelf`). A supplementary prompt, `res/source/prompt_zone_abbey_cloister.md`, lists 64
+  additional plain Cistercian abbey and cloister tiles (full-height open arcade bays, plain/bench/lancet/armarium/lavatorium
+  walls, cloister floors and tomb slabs, garth props and church furnishings) for richer abbey scenes. Its
+  small companion prompt, `res/source/prompt_arcade_abbey.md`, lists eight replacement seamless full-height
+  arcade bays of 72 x 132 px (and two 128 x 132 px corners) with wide openings and no visible panel edges; the
+  layout uses those bays around the garth and leaves an open bay at the middle of each side. Its
+  companion prompt, `res/source/prompt_furnish_abbey.md`, lists eight empty Cistercian abbey bed and chair
+  tiles (four bed head directions and four chair facings) without any monk. The monk prompts
+  (`prompt_npc_monk.md`, `prompt_npc_monk_fat.md`, `prompt_npc_monk_old.md`) ask for six rows — idle, two
+  walk poses, pray, sit and sleep — with the sit and sleep cells carrying only the monk so they can be drawn
+  over those furniture tiles. All fourteen packs are built today.
 - `res/source/prompt_shared.md`/`.png`: **the shared props sheet** — the 64 pieces every zone sheet would
   otherwise draw again (doors, arches, gates, stairs, platform, railings, fences, columns, lights, trees, wells,
   fountain, and the barrel, crate, chest, sack, basket, bucket, urn and rubble of every room). Where its PNG exists
@@ -1343,11 +1418,37 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   names is its own category with its own art and its own box, and its anchor is the centre of a 2:1 footprint as
   wide as the sprite (`furnish_box`): `ay = h - w / 4`. The sheet draws every prop at about the same cell size,
   so the extractor cuts the ink and scales it to the width and height its prompt asked for (a goblet 14 x 22, the
-  four-poster bed 148 x 160). The furnishing sheet draws the sarcophagus along NW-SE, so the extractor mirrors
+  four-poster bed 132 x 140). The dorm `table` category uses its own 56 x 56 small-table box (`CAT_BOX_BY_ZONE`)
+  instead of the shared 84 x 84 long-table box; the bedside tables carry one centered surface item at the
+  small-table lift. The feast `chair` (`CATEGORY_PERSPECTIVE`) was also drawn off the 2:1 axes, so
+  `tile_perspective` warps it before trimming and the anchor box follows its narrower width. The feast `table`
+  takes the plain `trestle` slot at 84 x 91 (`CAT_BOX_BY_ZONE`) instead of the table art that came with a roast
+  and a jug baked in; `CATEGORY_FLIP` mirrors it to run along the room's bank rows and `CATEGORY_WARP` warps its
+  shallow top edges to the 2:1 axes. It sits at 84 x 88 with its surface lift at 49 px. The directional
+  `chair_abbey_facing_*` sprites are warped to the 2:1 axes and scaled to the 48 px chair footprint (48 x 68
+  front-facing after ink trim, 48 x 70 box, and 48 x 46 back-facing, since the near backrest hides the footprint
+  depth) and packed into `feast`
+  so the Great Hall and dining-hall chairs on both sides face the tables. The castle cabinet row (`FURNISH_WARDROBES`:
+  the carved bookcases, display cabinets,
+  armoires, wardrobes, gothic wardrobe, chests of drawers, linen cupboards and sideboards) came out at a shallow
+  ~3:1 projection with uneven top and base slopes. `furnish_perspective` measures each sprite's boundary slopes
+  with a small Hough-like search, then applies a per-sprite affine scale and shear that puts its horizontal edges
+  back on the 2:1 room axes while preserving its height and vertical sides; if a slope is outside the safe range
+  it falls back to a 0.72 horizontal squeeze. Each anchor box follows the transformed width and height. Some of
+  those sprites came drawn with the front on the opposite face, so `FURNISH_FLIP` mirrors the wardrobe, gothic
+  wardrobe, chest of drawers, sideboard and four carved bookcases to the face their `_facing_*` name asks for
+  after the perspective transform. The furnishing sheet draws the sarcophagus along NW-SE, so the extractor mirrors
   `sarcophagus_effigy_ne_sw` to the NE-SW diagonal its name and the tomb rows expect. The 87 categories the layouts place and their boxes live with the other tiles in
   `tile_anchors.lua`. **A slot no room places is a `None` in `FURNISH_SLOTS`** (`tools/dungeon_new_tiles.py`): it keeps
   its place in the eight by eight grid of the sheet, it is not cut and not packed, and its name is gone from the
   anchors, the packs and the passable list of `roles.lua` (41 of the 128 slots are that today).
+- `res/source/prompt_items_player.md`/`.png` and `res/source/prompt_items_quest.md`/`.png`: the two item sheets,
+  each an 8 x 8 grid of 64 small `item_*` objects, wired in `tools/dungeon_new_tiles.py` (`ITEMS_SLOTS`): they pack
+  into the shared `items.tpk` (128 sprites) and their boxes live in `tile_anchors.lua`. The player sheet holds the
+  knight's carry items: potions and vials, flasks and alchemy supplies, scrolls and spell scrolls, books and
+  spellbooks, enchantment pieces, tools and valuables. The quest sheet holds the mission and story objects: keys,
+  seals, signets and tokens, letters, writs and maps, abbey and chapel pieces, the supplies the townsfolk ask for,
+  workshop pieces, royal treasure and market goods. Both follow the furnishing-sheet geometry.
 - `res/source/prompt_stairs_down.md` and its `prompt_stairs_down.png`: the correction sheet of the three down
   stairwells (the castle, the abbey and the catacombs), one per slot in a single row. The zone sheets drew the
   three as a block standing on the floor, like the stairs that go up, and the old atlas drew the down one as a
@@ -1365,11 +1466,12 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   town that script composes from the zone packs of the emulator disk and the title drawing
   `res/source/Dungeon'o'clock title.png`.
 - `tools/make_dungeon_o_clock_tiles.py`: reads the generated sheets, trims every sprite to its ink, packs the
-  `creatures` pack and the twelve zone packs from the atlases and regenerates `tile_anchors.lua`;
+  `creatures`, `items` and twelve zone packs from the atlases and regenerates `tile_anchors.lua`;
   `tools/dungeon_new_tiles.py` holds the zone slots, category palettes, tile extractor and pack builder; each
   pack is refused over the 1 MiB preload ceiling the kernel gives a board with PSRAM (512 KiB without it,
   `pack_preload` in `ui.cpp`), identical drawings share an atlas rectangle, and identical `CRP2` descriptors share
   their payload offset. The atlases are compressed with LZ4 (`LZ4A`, `tools/lz4_block.py`): the `creatures` pack
-  is 550 979 bytes for 708 sprites and the zone packs are 169 948 to 198 954 bytes for 268 sprites each.
+  is 598 478 bytes for 768 sprites, the `items` pack 23 258 bytes for 128 sprites and the zone packs are 165 444 to
+  254 017 bytes for 268 sprites each (345 in `abbey.tpk`).
 - `/data/dungeon_o_clock/game.txt` (format 15), `/data/dungeon_o_clock/levels.txt` (format 12), the `cache` session
   (version 24) and the `t...` view blocks: run data, not in the repository.

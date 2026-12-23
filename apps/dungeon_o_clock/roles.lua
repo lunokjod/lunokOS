@@ -19,6 +19,8 @@ local walls_ne = split('wall_alt_ne wall_ne')
 local walls_nw = split('wall_alt_nw wall_nw')
 local walls_se = split('wall_alt_se wall_se')
 local walls_sw = split('wall_alt_sw wall_sw')
+local abbey_walls_ne = split('wall_plain_a_ne wall_plain_b_ne wall_bench_ne wall_blind_arcade_ne wall_armarium_ne wall_lancet_ne wall_oculus_ne wall_aumbry_ne')
+local abbey_walls_nw = split('wall_plain_a_nw wall_plain_b_nw wall_bench_nw wall_blind_arcade_nw wall_armarium_nw wall_lancet_nw wall_oculus_nw wall_aumbry_nw')
 local ruins_ne = split('wall_ruined_ne wall_low_ne wall_cracked_ne')
 local ruins_nw = split('wall_ruined_nw wall_low_nw wall_cracked_nw')
 local ruins_se = split('wall_ruined_se wall_low_se wall_cracked_se')
@@ -112,7 +114,7 @@ kRole.abbey_garden = {
   rugs = {},
   wall_ne = { 'tapestry_ne', 'sconce_ne', 'lantern_ne', 'torch_ne' },
   wall_nw = { 'tapestry_nw', 'sconce_nw', 'lantern_nw', 'torch_nw' },
-  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  walls = { ne = abbey_walls_ne, nw = abbey_walls_nw, se = walls_se, sw = walls_sw },
 
 }
 kRole.abbey_scriptorium = {
@@ -121,7 +123,7 @@ kRole.abbey_scriptorium = {
   rugs = { 'rug_bordered', 'rug_checker', 'rug_carpet' },
   wall_ne = { 'tapestry_ne', 'sconce_ne', 'lantern_ne', 'banner_ne', 'curtain_ne' },
   wall_nw = { 'tapestry_nw', 'sconce_nw', 'lantern_nw', 'banner_nw', 'curtain_nw' },
-  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  walls = { ne = abbey_walls_ne, nw = abbey_walls_nw, se = walls_se, sw = walls_sw },
 }
 kRole.abbey_refectory = {
   floor = 'floor_checker',
@@ -129,7 +131,7 @@ kRole.abbey_refectory = {
   rugs = { 'rug_runner', 'rug_bordered', 'rug_checker' },
   wall_ne = { 'tapestry_ne', 'sconce_ne', 'lantern_ne', 'banner_ne', 'torch_ne' },
   wall_nw = { 'tapestry_nw', 'sconce_nw', 'lantern_nw', 'banner_nw', 'torch_nw' },
-  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  walls = { ne = abbey_walls_ne, nw = abbey_walls_nw, se = walls_se, sw = walls_sw },
 }
 kRole.abbey_kitchen = {
   floor = 'floor_brick',
@@ -137,7 +139,7 @@ kRole.abbey_kitchen = {
   rugs = { 'rug_straw', 'rug_checker' },
   wall_ne = { 'fireplace_ne', 'sconce_ne', 'lantern_ne', 'torch_ne', 'banner_ne' },
   wall_nw = { 'fireplace_nw', 'sconce_nw', 'lantern_nw', 'torch_nw', 'banner_nw' },
-  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  walls = { ne = abbey_walls_ne, nw = abbey_walls_nw, se = walls_se, sw = walls_sw },
 }
 kRole.abbey_dorm = {
   floor = 'floor_wood',
@@ -145,7 +147,7 @@ kRole.abbey_dorm = {
   rugs = { 'rug_round', 'rug_runner', 'rug_bordered' },
   wall_ne = { 'lantern_ne', 'sconce_ne', 'tapestry_ne', 'curtain_ne', 'banner_ne' },
   wall_nw = { 'lantern_nw', 'sconce_nw', 'tapestry_nw', 'curtain_nw', 'banner_nw' },
-  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  walls = { ne = abbey_walls_ne, nw = abbey_walls_nw, se = walls_se, sw = walls_sw },
 }
 kRole.abbey_church = {
   floor = 'floor_mosaic',
@@ -153,7 +155,7 @@ kRole.abbey_church = {
   rugs = { 'rug_checker', 'rug_runner', 'rug_carpet' },
   wall_ne = { 'tapestry_ne', 'banner_ne', 'sconce_ne', 'lantern_ne', 'painting_ne', 'curtain_ne' },
   wall_nw = { 'tapestry_nw', 'banner_nw', 'sconce_nw', 'lantern_nw', 'painting_nw', 'curtain_nw' },
-  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  walls = { ne = abbey_walls_ne, nw = abbey_walls_nw, se = walls_se, sw = walls_sw },
 }
 kRole.corridor = {
   floor = 'floor_slab_b',

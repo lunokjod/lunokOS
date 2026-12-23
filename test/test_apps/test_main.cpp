@@ -2851,10 +2851,10 @@ static bool dungeon_theme_is_new(const char* theme) {
   return false;
 }
 
-// **The packs live on the card** (thirteen of them are megabytes and the board's littlefs is 12,4), so a case that
-// plays the game puts the four packs of the areas and the shared creatures pack on a card of its own, and the case
-// that plays a room of a new pack adds that pack too. `/data` stays on the flash for the case: it is where its saves
-// are written and removed from.
+// **The packs live on the card** (fourteen of them are megabytes and the board's littlefs is 12,4), so a case that
+// plays the game puts the four packs of the areas and the shared creatures and items packs on a card of its own,
+// and the case that plays a room of a new pack adds that pack too. `/data` stays on the flash for the case: it is
+// where its saves are written and removed from.
 static const char* const kDungeonAreaPacks[] = {"forest", "castle", "abbey", "catacombs"};
 
 static void dungeon_install_packs(const char* const* zones, size_t count) {
@@ -2877,6 +2877,9 @@ static void dungeon_install_packs(const char* const* zones, size_t count) {
   TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/creatures.tpk",
                                             "/data/dungeon_o_clock/creatures.tpk"),
                            "the shared creatures pack must be on the card");
+  TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/items.tpk",
+                                            "/data/dungeon_o_clock/items.tpk"),
+                           "the shared items pack must be on the card");
   TEST_ASSERT_TRUE(kernel::cfg::set_unit("littlefs"));
 }
 
@@ -2889,6 +2892,7 @@ static void dungeon_remove_packs() {
     card->remove(disk);
   }
   card->remove("/data/dungeon_o_clock/creatures.tpk");
+  card->remove("/data/dungeon_o_clock/items.tpk");
   card->remove("/data/dungeon_o_clock");
   card->remove("/data");
 }
@@ -5626,6 +5630,196 @@ void test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, lost, why);
   snprintf(why, sizeof(why), "the front wall after walking away differs from the cached base: %d pixels", diff);
   TEST_ASSERT_TRUE_MESSAGE(diff <= 24, why);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **A dead monster lies under the knight**: the corpse is a thing on the floor, so it is painted before every
+// living character and never covers the knight, whichever cell of the front of the room it fell on.
+void test_the_dungeon_o_clock_a_corpse_lies_under_the_knight(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=16\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int room2 = 0, cols2 = 0, rows2 = 0, conn2 = 0;
+  char theme2[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room2, &cols2, &rows2, theme2, sizeof(theme2), &conn2), g_out);
+  TEST_ASSERT_EQUAL_STRING("castle_feast", theme2);
+  char grid2[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid2, sizeof(grid2)), g_out);
+  DungeonPortal portals[16];
+  const int n_portals = dungeon_read_portals(g_out, portals, 16);
+  DungeonNpc npcs[16];
+  const int n_npcs = dungeon_read_npcs(g_out, npcs, 16);
+  DungeonSign signs[8];
+  const int n_signs = dungeon_read_signs(g_out, signs, 8);
+  int ir[8] = {0}, ic[8] = {0}, nitems = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] item ")) != nullptr; at += 8) {
+    int r = 0, c = 0;
+    if (sscanf(at, "[dungeon_o_clock] item %d,%d", &r, &c) == 2 && nitems < 8) {
+      ir[nitems] = r;
+      ic[nitems] = c;
+      ++nitems;
+    }
+  }
+  int chest_r = 0, chest_c = 0;
+  const char* mission_line = strstr(g_out, "[dungeon_o_clock] mission ");
+  if (mission_line != nullptr) {
+    const char* at = strstr(mission_line, "chest=");
+    if (at != nullptr) sscanf(at, "chest=%d,%d", &chest_r, &chest_c);
+  }
+  const auto cell_free = [&](int r, int c) {
+    if (r < 1 || r > rows2 || c < 1 || c > cols2) return false;
+    if (grid2[(r - 1) * cols2 + (c - 1)] != '.') return false;
+    for (int i = 0; i < n_portals; ++i) {
+      if ((portals[i].r == r && portals[i].c == c) ||
+          (portals[i].fr == r && portals[i].fc == c)) return false;
+    }
+    for (int i = 0; i < n_npcs; ++i) if (npcs[i].r == r && npcs[i].c == c) return false;
+    for (int i = 0; i < n_signs; ++i) if (signs[i].r == r && signs[i].c == c) return false;
+    for (int i = 0; i < nitems; ++i) {
+      if (abs(ir[i] - r) <= 2 && abs(ic[i] - c) <= 2) return false;
+    }
+    if (chest_r > 0 && abs(chest_r - r) <= 2 && abs(chest_c - c) <= 2) return false;
+    return true;
+  };
+  // The knight stands on a free cell near the middle and the monster fell on the cell in front of him: the
+  // east one, or the south one when the east is taken.
+  int kr = 0, kc = 0, er = 0, ec = 0, best = 1 << 30;
+  for (int r = 1; r <= rows2; ++r) {
+    for (int c = 1; c <= cols2; ++c) {
+      if (!cell_free(r, c)) continue;
+      int nr = 0, nc = 0;
+      if (c < cols2 && cell_free(r, c + 1)) { nr = r; nc = c + 1; }
+      else if (r < rows2 && cell_free(r + 1, c)) { nr = r + 1; nc = c; }
+      if (nr == 0) continue;
+      const int d = abs(r - rows2 / 2) + abs(c - cols2 / 2);
+      if (d < best) {
+        best = d;
+        kr = r;
+        kc = c;
+        er = nr;
+        ec = nc;
+      }
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(kr > 0, "the hall needs a free cell with a free cell in front of it");
+
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the room must be saved");
+  // The level record with its enemies and hearts fields cut: `npc_gargoyle` laid on its cell, dead, or nothing.
+  const auto with_dead = [&](const char* enemy, char* out, size_t cap) -> bool {
+    const char* line = dungeon_level_line(levels, 7, room2);
+    if (line == nullptr) return false;
+    const char* enemies_at = nullptr;
+    const char* shape_at = nullptr;
+    int pipes = 0;
+    for (const char* at = line; *at != '\0' && *at != '\n'; ++at) {
+      if (*at != '|') continue;
+      ++pipes;
+      if (pipes == 6) enemies_at = at + 1;
+      else if (pipes == 8) { shape_at = at + 1; break; }
+    }
+    if (enemies_at == nullptr || shape_at == nullptr) return false;
+    const char* shape_end = strchr(shape_at, '\n');
+    if (shape_end == nullptr) shape_end = shape_at + strlen(shape_at);
+    snprintf(out, cap, "%.*s%s||%.*s%s", static_cast<int>(enemies_at - levels), levels, enemy,
+             static_cast<int>(shape_end - shape_at), shape_at, shape_end);
+    return true;
+  };
+  char fixed[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(with_dead("", fixed, sizeof(fixed)), levels);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=16\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n", kr, kc, cols2, rows2);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", fixed));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  DungeonState st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(kr, st.pr, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(kc, st.pc, g_out);
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  const int kx = dv.x + (kc - kr) * dv.stepx - st.camx;
+  const int ky = dv.y + (kc + kr - 2) * dv.stepy - st.camy;
+  TEST_ASSERT_TRUE_MESSAGE(kx - 126 >= dv.x && kx + 126 <= dv.x + dv.w &&
+                           ky - 83 >= dv.y && ky + 39 <= dv.y + dv.h,
+                           "the knight and the corpse must be whole inside the view");
+  static uint8_t ref_page[600 * 960];
+  const int pw = view.width, ph = view.height;
+  TEST_ASSERT_TRUE(pw > 0 && pw <= 600 && ph > 0 && ph <= 960);
+  for (int y = 0; y < ph; ++y) {
+    for (int x = 0; x < pw; ++x) ref_page[y * pw + x] = page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+  }
+  static char base[32768];
+  char key[32];
+  snprintf(key, sizeof(key), "t%d_%04x_%04x", room2, st.camx + 32768, st.camy + 32768);
+  const size_t row_bytes = static_cast<size_t>((dv.w + 7) / 8);
+  const size_t want_bytes = 16u + row_bytes * static_cast<size_t>(dv.h);
+  const size_t got = kernel::session::copy("dungeon_o_clock", key, base, sizeof(base));
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(static_cast<uint32_t>(want_bytes), static_cast<uint32_t>(got), key);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  char enemy[64];
+  snprintf(enemy, sizeof(enemy), "npc_gargoyle,%d,%d,0,0,1,0", er, ec);
+  TEST_ASSERT_TRUE_MESSAGE(with_dead(enemy, fixed, sizeof(fixed)), levels);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", fixed));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  DungeonState fell;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &fell), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(st.camx, fell.camx, "the corpse must not move the camera");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(st.camy, fell.camy, g_out);
+  int covered = 0, corpse = 0;
+  for (int y = dv.y; y < dv.y + dv.h; ++y) {
+    for (int x = dv.x; x < dv.x + dv.w; ++x) {
+      const int lx = x - dv.x, ly = y - dv.y;
+      const uint8_t byte = static_cast<uint8_t>(base[16u + static_cast<size_t>(ly) * row_bytes +
+                                                   static_cast<size_t>(lx / 8)]);
+      const uint8_t was = ((byte >> (7 - (lx & 7))) & 1u) == 0 ? 0 : 15;
+      const uint8_t now = page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+      const uint8_t alone = ref_page[y * pw + x];
+      if (alone != was) {
+        if (now != alone) ++covered;
+      } else if (now != alone) {
+        ++corpse;
+      }
+    }
+  }
+  char why[200];
+  snprintf(why, sizeof(why), "the corpse covers %d pixels of the knight and paints %d of its own", covered,
+           corpse);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, covered, why);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, corpse, why);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   dungeon_remove_installed_app(storage);
@@ -17617,7 +17811,8 @@ void test_the_difficulty_changes_the_generators(void) {
 }
 
 // **The coins and the drawer**: items are bought and sold only at the shops, the four slots reject a fifth object,
-// a floor pickup leaves the cell and survives the save, and a shopkeeper's dialogue adds the Buy and Sell choices.
+// a floor pickup leaves the cell and survives the save, a dropped item is not picked up on the reload that stands
+// on it, and a shopkeeper's dialogue adds the Buy and Sell choices.
 void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -17721,6 +17916,21 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
                            "items.load_save(dv)\n"
                            "console.print('dropreload ' ..\n"
                            "  tostring(items.save_line():find('dropped=7,6,goblet', 1, true) ~= nil))\n"
+                           "local pcell, pcombat = {}, { at = {}, pickup_at = {}, item_at = {} }\n"
+                           "local pE = { seed = 7, theme = 'forest', oy = 0, ox = 0, rw = 0, rh = 0,\n"
+                           "  index_of = index_of, floor_at = dfloor, blocked = dblocked, protected_cells = {},\n"
+                           "  portal_at = dportal, cell_obj = pcell, combat = pcombat }\n"
+                           "items.populate(pE)\n"
+                           "local pctx = { seed = 7, index_of = index_of, player_r = 2, player_c = 2,\n"
+                           "  floor_at = dfloor, blocked = dblocked, portal_at = dportal, cell_obj = pcell, combat = pcombat }\n"
+                           "local dplaced2 = pcell[index_of(2, 2)] ~= nil\n"
+                           "local onload = items.collect(pctx)\n"
+                           "pctx.player_r, pctx.player_c = 2, 3\n"
+                           "items.collect(pctx)\n"
+                           "pctx.player_r, pctx.player_c = 2, 2\n"
+                           "local afterload = items.collect(pctx)\n"
+                           "console.print('dropload ' .. tostring(dplaced2) .. ' ' ..\n"
+                           "  tostring(onload) .. ' ' .. tostring(afterload) .. ' ' .. #items.bag() .. ' ' .. items.bag()[1])\n"
                            "script.social.open({ variant = 'npc_merchant', want_talk = true })\n"
                            "script.social.close(true)\n"
                            "console.print('social done')\n"
@@ -17753,6 +17963,7 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "usefull false false 2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "drop true 1 true true false true 1 goblet"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dropreload true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dropload true false true 1 goblet"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Merchant"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social options 5"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social done"), g_out);
@@ -18902,13 +19113,13 @@ void test_the_dungeon_o_clock_drawer_trade_page(void) {
                            "  tostring(settings.item_menu ~= nil and settings.item_menu.title == 'Potion') .. ' ' ..\n"
                            "  tostring(settings.item_menu ~= nil and #settings.item_menu.items == 2))\n"
                            "local im = settings.item_menu\n"
-                           "local vertical = false\n"
-                           "if im ~= nil then\n"
-                           "  local hit = ui.tap(im.x + im.w - 20, im.y + 80)\n"
+                           "local menupick = false\n"
+                           "if im ~= nil and im.on_pick ~= nil then\n"
+                           "  im.on_pick(im, 1)\n"
                            "  settings.tick(mini)\n"
-                           "  vertical = hit ~= nil and item_combat.hp == 5 and #items.bag() == 1 and settings.item_menu == nil\n"
+                           "  menupick = item_combat.hp == 5 and #items.bag() == 1 and settings.item_menu == nil\n"
                            "end\n"
-                           "print('vertical ' .. tostring(vertical))\n"
+                           "print('menupick ' .. tostring(menupick))\n"
                            "print('itemused ' .. item_combat.hp .. ' ' .. #items.bag() .. ' ' .. item_said)\n"
                            "items.load_save({ coins = '17', bag = 'potion,scroll', collected = '' })\n"
                            "release()\n"
@@ -18998,7 +19209,7 @@ void test_the_dungeon_o_clock_drawer_trade_page(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "refresh false true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gridtap true true false true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "itemmenu true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "vertical true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "menupick true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "itemused 5 1 Potion restores 2 health."), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "opentrade true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(
@@ -19047,8 +19258,8 @@ void test_the_dungeon_o_clock_drawer_trade_page(void) {
 }
 
 // **A surface mission is generated in the current plan and applied to the map**: the giver is an existing NPC
-// with a key dialogue option, the drawer keeps mission keys, a locked chest opens with its key and the mission
-// survives a save and an old save without mission data.
+// with a key dialogue option, the drawer keeps mission keys, a locked chest opens with its key, the mission
+// survives a save —also under the catacombs— and an old save without mission data.
 void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -19170,6 +19381,32 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "local needgive = missions.give(fresh.id)\n"
                            "print('need ' .. tostring(needopt ~= nil and needopt.mission_give == nil and\n"
                            "  needopt.next.text:find('Bring me', 1, true) ~= nil) .. ' ' .. tostring(needgive) .. ' ' .. fresh.state)\n"
+                           "items.new_run()\n"
+                           "missions.new_run()\n"
+                           "missions.load_save(v)\n"
+                           "local under = missions.enter_world(world, 77, 'under')\n"
+                           "items.load_save(v)\n"
+                           "local kept = missions.save_line()\n"
+                           "print('under ' .. tostring(under == nil) .. ' ' ..\n"
+                           "  tostring(kept:find('7:given', 1, true) ~= nil) .. ' ' .. tostring(items.count(m.key_id)))\n"
+                           "items.new_run()\n"
+                           "missions.new_run()\n"
+                           "local mneed = missions.enter_world(dungeon.make_world(1), 1, 'surface')\n"
+                           "local nctx = { room_id = mneed ~= nil and mneed.giver_room or 0, hour = 4, theme = 'forest', enemies = {} }\n"
+                           "local missopt = mneed ~= nil and missions.option(mneed.giver_kind, nctx) or nil\n"
+                           "local story_wait = mneed ~= nil and missopt ~= nil and missopt.mission_give == nil and\n"
+                           "  missopt.next.text:find('Bring me', 1, true) ~= nil\n"
+                           "local need_given = mneed ~= nil and items.give(mneed.needs_item) or false\n"
+                           "local storyopt = mneed ~= nil and missions.option(mneed.giver_kind, nctx) or nil\n"
+                           "local story_ready = mneed ~= nil and storyopt ~= nil and storyopt.mission_give == mneed.id\n"
+                           "local story_gave = false\n"
+                           "if mneed ~= nil then story_gave = missions.give(mneed.id) end\n"
+                           "print('stories ' .. tostring(mneed ~= nil) .. ' ' .. tostring(need_given) .. ' ' ..\n"
+                           "  tostring(story_wait) .. ' ' .. tostring(story_ready) .. ' ' .. tostring(story_gave) .. ' ' ..\n"
+                           "  tostring(mneed ~= nil and items.count(mneed.needs_item) == 0) .. ' ' ..\n"
+                           "  tostring(mneed ~= nil and items.count(mneed.key_id) == 1) .. ' ' ..\n"
+                           "  tostring(mneed ~= nil and mneed.title ~= nil) .. ' ' ..\n"
+                           "  tostring(mneed ~= nil and tostring(mneed.key_sprite):find('^item_key_') ~= nil))\n"
                            "while true do sys.delay(20):await() end\n"));
   static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua",
                                          "script.lua", "roles.lua", "dungeon_gen.lua"};
@@ -19200,6 +19437,8 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "done false true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "old true 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "need true false offered"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "under true true 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stories true true true true true true true true true"), g_out);
   close_any_app();
   for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
     char disk[128];
@@ -36202,6 +36441,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_it);
   RUN_TEST(test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight);
   RUN_TEST(test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away);
+  RUN_TEST(test_the_dungeon_o_clock_a_corpse_lies_under_the_knight);
   RUN_TEST(test_the_dungeon_o_clock_camera_turns_one_page_at_a_time);
   RUN_TEST(test_the_dungeon_o_clock_monsters_see_across_the_room);
   RUN_TEST(test_the_dungeon_o_clock_counts_the_days_while_it_is_closed);

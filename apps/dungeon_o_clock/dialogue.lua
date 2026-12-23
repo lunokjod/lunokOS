@@ -7,6 +7,11 @@ local kRoots = { '/res/dialogues.txt', '/sd/data/dungeon_o_clock/dialogues.txt' 
 local places = {}
 local speakers = {}
 
+local kAlias = { monk_fat = 'monk', monk_old = 'monk' }
+local function alias(kind)
+  return kAlias[kind] or kind
+end
+
 local function trim(text)
   return (text:gsub('^%s+', ''):gsub('%s+$', ''))
 end
@@ -184,17 +189,17 @@ local function matches(spec, hour, ctx)
 end
 
 function M.title(kind)
-  local sp = speakers[kind]
+  local sp = speakers[alias(kind)]
   return (sp ~= nil) and sp.title or nil
 end
 
 function M.say(kind)
-  local sp = speakers[kind]
+  local sp = speakers[alias(kind)]
   return (sp ~= nil) and sp.say or nil
 end
 
 function M.talks_at(kind, hour, ctx)
-  local sp = speakers[kind]
+  local sp = speakers[alias(kind)]
   if sp == nil or #sp.tree == 0 then return false end
   for i = 1, #sp.tree do
     if matches(sp.tree[i].spec, hour, ctx) then return true end
@@ -203,7 +208,7 @@ function M.talks_at(kind, hour, ctx)
 end
 
 function M.root(kind, ctx)
-  local sp = speakers[kind]
+  local sp = speakers[alias(kind)]
   if sp == nil then return nil end
   local hour = (ctx ~= nil) and ctx.hour or nil
   if #sp.tree > 0 then

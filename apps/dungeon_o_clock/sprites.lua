@@ -6,7 +6,7 @@ local M = {}
 
 local kEntity = {
   '^chest$', '^weapon_rack', '^armor_stand', '^map_unrolled', '^potion', '^scroll_rolled',
-  '^keys_ring$', '^coins$', '^mortar_pestle',
+  '^keys_ring$', '^coins$', '^mortar_pestle', '^item_',
 }
 
 local settings, failed, log, tag

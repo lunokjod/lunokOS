@@ -1,6 +1,7 @@
 local M = {}
 local script = require('script')
 local anchors = require('tile_anchors')
+local kTrestleLift = 49 -- top surface of the plain feast trestle
 
 local function variant(list, r, c)
   return list[((r * 3 + c * 5) % #list) + 1]
@@ -327,7 +328,7 @@ local function layout_tavern(E)
       local c = c0 + k
       local n = (r * 3 + k * 2) % #surfaces
       if E.place(r, c, 'table',
-        { surfaces[n + 1], surfaces[(n + 1) % #surfaces + 1] }, E.surface_lift) then
+        { surfaces[n + 1], surfaces[(n + 1) % #surfaces + 1] }, kTrestleLift) then
         E.place(r - 1, c, 'chair')
         E.place(r + 1, c, 'stool_wood')
         E.rug(r, c, 'rug_checker')
@@ -378,8 +379,8 @@ local function layout_study(E)
     E.place(r, c + 1, 'chair')
     E.place(r + 1, c, 'chair')
   end
-  E.place_any(E.near(y1 - 1, x0 + 1), 'castle_sideboard_facing_se')
-  E.place_any(E.near(y1 - 1, x1 - 1), 'castle_chest_of_drawers_facing_sw')
+  E.fill_side('left', { 'castle_sideboard_facing_se' }, 1, 1, 1)
+  E.fill_side('top', { 'castle_chest_of_drawers_facing_sw' }, 1, 1, 1)
   E.place_any(E.near(y0 + 1, x1 - 1), 'castle_statue_bust_facing_sw')
   E.wall_put('ne', y0, E.cx, 'fireplace_ne')
   E.rug(E.cy, E.cx, 'rug_carpet')
@@ -758,5 +759,224 @@ M.tower = layout_tower
 M.library = layout_library
 M.forge = layout_forge
 M.castle_treasury = layout_castle_treasury
+
+-- **The cloister**: a stone walk around a garden garth, with the arcade on the garden side; every room moves
+-- its features a little (centre, side or walk, beds, hedges, benches, tree and planters) while the cross paths stay open.
+local function layout_cloister(E)
+  local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
+  local cx, cy = E.cx, E.cy
+  local rnd = E.rnd
+  local function ordered(list)
+    local out, start = {}, rnd(#list) + 1
+    for i = 1, #list do out[#out + 1] = list[((start + i - 2) % #list) + 1] end
+    return out
+  end
+  local function paint(r, c, name)
+    if r < y0 or r > y1 or c < x0 or c > x1 then return end
+    local idx = E.index_of(r, c)
+    if E.floor_at[idx] ~= nil and not E.protected_cells[idx] then E.floor_at[idx] = name end
+  end
+  local function put(r, c, name, reserved_ok)
+    if r < y0 or r > y1 or c < x0 or c > x1 then return false end
+    if E.place(r, c, name) then return true end
+    if not reserved_ok then return false end
+    local pen = E.areas and E.areas.pen
+    if pen ~= nil and r >= pen[1] and r <= pen[3] and c >= pen[2] and c <= pen[4] then return false end
+    local idx = E.index_of(r, c)
+    if E.floor_at[idx] == nil or E.blocked[idx] or E.protected_cells[idx] or
+       E.portal_at[idx] ~= nil or E.cell_obj[idx] ~= nil then return false end
+    E.cell_obj[idx], E.blocked[idx] = name, true
+    if E.path_exists == nil or E.path_exists() then return true end
+    E.cell_obj[idx], E.blocked[idx] = nil, false
+    return false
+  end
+  local function try_cells(cells, name, reserved_ok)
+    for i = 1, #cells do
+      if put(cells[i][1], cells[i][2], name, reserved_ok) then return cells[i] end
+    end
+    return nil
+  end
+  local garden = (w >= 5 and h >= 5)
+  local pad = (w >= 10 and h >= 8) and 2 or 1
+  local gx0, gy0, gx1, gy1 = x0 + pad, y0 + pad, x1 - pad, y1 - pad
+  if not garden then gx0, gy0, gx1, gy1 = x0, y0, x1, y1 end
+  local slabs = { 'floor_slab_worn', 'floor_slab_c' }
+  local crops = { 'floor_crops_ne_sw', 'floor_crops_nw_se' }
+  local beds = rnd(4)
+  local diag_beds = (rnd(2) == 0)
+  for r = y0, y1 do
+    for c = x0, x1 do
+      local inner = r >= gy0 and r <= gy1 and c >= gx0 and c <= gx1
+      if not inner then
+        local corner = (r == y0 or r == y1) and (c == x0 or c == x1)
+        paint(r, c, corner and 'floor_cloister_tile' or slabs[((r + c) % 2) + 1])
+      elseif r == cy or c == cx then
+        paint(r, c, 'floor_cobble_b')
+      elseif r == gy0 or r == gy1 or c == gx0 or c == gx1 then
+        paint(r, c, (beds == 2 and ((r + c) % 2 == 0)) and 'floor_flower_b' or 'floor_grass_b')
+      elseif math.abs(r - cy) == 1 and math.abs(c - cx) == 1 and
+             (beds == 0 or beds == 3 or (beds == 1 and (((r < cy) == (c < cx)) == diag_beds))) then
+        paint(r, c, ((r < cy) == (c < cx)) and crops[1] or crops[2])
+      elseif beds == 3 and ((r - gy0) % 2) == 0 and ((c - gx0) % 2) == 0 then
+        paint(r, c, 'floor_flower_b')
+      else
+        paint(r, c, 'floor_grass_b')
+      end
+    end
+  end
+  for _, name in ipairs({ 'cell_wall_ne', 'cell_wall_nw', 'cell_wall_se', 'cell_wall_sw' }) do
+    local edge = name:sub(-2)
+    local plain = 'wall_' .. edge
+    local walls = E[name]
+    for idx, wall in pairs(walls) do
+      if wall == 'wall_alt_' .. edge then walls[idx] = plain end
+    end
+  end
+  local plain_arcade = (rnd(2) == 0)
+  if garden then
+    local bay_ne = plain_arcade and 'arcade_plain_ne' or 'arcade_ne'
+    local bay_nw = plain_arcade and 'arcade_plain_nw' or 'arcade_nw'
+    local corner_name = plain_arcade and 'arcade_plain_corner' or 'arcade_corner'
+    for c = gx0, gx1 do
+      local name = (c ~= cx) and bay_ne or nil
+      E.cell_wall_ne[E.index_of(gy0, c)] = name
+      local front = E.index_of(gy1 + 1, c)
+      if E.floor_at[front] ~= nil then E.cell_wall_ne[front] = name end
+    end
+    for r = gy0, gy1 do
+      local name = (r ~= cy) and bay_nw or nil
+      E.cell_wall_nw[E.index_of(r, gx0)] = name
+      local side = E.index_of(r, gx1 + 1)
+      if E.floor_at[side] ~= nil then E.cell_wall_nw[side] = name end
+    end
+    local corner = E.index_of(gy0, gx0)
+    if E.cell_wall_ne[corner] ~= nil and E.cell_wall_nw[corner] ~= nil then
+      E.cell_wall_ne[corner], E.cell_wall_nw[corner] = corner_name, nil
+    end
+  end
+  M.pen(E)
+  local sides = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+  local side_order = ordered(sides)
+  local lav_at, cross_at
+  local style = rnd(3)
+  local lav_cells = {}
+  if style == 0 then
+    for _, s in ipairs(side_order) do
+      local dr, dc = s[1], s[2]
+      if dr == -1 or dr == 1 then
+        local rows = (dr == -1) and { gy0 - 1, y0 } or { gy1 + 1, y1 }
+        local cols = { gx0 + 1, gx1 - 1, gx0 + 2, gx1 - 2 }
+        for _, r in ipairs(rows) do
+          for _, c in ipairs(cols) do
+            if r ~= cy and c ~= cx then lav_cells[#lav_cells + 1] = { r, c } end
+          end
+        end
+      else
+        local cols = (dc == -1) and { gx0 - 1, x0 } or { gx1 + 1, x1 }
+        local rows = { gy0 + 1, gy1 - 1, gy0 + 2, gy1 - 2 }
+        for _, c in ipairs(cols) do
+          for _, r in ipairs(rows) do
+            if r ~= cy and c ~= cx then lav_cells[#lav_cells + 1] = { r, c } end
+          end
+        end
+      end
+    end
+  else
+    if style == 2 then lav_cells[#lav_cells + 1] = { cy, cx } end
+    for _, s in ipairs(side_order) do
+      lav_cells[#lav_cells + 1] = { cy + s[1], cx + s[2] }
+    end
+    for _, s in ipairs(side_order) do
+      lav_cells[#lav_cells + 1] = { cy - s[1], cx - s[2] }
+    end
+  end
+  lav_at = try_cells(lav_cells, 'lavatorium', style ~= 0)
+  local cross_cells = {}
+  if rnd(2) == 0 then cross_cells[#cross_cells + 1] = { cy, cx } end
+  for _, s in ipairs(side_order) do
+    cross_cells[#cross_cells + 1] = { cy + s[1], cx + s[2] }
+    cross_cells[#cross_cells + 1] = { cy - s[1], cx - s[2] }
+  end
+  cross_cells[#cross_cells + 1] = { cy, cx }
+  for _, s in ipairs(ordered({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } })) do
+    cross_cells[#cross_cells + 1] = { cy + s[1], cx + s[2] }
+  end
+  cross_at = try_cells(cross_cells, 'garth_cross', true)
+  if lav_at == nil and cross_at == nil then
+    try_cells({ { cy, cx }, { cy - 1, cx }, { cy + 1, cx }, { cy, cx - 1 }, { cy, cx + 1 } },
+              'castle_floor_basin', true)
+  end
+  if garden then
+    local top, bottom, left, right = true, true, true, true
+    if top and left then put(gy0, gx0, 'hedge_corner', true) end
+    if top and right then put(gy0, gx1, 'hedge_corner_e', true) end
+    if bottom and left then put(gy1, gx0, 'hedge_corner_w', true) end
+    if bottom and right then put(gy1, gx1, 'hedge_corner_s', true) end
+    if top then
+      for c = gx0 + 1, gx1 - 1 do
+        if c ~= cx then put(gy0, c, 'hedge_low_ne', true) end
+      end
+    end
+    if bottom then
+      for c = gx0 + 1, gx1 - 1 do
+        if c ~= cx then put(gy1, c, 'hedge_low_se', true) end
+      end
+    end
+    if left then
+      for r = gy0 + 1, gy1 - 1 do
+        if r ~= cy then put(r, gx0, 'hedge_low_nw', true) end
+      end
+    end
+    if right then
+      for r = gy0 + 1, gy1 - 1 do
+        if r ~= cy then put(r, gx1, 'hedge_low_sw', true) end
+      end
+    end
+    local corners = ordered({ { gy0 + 1, gx0 + 1 }, { gy0 + 1, gx1 - 1 },
+                              { gy1 - 1, gx0 + 1 }, { gy1 - 1, gx1 - 1 } })
+    try_cells(corners, 'tree_yew', true)
+    local planters = ordered({ { cy - 2, cx - 2 }, { cy - 2, cx + 2 },
+                               { cy + 2, cx - 2 }, { cy + 2, cx + 2 } })
+    local want_planters = rnd(4) + 1
+    for i = 1, #planters do
+      if i > want_planters then break end
+      local r, c = planters[i][1], planters[i][2]
+      try_cells({ { r, c }, { r, c + 1 }, { r + 1, c }, { r, c - 1 }, { r - 1, c } },
+                'planter_herb', true)
+    end
+  end
+  local bench_sides = ordered(sides)
+  local want_benches = rnd(2) + 1
+  local placed = 0
+  for _, s in ipairs(bench_sides) do
+    if placed >= want_benches then break end
+    local cells = {}
+    if s[1] == -1 or s[1] == 1 then
+      local r = (s[1] == -1) and y0 or y1
+      for c = x0 + 1, x1 - 1 do cells[#cells + 1] = { r, c } end
+    else
+      local c = (s[2] == -1) and x0 or x1
+      for r = y0 + 1, y1 - 1 do cells[#cells + 1] = { r, c } end
+    end
+    local start = (#cells > 0) and (rnd(#cells) + 1) or 1
+    for i = 1, #cells do
+      local cell = cells[((start + i - 2) % #cells) + 1]
+      if put(cell[1], cell[2], 'bench_stone', false) then
+        placed = placed + 1
+        break
+      end
+    end
+  end
+  if E.areas ~= nil then
+    local ar, ac = cy, cx
+    if cross_at then ar, ac = cross_at[1], cross_at[2]
+    elseif lav_at then ar, ac = lav_at[1], lav_at[2] end
+    E.areas.field = { gy0, gx0, gy1, gx1, 'floor_crops floor_plowed floor_grass floor_flower' }
+    E.areas.altar = { math.max(gy0, ar - 1), math.max(gx0, ac - 1),
+                      math.min(gy1, ar + 1), math.min(gx1, ac + 1) }
+    E.areas.aisle = { y0, x0, y1, x1, 'floor_slab floor_cloister' }
+  end
+end
+M.cloister = layout_cloister
 
 return M

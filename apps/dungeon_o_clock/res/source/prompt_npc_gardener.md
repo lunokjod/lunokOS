@@ -2,6 +2,6 @@ Create one transparent 1-bit PNG sprite sheet for Dungeon o'Clock: neutral garde
 
 Exact placement: columns left to right are se, sw, ne, nw. Rows top to bottom are 1 idle; 2 walk stride A; 3 walk stride B. Cell top-left is ((column-1)x240,(row-1)x180); every frame is the full 240 x 180 cell with transparent padding.
 
-An adult medieval gardener in work clothes, a straw hat and gloves, carrying one watering can. Calm and peaceful, never hostile.
+An adult medieval peasant gardener in a rough long-sleeved wool tunic belted with rope, plain hose and leather shoes, a wide-brimmed woven straw hat, carrying one plain wooden pail. Weathered, calm and peaceful, never hostile; no gloves, no pockets, no modern jacket, no modern watering can and no modern clothing or tools.
 
 Return only the PNG. Do not add labels, extra poses, ground or scenery.

@@ -10,6 +10,8 @@ local kMissions = require('missions')
 
 local M = {}
 local kStepX, kStepY = 64, 32
+local kSmallTableLift = 30 -- top surface of the 56 px dorm bedside table
+local kBanquetTableLift = 49 -- top surface of the plain feast trestle
 
 -- **The props laid on a surface** (a table, a shelf) spread along the two pixels of its isometric step, so a
 -- row of coins or bottles reads as sitting on the top of the prop and not at its foot.
@@ -187,6 +189,7 @@ end
 
 local function layout_dining(E)
   local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
+  local abbey = E.role == kRole.abbey_refectory
   local len = w - 2
   if len > 4 then len = 4 end
   if len < 2 then len = 2 end
@@ -224,9 +227,9 @@ local function layout_dining(E)
       if start_c ~= nil then
         for k = 0, len - 1 do
           local c = start_c + k
-          if E.place(r, c, 'table', surface_for(k, len), E.surface_lift) then
-            if r - 1 >= y0 then E.place(r - 1, c, 'chair') end
-            if r + 1 <= y1 then E.place(r + 1, c, 'chair') end
+          if E.place(r, c, 'table', surface_for(k, len), abbey and E.surface_lift or kBanquetTableLift) then
+            if r - 1 >= y0 then E.place(r - 1, c, 'chair_abbey_facing_sw') end
+            if r + 1 <= y1 then E.place(r + 1, c, 'chair_abbey_facing_ne') end
           end
         end
       end
@@ -287,6 +290,7 @@ end
 
 local function layout_bedroom(E)
   local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
+  local abbey = E.role == kRole.abbey_dorm
   local beds = {}
   local max_beds = math.max(1, math.min(4, math.floor(w * h / 30) + 1))
   local function beds_on(side, name)
@@ -294,7 +298,7 @@ local function layout_bedroom(E)
     for i = 2, #cells, 3 do
       if #beds >= max_beds then break end
       local cell = cells[i]
-      -- **A bed is wider than a cell** (148 px against the 128 px of the floor), so on the row of the wall its head
+      -- **A bed is wider than a cell** (132 px against the 128 px of the floor), so on the row of the wall its head
       -- goes into the panels: it stands one cell in and the wall cell behind it is the one that takes the curtain.
       local r, c = cell.r, cell.c
       if side == 'top' then r = r + 1 else c = c + 1 end
@@ -303,8 +307,8 @@ local function layout_bedroom(E)
       end
     end
   end
-  beds_on('top', 'castle_bed_four_poster_facing_sw')
-  beds_on('left', 'castle_bed_four_poster_facing_se')
+  beds_on('top', abbey and 'bed_abbey_head_ne' or 'castle_bed_four_poster_facing_sw')
+  beds_on('left', abbey and 'bed_abbey_head_nw' or 'castle_bed_four_poster_facing_se')
   E.fill_side('top', { 'castle_wardrobe_facing_sw', 'castle_armoire_facing_sw',
                        'castle_chest_of_drawers_facing_sw', 'castle_linen_cupboard_facing_sw' },
               2, 1, 2)
@@ -320,7 +324,8 @@ local function layout_bedroom(E)
       cells = { { r = b.r + 1, c = b.c }, { r = b.r - 1, c = b.c } }
     end
     E.place_any(cells, 'table',
-      { 'candelabra', 'book_open_ne_sw', 'castle_table_perfume' }, E.surface_lift)
+      { E.pick({ 'castle_table_candelabra_nw_se', 'book_open_ne_sw', 'castle_table_perfume' }) },
+      abbey and E.surface_lift or kSmallTableLift)
   end
   if w >= 5 and h >= 5 then
     E.rug(E.cy, E.cx, E.pick({ 'rug_round' }))
@@ -332,9 +337,9 @@ local function layout_bedroom(E)
   for i = 1, #beds do
     local b = beds[i]
     if b.side == 'top' then
-      E.wall_put('ne', b.wall_r, b.wall_c, 'curtain_ne')
+      if not abbey then E.wall_put('ne', b.wall_r, b.wall_c, 'curtain_ne') end
     else
-      E.wall_put('nw', b.wall_r, b.wall_c, 'curtain_nw')
+      if not abbey then E.wall_put('nw', b.wall_r, b.wall_c, 'curtain_nw') end
     end
   end
   local ne_hang = E.wall_list('ne', { 'tapestry', 'banner', 'painting', 'mirror', 'curtain' })
@@ -622,32 +627,46 @@ local function layout_castle_feast(E)
   end
   for r = y0 + 1, y1 - 1 do E.rug(r, aisle, runner) end
   local rows
-  if h >= 10 then rows = { y0 + 2, y0 + 5, y0 + 8 }
+  if h >= 11 then rows = { y0 + 2, y0 + 5, y0 + 8 }
   elseif h >= 7 then rows = { y0 + 2, y0 + 5 }
   elseif h >= 5 then rows = { y0 + 2 }
   else rows = { y0 + 1 } end
   local function surface_for(k, n)
-    if k == 0 then return { 'castle_table_roast_nw_se', 'castle_table_goblet',
-                            'castle_table_candelabra_nw_se' } end
-    if k == n - 1 then return { 'castle_table_bread_nw_se', 'castle_table_cheese_nw_se',
-                                'castle_table_goblet' } end
+    if k == 0 then return { 'castle_table_roast_nw_se', 'castle_table_goblet' } end
+    if k == n - 1 then return { 'castle_table_bread_nw_se', 'castle_table_cheese_nw_se' } end
     if k == n - 2 then return { 'castle_table_fruit_basket', 'castle_table_silver_plate' } end
     return { 'castle_table_candelabra_nw_se', 'castle_table_goblet' }
   end
   local function run(r, c0, len)
     if len <= 0 then return end
-    for k = 0, len - 1 do
-      local c = c0 + k
-      if E.place(r, c, 'table', surface_for(k, len), E.surface_lift) then
-        if r - 1 >= y0 then E.place(r - 1, c, 'chair') end
-        if r + 1 <= y1 then E.place(r + 1, c, 'chair') end
+    local function usable(c)
+      return E.free_cell(r, c) and E.free_cell(r - 1, c) and E.free_cell(r + 1, c)
+    end
+    local c = c0
+    while c < c0 + len do
+      if not usable(c) then
+        c = c + 1
+      else
+        local a = c
+        while c + 1 < c0 + len and usable(c + 1) do c = c + 1 end
+        local n = c - a + 1
+        if n >= 2 then
+          for k = 0, n - 1 do
+            local col = a + k
+            if E.place(r, col, 'table', surface_for(k, n), kBanquetTableLift) then
+              E.place(r - 1, col, 'chair_abbey_facing_sw')
+              E.place(r + 1, col, 'chair_abbey_facing_ne')
+            end
+          end
+        end
+        c = c + 1
       end
     end
   end
   local left_avail = math.max(0, aisle - x0 - 1)
   local right_avail = math.max(0, x1 - aisle - 1)
-  local left_len = math.min(3, left_avail)
-  local right_len = math.min(3, right_avail)
+  local left_len = math.min(4, left_avail)
+  local right_len = math.min(4, right_avail)
   local left_start = x0 + 1 + math.floor((left_avail - left_len) / 2)
   local right_start = aisle + 1 + math.floor((right_avail - right_len) / 2)
   for ri = 1, #rows do
@@ -672,18 +691,18 @@ end
 
 local function layout_castle_chamber(E)
   local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
-  local surfaces = { 'candelabra', 'book_open_ne_sw', 'castle_table_perfume',
+  local surfaces = { 'castle_table_candelabra_nw_se', 'book_open_ne_sw', 'castle_table_perfume',
                      'castle_table_flower_vase_roses', 'castle_table_sealed_letter_nw_se' }
   local beds = {}
   local function bed_at(c)
-    -- One cell in from the NE wall: the four-poster is 148 px wide and on the wall row its headboard went into the
+    -- One cell in from the NE wall: the four-poster is 132 px wide and on the wall row its headboard went into the
     -- panels.
     local cell = E.place_any({ { r = y0 + 1, c = c }, { r = y0 + 1, c = c - 1 },
                                { r = y0 + 1, c = c + 1 } }, 'castle_bed_four_poster_facing_sw')
     if cell ~= nil then
       beds[#beds + 1] = cell
-      E.place(cell.r, cell.c - 1, 'table', surfaces, E.surface_lift)
-      E.place(cell.r, cell.c + 1, 'table', surfaces, E.surface_lift)
+      E.place(cell.r, cell.c - 1, 'table', { E.pick(surfaces) }, kSmallTableLift)
+      E.place(cell.r, cell.c + 1, 'table', { E.pick(surfaces) }, kSmallTableLift)
     end
   end
   if w >= 10 then
@@ -695,9 +714,7 @@ local function layout_castle_chamber(E)
   end
   E.fill_side('left', { 'castle_gothic_wardrobe_facing_se', 'castle_wardrobe_facing_se',
                         'castle_armoire_facing_se', 'castle_chest_of_drawers_facing_se',
-                        'castle_linen_cupboard_facing_se' }, 3, 1, 4)
-  E.fill_side('bottom', { 'chest', 'cabinet' }, 4, 1, 2)
-  E.fill_side('right', { 'cabinet' }, 4, 2, 2)
+                        'castle_linen_cupboard_facing_se' }, 1, 1, 5)
   if w >= 5 and h >= 5 then
     E.rug(E.cy, E.cx, 'rug_round')
     for r = y0 + 1, y1 - 1 do E.rug(r, E.cx, 'rug_runner') end
@@ -719,22 +736,13 @@ local function layout_castle_chamber(E)
   E.dress_wall('nw', 'tapestry_nw', nw_hang, nw_light, 5, 2)
 end
 
-local function layout_garden(E, formal)
+local function layout_garden(E)
   local x0, y0, x1, y1, w, h = E.x0, E.y0, E.x1, E.y1, E.w, E.h
   local cx, cy = E.cx, E.cy
-  if E.areas ~= nil and not formal then
-    E.areas.field = { y0 + 2, x0 + 2, y1 - 2, x1 - 2, 'floor_crops floor_plowed' }
-    E.areas.altar = { math.max(y0, cy - 1), math.max(x0, cx - 1),
-                       math.min(y1, cy + 1), math.min(x1, cx + 1) }
-    E.areas.aisle = { y0 + 1, x0 + 1, y1 - 1, x1 - 1 }
-  end
   local lawn = E.pick({ 'floor_grass' })
   local flowers = { 'floor_flower' }
   local cobbles = { 'floor_cobble' }
-  local slabs = formal and { 'floor_slab_b', 'floor_slab_c' }
-    or { 'floor_slab_a', 'floor_slab_b' }
-  local crops = { 'floor_crops_ne_sw', 'floor_crops_nw_se' }
-  local plowed = { 'floor_plowed_ne_sw', 'floor_plowed_nw_se' }
+  local slabs = { 'floor_slab_b', 'floor_slab_c' }
 
   local function floor_ok(r, c)
     if r < y0 or r > y1 or c < x0 or c > x1 then return false end
@@ -774,15 +782,10 @@ local function layout_garden(E, formal)
         elseif dr == 1 or dc == 1 then
           name = variant(flowers, r, c)
         elseif dr >= 2 and dc >= 2 then
-          if formal then
-            if ((math.floor((dr - 2) / 2) + math.floor((dc - 2) / 2)) % 2) == 0 then
-              name = variant(flowers, r, c)
-            else
-              name = lawn
-            end
+          if ((math.floor((dr - 2) / 2) + math.floor((dc - 2) / 2)) % 2) == 0 then
+            name = variant(flowers, r, c)
           else
-            local k = math.floor((dr - 2) / 2) * 3 + math.floor((dc - 2) / 2)
-            name = ((k % 2) == 0) and variant(crops, r, c) or variant(plowed, r, c)
+            name = lawn
           end
         else
           name = lawn
@@ -792,84 +795,46 @@ local function layout_garden(E, formal)
     end
   end
 
-  local feature = formal and 'well_open' or 'well_roofed'
-  if not E.place(cy, cx, feature) then E.place(cy, cx, 'castle_floor_basin') end
-  if not formal then extra_layouts.pen(E) end
+  if not E.place(cy, cx, 'well_open') then E.place(cy, cx, 'castle_floor_basin') end
 
-  if formal then
-    local columns = { { cy - 2, cx - 2 }, { cy - 2, cx + 2 },
-                      { cy + 2, cx - 2 }, { cy + 2, cx + 2 } }
-    for i = 1, #columns do
-      E.place(columns[i][1], columns[i][2], (i % 2 == 0) and 'column' or 'column')
-    end
-    try_cells({ { y0 + 2, x0 + 2 }, { y0 + 2, x0 + 3 }, { y0 + 3, x0 + 2 } },
-              'castle_statue_king_facing_se')
-    try_cells({ { y0 + 2, x1 - 2 }, { y0 + 2, x1 - 3 }, { y0 + 3, x1 - 2 } },
-              'castle_statue_queen_facing_sw')
-    try_cells({ { y1 - 2, x0 + 2 }, { y1 - 2, x0 + 3 }, { y1 - 3, x0 + 2 } },
-              'castle_statue_lion_facing_se')
-    try_cells({ { y1 - 2, x1 - 2 }, { y1 - 2, x1 - 3 }, { y1 - 3, x1 - 2 } },
-              'castle_statue_lion_facing_sw')
-    try_cells({ { y0 + 3, x1 - 3 }, { y1 - 3, x0 + 3 }, { y0 + 3, x0 + 3 } }, 'tree_oak')
-    try_cells({ { y1 - 3, x1 - 3 }, { y1 - 3, x0 + 3 }, { y0 + 3, x1 - 3 } }, 'tree_oak')
-    local bushes = { { cy - 3, cx - 3 }, { cy - 3, cx + 3 }, { cy + 3, cx - 3 }, { cy + 3, cx + 3 },
-                     { cy - 3, cx - 2 }, { cy - 3, cx + 2 }, { cy + 3, cx - 2 }, { cy + 3, cx + 2 } }
-    for i = 1, #bushes do
-      E.place(bushes[i][1], bushes[i][2], 'bush')
-    end
-    local benches = { { cy - 2, cx - 1 }, { cy - 2, cx + 1 },
-                      { cy + 2, cx - 1 }, { cy + 2, cx + 1 } }
-    for i = 1, #benches do
-      E.place(benches[i][1], benches[i][2], (i % 2 == 0) and 'bench' or 'bench')
-    end
-    local urns = { { cy - 1, cx - 2 }, { cy - 1, cx + 2 },
-                   { cy + 1, cx - 2 }, { cy + 1, cx + 2 } }
-    for i = 1, #urns do E.place(urns[i][1], urns[i][2], 'castle_floor_urn') end
-  else
-    local corners = { { y0 + 1, x0 + 1 }, { y0 + 1, x1 - 1 },
-                      { y1 - 1, x0 + 1 }, { y1 - 1, x1 - 1 } }
-    for i = 1, #corners do
-      E.place(corners[i][1], corners[i][2], (i % 2 == 0) and 'column' or 'column')
-    end
-    local saints = { 'castle_statue_saint_facing_se', 'castle_statue_saint_facing_sw', 'statue' }
-    local spots = { { y0 + 2, x0 + 2 }, { y0 + 2, x1 - 2 },
-                    { y1 - 2, x0 + 2 }, { y1 - 2, x1 - 2 } }
-    for i = 1, #spots do
-      try_cells({ spots[i], { spots[i][1], spots[i][2] - 1 }, { spots[i][1] + 1, spots[i][2] } }, saints[i])
-    end
-    try_cells({ { y0 + 3, x0 + 3 }, { y0 + 4, x0 + 3 }, { y0 + 3, x0 + 4 } }, 'tree_oak')
-    try_cells({ { y0 + 3, x1 - 3 }, { y0 + 4, x1 - 3 }, { y0 + 3, x1 - 4 } }, 'tree_oak')
-    try_cells({ { y1 - 3, x0 + 3 }, { y1 - 4, x0 + 3 }, { y1 - 3, x0 + 4 } }, 'tree_oak')
-    try_cells({ { y1 - 3, x1 - 3 }, { y1 - 4, x1 - 3 }, { y1 - 3, x1 - 4 } }, 'tree_oak')
-    local herb_spots = { { cy - 2, cx - 2 }, { cy - 2, cx + 2 }, { cy + 2, cx - 2 }, { cy + 2, cx + 2 },
-                         { cy - 4, cx - 2 }, { cy - 4, cx + 2 }, { cy + 4, cx - 2 }, { cy + 4, cx + 2 } }
-    for i = 1, #herb_spots do
-      E.place(herb_spots[i][1], herb_spots[i][2], (i % 2 == 0) and 'bush' or 'bush')
-    end
-    local benches = { { cy - 2, cx - 1 }, { cy - 2, cx + 1 },
-                      { cy + 2, cx - 1 }, { cy + 2, cx + 1 } }
-    for i = 1, #benches do
-      E.place(benches[i][1], benches[i][2], (i % 2 == 0) and 'bench' or 'bench')
-    end
-    try_cells({ { y0 + 2, x1 - 2 }, { y1 - 2, x0 + 2 }, { y0 + 2, x0 + 2 } }, 'cart')
-    try_cells({ { y0 + 2, x1 - 2 }, { y1 - 2, x1 - 2 }, { y1 - 2, x0 + 2 } }, 'trough')
-    try_cells({ { y1 - 2, x1 - 2 }, { y0 + 2, x0 + 2 }, { y0 + 2, x1 - 2 } }, 'pot_stone')
-    try_cells({ { y0 + 2, x1 - 3 }, { y1 - 2, x0 + 3 }, { cy - 1, cx + 2 } }, 'basket')
-    try_cells({ { y0 + 2, x1 - 3 }, { y1 - 2, x0 + 3 }, { cy + 1, cx - 2 } }, 'sack')
+  local columns = { { cy - 2, cx - 2 }, { cy - 2, cx + 2 },
+                    { cy + 2, cx - 2 }, { cy + 2, cx + 2 } }
+  for i = 1, #columns do
+    E.place(columns[i][1], columns[i][2], (i % 2 == 0) and 'column' or 'column')
   end
+  try_cells({ { y0 + 2, x0 + 2 }, { y0 + 2, x0 + 3 }, { y0 + 3, x0 + 2 } },
+            'castle_statue_king_facing_se')
+  try_cells({ { y0 + 2, x1 - 2 }, { y0 + 2, x1 - 3 }, { y0 + 3, x1 - 2 } },
+            'castle_statue_queen_facing_sw')
+  try_cells({ { y1 - 2, x0 + 2 }, { y1 - 2, x0 + 3 }, { y1 - 3, x0 + 2 } },
+            'castle_statue_lion_facing_se')
+  try_cells({ { y1 - 2, x1 - 2 }, { y1 - 2, x1 - 3 }, { y1 - 3, x1 - 2 } },
+            'castle_statue_lion_facing_sw')
+  try_cells({ { y0 + 3, x1 - 3 }, { y1 - 3, x0 + 3 }, { y0 + 3, x0 + 3 } }, 'tree_oak')
+  try_cells({ { y1 - 3, x1 - 3 }, { y1 - 3, x0 + 3 }, { y0 + 3, x1 - 3 } }, 'tree_oak')
+  local bushes = { { cy - 3, cx - 3 }, { cy - 3, cx + 3 }, { cy + 3, cx - 3 }, { cy + 3, cx + 3 },
+                   { cy - 3, cx - 2 }, { cy - 3, cx + 2 }, { cy + 3, cx - 2 }, { cy + 3, cx + 2 } }
+  for i = 1, #bushes do
+    E.place(bushes[i][1], bushes[i][2], 'bush')
+  end
+  local benches = { { cy - 2, cx - 1 }, { cy - 2, cx + 1 },
+                    { cy + 2, cx - 1 }, { cy + 2, cx + 1 } }
+  for i = 1, #benches do
+    E.place(benches[i][1], benches[i][2], (i % 2 == 0) and 'bench' or 'bench')
+  end
+  local urns = { { cy - 1, cx - 2 }, { cy - 1, cx + 2 },
+                 { cy + 1, cx - 2 }, { cy + 1, cx + 2 } }
+  for i = 1, #urns do E.place(urns[i][1], urns[i][2], 'castle_floor_urn') end
 
-  local hangs_ne = E.wall_list('ne', formal and { 'painting', 'tapestry', 'banner' }
-    or { 'tapestry', 'painting' })
-  local hangs_nw = E.wall_list('nw', formal and { 'painting', 'tapestry', 'banner' }
-    or { 'tapestry', 'painting' })
+  local hangs_ne = E.wall_list('ne', { 'painting', 'tapestry', 'banner' })
+  local hangs_nw = E.wall_list('nw', { 'painting', 'tapestry', 'banner' })
   local lights_ne = E.wall_list('ne', { 'sconce', 'lantern', 'torch' })
   local lights_nw = E.wall_list('nw', { 'sconce', 'lantern', 'torch' })
   E.dress_wall('ne', nil, hangs_ne, lights_ne, 6, 2)
   E.dress_wall('nw', nil, hangs_nw, lights_nw, 6, 1)
 end
 
-local function layout_castle_garden(E) layout_garden(E, true) end
-local function layout_abbey_garden(E) layout_garden(E, false) end
+local function layout_abbey_garden(E) extra_layouts.cloister(E) end
 
 local layouts = {
   castle = layout_castle,
@@ -994,8 +959,9 @@ local function shape_room(E)
   if fraction < 0.10 then fraction = 0.10 end
   local cap = math.max(1, math.floor(w * h * fraction))
   local carve, count = {}, 0
+  local fixed = room.role == 'abbey_garden'
   local function mark(lr, lc)
-    if count >= cap or not inside(lr, lc) then return false end
+    if fixed or count >= cap or not inside(lr, lc) then return false end
     local idx = idx_at(lr, lc)
     if keep[idx] or carve[idx] then return false end
     if E.floor_at[idx] == nil or E.blocked[idx] or E.cell_obj[idx] ~= nil then return false end
@@ -1315,16 +1281,83 @@ function M.decorate(E)
     if pen ~= nil and r >= pen[1] and r <= pen[3] and c >= pen[2] and c <= pen[4] then return nil end
     local idx = ix(r, c)
     if fa[idx] == nil or bl[idx] or E.protected_cells[idx] or
-       reserved[idx] or E.cell_obj[idx] ~= nil then
+       reserved[idx] or E.cell_obj[idx] ~= nil or
+       (E.cell_wall_se and E.cell_wall_se[idx] ~= nil) or
+       (E.cell_wall_sw and E.cell_wall_sw[idx] ~= nil) then
       return nil
     end
     return { r = r, c = c, idx = idx }
+  end
+
+  local function cabinet_name(name)
+    if type(name) ~= 'string' then return false end
+    return name:find('wardrobe', 1, true) ~= nil or name:find('armoire', 1, true) ~= nil or
+      name:find('cupboard', 1, true) ~= nil or name:find('cabinet_', 1, true) ~= nil or
+      name == 'cabinet' or name:find('sideboard', 1, true) ~= nil or
+      name:find('chest_of_drawers', 1, true) ~= nil or name:find('bookcase_carved', 1, true) ~= nil
+  end
+
+  local function cabinet_back(name)
+    if name:find('_facing_se', 1, true) or name:find('_ne_sw', 1, true) then return 'nw' end
+    if name:find('_facing_sw', 1, true) or name:find('_nw_se', 1, true) then return 'ne' end
+    if name:find('_facing_nw', 1, true) then return 'se' end
+    if name:find('_facing_ne', 1, true) then return 'sw' end
+    return nil
+  end
+
+  local function plain_wall(name)
+    return type(name) == 'string' and
+      (name == 'wall_ne' or name == 'wall_nw' or name:find('^wall_plain_') ~= nil or
+       name:find('^wall_cracked_') ~= nil or name:find('^wall_reinforced_') ~= nil)
+  end
+
+  local function cell_has_wall(r, c)
+    local idx = ix(r, c)
+    return (E.cell_wall_ne and E.cell_wall_ne[idx]) or (E.cell_wall_nw and E.cell_wall_nw[idx]) or
+      (E.cell_wall_se and E.cell_wall_se[idx]) or (E.cell_wall_sw and E.cell_wall_sw[idx])
+  end
+
+  local function cabinet_backed(r, c, name)
+    local idx = ix(r, c)
+    local walls = {
+      ne = E.cell_wall_ne and E.cell_wall_ne[idx] or nil,
+      nw = E.cell_wall_nw and E.cell_wall_nw[idx] or nil,
+      se = E.cell_wall_se and E.cell_wall_se[idx] or nil,
+      sw = E.cell_wall_sw and E.cell_wall_sw[idx] or nil,
+    }
+    local back = cabinet_back(name)
+    if back ~= nil then
+      if not plain_wall(walls[back]) then return false end
+      for edge, wall in pairs(walls) do
+        if edge ~= back and wall ~= nil then return false end
+      end
+      return true
+    end
+    if plain_wall(walls.ne) and walls.nw == nil and walls.se == nil and walls.sw == nil then return true end
+    if plain_wall(walls.nw) and walls.ne == nil and walls.se == nil and walls.sw == nil then return true end
+    return false
+  end
+
+  local function adjacent_cabinet(r, c)
+    local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+    for i = 1, 4 do
+      local nr, nc = r + dirs[i][1], c + dirs[i][2]
+      if nr >= 1 and nr <= E.rows and nc >= 1 and nc <= E.cols then
+        local other = E.cell_obj[ix(nr, nc)]
+        if cabinet_name(other) then return true end
+      end
+    end
+    return false
   end
 
   local function place(r, c, name, surface, lift)
     if name == nil then return false end
     local cell = free_cell(r, c)
     if cell == nil then return false end
+    if cabinet_name(name) and not cabinet_backed(cell.r, cell.c, name) and
+       (cell_has_wall(cell.r, cell.c) or not adjacent_cabinet(cell.r, cell.c)) then
+      return false
+    end
     local i = cell.idx
     E.cell_obj[i] = name
     if kRole.is_passable(name) then
@@ -1457,9 +1490,32 @@ function M.decorate(E)
     return name:find('^wall_') ~= nil
   end
 
+  local function plain_wall(idx, edge)
+    local name = ((edge == 'ne') and E.cell_wall_ne[idx] or E.cell_wall_nw[idx]) or ''
+    return name == 'wall_' .. edge or name:find('^wall_plain_') ~= nil or
+           name:find('^wall_cracked_') ~= nil or name:find('^wall_reinforced_') ~= nil
+  end
+
   local function wall_put(edge, r, c, name)
-    if not wall_ok(edge, r, c) then return false end
-    E.cell_wallprop[ix(r, c)] = name
+    local fire = name:find('fireplace', 1, true) ~= nil
+    local idx = ix(r, c)
+    if wall_ok(edge, r, c) and (not fire or plain_wall(idx, edge)) then
+      E.cell_wallprop[idx] = name
+      return true
+    end
+    if not fire then return false end
+    local best, bd = nil, nil
+    local slots = E.wall_slots(edge)
+    for i = 1, #slots do
+      local s = slots[i]
+      local si = ix(s.r, s.c)
+      if wall_ok(edge, s.r, s.c) and plain_wall(si, edge) then
+        local d = math.abs(s.r - r) + math.abs(s.c - c)
+        if best == nil or d < bd then best, bd = s, d end
+      end
+    end
+    if best == nil then return false end
+    E.cell_wallprop[ix(best.r, best.c)] = name
     return true
   end
 
@@ -1553,7 +1609,9 @@ function M.decorate(E)
       local cell = cells[i]
       local name = names[(k % #names) + 1]
       -- A wall piece never hugs a solid prop or the piece of an adjacent wall: furniture stays spread.
-      if (kRole.is_passable(name) or not side_has_solid(cell.r, cell.c)) and
+      -- Cabinets are placed by their own wall or neighbour rule in place(), so a wall-backed cabinet may stand
+      -- beside a bed or table.
+      if (kRole.is_passable(name) or cabinet_name(name) or not side_has_solid(cell.r, cell.c)) and
          place(cell.r, cell.c, name) then
         n, k = n + 1, k + 1
       end

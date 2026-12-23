@@ -7,7 +7,7 @@ memory journal and the emulator's session folder. No test and no build were run 
 
 An endless isometric dungeon made of single-room levels: a 5 x 5 base plan of 25 rooms plus 6 corridor
 levels (31 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with a separate
-three-floor underground labyrinth under the deepest catacombs. The thirteen tile packs live on the
+three-floor underground labyrinth under the deepest catacombs. The fourteen tile packs live on the
 card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
 `dungeon_o_clock 15`) and `levels.txt` (format `dungeon_o_clock_levels 12`); the page shape is the
 `state` session `v14` with `page=game|map|settings`.
@@ -17,7 +17,7 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | `dungeon_o_clock.lua` | Entry file: room builder, camera, view cache, save/load, drawing, touch, combat loop |
 | `dungeon_gen.lua` | Dungeon plan generator (`make_world`, with the fixed tavern beside the start) and catacombs generator (`make_catacombs`), both scaled by difficulty |
 | `room_gen.lua` | Per-theme room layouts and decoration (`decorate`), with shape carve scaled by difficulty and the HUD counter text including `Missions done/possible` |
-| `layouts_extra.lua` | Library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower, forge and castle treasury |
+| `layouts_extra.lua` | Abbey cloister, library, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study, tower, forge and castle treasury |
 | `roles.lua` | Theme palettes and wall variants |
 | `grid.lua` | Dirt path painting, the knight's shortest path, the room connectivity check and the camera of a cell |
 | `script.lua` | Who lives in the room, schedules of the eight hours, relations, tasks, enemy counts scaled by difficulty, floor item and mission chest placement, mission talker/chest hooks and the social/shop dialogue (`script.social` is used from here) |
@@ -29,7 +29,7 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | `settings.lua` | Settings page, silhouette slider, difficulty picker, game-page item slots with their Use/Drop menu and the Drawer trade page |
 | `difficulty.lua` | Difficulty profiles, current/plan value and generator helpers |
 | `items.lua` | Coins, typed four-slot drawer with use and drop effects, dynamic quest items, floor pickups, saved item, purse, mission and dropped lines, change hook, sprites and two-sided shop trades |
-| `missions.lua` | Deterministic surface mission generator, giver key option, chest placement and opening, mission state and save line |
+| `missions.lua` | Deterministic surface mission generator, story table with needs and item rewards, giver key option, chest placement and opening, mission state and save line |
 | `dialogue.lua` | Parser of `res/dialogues.txt`, speaker entries by hour/theme/story place, branching replies and the room story places |
 | `res/dialogues.txt` | The plain text dialogues, talk hours, story branches and story place definitions (21,416 B) |
 
@@ -37,35 +37,35 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 97,100 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **1,202 B** |
-| `room_gen.lua` | 63,022 B | 65,536 B (`kModuleCap`) | **2,514 B** |
-| `tile_anchors.lua` | 57,891 B | 65,536 B | 7,645 B |
-| `script.lua` | 53,597 B | 65,536 B | 11,939 B |
-| `layouts_extra.lua` | 33,048 B | 65,536 B | 32,488 B |
+| `dungeon_o_clock.lua` | 97,739 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **563 B** |
+| `room_gen.lua` | 64,641 B | 65,536 B (`kModuleCap`) | **895 B** |
+| `tile_anchors.lua` | 62,038 B | 65,536 B | 3,498 B |
+| `script.lua` | 54,796 B | 65,536 B | 10,740 B |
+| `layouts_extra.lua` | 42,117 B | 65,536 B | 23,419 B |
 | `minimap.lua` | 33,227 B | 65,536 B | 32,309 B |
 | `dungeon_gen.lua` | 24,935 B | 65,536 B | 40,601 B |
-| `settings.lua` | 20,986 B | 65,536 B | 44,550 B |
+| `settings.lua` | 21,155 B | 65,536 B | 44,381 B |
 | `enemy.lua` | 20,084 B | 65,536 B | 45,452 B |
-| `roles.lua` | 16,298 B | 65,536 B | 49,238 B |
-| `dialogue.lua` | 11,610 B | 65,536 B | 53,926 B |
-| `items.lua` | 17,836 B | 65,536 B | 47,700 B |
-| `missions.lua` | 13,056 B | 65,536 B | 52,480 B |
+| `roles.lua` | 16,692 B | 65,536 B | 48,844 B |
+| `dialogue.lua` | 11,756 B | 65,536 B | 53,780 B |
+| `items.lua` | 21,869 B | 65,536 B | 43,667 B |
+| `missions.lua` | 21,911 B | 65,536 B | 43,625 B |
 | `grid.lua` | 10,098 B | 65,536 B | 55,438 B |
 | `battle.lua` | 7,474 B | 65,536 B | 58,062 B |
 | `probe.lua` | 7,378 B | 65,536 B | 58,158 B |
-| `sprites.lua` | 2,106 B | 65,536 B | 63,430 B |
+| `sprites.lua` | 2,116 B | 65,536 B | 63,420 B |
 | `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
 | `page.lua` | 1,423 B | 65,536 B | 64,113 B |
 
-- The entry file has **1,202 bytes** of margin on 23/12/2026 after the camera of a cell moved to `grid.lua`
+- The entry file has **563 bytes** of margin on 23/12/2026 after the camera of a cell moved to `grid.lua`
   (`cam_for`), the social panel cover moved to `page.lua`, and the mission generator, dialogue option and chest
   state live in `missions.lua`, so the speech bubbles and the panel are repainted by their own box without
   growing past the cap: the room
   connectivity flood, the surface placement and the camera live in `grid.lua` and `room_gen.lua`, and the dead
-  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has a 2,514-byte margin after its forge and treasure
-  layouts moved to `layouts_extra.lua` and the mission counter uses `missions.counts`.
-- The thirteen packs sum **2,840,226 B** (the shared `creatures.tpk` 550,979 B plus twelve zone packs
-  of 169,935 to 198,956 B). The pack preload ceiling is 1 MiB on PSRAM boards
+  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has an 895-byte margin after the cabinet plain-wall and neighbour rule, the fireplace plain-wall rule, the front-wall prop exclusion, the tabletop candelabra, the aligned Great Hall table runs and the cloister and forge and
+  treasure layouts moved to `layouts_extra.lua` and the mission counter uses `missions.counts`.
+ - The fourteen packs sum **2,932,999 B** (the shared `creatures.tpk` 598,478 B, the shared `items.tpk`
+  23,258 B and twelve zone packs of 165,444 to 254,017 B). The pack preload ceiling is 1 MiB on PSRAM boards
   (`kPackPreloadPsramBytes`); only `creatures.tpk` exceeds the 512 KiB budget without PSRAM.
 - The app's payload on littlefs, without `res/source/`, is **922,793 B**. `tools/make_disk.py` only leaves
   out the folders named `shots`, `shoots`, `source`, `sources` and `decks`, so the rest of these files
@@ -78,7 +78,7 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 ## 3. The memory journal
 
 **Historical excerpt**: it predates the atlas rebuild, so the pack it names (`throne.tpk`, 895,198 B) and
-the `/sd/dungeon_o_clock/` path are the old ones; the current packs total 2,840,226 B in
+the `/sd/dungeon_o_clock/` path are the old ones; the current packs total 2,932,999 B in
 `/sd/data/dungeon_o_clock/`.
 
 ### 3.1 The numbers
@@ -198,15 +198,16 @@ present and a rename could not finish, the game loaded old data and a later `sav
 ### 4.4 (Fixed 21/12/2026) `PROBLEMS.md` entry 13 is out of date
 
 `PROBLEMS.md` said the view block was ">= 32 KB and live in the banked memory on the Paper" and
-counted "~200 KB" for six views. With the current page the view block is **22,060 B**, below
-`kBankFromBytes` (32,768), so it lives in **PSRAM**, and the twelve views of the LRU are **264,720 B** (about 265 KB). The pack list
+counted "~200 KB" for six views. With the current page the view block is **26,548 B**, below
+`kBankFromBytes` (32,768), so it lives in **PSRAM**, and the twelve views of the LRU are **318,576 B** (about 318 KB). The pack list
 there and here also described the pre-atlas twelve packs of 688 sprites and 8.6 MB; the current set
-is thirteen packs (the shared `creatures.tpk` plus twelve zone packs of 268 sprites) in
-`/sd/data/dungeon_o_clock/`, 2,840,226 B in total. Both documents now say this.
+is fourteen packs (the shared `creatures.tpk` and `items.tpk` plus twelve zone packs, 268 sprites each and
+345 in `abbey.tpk`) in
+`/sd/data/dungeon_o_clock/`, 2,932,999 B in total. Both documents now say this.
 
 ### 4.5 (Fixed 21/12/2026) `tile_anchors` grows with every zone visited
 
-`tile_anchors.lua` kept, per zone, a `paths` table (264 strings) and a `boxes` table (4-number
+`tile_anchors.lua` kept, per zone, a `paths` table (335 strings) and a `boxes` table (4-number
 tables) and never freed them (a rough estimate of ~50 KB per zone, about 640 KB with all twelve
 visited, all in PSRAM), on top of the static `kName`, `kBox` and `geom` tables loaded once with the
 module (~70 KB). **Fixed**: only the current zone's paths and boxes are kept; when `M.zone` changes
@@ -270,5 +271,5 @@ game closed; an old save without `day_at` still follows the wall clock.
 2. ~~Fix the off-window walk pose (4.2)~~, ~~the ignored `recover_save()` return (4.3)~~,
    ~~`PROBLEMS.md` (4.4)~~ and ~~the `tile_anchors` cache (4.5)~~ — done on 21/12/2026.
 3. Measure PSRAM with `mem` during the warning to confirm that the largest pack (`creatures.tpk`,
-   550,979 B) fits once the cache is clean, or whether the Lua heap / pack size has to shrink.
+   598,478 B) fits once the cache is clean, or whether the Lua heap / pack size has to shrink.
 4. Remove non-runtime files from the littlefs payload (4.6).
