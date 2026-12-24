@@ -1372,13 +1372,13 @@ def abbey_slot_box(name, w, h):
         if name.startswith("hedge_"):
             ay = HEDGE_H - HEDGE_SKIRT
             if name == "hedge_corner":
-                return (128, HEDGE_H, 64, ay - 32)
+                return (64, HEDGE_H, 32, ay - 32)
             if name == "hedge_corner_e":
-                return (80, HEDGE_H + 32, 72, ay)
+                return (40, HEDGE_H + 32, 32, ay)
             if name == "hedge_corner_w":
-                return (80, HEDGE_H + 32, 8, ay)
+                return (40, HEDGE_H + 32, 8, ay)
             if name == "hedge_corner_s":
-                return (144, HEDGE_H, 72, ay)
+                return (64, HEDGE_H, 32, ay)
             if name.endswith("_ne") or name.endswith("_se"):
                 return (w, HEDGE_H, 40, ay - 16)
             if name.endswith("_nw") or name.endswith("_sw"):
@@ -1510,6 +1510,11 @@ def extract_abbey_cloister(mg, path):
         arts["hedge_corner_e"] = corner_art([(ne, -8, ay), (sw, 0, fy)])
         arts["hedge_corner_w"] = corner_art([(se, -72, fy), (nw, -64, ay)])
         arts["hedge_corner_s"] = corner_art([(se, -72, fy), (sw, 0, fy)])
+        # **Each arm of a corner reaches only the midpoint of the shared edge**: the straight of the neighbouring
+        # cell already covers from its centre to that midpoint, so a full-length arm would overlap it by half a cell.
+        for name, x0, x1 in (("hedge_corner", 32, 96), ("hedge_corner_e", 40, 80),
+                             ("hedge_corner_w", 0, 40), ("hedge_corner_s", 40, 104)):
+            arts[name] = arts[name].crop((x0, 0, x1, arts[name].height))
     return arts
 
 
