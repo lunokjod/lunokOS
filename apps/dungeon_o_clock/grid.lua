@@ -261,4 +261,23 @@ function M.cam_for(E, r, c)
   return cx, cy
 end
 
+-- **The floor tiles of the scene from the top of the isometric view down and from the right to the left**: a screen
+-- row holds the cells with the same `r + c`, and its rightmost cell is the one with the smaller row. The list is
+-- capped to the floor cells table it was built for, so a room rebuilt for another walk gets its own order.
+local floor_order_cells, floor_order_list
+function M.floor_order(cols, rows, floor_at, index_of, cells)
+  if floor_order_cells == cells and floor_order_list ~= nil then return floor_order_list end
+  local list = {}
+  for sum = 2, cols + rows do
+    local cmin = math.max(1, sum - rows)
+    local cmax = math.min(cols, sum - 1)
+    for c = cmax, cmin, -1 do
+      local idx = index_of(sum - c, c)
+      if floor_at[idx] ~= nil then list[#list + 1] = idx end
+    end
+  end
+  floor_order_cells, floor_order_list = cells, list
+  return list
+end
+
 return M

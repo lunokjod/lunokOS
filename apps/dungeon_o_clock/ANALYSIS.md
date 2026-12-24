@@ -37,11 +37,11 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 
 | File | Size | Limit | Margin |
 |---|---:|---:|---:|
-| `dungeon_o_clock.lua` | 97,739 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **563 B** |
-| `room_gen.lua` | 64,641 B | 65,536 B (`kModuleCap`) | **895 B** |
-| `tile_anchors.lua` | 62,038 B | 65,536 B | 3,498 B |
+| `dungeon_o_clock.lua` | 97,883 B | 98,302 B (`kSourceCap` 98,304, refused at `size + 1 >= cap`) | **419 B** |
+| `room_gen.lua` | 64,663 B | 65,536 B (`kModuleCap`) | **873 B** |
+| `tile_anchors.lua` | 61,998 B | 65,536 B | 3,538 B |
 | `script.lua` | 54,796 B | 65,536 B | 10,740 B |
-| `layouts_extra.lua` | 42,117 B | 65,536 B | 23,419 B |
+| `layouts_extra.lua` | 43,118 B | 65,536 B | 22,418 B |
 | `minimap.lua` | 33,227 B | 65,536 B | 32,309 B |
 | `dungeon_gen.lua` | 24,935 B | 65,536 B | 40,601 B |
 | `settings.lua` | 21,155 B | 65,536 B | 44,381 B |
@@ -50,35 +50,37 @@ card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeo
 | `dialogue.lua` | 11,756 B | 65,536 B | 53,780 B |
 | `items.lua` | 21,869 B | 65,536 B | 43,667 B |
 | `missions.lua` | 21,911 B | 65,536 B | 43,625 B |
-| `grid.lua` | 10,098 B | 65,536 B | 55,438 B |
+| `grid.lua` | 10,979 B | 65,536 B | 54,557 B |
 | `battle.lua` | 7,474 B | 65,536 B | 58,062 B |
 | `probe.lua` | 7,378 B | 65,536 B | 58,158 B |
 | `sprites.lua` | 2,116 B | 65,536 B | 63,420 B |
 | `difficulty.lua` | 1,890 B | 65,536 B | 63,646 B |
 | `page.lua` | 1,423 B | 65,536 B | 64,113 B |
 
-- The entry file has **563 bytes** of margin on 23/12/2026 after the camera of a cell moved to `grid.lua`
+- The entry file has **419 bytes** of margin on 23/12/2026 after the camera of a cell moved to `grid.lua`
   (`cam_for`), the social panel cover moved to `page.lua`, and the mission generator, dialogue option and chest
   state live in `missions.lua`, so the speech bubbles and the panel are repainted by their own box without
   growing past the cap: the room
   connectivity flood, the surface placement and the camera live in `grid.lua` and `room_gen.lua`, and the dead
-  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has an 895-byte margin after the cabinet plain-wall and neighbour rule, the fireplace plain-wall rule, the front-wall prop exclusion, the tabletop candelabra, the aligned Great Hall table runs and the cloister and forge and
-  treasure layouts moved to `layouts_extra.lua` and the mission counter uses `missions.counts`.
- - The fourteen packs sum **2,932,999 B** (the shared `creatures.tpk` 598,478 B, the shared `items.tpk`
-  23,258 B and twelve zone packs of 165,444 to 254,017 B). The pack preload ceiling is 1 MiB on PSRAM boards
+  `social.lua` was removed. Any growth must still move code to a module first. `room_gen.lua` has an 873-byte
+  margin after the cabinet plain-wall and neighbour rule, the fireplace plain-wall rule, the front-wall prop
+  exclusion, the tabletop candelabra, the aligned Great Hall table runs, and the cloister, forge and treasure
+  layouts moved to `layouts_extra.lua`, and the mission counter uses `missions.counts`.
+- The fourteen packs sum **2,934,698 B** (the shared `creatures.tpk` 598,478 B, the shared `items.tpk`
+  23,258 B and twelve zone packs of 165,444 to 255,716 B). The pack preload ceiling is 1 MiB on PSRAM boards
   (`kPackPreloadPsramBytes`); only `creatures.tpk` exceeds the 512 KiB budget without PSRAM.
-- The app's payload on littlefs, without `res/source/`, is **922,793 B**. `tools/make_disk.py` only leaves
+- The app's payload on littlefs, without `res/source/`, is **1,033,195 B**. `tools/make_disk.py` only leaves
   out the folders named `shots`, `shoots`, `source`, `sources` and `decks`, so the rest of these files
-  travels in the image. Of the 922,793 B, **266,912 B are not runtime**:
-  - `README.md` 125,178 B,
+  travels in the image. Of the 1,033,195 B, **292,665 B are not runtime**:
+  - `README.md` 148,988 B,
   - `res/icon-source.png` 105,770 B (it is not inside `res/source/`, so it travels),
-  - `ANALYSIS.md` 17,234 B (this file),
-  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 4,854 B.
+  - `ANALYSIS.md` 18,844 B (this file),
+  - `Tileset_prompt.md` 13,876 B, `PROBLEMS.md` 5,187 B.
 
 ## 3. The memory journal
 
 **Historical excerpt**: it predates the atlas rebuild, so the pack it names (`throne.tpk`, 895,198 B) and
-the `/sd/dungeon_o_clock/` path are the old ones; the current packs total 2,932,999 B in
+the `/sd/dungeon_o_clock/` path are the old ones; the current packs total 2,934,698 B in
 `/sd/data/dungeon_o_clock/`.
 
 ### 3.1 The numbers
@@ -203,7 +205,7 @@ counted "~200 KB" for six views. With the current page the view block is **26,54
 there and here also described the pre-atlas twelve packs of 688 sprites and 8.6 MB; the current set
 is fourteen packs (the shared `creatures.tpk` and `items.tpk` plus twelve zone packs, 268 sprites each and
 345 in `abbey.tpk`) in
-`/sd/data/dungeon_o_clock/`, 2,932,999 B in total. Both documents now say this.
+`/sd/data/dungeon_o_clock/`, 2,934,698 B in total. Both documents now say this.
 
 ### 4.5 (Fixed 21/12/2026) `tile_anchors` grows with every zone visited
 
@@ -216,7 +218,7 @@ the two tables are dropped and rebuilt from the module's own tables on demand. T
 
 ### 4.6 (Storage) Non-runtime bytes in the littlefs image
 
-See section 2: 266,912 B of the 922,793 B payload, led by `README.md` (125,178 B) and
+See section 2: 292,665 B of the 1,033,195 B payload, led by `README.md` (148,988 B) and
 `res/icon-source.png` (105,770 B). `luac.out` (132,202 B) was an untracked artifact of the checkout
 where this note was written and is not in the tree now. Removing them is free space on a 11.9 MB
 disk that holds the system and apps.

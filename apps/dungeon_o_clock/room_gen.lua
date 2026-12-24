@@ -851,7 +851,7 @@ local layouts = {
   castle_guard = layout_barracks,
   castle_chapel = layout_chapel,
   castle_chamber = layout_castle_chamber,
-  castle_garden = layout_castle_garden,
+  castle_garden = layout_garden,
   abbey_garden = layout_abbey_garden,
 }
 for name, fn in pairs(extra_layouts) do layouts[name] = fn end
@@ -1305,7 +1305,7 @@ function M.decorate(E)
     return nil
   end
 
-  local function plain_wall(name)
+  local function plain_wall_name(name)
     return type(name) == 'string' and
       (name == 'wall_ne' or name == 'wall_nw' or name:find('^wall_plain_') ~= nil or
        name:find('^wall_cracked_') ~= nil or name:find('^wall_reinforced_') ~= nil)
@@ -1327,14 +1327,14 @@ function M.decorate(E)
     }
     local back = cabinet_back(name)
     if back ~= nil then
-      if not plain_wall(walls[back]) then return false end
+      if not plain_wall_name(walls[back]) then return false end
       for edge, wall in pairs(walls) do
         if edge ~= back and wall ~= nil then return false end
       end
       return true
     end
-    if plain_wall(walls.ne) and walls.nw == nil and walls.se == nil and walls.sw == nil then return true end
-    if plain_wall(walls.nw) and walls.ne == nil and walls.se == nil and walls.sw == nil then return true end
+    if plain_wall_name(walls.ne) and walls.nw == nil and walls.se == nil and walls.sw == nil then return true end
+    if plain_wall_name(walls.nw) and walls.ne == nil and walls.se == nil and walls.sw == nil then return true end
     return false
   end
 
@@ -1490,7 +1490,7 @@ function M.decorate(E)
     return name:find('^wall_') ~= nil
   end
 
-  local function plain_wall(idx, edge)
+  local function plain_wall_at(idx, edge)
     local name = ((edge == 'ne') and E.cell_wall_ne[idx] or E.cell_wall_nw[idx]) or ''
     return name == 'wall_' .. edge or name:find('^wall_plain_') ~= nil or
            name:find('^wall_cracked_') ~= nil or name:find('^wall_reinforced_') ~= nil
@@ -1499,7 +1499,7 @@ function M.decorate(E)
   local function wall_put(edge, r, c, name)
     local fire = name:find('fireplace', 1, true) ~= nil
     local idx = ix(r, c)
-    if wall_ok(edge, r, c) and (not fire or plain_wall(idx, edge)) then
+    if wall_ok(edge, r, c) and (not fire or plain_wall_at(idx, edge)) then
       E.cell_wallprop[idx] = name
       return true
     end
@@ -1509,7 +1509,7 @@ function M.decorate(E)
     for i = 1, #slots do
       local s = slots[i]
       local si = ix(s.r, s.c)
-      if wall_ok(edge, s.r, s.c) and plain_wall(si, edge) then
+      if wall_ok(edge, s.r, s.c) and plain_wall_at(si, edge) then
         local d = math.abs(s.r - r) + math.abs(s.c - c)
         if best == nil or d < bd then best, bd = s, d end
       end

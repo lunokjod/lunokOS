@@ -334,7 +334,7 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   Lauds, Vespers and Compline; the horse grazes and wanders by day and goes back to the yard at Compline; **the sheep live in the
   pen**: they leave it at Lauds, wander the whole room from Lauds to None and walk back to it at Vespers, to stand
   there through Compline and Matins; the dog and
-  the cat wander at every hour. Every sheep searches for its way from another corner of the four sides it can walk
+  the cat wander at every hour. The cloister has no pen: its flock grazes the herb beds of the `field`. Every sheep searches for its way from another corner of the four sides it can walk
   (`enemy_ai.step_toward`), so two of them taking the same length go by lines that are not the same line. A person that walks to a point stays there until the next hour turns, and the
   **areas** it walks to are marked by the generator: the crop beds of the farm (`layout_farm`) and the herb beds
   of the abbey cloister (`layouts_extra.cloister`) as the `field`, the barn corner of the farm as the `home`, the pen
@@ -345,7 +345,7 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   **The pen is a ring of fence round a court of four free cells with one cell open for the gate**
   (`layouts_extra.pen`), in the front left of the room when it fits: the farm places it on a clear four-by-four
   block, the court stays reserved from later props, and a cell the layout cannot take (a path, a door, another
-  prop) only opens the ring further. The cloister places the same pen on a clear four-by-four block, ringed with the fence tiles. The bell of the hour applies the
+  prop) only opens the ring further. The cloister places no pen, because a ring of fence in the garth would cut the cross and the hedge. The bell of the hour applies the
   whole schedule at once (`enemy_ai.hour`, also run when a room is built and when the page is rebuilt), and a
   room with no marked area leaves the person standing. The
   giant bat is out only at Matins and the wolf only at Vespers (dusk). **From Matins until Lauds the whole view is drawn inverted** — every present
@@ -645,10 +645,10 @@ their shapes and the fill-only slots.
    ambulatory and cobble cross paths around a lawn and flower parterre with a central open well, diagonal columns,
    king/queen/lion statues, clipped bushes, benches, urns and oak trees; `abbey_garden` is a rectangular cloister:
    a stone walk on all four sides of a central garden, an arcade (open or plain bays) on every garden edge, plain
-   outer walls where the doors open onto the walk, a cobble cross, crop beds, lawn and flower patches, a yew, clipped
-   low hedges along the garth border in front of the arcades, herb planters and benches on the outer walk against the
-   walls; no wall hangings, and the lavatorium, cross, beds, hedges, planters, arcade bays and task areas move a
-   little from room to room while the cross paths stay open. Every interior theme has its own coherent layout,
+   outer walls where the doors open onto the walk, a cobble cross, crop beds, lawn and flower patches, a yew, a ring
+   of clipped low hedge one cell inside the arcade and centred in its cells, herb planters and benches on the outer
+   walk against the walls; no wall hangings, and the lavatorium, cross, beds, planters, arcade bays and task areas
+   move a little from room to room while the cross paths stay open. Every interior theme has its own coherent layout,
    described under item 7.
 4. **Prison cells.** Inside the prison room two or three cells are cut along the left wall and then the top wall:
    each cell is a blocked floor cell with a grate or cracked floor, a barred door edge and wall, and its own standing
@@ -748,18 +748,19 @@ their shapes and the fill-only slots.
      king/queen/lion statues, clipped bushes, benches, floor urns and oak trees; paintings, tapestries, banners,
      sconces and lanterns dress the castle walls. The layout remains for any fill room given the theme.
    - **Abbey cloister:** `layouts_extra.cloister` keeps the room's full rectangle and builds a stone ambulatory
-     two cells wide (one cell in the smallest rooms) round a central garden. A tall open arcade of seamless
+     one cell wide round a central garden. A tall open arcade of seamless
      `arcade_ne`/`arcade_nw` or `arcade_plain_ne`/`arcade_plain_nw` bays (72 x 132 px, wide enough for a monk to
      walk through) stands on all four edges of the garth, with one open bay at the middle of each side where the
      cross path enters and the matching corner bay at the north corner. The outer walls are plain Cistercian panels
      (plain ashlar, stone benches, blind arcades, book cupboards, lancets, oculi and aumbries) where the doors open
-     onto the walk; no tapestries or paintings hang. The garth always keeps its cobble cross paths and the clipped
-     low hedges on the garth border in front of the arcades, with `hedge_corner` at the corners, but the layout
-     varies from room to room: the roofed lavatorium sits at the centre, at one side of the centre or on the walk;
-     the stone cross takes the centre or a side; the crop beds vary between four, two opposite or none; the arcade
-     uses arched or plain bays; the yew, 1..4 herb planters and the flowers move between the inner corners; and
-     one or two stone benches stand on the outer walk against the walls,
-     never across a passage. The sheep pen keeps a clear four-by-four block ringed with fence tiles, and the
+     onto the walk; no tapestries or paintings hang. The garth always keeps its cobble cross paths and **a ring of
+     clipped low hedge one cell inside the arcade**: each `hedge_low_ne`/`hedge_low_nw` run and each `hedge_corner`
+     bend is centred in its own cell, one cell thick, with the cross path of every side open through it; the layout
+     varies from room to room: the roofed lavatorium and the stone cross take the centre of the garth or the centre
+     of one of its four inner quadrants, one each, so they are interchangeable; the crop beds vary between four, two
+     opposite or none; the arcade uses arched or plain bays; the yew sits at an inner corner, 1..4 herb planters
+     stand on the garth border strip and the flowers move; and one or two stone benches stand on the outer walk
+     against the walls, never across a passage. There is no sheep pen (the flock grazes the `field`), and the
      `altar`, `field` and `aisle` areas follow the chosen features so monks and the gardener walk to different
      places and activities.
    - **Deepest catacombs:** two rows of columns flank the aisle with braziers between them, sarcophagi and coffins
@@ -942,7 +943,7 @@ bytes, `tools/lz4_block.py`; a compressed atlas cuts a zone pack by about a fift
 the pack keeps the compressed atlas on the card and in the preloaded memory, and the kernel unpacks it into the
 scratch when a sprite is cut from it (`lib/lz4`, `decode_rle2_crop`). Each pack stays
 under the 1 MiB preload ceiling the kernel gives a board with PSRAM. The room builder sets
-`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (62,038 bytes)
+`tile_anchors.zone` from `script.pack(theme, area, tile_anchors.has)`, and `tile_anchors.lua` (61,998 bytes)
 resolves each tile name to its zone's pack path and packed width/height/anchor box, each character name to
 `creatures.tpk` and its own box, and each item name to `items.tpk` and its own box. The anchors carry one list of
 the 341 tile names with a row of indices per zone, one list of the 768 character names with their boxes and one
@@ -963,7 +964,11 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   `tools/dungeon_new_tiles.py`): floors, ground and paths are 128 x 64 diamonds, rugs 100 x 52, wall panels,
   arches, doors and barred doors 72 x 132 with the standard NE/NW/SE/SW anchors, the corner 128 x 132, fences
   72 x 70, gates 90 x 76 and railings 72 x 84, while props keep their sheet scale (never enlarged) and shrink to
-  fit their old canonical box, so nothing is stretched or bloated any more. It normalizes wall, door, arch, fence,
+  fit their old canonical box, so nothing is stretched or bloated any more. The clipped hedge pieces (`hedge_low_*`, `hedge_corner*`) are
+  re-projected from their sheet edge to an isometric run 88 px tall with its base at the front of the cell
+  (`HEDGE_H`, `HEDGE_SKIRT`, `hedge_perspective`) and **each piece is anchored at the middle of its run (or the bend
+  of its corner), so the hedge sits centred in its tile**; `hedge_low_se`/`hedge_low_sw` follow the hedge sheet
+  (SE edge and SW edge respectively). It normalizes wall, door, arch, fence,
   gate and railing edge sprites to the game's slope convention (NE/SW positive, NW/SE negative) — the wall
   materials of the eight new sheets (`plaster`, `timber`, `stone`, `cloth`, `hedge`, `balustrade`) included, since
   the signer that decides when an edge sprite is mirrored only knew the wall names of the first four sheets and maps the 16
@@ -985,8 +990,8 @@ keeping `RLE2` frames at two bits a pixel, and reads the whole pack once into me
   `nw`) and their attack, hit and death frames. Character sprites use a 240 x 180 box with the cell anchor at
   `(120, 128)`.
 - **Only the current section is drawn.** Floors and rugs of the current room and the doorway threshold cells are
-  cached as the ground. Static layers and characters are merged on every draw in isometric order `(depth, world x,
-  layer)`, where **the depth of a sprite is the front of its footprint and not the origin of its cell**: the cell rows
+  cached as the ground. Static layers and characters are merged on every draw in isometric order `(depth, world x descending,
+  layer)` — the scene is painted from top to bottom and, inside a row, from right to left—, where **the depth of a sprite is the front of its footprint and not the origin of its cell**: the cell rows
   step 32 px in screen y, so every sprite adds `h - ay` of its own box (its bottom), a wall sheet and the prop hung on
   it take the middle of the cell side they lie along (16 px above the cell origin on a back edge, 16 px below on a
   front one), a prop lying on another takes the footprint of that one and a character takes its feet line

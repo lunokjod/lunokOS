@@ -23,26 +23,26 @@ These are not logic bugs, but they are tight constraints worth tracking:
   two item sheets) and twelve zone packs (268 sprites in each of the eleven, 345 in `abbey`: 264 tile names —
   the 177 generated categories plus the 87 furnishing props — and the four shared sprites, plus 77 Cistercian
   additions in `abbey`): `forest.tpk`
-  191,400 bytes, `castle.tpk` 194,924, `abbey.tpk` 254,017, `catacombs.tpk` 185,561, `throne.tpk` 194,800,
+  191,400 bytes, `castle.tpk` 194,924, `abbey.tpk` 255,716, `catacombs.tpk` 185,561, `throne.tpk` 194,800,
   `feast.tpk` 191,340, `kitchen.tpk` 165,444, `barracks.tpk` 186,904, `stable.tpk` 181,775, `alchemy.tpk`
-  190,930, `dorm.tpk` 182,652 and `courtyard.tpk` 191,516 — **2,932,999 bytes (2.93 MB) of packs** against a
+  190,930, `dorm.tpk` 182,652 and `courtyard.tpk` 191,516 — **2,934,698 bytes (2.93 MB) of packs** against a
   12.4 MB littlefs that already holds 5.9 MB of apps: that is why the app carries none, and a board with no card
   in its slot has no tiles at all (`tile_anchors.has` says so for every zone). Only `creatures.tpk` (598,478
   bytes) is over the 512 KiB preload budget a board without extra memory keeps; `pack_preload` in
   `lib/kernel/src/ui.cpp` gives a board with PSRAM a 1 MiB ceiling (`kPackPreloadPsramBytes`), and the largest
-  zone pack is `abbey.tpk` (254,017 bytes). **A board with no extra memory keeps the 512 KiB one and reads
+  zone pack is `abbey.tpk` (255,716 bytes). **A board with no extra memory keeps the 512 KiB one and reads
   `creatures.tpk` from flash**, one sprite at a time.
-- **Main Lua file:** `dungeon_o_clock.lua` is 97,739 bytes against the 98,304-byte `kSourceCap`, a
-  **563-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); the probe log
+- **Main Lua file:** `dungeon_o_clock.lua` is 97,883 bytes against the 98,304-byte `kSourceCap`, a
+  **419-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); the probe log
   lives in `probe.lua` (7,378 bytes), the entity registry, silhouette wrapper and clip helper in `sprites.lua`
   (2,116 bytes), the mission generator and stories in `missions.lua` (21,911 bytes), and the path search, the room
-  connectivity check and the camera of a cell in `grid.lua` (10,098 bytes) to keep that margin. Any further
+  connectivity check and the camera of a cell in `grid.lua` (10,979 bytes) to keep that margin. Any further
   growth of the entry file must move code out to a module before it is added.
-  `room_gen.lua` is 64,641 bytes against the 65,536-byte `require` module cap (`kModuleCap`), an 895-byte
-  margin — the biggest module; `tile_anchors.lua` 62,038 (the twelve zones: one list of the 341 names, one list
-  of boxes and a row of indices per zone, plus the 128 item names and their boxes), `script.lua` 54,796, `layouts_extra.lua` 42,117, `minimap.lua`
+  `room_gen.lua` is 64,663 bytes against the 65,536-byte `require` module cap (`kModuleCap`), an 873-byte
+  margin — the biggest module; `tile_anchors.lua` 61,998 (the twelve zones: one list of the 341 names, one list
+  of boxes and a row of indices per zone, plus the 128 item names and their boxes), `script.lua` 54,796, `layouts_extra.lua` 43,118, `minimap.lua`
   33,227, `dungeon_gen.lua` 24,935, `settings.lua` 21,155, `enemy.lua` 20,084, `roles.lua` 16,692,
-  `dialogue.lua` 11,756, `items.lua` 21,869, `missions.lua` 21,911, `grid.lua` 10,098, `battle.lua` 7,474,
+  `dialogue.lua` 11,756, `items.lua` 21,869, `missions.lua` 21,911, `grid.lua` 10,979, `battle.lua` 7,474,
   `probe.lua` 7,378, `sprites.lua` 2,116, `difficulty.lua` 1,890, `page.lua` 1,423.
 - **Paints of the page:** what costs time on this glass is the number of paints and the area of each one, not the Lua
   (a `du` paint is a wire transfer plus 120 ms of ink for the rectangle it covers, docs/95). One step of the knight

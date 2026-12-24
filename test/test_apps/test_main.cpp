@@ -7902,9 +7902,10 @@ static bool dungeon_read_area(const char* out, const char* key, int* box) {
   return sscanf(at, "%d,%d,%d,%d", &box[0], &box[1], &box[2], &box[3]) == 4;
 }
 
-// **The rooms whose cast carries sheep have a pen**: the farm and the abbey cloister fence a court of four cells in
-// the front left of the room (`layouts_extra.pen`) and mark it as the `pen` area the flock walks into at Vespers.
-// The room stays connected — the ring leaves one cell open for the gate — and the court itself is free floor.
+// **The farm fences a pen for its sheep**: a court of four cells in the front left of the room (`layouts_extra.pen`)
+// marked as the `pen` area the flock walks into at Vespers. The room stays connected — the ring leaves one cell
+// open for the gate — and the court itself is free floor. The abbey cloister has no pen (a ring of fence in the
+// garth would cut the cross and the hedge) and grazes the beds of its `field` area instead.
 void test_the_dungeon_o_clock_sheep_rooms_have_a_pen(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
@@ -7932,6 +7933,18 @@ void test_the_dungeon_o_clock_sheep_rooms_have_a_pen(void) {
     TEST_ASSERT_EQUAL_STRING(kThemes[i], theme);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, conn, "the pen must leave the room connected");
     int pen[4] = {0, 0, 0, 0};
+    if (i == 1) {
+      // **The cloister has no pen**: a ring of fence in the garth would cut the cross and the hedge, so the flock
+      // grazes the beds of the `field` area, like the gardener.
+      TEST_ASSERT_FALSE_MESSAGE(dungeon_read_area(g_out, "pen", pen), g_out);
+      int field[4] = {0, 0, 0, 0};
+      TEST_ASSERT_TRUE_MESSAGE(dungeon_read_area(g_out, "field", field), g_out);
+      TEST_ASSERT_TRUE_MESSAGE(field[0] >= 1 && field[1] >= 1 && field[2] <= rows && field[3] <= cols,
+                               "the beds of the cloister must be inside the room");
+      kernel::shell::close_app();
+      pump_captured(5, nullptr, 0);
+      continue;
+    }
     TEST_ASSERT_TRUE_MESSAGE(dungeon_read_area(g_out, "pen", pen), g_out);
     TEST_ASSERT_TRUE_MESSAGE(pen[0] >= 1 && pen[1] >= 1 && pen[2] <= rows && pen[3] <= cols,
                              "the court of the pen must be inside the room");

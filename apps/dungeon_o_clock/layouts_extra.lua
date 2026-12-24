@@ -784,7 +784,9 @@ local function layout_cloister(E)
     if pen ~= nil and r >= pen[1] and r <= pen[3] and c >= pen[2] and c <= pen[4] then return false end
     local idx = E.index_of(r, c)
     if E.floor_at[idx] == nil or E.blocked[idx] or E.protected_cells[idx] or
-       E.portal_at[idx] ~= nil or E.cell_obj[idx] ~= nil then return false end
+       E.portal_at[idx] ~= nil or E.cell_obj[idx] ~= nil or
+       (E.cell_wall_se ~= nil and E.cell_wall_se[idx] ~= nil) or
+       (E.cell_wall_sw ~= nil and E.cell_wall_sw[idx] ~= nil) then return false end
     E.cell_obj[idx], E.blocked[idx] = name, true
     if E.path_exists == nil or E.path_exists() then return true end
     E.cell_obj[idx], E.blocked[idx] = nil, false
@@ -797,7 +799,7 @@ local function layout_cloister(E)
     return nil
   end
   local garden = (w >= 5 and h >= 5)
-  local pad = (w >= 10 and h >= 8) and 2 or 1
+  local pad = 1
   local gx0, gy0, gx1, gy1 = x0 + pad, y0 + pad, x1 - pad, y1 - pad
   if not garden then gx0, gy0, gx1, gy1 = x0, y0, x1, y1 end
   local slabs = { 'floor_slab_worn', 'floor_slab_c' }
@@ -854,95 +856,109 @@ local function layout_cloister(E)
       E.cell_wall_ne[corner], E.cell_wall_nw[corner] = corner_name, nil
     end
   end
-  M.pen(E)
+  -- **No sheep pen in the garth**: the garden is the cobble cross and its beds, and a ring of fence across it would
+  -- cut the cross and the hedge; the flock grazes the beds (`field`) like the gardener.
   local sides = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
-  local side_order = ordered(sides)
-  local lav_at, cross_at
-  local style = rnd(3)
-  local lav_cells = {}
-  if style == 0 then
-    for _, s in ipairs(side_order) do
-      local dr, dc = s[1], s[2]
-      if dr == -1 or dr == 1 then
-        local rows = (dr == -1) and { gy0 - 1, y0 } or { gy1 + 1, y1 }
-        local cols = { gx0 + 1, gx1 - 1, gx0 + 2, gx1 - 2 }
-        for _, r in ipairs(rows) do
-          for _, c in ipairs(cols) do
-            if r ~= cy and c ~= cx then lav_cells[#lav_cells + 1] = { r, c } end
-          end
-        end
-      else
-        local cols = (dc == -1) and { gx0 - 1, x0 } or { gx1 + 1, x1 }
-        local rows = { gy0 + 1, gy1 - 1, gy0 + 2, gy1 - 2 }
-        for _, c in ipairs(cols) do
-          for _, r in ipairs(rows) do
-            if r ~= cy and c ~= cx then lav_cells[#lav_cells + 1] = { r, c } end
-          end
+  local function shuffle(list)
+    local out = {}
+    for i = 1, #list do out[i] = list[i] end
+    for i = #out, 2, -1 do
+      local j = rnd(i) + 1
+      out[i], out[j] = out[j], out[i]
+    end
+    return out
+  end
+  local function clear(r, c)
+    if r < y0 or r > y1 or c < x0 or c > x1 then return false end
+    local idx = E.index_of(r, c)
+    return E.floor_at[idx] ~= nil and not E.blocked[idx] and not E.protected_cells[idx] and
+      E.portal_at[idx] == nil and E.cell_obj[idx] == nil and
+      (E.cell_wall_se == nil or E.cell_wall_se[idx] == nil) and
+      (E.cell_wall_sw == nil or E.cell_wall_sw[idx] == nil)
+  end
+  local function quad_centre(r0, c0, r1, c1)
+    local best, best_d
+    local sr, sc = r0 + r1, c0 + c1
+    for r = r0, r1 do
+      for c = c0, c1 do
+        if clear(r, c) then
+          local d = (2 * r - sr) * (2 * r - sr) + (2 * c - sc) * (2 * c - sc)
+          if best == nil or d < best_d then best, best_d = { r, c }, d end
         end
       end
     end
-  else
-    if style == 2 then lav_cells[#lav_cells + 1] = { cy, cx } end
-    for _, s in ipairs(side_order) do
-      lav_cells[#lav_cells + 1] = { cy + s[1], cx + s[2] }
+    return best
+  end
+  local ix0, iy0, ix1, iy1 = gx0 + 1, gy0 + 1, gx1 - 1, gy1 - 1
+  local ring = garden and iy1 - iy0 >= 4 and ix1 - ix0 >= 4 and
+    cy >= iy0 + 2 and cy <= iy1 - 2 and cx >= ix0 + 2 and cx <= ix1 - 2
+  if ring then
+    -- **The clipped hedge ring** is one cell thick round the beds: each piece is centred in its own cell, the four
+    -- corners bend it at the inner corners and the cross path of every side stays open through it.
+    put(iy0, ix0, 'hedge_corner', true)
+    put(iy0, ix1, 'hedge_corner_e', true)
+    put(iy1, ix0, 'hedge_corner_w', true)
+    put(iy1, ix1, 'hedge_corner_s', true)
+    for c = ix0 + 1, ix1 - 1 do
+      if c ~= cx then
+        put(iy0, c, 'hedge_low_ne', true)
+        put(iy1, c, 'hedge_low_ne', true)
+      end
     end
-    for _, s in ipairs(side_order) do
-      lav_cells[#lav_cells + 1] = { cy - s[1], cx - s[2] }
+    for r = iy0 + 1, iy1 - 1 do
+      if r ~= cy then
+        put(r, ix0, 'hedge_low_nw', true)
+        put(r, ix1, 'hedge_low_nw', true)
+      end
     end
   end
-  lav_at = try_cells(lav_cells, 'lavatorium', style ~= 0)
-  local cross_cells = {}
-  if rnd(2) == 0 then cross_cells[#cross_cells + 1] = { cy, cx } end
-  for _, s in ipairs(side_order) do
-    cross_cells[#cross_cells + 1] = { cy + s[1], cx + s[2] }
-    cross_cells[#cross_cells + 1] = { cy - s[1], cx - s[2] }
+  local lav_at, cross_at
+  local spots = { { cy, cx } }
+  if ring then
+    local quads = { { iy0 + 1, ix0 + 1, cy - 1, cx - 1 }, { iy0 + 1, cx + 1, cy - 1, ix1 - 1 },
+                    { cy + 1, ix0 + 1, iy1 - 1, cx - 1 }, { cy + 1, cx + 1, iy1 - 1, ix1 - 1 } }
+    for _, q in ipairs(shuffle(quads)) do
+      local spot = quad_centre(q[1], q[2], q[3], q[4])
+      if spot ~= nil then spots[#spots + 1] = spot end
+    end
+  elseif garden then
+    for _, side in ipairs(sides) do
+      spots[#spots + 1] = { cy + side[1], cx + side[2] }
+      spots[#spots + 1] = { cy - side[1], cx - side[2] }
+    end
   end
-  cross_cells[#cross_cells + 1] = { cy, cx }
-  for _, s in ipairs(ordered({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } })) do
-    cross_cells[#cross_cells + 1] = { cy + s[1], cx + s[2] }
+  -- **The cross and the roofed lavatorium are interchangeable**: each takes the centre of the garden or the centre of
+  -- one of its four inner quadrants, and the other goes to another of those places.
+  local order = shuffle(spots)
+  local first = (rnd(2) == 0) and 'lavatorium' or 'garth_cross'
+  for _, name in ipairs({ first, (first == 'lavatorium') and 'garth_cross' or 'lavatorium' }) do
+    local at = try_cells(order, name, true)
+    if name == 'lavatorium' then lav_at = at else cross_at = at end
   end
-  cross_at = try_cells(cross_cells, 'garth_cross', true)
   if lav_at == nil and cross_at == nil then
     try_cells({ { cy, cx }, { cy - 1, cx }, { cy + 1, cx }, { cy, cx - 1 }, { cy, cx + 1 } },
               'castle_floor_basin', true)
   end
   if garden then
-    local top, bottom, left, right = true, true, true, true
-    if top and left then put(gy0, gx0, 'hedge_corner', true) end
-    if top and right then put(gy0, gx1, 'hedge_corner_e', true) end
-    if bottom and left then put(gy1, gx0, 'hedge_corner_w', true) end
-    if bottom and right then put(gy1, gx1, 'hedge_corner_s', true) end
-    if top then
-      for c = gx0 + 1, gx1 - 1 do
-        if c ~= cx then put(gy0, c, 'hedge_low_ne', true) end
+    if ring then
+      try_cells(shuffle({ { iy0 + 1, ix0 + 1 }, { iy0 + 1, ix1 - 1 },
+                          { iy1 - 1, ix0 + 1 }, { iy1 - 1, ix1 - 1 } }), 'tree_yew', true)
+    else
+      try_cells(shuffle({ { gy0, gx0 }, { gy0, gx1 }, { gy1, gx0 }, { gy1, gx1 } }), 'tree_yew', true)
+    end
+    local strip = {}
+    for r = gy0, gy1 do
+      for c = gx0, gx1 do
+        if (r == gy0 or r == gy1 or c == gx0 or c == gx1) and r ~= cy and c ~= cx and
+           clear(r, c) then
+          strip[#strip + 1] = { r, c }
+        end
       end
     end
-    if bottom then
-      for c = gx0 + 1, gx1 - 1 do
-        if c ~= cx then put(gy1, c, 'hedge_low_se', true) end
-      end
-    end
-    if left then
-      for r = gy0 + 1, gy1 - 1 do
-        if r ~= cy then put(r, gx0, 'hedge_low_nw', true) end
-      end
-    end
-    if right then
-      for r = gy0 + 1, gy1 - 1 do
-        if r ~= cy then put(r, gx1, 'hedge_low_sw', true) end
-      end
-    end
-    local corners = ordered({ { gy0 + 1, gx0 + 1 }, { gy0 + 1, gx1 - 1 },
-                              { gy1 - 1, gx0 + 1 }, { gy1 - 1, gx1 - 1 } })
-    try_cells(corners, 'tree_yew', true)
-    local planters = ordered({ { cy - 2, cx - 2 }, { cy - 2, cx + 2 },
-                               { cy + 2, cx - 2 }, { cy + 2, cx + 2 } })
+    strip = shuffle(strip)
     local want_planters = rnd(4) + 1
-    for i = 1, #planters do
-      if i > want_planters then break end
-      local r, c = planters[i][1], planters[i][2]
-      try_cells({ { r, c }, { r, c + 1 }, { r + 1, c }, { r, c - 1 }, { r - 1, c } },
-                'planter_herb', true)
+    for i = 1, math.min(want_planters, #strip) do
+      put(strip[i][1], strip[i][2], 'planter_herb', true)
     end
   end
   local bench_sides = ordered(sides)
@@ -971,7 +987,11 @@ local function layout_cloister(E)
     local ar, ac = cy, cx
     if cross_at then ar, ac = cross_at[1], cross_at[2]
     elseif lav_at then ar, ac = lav_at[1], lav_at[2] end
-    E.areas.field = { gy0, gx0, gy1, gx1, 'floor_crops floor_plowed floor_grass floor_flower' }
+    if ring then
+      E.areas.field = { iy0 + 1, ix0 + 1, iy1 - 1, ix1 - 1, 'floor_crops floor_plowed floor_grass floor_flower' }
+    else
+      E.areas.field = { gy0, gx0, gy1, gx1, 'floor_crops floor_plowed floor_grass floor_flower' }
+    end
     E.areas.altar = { math.max(gy0, ar - 1), math.max(gx0, ac - 1),
                       math.min(gy1, ar + 1), math.min(gx1, ac + 1) }
     E.areas.aisle = { y0, x0, y1, x1, 'floor_slab floor_cloister' }

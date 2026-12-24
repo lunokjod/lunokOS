@@ -1356,28 +1356,33 @@ def extract_furnish(mg, path, slots, cols_count=8, rows_count=8, raw=()):
     return arts
 
 
+# **The clipped hedge is a box, not a wall bay**: its 2:1 re-projection scales the height of the sheet's block, so its
+# canvas is taller than the 64 px of the other panels, with 12 px under the cell centre line for the front skirt.
+HEDGE_H = 88
+HEDGE_SKIRT = 12
+
+
 def abbey_slot_box(name, w, h):
     if name.startswith("floor_"):
         return (w, h, w // 2, h // 2)
     panel = name.startswith(("wall_", "arcade_", "door_", "arch_", "lavatorium_wall_", "hedge_"))
     if panel:
-        if name == "hedge_corner":
-            return (128, 64, 64, 52)
-        if name == "hedge_corner_e":
-            return (80, 96, 8, 52)
-        if name == "hedge_corner_w":
-            return (80, 96, 72, 52)
-        if name == "hedge_corner_s":
-            return (144, 64, 72, 20)
-        if name.startswith("hedge_low_"):
-            if name.endswith("_ne"):
-                return (w, 64, 8, 52)
-            if name.endswith("_nw"):
-                return (w, 64, 64, 52)
-            if name.endswith("_se"):
-                return (w, 64, w, 20)
-            if name.endswith("_sw"):
-                return (w, 64, 0, 20)
+        # **The clipped hedge pieces are centred on their cell**: the anchor is the middle of the hedge run (or the
+        # bend of a corner) so the block sits in the middle of its tile instead of on the cell edge.
+        if name.startswith("hedge_"):
+            ay = HEDGE_H - HEDGE_SKIRT
+            if name == "hedge_corner":
+                return (128, HEDGE_H, 64, ay - 32)
+            if name == "hedge_corner_e":
+                return (80, HEDGE_H + 32, 72, ay)
+            if name == "hedge_corner_w":
+                return (80, HEDGE_H + 32, 8, ay)
+            if name == "hedge_corner_s":
+                return (144, HEDGE_H, 72, ay)
+            if name.endswith("_ne") or name.endswith("_se"):
+                return (w, HEDGE_H, 40, ay - 16)
+            if name.endswith("_nw") or name.endswith("_sw"):
+                return (w, HEDGE_H, 32, ay - 16)
         if name.endswith("_ne"):
             return (w, h, 8, h - 4)
         if name.endswith("_nw"):
@@ -1387,23 +1392,64 @@ def abbey_slot_box(name, w, h):
     return furnish_box(w, h)
 
 
+def hedge_short_slope(art):
+    """The slope of the thickness axis: the short top edge from the top corner to the top of the near end face."""
+    w, h = art.size
+    alpha = art.getchannel("A")
+    top_y, top_l, top_r = None, 0, 0
+    for y in range(h):
+        xs = [x for x in range(w) if alpha.getpixel((x, y)) >= 128]
+        if xs:
+            top_y, top_l, top_r = y, xs[0], xs[-1]
+            break
+    if top_y is None:
+        return 0.0
+    left = right = None
+    for x in range(w):
+        ys = [y for y in range(h) if alpha.getpixel((x, y)) >= 128]
+        if len(ys) >= 8:
+            if left is None:
+                left = (x, ys[0])
+            right = (x, ys[0])
+    if left is None:
+        return 0.0
+    if top_l - left[0] <= right[0] - top_r:
+        side_x, side_y, corner_x = left[0], left[1], top_l
+    else:
+        side_x, side_y, corner_x = right[0], right[1], top_r
+    if abs(side_x - corner_x) < 1:
+        return 0.0
+    return (side_y - top_y) / (side_x - corner_x)
+
+
 def hedge_perspective(art, name):
-    """Warp a straight clipped hedge to the 2:1 grid: its long edges are ~0.37 slope where the grid is 0.5."""
+    """Warp a straight clipped hedge to the 2:1 grid: the sheet draws the block with its long edges near 0.36 slope and
+    its thickness axis at about the same angle the other way, so a vertical scale and shear put both axes on the 0.5
+    grid, where a plain shear leaves the thickness skewed. The base rests 4 px under the edge line, as the wall bays and
+    the fences do."""
     top, bottom = arcade_env_line(art, True), arcade_env_line(art, False)
     if top is None or bottom is None:
-        out = Image.new("RGBA", (art.width, 64), (0, 0, 0, 0))
-        out.alpha_composite(art, (0, 8))
+        out = Image.new("RGBA", (art.width, HEDGE_H), (0, 0, 0, 0))
+        out.alpha_composite(art, (0, HEDGE_H - art.height - HEDGE_SKIRT))
         return out
     st, tt = top
     sb, tb = bottom
     target = 0.5 if name.endswith("_ne") else -0.5
-    b = target - (st + sb) / 2
-    off = 8
-    warped = art.transform((art.width, 64), Image.Transform.AFFINE,
-                           (1, 0, 0, -b, 1, 36 * b - off), resample=Image.Resampling.BICUBIC)
-    out = Image.new("RGBA", (art.width, 64), (0, 0, 0, 0))
+    long_slope = (st + sb) / 2
+    short_slope = hedge_short_slope(art)
+    den = long_slope - short_slope
+    a = (2 * target) / den if abs(den) > 1e-3 else 1.0
+    if not (0.4 < a < 2.5):
+        a = 1.0
+    b = target - a * long_slope
+    ax = 8 if name.endswith("_ne") else 64
+    ay = HEDGE_H - HEDGE_SKIRT
+    c = ay - 28 - (a * sb + b) * ax - a * tb
+    warped = art.transform((art.width, HEDGE_H), Image.Transform.AFFINE,
+                           (1, 0, 0, -b / a, 1.0 / a, -c / a), resample=Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", (art.width, HEDGE_H), (0, 0, 0, 0))
     sp, op = warped.load(), out.load()
-    for y in range(64):
+    for y in range(HEDGE_H):
         for x in range(art.width):
             red, green, blue, alpha = sp[x, y]
             if alpha >= 128:
@@ -1458,10 +1504,12 @@ def extract_abbey_cloister(mg, path):
     nw, ne = arts.get("hedge_low_nw"), arts.get("hedge_low_ne")
     se, sw = arts.get("hedge_low_se"), arts.get("hedge_low_sw")
     if nw is not None and ne is not None and se is not None and sw is not None:
-        arts["hedge_corner"] = corner_art([(nw, -64, -52), (ne, -8, -52)])
-        arts["hedge_corner_e"] = corner_art([(ne, -8, -52), (sw, 0, -20)])
-        arts["hedge_corner_w"] = corner_art([(se, -72, -20), (nw, -64, -52)])
-        arts["hedge_corner_s"] = corner_art([(se, -72, -20), (sw, 0, -20)])
+        ay = -(HEDGE_H - HEDGE_SKIRT)
+        fy = -(HEDGE_H - HEDGE_SKIRT - 32)
+        arts["hedge_corner"] = corner_art([(nw, -64, ay), (ne, -8, ay)])
+        arts["hedge_corner_e"] = corner_art([(ne, -8, ay), (sw, 0, fy)])
+        arts["hedge_corner_w"] = corner_art([(se, -72, fy), (nw, -64, ay)])
+        arts["hedge_corner_s"] = corner_art([(se, -72, fy), (sw, 0, fy)])
     return arts
 
 

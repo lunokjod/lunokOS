@@ -1075,8 +1075,9 @@ local function draw_base(canvas)
   if kProbe then t0, s0 = sys.time_ms(), sprites.stats.images end
   canvas:clear(kPaper)
   local visible = 0
-  for i = 1, floor_count do
-    local idx = floor_cells[i]
+  local order = grid.floor_order(cols, rows, floor_at, index_of, floor_cells)
+  for i = 1, #order do
+    local idx = order[i]
     if room_at[idx] == view_room then
       local r = (idx - 1) // cols + 1
       local c = (idx - 1) % cols + 1
@@ -1090,7 +1091,7 @@ local function draw_base(canvas)
   for sum = 2, cols + rows do
     local cmin = max(1, sum - rows)
     local cmax = min(cols, sum - 1)
-    for c = cmin, cmax do
+    for c = cmax, cmin, -1 do
       local r = sum - c
       local idx = index_of(r, c)
       if room_at[idx] == view_room then
@@ -2061,7 +2062,7 @@ combat.static_cache = { build = -1, room = -1, list = {} }
 local function draw_before(a, b)
   local aw, bw = a.wy + a.dy, b.wy + b.dy
   if aw ~= bw then return aw < bw end
-  if a.wx ~= b.wx then return a.wx < b.wx end
+  if a.wx ~= b.wx then return a.wx > b.wx end
   return a.rank < b.rank
 end
 static_items = function()
@@ -2071,7 +2072,7 @@ static_items = function()
   for sum = 2, cols + rows do
     local cmin = max(1, sum - rows)
     local cmax = min(cols, sum - 1)
-    for c = cmin, cmax do
+    for c = cmax, cmin, -1 do
       local r = sum - c
       local idx = index_of(r, c)
       if room_at[idx] == view_room and floor_at[idx] ~= nil then
@@ -2221,10 +2222,11 @@ combat.draw = function(canvas, clip)
   end
   local function redraw_ground(b)
     local area = b
+    local order = grid.floor_order(cols, rows, floor_at, index_of, floor_cells)
     for pass = 1, 2 do
       local ref = (pass == 1) and b or area
-      for i = 1, floor_count do
-        local idx = floor_cells[i]
+      for i = 1, #order do
+        local idx = order[i]
         if room_at[idx] == view_room then
           local name = (pass == 1) and floor_at[idx] or cell_rug[idx]
           if name ~= nil then
