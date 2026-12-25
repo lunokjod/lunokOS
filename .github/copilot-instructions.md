@@ -12,6 +12,10 @@
 These five are not negotiated and not asked about. Every concrete action (a test, a build, a write)
 is justified and asked for beforehand.
 
+## Commits
+
+**No `Co-authored-by` trailer**: the message of a commit is the change and nothing else.
+
 ## Language
 
 **All documentation is in English, always**: `README.md`, everything under `docs/`, the
