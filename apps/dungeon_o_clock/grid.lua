@@ -1,6 +1,6 @@
 local M = {}
 
-function M.paint_path(E, from_idx, to_idx)
+function M.paint_path(E, from_idx, to_idx, allow)
   if from_idx == nil or to_idx == nil or E.floor_at[from_idx] == nil or E.floor_at[to_idx] == nil then return end
   local floor_at, blocked, protected_cells = E.floor_at, E.blocked, E.protected_cells
   local cols, rows = E.cols, E.rows
@@ -20,7 +20,8 @@ function M.paint_path(E, from_idx, to_idx)
         local old = floor_at[n] or ''
         local on_path = old:find('path_', 1, true) ~= nil
         if not seen[n] and not blocked[n] and
-           (not protected_cells[n] or n == to_idx or n == from_idx or on_path) then
+           (not protected_cells[n] or n == to_idx or n == from_idx or on_path) and
+           (n == to_idx or n == from_idx or allow == nil or allow(nr, nc)) then
           seen[n] = true
           parent[n] = at
           q[#q + 1] = n
@@ -79,12 +80,86 @@ function M.paint_path(E, from_idx, to_idx)
   end
 end
 
+-- **The ways of the deep wood fork**: the two farthest doors are joined by the trunk way through the room and every
+-- other door runs to the nearest way already cut, so the wood is crossed by ways that branch and has no hub in the
+-- middle. A room with a single door gets a short way out from it towards the middle. The ways keep off the border
+-- of the room (`allow`), or the shortest way round would hug the wall instead of running through the wood.
+function M.paint_fork(E, portals, mid_idx, room)
+  local feet, cols = {}, E.cols
+  for i = 1, #portals do
+    if portals[i].kind == 'door' then feet[#feet + 1] = portals[i].foot_idx end
+  end
+  local allow, depth = nil, nil
+  if room ~= nil then
+    local r0, r1, c0, c1 = room.y, room.y + room.h - 1, room.x, room.x + room.w - 1
+    allow = function(r, c) return r > r0 and r < r1 and c > c0 and c < c1 end
+    depth = function(r, c) return math.min(r - r0, r1 - r, c - c0, c1 - c) end
+  end
+  local function rc(idx) return (idx - 1) // cols + 1, (idx - 1) % cols + 1 end
+  local function nearest_way(from_idx)
+    local seen, q, head = { [from_idx] = true }, { from_idx }, 1
+    while head <= #q do
+      local r, c = rc(q[head])
+      head = head + 1
+      for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+        local nr, nc = r + d[1], c + d[2]
+        if E.is_floor(nr, nc) then
+          local n = E.index_of(nr, nc)
+          if not seen[n] and not E.blocked[n] then
+            if E.floor_at[n]:find('path_', 1, true) ~= nil then return n end
+            seen[n] = true
+            q[#q + 1] = n
+          end
+        end
+      end
+    end
+    return nil
+  end
+  local a, b, span = nil, nil, -1
+  for i = 1, #feet do
+    local ar, ac = rc(feet[i])
+    for j = i + 1, #feet do
+      local br, bc = rc(feet[j])
+      local d = math.abs(ar - br) + math.abs(ac - bc)
+      if d > span then a, b, span = i, j, d end
+    end
+  end
+  if a == nil then
+    if #feet == 1 then M.paint_path(E, feet[1], mid_idx, allow) end
+    return
+  end
+  -- **The trunk bends through the room**: the two ways of the L meet at the corner nearer the middle, so the way
+  -- crosses the wood instead of hugging its edge; a corner on the border is no bend at all.
+  local ar, ac = rc(feet[a])
+  local br, bc = rc(feet[b])
+  local bend = nil
+  if depth ~= nil and ar ~= br and ac ~= bc then
+    local d1, d2 = depth(ar, bc), depth(br, ac)
+    local r, c = (d2 > d1) and br or ar, (d2 > d1) and ac or bc
+    if depth(r, c) > 0 then bend = E.index_of(r, c) end
+  end
+  if bend ~= nil then
+    M.paint_path(E, feet[a], bend, allow)
+    M.paint_path(E, bend, feet[b], allow)
+  else
+    M.paint_path(E, feet[a], feet[b], allow)
+  end
+  for i = 1, #feet do
+    if i ~= a and i ~= b then
+      local into = nearest_way(feet[i])
+      if into ~= nil then M.paint_path(E, feet[i], into, allow) end
+    end
+  end
+end
+
 function M.find_path(E, target_r, target_c, tx, ty)
   local index_of, blocked, portal_at, cols = E.index_of, E.blocked, E.portal_at, E.cols
   local start = index_of(E.player_r, E.player_c)
   local target = (target_r ~= nil) and index_of(target_r, target_c) or nil
   if target == start then return nil end
-  if target ~= nil and (blocked[target] or E.combat_at[target] ~= nil) then target = nil end
+  -- **A character does not stop the knight**: the people of the room are crossed and not walked round, so the
+  -- cell of a character is like any other floor of the room (`show` of the script no longer blocks it either).
+  if target ~= nil and blocked[target] then target = nil end
   local target_portal = target and portal_at[target]
   local target_foot = target_portal and target_portal.foot_idx or nil
   local parent, seen, queue = {}, { [start] = true }, { start }
@@ -107,7 +182,7 @@ function M.find_path(E, target_r, target_c, tx, ty)
         local nr, nc = r + dr, c + dc
         if E.is_floor(nr, nc) then
           local n = index_of(nr, nc)
-          if not seen[n] and not blocked[n] and E.combat_at[n] == nil then
+          if not seen[n] and not blocked[n] then
             local ok
             if portal_at[n] ~= nil then
               ok = (n == target and at == target_foot)

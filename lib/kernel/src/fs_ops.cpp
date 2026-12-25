@@ -870,17 +870,18 @@ bool file_close(int32_t handle, luabind::FsError& err) {
 // climbing (`..`), no unit and no dot, and `/` is a folder of the app, so `require('pages/chapter')` is
 // `pages/chapter.lua`. A dot is refused because `require('a.b')` would be the name of a file with a dot in it in one
 // reading of Lua and a folder in another, and one rule that is written is worth two that are guessed (docs/30).
-int32_t module_source(const char* name, char* buf, uint32_t cap, luabind::FsError& err) {
+// The path is built here once, for the size and for the read (1.2.11).
+bool module_path(const char* name, char* full, size_t cap, luabind::FsError& err) {
   err = luabind::FsError::kOk;
-  if (name == nullptr || name[0] == '\0' || name[0] == '/' || buf == nullptr || cap == 0) {
+  if (name == nullptr || name[0] == '\0' || name[0] == '/' || full == nullptr || cap == 0) {
     err = luabind::FsError::kInval;
-    return -1;
+    return false;
   }
 
   const size_t name_len = strlen(name);
   if (name[name_len - 1] == '/' || strstr(name, "//") != nullptr) {
     err = luabind::FsError::kInval;
-    return -1;
+    return false;
   }
   for (size_t i = 0; i < name_len; ++i) {
     const char c = name[i];
@@ -888,24 +889,50 @@ int32_t module_source(const char* name, char* buf, uint32_t cap, luabind::FsErro
                        c == '-' || c == '/';
     if (!plain) {
       err = luabind::FsError::kInval;
-      return -1;
+      return false;
     }
   }
 
   const char* app = ground_app();
   if (app[0] == '\0') {
     err = luabind::FsError::kInval;
-    return -1;
+    return false;
   }
   char root[96];
   if (!apps::root_of(app, root, sizeof(root))) snprintf(root, sizeof(root), "%s/%s", kApps, app);
 
+  const int written = snprintf(full, cap, "%s/%s.lua", root, name);
+  if (written <= 0 || static_cast<size_t>(written) >= cap) {
+    err = luabind::FsError::kTooBig;
+    return false;
+  }
+  return true;
+}
+
+// **The size of a module**, asked before the read so that `require` takes the block of the text and not of the
+// ceiling, as `read_source` does with the entry of an app (docs/75).
+int32_t module_size(const char* name, luabind::FsError& err) {
   char full[192];
-  const int written = snprintf(full, sizeof(full), "%s/%s.lua", root, name);
-  if (written <= 0 || static_cast<size_t>(written) >= sizeof(full)) {
+  if (!module_path(name, full, sizeof(full), err)) return -1;
+  hal::Stat info;
+  if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile) {
+    err = luabind::FsError::kNoEnt;
+    return -1;
+  }
+  if (info.size >= 0x7fffffffu) {
     err = luabind::FsError::kTooBig;
     return -1;
   }
+  return static_cast<int32_t>(info.size);
+}
+
+int32_t module_source(const char* name, char* buf, uint32_t cap, luabind::FsError& err) {
+  if (buf == nullptr || cap == 0) {
+    err = luabind::FsError::kInval;
+    return -1;
+  }
+  char full[192];
+  if (!module_path(name, full, sizeof(full), err)) return -1;
 
   size_t len = 0;
   if (!vfs::read_file(full, buf, cap, len)) {
@@ -1176,6 +1203,7 @@ void install_fs_ops() {
   ops.cfg_unit = &cfg_unit;
   ops.cfg_set_unit = &cfg_set_unit;
   ops.cfg_dir = &cfg_dir;
+  ops.module_size = &module_size;
   ops.module_source = &module_source;
   luabind::set_file_ops(ops);
 }

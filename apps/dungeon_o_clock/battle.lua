@@ -12,6 +12,9 @@ function M.install(e)
   local enemy_ai, index_of, cell_world = e.enemy_ai, e.index_of, e.cell_world
   local cache, kMini, ui, perf = e.cache, e.kMini, e.ui, e.perf
   local kProbe, kFastMode, view = e.kProbe, e.kFastMode, e.view
+  local in_view = e.in_view
+  -- **A character the window does not see paints nothing**: its box asks for no paint at all.
+  local function paints(box) return in_view == nil or in_view(box) end
 
   combat.queue = {}
   combat.active = nil
@@ -60,7 +63,7 @@ function M.install(e)
     -- A stopped character paints idle, not its last frame.
     local box = task.area
     for i = 1, #task.members do box = box_union(box, combat.enemy_box(task.members[i])) end
-    if task.prev ~= nil then
+    if task.prev ~= nil and paints(box) then
       paint_partial(task.prev, box, false)
       task.prev = box
     end
@@ -99,7 +102,7 @@ function M.install(e)
     combat.strike_set(task, 1)
     local box = combat.anim_box(task)
     task.prev = box_union(old_box, box)
-    paint_partial(old_box, box, false)
+    if paints(task.prev) then paint_partial(old_box, box, false) end
     task.next_time = now + kAnim
     combat.active = task
   end
@@ -109,7 +112,7 @@ function M.install(e)
       if task.paint < kWalk.paints then
         combat.place_group(task, task.paint / kWalk.paints)
         combat.pose_group(task)
-        paint_partial(task.area, task.area, false)
+        if paints(task.area) then paint_partial(task.area, task.area, false) end
         task.next_time = now + kWalk.step_ms // kWalk.paints
         return
       end
@@ -120,7 +123,7 @@ function M.install(e)
     task.index = 2
     combat.strike_set(task, 2)
     local box = combat.anim_box(task)
-    paint_partial(task.prev, box, false)
+    if paints(box) then paint_partial(task.prev, box, false) end
     task.prev = box
     combat.anim_finish(task)
   end

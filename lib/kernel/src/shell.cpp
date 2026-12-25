@@ -1098,6 +1098,14 @@ void print_mem() {
     human_bytes(extra.chip_bytes, other, sizeof other);
     snprintf(value + strlen(value), sizeof value - strlen(value), ", of %s on the chip (psram)", other);
     row("", value);
+    // **And the biggest piece it can give in one block**, because bytes free in pieces are not room: a pack of
+    // six hundred kilobytes fails with megabytes free (docs/75). The walk of the largest piece is long on a
+    // fragmented pool and this is a command typed by a person, not a paint.
+    const pal::MemoryLeft left = pal::memory_left(true, true);
+    if (left.counted) {
+      human_bytes(left.largest_free_bytes, value, sizeof value);
+      row("extra largest", value);
+    }
   } else {
     row("extra memory", "none on this board");
   }

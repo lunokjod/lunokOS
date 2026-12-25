@@ -20,6 +20,7 @@
 #include "emu/surface.h"
 #include "hal/hal.h"
 #include "kernel/display.h"
+#include "kernel/meter.h"
 #include "kernel/ui.h"
 #include "kernel/vfs.h"
 #include "pal/pal.h"
@@ -160,6 +161,42 @@ bool write_pack(const char* name, size_t total_size, bool valid = true, const ch
   return ok;
 }
 
+// **A TPK2 version 2 pack with one sprite and its box** (1.2.11): the 64-byte entry carries beside the name, the
+// offset and the size the width, the height and the anchor of the sprite.
+bool write_pack_box(const char* name, uint16_t w, uint16_t h, int16_t ax, int16_t ay, const char* dir) {
+  static uint8_t bytes[256];
+  const char* sprite = "knight";
+  const size_t header = 16;
+  const size_t buckets = 2;
+  const size_t directory = header + buckets * 2;
+  const size_t payload_at = directory + 64;
+  const size_t total = payload_at + sizeof(kTestSprite);
+  if (total > sizeof(bytes)) return false;
+  memset(bytes, 0, total);
+  memcpy(bytes, "TPK2", 4);
+  put16(bytes + 4, 2);
+  put16(bytes + 6, 1);
+  put16(bytes + 8, static_cast<uint16_t>(buckets));
+  put32(bytes + 12, static_cast<uint32_t>(directory));
+  const uint32_t bucket = fnv1a32(sprite) % static_cast<uint32_t>(buckets);
+  put16(bytes + header + bucket * 2, 1);
+  memcpy(bytes + directory, sprite, strlen(sprite));
+  put32(bytes + directory + 48, static_cast<uint32_t>(payload_at));
+  put32(bytes + directory + 52, static_cast<uint32_t>(sizeof(kTestSprite)));
+  put16(bytes + directory + 56, w);
+  put16(bytes + directory + 58, h);
+  put16(bytes + directory + 60, static_cast<uint16_t>(ax));
+  put16(bytes + directory + 62, static_cast<uint16_t>(ay));
+  memcpy(bytes + payload_at, kTestSprite, sizeof(kTestSprite));
+  char path[160];
+  snprintf(path, sizeof(path), "%s/%s/%s", g_root, dir, name);
+  FILE* file = fopen(path, "wb");
+  if (file == nullptr) return false;
+  const bool ok = fwrite(bytes, 1, total, file) == total;
+  fclose(file);
+  return ok;
+}
+
 bool write_emulator_file(const char* dir, const char* name, const uint8_t* data, size_t size) {
   char folder[192];
   snprintf(folder, sizeof(folder), "%s/%s", g_root, dir);
@@ -204,6 +241,18 @@ bool has_a_block_of_size(uint32_t bytes) {
   const uint32_t count = pal::memory_blocks(rows, 256);
   for (uint32_t i = 0; i < count && i < 256; ++i) {
     if (rows[i].bytes == bytes) return true;
+  }
+  return false;
+}
+
+// **A block of at least this many bytes held by the UI cache**: since 25/12/2026 the packs live in one arena of
+// the whole budget (`kPackPreloadBytes`, 512 KiB on a board with no extra memory), so the books show one block of
+// the budget and no block of a pack's own size (docs/75).
+bool has_a_block_of_at_least(uint32_t bytes) {
+  static pal::MemoryBlock rows[256];
+  const uint32_t count = pal::memory_blocks(rows, 256);
+  for (uint32_t i = 0; i < count && i < 256; ++i) {
+    if (rows[i].owner == pal::kMemoryUi && rows[i].bytes >= bytes) return true;
   }
   return false;
 }
@@ -294,14 +343,44 @@ void test_a_failed_pack_is_not_preloaded_again_until_the_app_attaches(void) {
   TEST_ASSERT_FALSE(draw("/littlefs/img/neg.tpk#knight", 0, 0, 2, 2, code, reason));
   TEST_ASSERT_TRUE(write_pack("neg.tpk", kPackBytes));
   TEST_ASSERT_TRUE(draw("/littlefs/img/neg.tpk#knight", 0, 0, 2, 2, code, reason));
-  TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
+  TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_at_least(500 * 1024),
                             "the failed pack was preloaded again before the app attached");
   ui::attach();
   ui::clear(15, nullptr);
   TEST_ASSERT_TRUE(draw("/littlefs/img/neg.tpk#knight", 0, 0, 2, 2, code, reason));
-  TEST_ASSERT_TRUE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
+  TEST_ASSERT_TRUE_MESSAGE(has_a_block_of_at_least(500 * 1024),
                            "the pack was not preloaded after the app attached");
   wipe();
+}
+
+// **The packs live in one arena of the whole budget** (25/12/2026, docs/75): two packs of 200 KiB fit in it at
+// once, the books hold one block of the budget and no block of a pack's own size, and the arena is given back
+// when the app attaches.
+void test_the_packs_come_from_one_arena_of_the_budget(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  const size_t kPackBytes = 200 * 1024;
+  TEST_ASSERT_TRUE(write_pack("arena_a.tpk", kPackBytes));
+  TEST_ASSERT_TRUE(write_pack("arena_b.tpk", kPackBytes));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/arena_a.tpk#knight", 0, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw a");
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/arena_b.tpk#knight", 2, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw b");
+  TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_size(static_cast<uint32_t>(kPackBytes)),
+                            "a pack took a block of its own size and not a piece of the arena");
+  TEST_ASSERT_TRUE_MESSAGE(has_a_block_of_at_least(500 * 1024), "the arena of the budget is not in the books");
+  // The two files turn bad and both sprites still come out of the arena.
+  TEST_ASSERT_TRUE(write_pack("arena_a.tpk", kPackBytes, false));
+  TEST_ASSERT_TRUE(write_pack("arena_b.tpk", kPackBytes, false));
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/arena_a.tpk#knight", 4, 0, 2, 2, code, reason),
+                           "the first pack of the arena was read from the card");
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/arena_b.tpk#knight", 6, 0, 2, 2, code, reason),
+                           "the second pack of the arena was read from the card");
+  wipe();
+  TEST_ASSERT_FALSE_MESSAGE(has_a_block_of_at_least(500 * 1024),
+                            "the arena was not given back when the app attached");
 }
 
 // **A pack over the budget is read from the card** (1.2.1): the fallback still draws the sprite and no
@@ -347,6 +426,58 @@ void test_an_over_budget_pack_does_not_evict_a_cached_one(void) {
     TEST_ASSERT_TRUE_MESSAGE(draw(path, static_cast<uint16_t>(i * 2), 0, 2, 2, code, reason),
                              "the over-budget pack evicted a cached one");
   }
+  wipe();
+}
+
+// **Eight packs stay cached at once** (1.2.13): a room of Dungeon o'clock draws up to eight packs
+// (creatures, its zone, trees, seasons, items, arches, bushes and benches), so the cache holds eight slots.
+void test_eight_packs_are_cached_at_once(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  static const char* const kNames[] = {"s1.tpk", "s2.tpk", "s3.tpk", "s4.tpk",
+                                        "s5.tpk", "s6.tpk", "s7.tpk", "s8.tpk"};
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+    TEST_ASSERT_TRUE(write_pack(kNames[i], 40 * 1024));
+    char path[128];
+    snprintf(path, sizeof(path), "/littlefs/img/%s#knight", kNames[i]);
+    TEST_ASSERT_TRUE_MESSAGE(draw(path, static_cast<uint16_t>(i * 2), 0, 2, 2, code, reason),
+                             (reason != nullptr) ? reason : "cache a pack");
+  }
+  for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+    char path[160];
+    snprintf(path, sizeof(path), "%s/littlefs/img/%s", g_root, kNames[i]);
+    unlink(path);
+  }
+  for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+    char path[128];
+    snprintf(path, sizeof(path), "/littlefs/img/%s#knight", kNames[i]);
+    TEST_ASSERT_TRUE_MESSAGE(draw(path, static_cast<uint16_t>(i * 2), 0, 2, 2, code, reason),
+                             "a cached pack was evicted before a ninth one came");
+  }
+  wipe();
+}
+
+// **A sprite of a pack that could not be preloaded is decoded once** (1.2.13): a pack over the budget is
+// read from the card on the first draw; its decoded sprite is kept, validated by the pack's size and time,
+// so the next draw pays one `stat` and neither a read nor a second `stat` (docs/75).
+void test_a_sprite_of_a_pack_over_the_budget_is_read_from_the_card_once(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  wipe();
+  TEST_ASSERT_TRUE(write_pack("one.tpk", 600 * 1024));
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  const uint8_t stat = kernel::meter::storage_id(kernel::meter::kOpStat, kernel::meter::kUnitFlash);
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/one.tpk#knight", 0, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw the over-budget pack from the card");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(0, 0));
+  kernel::meter::reset();
+  TEST_ASSERT_TRUE_MESSAGE(draw("/littlefs/img/one.tpk#knight", 4, 0, 2, 2, code, reason),
+                           (reason != nullptr) ? reason : "draw it again from the cached sprite");
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(4, 0));
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, kernel::meter::calls(stat),
+                                   "the decoded sprite of a pack over the budget was read from the card again");
   wipe();
 }
 
@@ -686,6 +817,34 @@ void test_the_info_of_a_picture_on_the_volume(void) {
   TEST_ASSERT_FALSE(ui::image_info("/littlefs/img/no-such.png", format, sizeof(format), width, height, code,
                                    reason));
   TEST_ASSERT_EQUAL_STRING("there is no such picture", reason);
+}
+
+// **The box of a sprite lives in its pack** (1.2.11, docs/30, docs/75): the entry of a TPK2 version 2 pack carries
+// the width, the height and the anchor of the sprite, and `ui::sprite_box` answers them. A pack of version 1 has
+// no box and says so instead of guessing one, and a name that is not in the pack is no such picture.
+void test_a_sprite_box_is_read_from_the_entry_of_its_pack(void) {
+  TEST_ASSERT_TRUE(boot_emulator());
+  char command[160];
+  snprintf(command, sizeof(command), "mkdir -p '%s/littlefs/apps/box'", g_root);
+  TEST_ASSERT_EQUAL_INT(0, system(command));
+  TEST_ASSERT_TRUE(write_pack_box("box.tpk", 12, 7, 5, 13, "littlefs/apps/box"));
+  uint16_t width = 0;
+  uint16_t height = 0;
+  int16_t ax = 0;
+  int16_t ay = 0;
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(ui::sprite_box("/apps/box/box.tpk#knight", width, height, ax, ay, code, reason),
+                           (reason != nullptr) ? reason : "the box of the sprite");
+  TEST_ASSERT_EQUAL_UINT16(12, width);
+  TEST_ASSERT_EQUAL_UINT16(7, height);
+  TEST_ASSERT_EQUAL_INT16(5, ax);
+  TEST_ASSERT_EQUAL_INT16(13, ay);
+  TEST_ASSERT_FALSE(ui::sprite_box("/apps/box/box.tpk#nope", width, height, ax, ay, code, reason));
+  TEST_ASSERT_EQUAL_STRING("there is no such picture", reason);
+  TEST_ASSERT_TRUE(write_pack("old.tpk", 88, true, "littlefs/apps/box"));
+  TEST_ASSERT_FALSE(ui::sprite_box("/apps/box/old.tpk#knight", width, height, ax, ay, code, reason));
+  TEST_ASSERT_EQUAL_STRING("the pack carries no box for this sprite", reason);
 }
 
 // **The cache of this system goes round** (0.146.0, docs/46 C11): `ics_header` and `ics_row` write the `ICS1` this
@@ -1425,6 +1584,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_every_family_reaches_the_canvas);
   RUN_TEST(test_a_picture_that_cannot_be_read_says_why);
   RUN_TEST(test_the_info_of_a_picture_on_the_volume);
+  RUN_TEST(test_a_sprite_box_is_read_from_the_entry_of_its_pack);
   RUN_TEST(test_a_cache_is_written_and_read_back);
   RUN_TEST(test_rle4_keeps_its_levels_and_transparency);
   RUN_TEST(test_rle2_atlas_crops_a_sprite_and_erases_its_neighbours);
@@ -1445,6 +1605,9 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_failed_pack_is_not_preloaded_again_until_the_app_attaches);
   RUN_TEST(test_a_pack_over_the_budget_is_read_from_the_card);
   RUN_TEST(test_an_over_budget_pack_does_not_evict_a_cached_one);
+  RUN_TEST(test_eight_packs_are_cached_at_once);
+  RUN_TEST(test_a_sprite_of_a_pack_over_the_budget_is_read_from_the_card_once);
+  RUN_TEST(test_the_packs_come_from_one_arena_of_the_budget);
   RUN_TEST(test_the_entity_silhouette_falls_back_without_scratch_memory);
   return UNITY_END();
 }

@@ -2232,11 +2232,12 @@ const uint32_t kImageCacheBytes = 1u << 20;
 const uint32_t kImageCacheEntryBytes = 64u << 10;
 const uint32_t kImageCacheReserve = 192u << 10;
 // **The tile packs are read whole once per app** (1.2.1): RLE2 frames cost less in the extra memory than
-// the open, seek and read of the card that every cache miss paid. Several packs share one budget: 1 MiB
-// with PSRAM and 512 KiB without it (docs/75).
-const uint8_t kPackCacheSlots = 4;
+// the open, seek and read of the card that every cache miss paid. Several packs share one budget: 8 slots
+// and 1.25 MiB with PSRAM (a room may draw from eight packs: creatures, its zone, trees, seasons, items,
+// arches, bushes and benches) and 512 KiB without it (docs/75).
+const uint8_t kPackCacheSlots = 8;
 const uint32_t kPackPreloadBytes = 512u << 10;
-const uint32_t kPackPreloadPsramBytes = 1024u << 10;
+const uint32_t kPackPreloadPsramBytes = 1280u << 10;
 
 struct CachedImage {
   void* block;
@@ -2258,6 +2259,8 @@ struct CachedImage {
 struct CachedPack {
   void* block;
   uint32_t bytes;
+  uint32_t arena_at;   // the offset of the pack inside the arena, when it was carved out of it
+  bool in_arena;
   uint32_t last_used;
   uint64_t path_hash;
   uint32_t generation;
@@ -2265,10 +2268,90 @@ struct CachedPack {
 };
 
 CachedPack g_cached_packs[kPackCacheSlots] = {};
+
 uint32_t g_cached_pack_bytes = 0;
 uint32_t g_cached_pack_tick = 0;
 uint32_t g_pack_generation = 0;
 uint64_t g_pack_in_use = 0;
+
+// **The arena of the packs** (25/12/2026, docs/75): a long run fragments the extra memory —the Lua machine asks
+// every one of its blocks there, however small— and a pack of six hundred kilobytes no longer finds one piece
+// of its size with megabytes free. The whole budget is asked once, when the first pack is preloaded, and the
+// slots are carved out of it: a pack of the biggest size fits while the arena is there, and the relief gives
+// the arena back whole when it is not in use.
+const uint32_t kNotInArena = 0xFFFFFFFFu;
+const uint32_t kArenaAlign = 16;
+struct PackArena {
+  uint8_t* base = nullptr;
+  uint32_t bytes = 0;
+};
+PackArena g_pack_arena;
+
+// The extra memory on a board that has it, the ordinary door on the one that does not: a board whose own RAM
+// cannot hold half a megabyte has no arena at all, and asks pack by pack as it did.
+bool pack_arena_open(uint32_t budget, bool extra) {
+  if (g_pack_arena.base != nullptr) return true;
+  void* block = nullptr;
+  {
+    meter::Scope scope(meter::kExtraAlloc);
+    block = extra ? pal::extra_memory().allocate_in_the_extra(budget)
+                  : pal::extra_memory().allocate(budget, true);
+  }
+  if (block == nullptr) return false;
+  g_pack_arena.base = static_cast<uint8_t*>(block);
+  g_pack_arena.bytes = budget;
+  return true;
+}
+
+// **Only when no pack lives in it**: a draw that is reading a pack holds a slot with its bytes inside the arena,
+// so an arena with any slot taken is not given back.
+void pack_arena_close() {
+  if (g_pack_arena.base == nullptr) return;
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    if (g_cached_packs[i].block != nullptr) return;
+  }
+  {
+    meter::Scope scope(meter::kExtraRelease);
+    pal::extra_memory().release(g_pack_arena.base);
+  }
+  g_pack_arena = PackArena{};
+}
+
+uint32_t pack_arena_round(uint32_t bytes) { return (bytes + kArenaAlign - 1u) & ~(kArenaAlign - 1u); }
+
+// **The first hole of the arena that holds the pack**: the pieces of the live slots, sorted by their offset (at
+// most eight), and the air between them.
+uint32_t pack_arena_room(uint32_t bytes) {
+  const uint32_t size = pack_arena_round(bytes);
+  uint32_t starts[kPackCacheSlots] = {};
+  uint32_t ends[kPackCacheSlots] = {};
+  uint8_t pieces = 0;
+  for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
+    const CachedPack& slot = g_cached_packs[i];
+    if (slot.block == nullptr || !slot.in_arena) continue;
+    starts[pieces] = slot.arena_at;
+    ends[pieces] = slot.arena_at + pack_arena_round(slot.bytes);
+    ++pieces;
+  }
+  for (uint8_t i = 1; i < pieces; ++i) {
+    const uint32_t start = starts[i], end = ends[i];
+    int8_t at = static_cast<int8_t>(i) - 1;
+    while (at >= 0 && starts[at] > start) {
+      starts[at + 1] = starts[at];
+      ends[at + 1] = ends[at];
+      --at;
+    }
+    starts[at + 1] = start;
+    ends[at + 1] = end;
+  }
+  uint32_t from = 0;
+  for (uint8_t i = 0; i < pieces; ++i) {
+    if (starts[i] >= from + size) break;
+    if (ends[i] > from) from = ends[i];
+  }
+  if (from + size < from || from + size > g_pack_arena.bytes) return kNotInArena;
+  return from;
+}
 // **A decoded sprite of a pack belongs to the life of the slot that holds it** (docs/30, docs/75).
 void image_cache_drop_pack(uint32_t generation);
 // **A failed pack is remembered in its own short list** (docs/75): it never takes a pack slot, so a
@@ -2305,7 +2388,7 @@ struct PackInUse {
 void pack_slot_release(CachedPack& slot) {
   const uint32_t generation = slot.generation;
   if (slot.block != nullptr) {
-    {
+    if (!slot.in_arena) {
       meter::Scope scope(meter::kExtraRelease);
       pal::extra_memory().release(slot.block);
     }
@@ -2362,7 +2445,7 @@ bool pack_cache_evict_one() {
 }
 
 void pack_cache_record_failure(uint64_t hash) {
-  // **A failure is remembered only where no pack lives**: the list above is separate from the four pack
+  // **A failure is remembered only where no pack lives**: the list above is separate from the pack
   // slots, so a cached pack that works is never lost to the negative entry of one that does not.
   for (uint8_t i = 0; i < kPackFailureSlots; ++i) {
     if (g_pack_failures[i] == hash) return;
@@ -2377,11 +2460,12 @@ bool pack_cache_have_room(size_t real) {
   return left.free_bytes >= real + kImageCacheReserve;
 }
 
-bool pack_cache_make_room(size_t size, size_t budget, size_t real) {
-  while (g_cached_pack_bytes + size > budget || !pack_cache_have_room(real)) {
-    if (!pack_cache_evict_one()) return false;
+// `real` is what the ask takes from the board's memory: zero for a pack carved out of the arena, which is
+// already held by the cache and so does not ask the free bytes of anything.
+void pack_cache_make_room(size_t size, size_t budget, size_t real) {
+  while (g_cached_pack_bytes + size > budget || (real > 0 && !pack_cache_have_room(real))) {
+    if (!pack_cache_evict_one()) return;
   }
-  return true;
 }
 
 void pack_release() {
@@ -2390,6 +2474,7 @@ void pack_release() {
   g_pack_failure_next = 0;
   g_cached_pack_bytes = 0;
   g_cached_pack_tick = 0;
+  pack_arena_close();
 }
 
 CachedImage g_cached_images[kImageCacheEntries] = {};
@@ -3561,6 +3646,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      keyboard_set_kept,
                                      image_on_canvas,
                                      image_info,
+                                     sprite_box,
                                      menu_draw_for_lua,
                                      menu_hit_for_lua,
                                      menu_bar_draw_for_lua,
@@ -3770,6 +3856,10 @@ void release_memory_caches() {
   }
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) image_cache_release(g_cached_images[i]);
   g_cached_image_last = kImageCacheEntries;
+  // **After the relief a pack that failed deserves a new ask**: the memory it lacked is gone now.
+  for (uint8_t i = 0; i < kPackFailureSlots; ++i) g_pack_failures[i] = 0;
+  g_pack_failure_next = 0;
+  pack_arena_close();
 }
 
 bool clear(uint8_t level, const char* mode) {
@@ -4252,8 +4342,14 @@ namespace {
 // tiles live in one file instead of hundreds of PNGs that each cost a flash block. The header has a small
 // FNV-1a hash table and a fixed 56-byte directory entry per sprite.
 const uint32_t kPackHeader = 16;
-const uint32_t kPackEntry = 56;
 const uint32_t kPackName = 48;
+// **Version 1 is 56 bytes an entry** (name, offset, size) and **version 2 is 64**: the last eight are the box of
+// the sprite —its width and height and the anchor where it stands in the room— so the anchor travels in the pack
+// with the picture and there is no table of boxes beside it (docs/30, docs/75).
+const uint32_t kPackEntry = 56;
+const uint32_t kPackEntryBox = 64;
+const uint32_t kPackBoxAt = 56;
+const uint16_t kPackVersionBox = 2;
 
 uint16_t pack_u16(const uint8_t* bytes) {
   return static_cast<uint16_t>(bytes[0] | (bytes[1] << 8));
@@ -4271,6 +4367,34 @@ uint32_t pack_hash(const char* name) {
     value *= 16777619u;
   }
   return value;
+}
+
+bool pack_version_ok(uint16_t version) {
+  return version == 1 || version == kPackVersionBox;
+}
+
+uint32_t pack_entry_bytes(uint16_t version) {
+  return (version == kPackVersionBox) ? kPackEntryBox : kPackEntry;
+}
+
+// **The box of a sprite, in the entry of a version 2 pack**: `w` and `h` are its picture and `ax`, `ay` the
+// point of it that stands on the cell of the room (docs/30, docs/75).
+struct PackBox {
+  uint16_t w = 0;
+  uint16_t h = 0;
+  int16_t ax = 0;
+  int16_t ay = 0;
+  bool there = false;
+};
+
+void pack_box_parse(const uint8_t* entry, uint16_t version, PackBox& box) {
+  box = PackBox{};
+  if (version != kPackVersionBox) return;
+  box.w = pack_u16(entry + kPackBoxAt);
+  box.h = pack_u16(entry + kPackBoxAt + 2);
+  box.ax = static_cast<int16_t>(pack_u16(entry + kPackBoxAt + 4));
+  box.ay = static_cast<int16_t>(pack_u16(entry + kPackBoxAt + 6));
+  box.there = true;
 }
 
 // **A sprite cut out of an RLE2 atlas** (docs/30): when the sprites of a pack share a sheet, the directory payload
@@ -4312,7 +4436,7 @@ bool pack_crop_parse(const uint8_t* payload, uint32_t size, PackCrop& crop, uint
   return true;
 }
 
-const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
+const uint8_t* pack_preload(const char* full, uint32_t& bytes, const hal::Stat* known = nullptr) {
   bytes = 0;
   const uint64_t hash = pack_path_hash(full);
   for (uint8_t i = 0; i < kPackCacheSlots; ++i) {
@@ -4325,8 +4449,11 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
   }
   if (pack_cache_failed(hash)) return nullptr;
   hal::Stat info;
-  if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile || info.size < kPackHeader) {
+  if (known != nullptr) info = *known;
+  else if (!vfs::stat(full, info)) info.type = hal::NodeType::kNone;
+  if (info.type != hal::NodeType::kFile || info.size < kPackHeader) {
     pack_cache_record_failure(hash);
+    log_printf(pal::kLogWarn, "UI", "pack %s: not a pack on the card, its sprites are read one by one", full);
     return nullptr;
   }
   // **A board with no PSRAM keeps the half megabyte budget**: `has_the_extra` is the board's
@@ -4335,13 +4462,17 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
   const size_t budget = has_extra ? kPackPreloadPsramBytes : kPackPreloadBytes;
   if (info.size > budget) {
     pack_cache_record_failure(hash);
+    log_printf(pal::kLogWarn, "UI", "pack %s: %u B over the %u B budget, its sprites are read from the card", full,
+               static_cast<unsigned>(info.size), static_cast<unsigned>(budget));
     return nullptr;
   }
-  const size_t real = pal::extra_memory().allocation_bytes(info.size);
-  if (!pack_cache_make_room(info.size, budget, real)) {
-    pack_cache_record_failure(hash);
-    return nullptr;
-  }
+  // **The arena first**: the whole budget is asked once and every pack is carved out of it, so a fragmented
+  // extra memory cannot leave the biggest packs out (docs/75).
+  const bool arena = pack_arena_open(budget, has_extra);
+  const size_t real = arena ? 0 : pal::extra_memory().allocation_bytes(info.size);
+  // **Evicting by budget and by the reserve is what the caches decide**: when even that leaves no room,
+  // the ask goes to the door that relieves the caches and the session memories once (docs/75).
+  pack_cache_make_room(info.size, budget, real);
   uint8_t slot_index = pack_cache_free_slot();
   if (slot_index == kPackCacheSlots) {
     if (!pack_cache_evict_one()) {
@@ -4355,35 +4486,54 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
     }
   }
   void* block = nullptr;
-  {
+  uint32_t arena_at = kNotInArena;
+  if (arena) {
+    arena_at = pack_arena_room(info.size);
+    while (arena_at == kNotInArena && pack_cache_evict_one()) {
+      slot_index = pack_cache_free_slot();
+      arena_at = pack_arena_room(info.size);
+    }
+    if (arena_at != kNotInArena) block = g_pack_arena.base + arena_at;
+  } else {
     meter::Scope scope(meter::kExtraAlloc);
-    block = has_extra ? pal::extra_memory().try_allocate_in_the_extra(info.size)
-                      : pal::extra_memory().try_allocate(info.size, true);
+    block = has_extra ? pal::extra_memory().allocate_in_the_extra(info.size)
+                      : pal::extra_memory().allocate(info.size, true);
   }
   if (block == nullptr) {
     pack_cache_record_failure(hash);
+    const pal::MemoryLeft left = pal::memory_left(true, true);
+    log_printf(pal::kLogWarn, "UI",
+               "pack %s: no contiguous %u B of the extra memory (its biggest piece is %u B), its sprites are "
+               "read from the card",
+               full, static_cast<unsigned>(info.size), static_cast<unsigned>(left.largest_free_bytes));
     return nullptr;
   }
+  const bool carved = arena_at != kNotInArena;
   size_t got = 0;
   if (!vfs::read_file(full, static_cast<char*>(block), info.size, got) || got != info.size) {
-    {
+    if (!carved) {
       meter::Scope scope(meter::kExtraRelease);
       pal::extra_memory().release(block);
     }
     pack_cache_record_failure(hash);
+    pack_arena_close();
     return nullptr;
   }
   const uint8_t* data = static_cast<const uint8_t*>(block);
-  if (memcmp(data, "TPK2", 4) != 0 || pack_u16(data + 4) != 1) {
-    {
+  if (memcmp(data, "TPK2", 4) != 0 || !pack_version_ok(pack_u16(data + 4))) {
+    if (!carved) {
       meter::Scope scope(meter::kExtraRelease);
       pal::extra_memory().release(block);
     }
     pack_cache_record_failure(hash);
+    pack_arena_close();
+    log_printf(pal::kLogWarn, "UI", "pack %s: not a TPK2 pack, its sprites are read from the card", full);
     return nullptr;
   }
   CachedPack& slot = g_cached_packs[slot_index];
   slot.block = block;
+  slot.in_arena = carved;
+  slot.arena_at = carved ? arena_at : 0;
   slot.bytes = static_cast<uint32_t>(info.size);
   slot.last_used = ++g_cached_pack_tick;
   slot.path_hash = hash;
@@ -4396,24 +4546,28 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
 }
 
 bool pack_find(const uint8_t* data, uint32_t len, const char* sprite, uint32_t& offset,
-               uint32_t& size) {
+               uint32_t& size, PackBox& box) {
   offset = 0;
   size = 0;
-  if (len < kPackHeader || memcmp(data, "TPK2", 4) != 0 || pack_u16(data + 4) != 1) return false;
+  box = PackBox{};
+  if (len < kPackHeader || memcmp(data, "TPK2", 4) != 0) return false;
+  const uint16_t version = pack_u16(data + 4);
+  if (!pack_version_ok(version)) return false;
   const uint16_t count = pack_u16(data + 6);
   const uint16_t buckets = pack_u16(data + 8);
   const uint32_t directory_offset = pack_u32(data + 12);
   if (count == 0 || buckets == 0) return false;
   if (directory_offset > len) return false;
   if (static_cast<uint64_t>(kPackHeader) + static_cast<uint64_t>(buckets) * 2u > len) return false;
+  const uint32_t entry_bytes = pack_entry_bytes(version);
   uint32_t bucket = pack_hash(sprite) % buckets;
   for (uint32_t probe = 0; probe < buckets; ++probe) {
     const uint8_t* slot = data + kPackHeader + bucket * 2u;
     const uint16_t index = pack_u16(slot);
     if (index == 0 || index > count) return false;
     const uint64_t entry_at =
-        static_cast<uint64_t>(directory_offset) + static_cast<uint64_t>(index - 1u) * kPackEntry;
-    if (entry_at + kPackEntry > len) return false;
+        static_cast<uint64_t>(directory_offset) + static_cast<uint64_t>(index - 1u) * entry_bytes;
+    if (entry_at + entry_bytes > len) return false;
     const uint8_t* entry = data + static_cast<uint32_t>(entry_at);
     if (strncmp(reinterpret_cast<const char*>(entry), sprite, kPackName) == 0) {
       const uint32_t at = pack_u32(entry + kPackName);
@@ -4424,6 +4578,45 @@ bool pack_find(const uint8_t* data, uint32_t len, const char* sprite, uint32_t& 
       }
       offset = at;
       size = frames_bytes;
+      pack_box_parse(entry, version, box);
+      return true;
+    }
+    bucket = (bucket + 1u) % buckets;
+  }
+  return false;
+}
+
+bool pack_find_on_storage(hal::IStorage* storage, hal::FileSlot& slot, uint32_t pack_bytes, const char* sprite,
+                          uint32_t& offset, uint32_t& size, PackBox& box) {
+  offset = 0;
+  size = 0;
+  box = PackBox{};
+  uint8_t head[kPackHeader];
+  if (storage->read(slot, head, kPackHeader) != static_cast<int32_t>(kPackHeader) ||
+      memcmp(head, "TPK2", 4) != 0 || !pack_version_ok(pack_u16(head + 4))) {
+    return false;
+  }
+  const uint16_t version = pack_u16(head + 4);
+  const uint16_t count = pack_u16(head + 6);
+  const uint16_t buckets = pack_u16(head + 8);
+  const uint32_t directory_offset = pack_u32(head + 12);
+  const uint32_t entry_bytes = pack_entry_bytes(version);
+  if (count == 0 || buckets == 0) return false;
+  uint32_t bucket = pack_hash(sprite) % buckets;
+  for (uint32_t probe = 0; probe < buckets; ++probe) {
+    uint8_t raw[2];
+    if (!storage->seek(slot, kPackHeader + bucket * 2u)) return false;
+    if (storage->read(slot, raw, 2) != 2) return false;
+    const uint16_t index = pack_u16(raw);
+    if (index == 0 || index > count) return false;
+    uint8_t entry[kPackEntryBox];
+    if (!storage->seek(slot, directory_offset + static_cast<uint32_t>(index - 1u) * entry_bytes)) return false;
+    if (storage->read(slot, entry, entry_bytes) != static_cast<int32_t>(entry_bytes)) return false;
+    if (strncmp(reinterpret_cast<const char*>(entry), sprite, kPackName) == 0) {
+      offset = pack_u32(entry + kPackName);
+      size = pack_u32(entry + kPackName + 4);
+      if (size < 8 || offset < kPackHeader || static_cast<uint64_t>(offset) + size > pack_bytes) return false;
+      pack_box_parse(entry, version, box);
       return true;
     }
     bucket = (bucket + 1u) % buckets;
@@ -4432,7 +4625,8 @@ bool pack_find(const uint8_t* data, uint32_t len, const char* sprite, uint32_t& 
 }
 
 bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t& bytes,
-                      const uint8_t*& frame, PackCrop& crop, const char*& why) {
+                      const uint8_t*& frame, PackCrop& crop, const char*& why,
+                      const hal::Stat* known = nullptr) {
   block = nullptr;
   bytes = 0;
   frame = nullptr;
@@ -4443,10 +4637,11 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
     return false;
   }
   uint32_t preloaded_bytes = 0;
-  if (const uint8_t* preloaded = pack_preload(full, preloaded_bytes)) {
+  if (const uint8_t* preloaded = pack_preload(full, preloaded_bytes, known)) {
     uint32_t offset = 0;
     uint32_t size = 0;
-    if (!pack_find(preloaded, preloaded_bytes, sprite, offset, size)) {
+    PackBox box;
+    if (!pack_find(preloaded, preloaded_bytes, sprite, offset, size, box)) {
       why = "there is no such picture";
       return false;
     }
@@ -4482,7 +4677,8 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
     return false;
   }
   hal::Stat pack_stat;
-  if (!vfs::stat(full, pack_stat) || pack_stat.type != hal::NodeType::kFile) {
+  if (known != nullptr) pack_stat = *known;
+  else if (!vfs::stat(full, pack_stat) || pack_stat.type != hal::NodeType::kFile) {
     why = "there is no such picture";
     return false;
   }
@@ -4493,36 +4689,8 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
   }
   uint32_t offset = 0;
   uint32_t size = 0;
-  bool found = false;
-  uint8_t head[kPackHeader];
-  if (storage->read(slot, head, kPackHeader) == static_cast<int32_t>(kPackHeader) &&
-      memcmp(head, "TPK2", 4) == 0 && pack_u16(head + 4) == 1) {
-    const uint16_t count = pack_u16(head + 6);
-    const uint16_t buckets = pack_u16(head + 8);
-    const uint32_t directory_offset = pack_u32(head + 12);
-    if (count > 0 && buckets > 0) {
-      uint32_t bucket = pack_hash(sprite) % buckets;
-      for (uint32_t probe = 0; probe < buckets; ++probe) {
-        uint8_t raw[2];
-        if (!storage->seek(slot, kPackHeader + bucket * 2u)) break;
-        if (storage->read(slot, raw, 2) != 2) break;
-        const uint16_t index = pack_u16(raw);
-        if (index == 0 || index > count) break;
-        uint8_t entry[kPackEntry];
-        if (!storage->seek(slot, directory_offset + static_cast<uint32_t>(index - 1u) * kPackEntry)) break;
-        if (storage->read(slot, entry, kPackEntry) != static_cast<int32_t>(kPackEntry)) break;
-        if (strncmp(reinterpret_cast<const char*>(entry), sprite, kPackName) == 0) {
-          offset = pack_u32(entry + kPackName);
-          size = pack_u32(entry + kPackName + 4);
-          found = size >= 8 && offset >= kPackHeader &&
-                  static_cast<uint64_t>(offset) + size <= pack_stat.size;
-          break;
-        }
-        bucket = (bucket + 1u) % buckets;
-      }
-    }
-  }
-  if (!found) {
+  PackBox box;
+  if (!pack_find_on_storage(storage, slot, pack_stat.size, sprite, offset, size, box)) {
     storage->close(slot);
     why = "there is no such picture";
     return false;
@@ -4765,7 +4933,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   PackCrop crop;
   if (sprite != nullptr) {
     const char* why = nullptr;
-    if (!pack_read_sprite(full, sprite, file, read, frame, crop, why)) {
+    if (!pack_read_sprite(full, sprite, file, read, frame, crop, why, &info)) {
       close_draw(target);
       reason = (why != nullptr) ? why : "there is no such picture";
       return false;
@@ -4796,6 +4964,9 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   }
   const uint8_t* data = frame;
   const bool pack_picture = (sprite != nullptr && !app_picture && pack_slot != nullptr);
+  // **A sprite of a pack that could not be preloaded is cached too**: the stat already has its size
+  // and time, so the fallback reads and decodes the card once and not on every paint (docs/75).
+  const bool pack_sprite = (sprite != nullptr && !app_picture);
   img::Info picture;
   img::Status status = img::kUnknown;
   if (crop.crop) {
@@ -4876,7 +5047,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
         uint32_t cache_mask_stride = 0;
         const bool compact_cache =
             picture.format != nullptr && strcmp(picture.format, "RLE2") == 0;
-        if (status == img::kOk && (image_cache_path(cache_name) || pack_picture) && picture.width > 0 &&
+        if (status == img::kOk && (image_cache_path(cache_name) || pack_sprite) && picture.width > 0 &&
             picture.height > 0) {
           if (compact_cache) {
             cache_stride = (static_cast<uint32_t>(picture.width) + 3u) / 4u;
@@ -5057,6 +5228,68 @@ bool image_info(const char* path, char* format, size_t format_cap, uint16_t& wid
   snprintf(format, format_cap, "%s", picture.format);
   width = picture.width;
   height = picture.height;
+  return true;
+}
+
+// **The box of a sprite of a tile pack** (1.2.11, docs/30, docs/75): the path is `pack.tpk#name`, the one
+// `ui.image` and `canvas:image` take, and the answer is the width and height of the picture and the anchor its
+// pack carries in the directory entry (TPK2 version 2). The table of boxes the app had beside the packs is gone:
+// the anchor lives in the pack, with the picture (docs/46 D6). A pack of version 1 has no box and says so.
+bool sprite_box(const char* path, uint16_t& width, uint16_t& height, int16_t& anchor_x, int16_t& anchor_y,
+                const char*& code, const char*& reason) {
+  code = "E_INVAL";
+  reason = nullptr;
+  const char* hash = (path != nullptr) ? strchr(path, '#') : nullptr;
+  if (hash == nullptr) {
+    reason = "a box is asked of a sprite of a pack";
+    return false;
+  }
+  const size_t base_len = static_cast<size_t>(hash - path);
+  if (base_len == 0 || base_len >= 128 || hash[1] == '\0' || strlen(hash + 1) >= kPackName) {
+    reason = "that is not a path an app may name";
+    return false;
+  }
+  const char* sprite = hash + 1;
+  char base[128];
+  memcpy(base, path, base_len);
+  base[base_len] = '\0';
+  char full[128];
+  if (!app_path(base, full, sizeof(full))) {
+    reason = "that is not a path an app may name";
+    return false;
+  }
+  PackBox box;
+  uint32_t offset = 0;
+  uint32_t size = 0;
+  bool found = false;
+  uint32_t preloaded_bytes = 0;
+  if (const uint8_t* preloaded = pack_preload(full, preloaded_bytes)) {
+    found = pack_find(preloaded, preloaded_bytes, sprite, offset, size, box);
+  } else {
+    hal::IStorage* storage = nullptr;
+    char rel[128];
+    hal::Stat pack_stat;
+    hal::FileSlot slot;
+    if (vfs::resolve(full, storage, rel, sizeof(rel)) && vfs::stat(full, pack_stat) &&
+        pack_stat.type == hal::NodeType::kFile && storage->open(rel, hal::OpenMode::kRead, slot)) {
+      found = pack_find_on_storage(storage, slot, pack_stat.size, sprite, offset, size, box);
+      storage->close(slot);
+    }
+  }
+  if (!found) {
+    code = "E_NOENT";
+    reason = "there is no such picture";
+    return false;
+  }
+  if (!box.there) {
+    reason = "the pack carries no box for this sprite";
+    return false;
+  }
+  width = box.w;
+  height = box.h;
+  anchor_x = box.ax;
+  anchor_y = box.ay;
+  code = nullptr;
   return true;
 }
 

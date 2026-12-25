@@ -2,6 +2,8 @@
 -- who is in the room and what each one does in the hour — is the script (script.lua).
 local M = {}
 local script = require('script')
+-- **The view the bubbles and the marks of the turn are asked of**: the app installs it once (`install_view`).
+local view = nil
 
 function M.report(combat, probe)
   if not probe then return end
@@ -15,8 +17,9 @@ function M.report(combat, probe)
     if ft == '' then ft = '-' end
     if et == '' then et = '-' end
     if e.neutral then
-      console.print(string.format('[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d talk=%d friends=%s enemies=%s',
-        e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {}), M.want_talk(e) and 1 or 0, ft, et))
+      console.print(string.format('[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d post=%d talk=%d friends=%s enemies=%s',
+        e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {}), e.sentry and 1 or 0,
+        M.want_talk(e) and 1 or 0, ft, et))
     else
       console.print(string.format(
         '[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d friends=%s enemies=%s slain=%d',
@@ -125,12 +128,18 @@ local function paint_bubble(canvas, sprite, b, text)
   canvas:text(x + (w - tw) // 2, by + (bh - th) // 2, text, scale, 0)
 end
 
+-- **A bubble the window does not see is not painted at all**: its mark is not cut, it is not asked for.
+local function in_view(box)
+  return view == nil or view.in_view == nil or view.in_view(box)
+end
+
 -- **The signs of the room**, painted over everything so that no wall hides what a finger can tap.
 function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if signed(ctx, e) then
-      paint_bubble(canvas, sprite, M.talk_box(e, cam_x, cam_y), M.bubble_symbol(e))
+      local box = M.talk_box(e, cam_x, cam_y)
+      if in_view(box) then paint_bubble(canvas, sprite, box, M.bubble_symbol(e)) end
     end
   end
   local signs = ctx.areas ~= nil and ctx.areas.signs or nil
@@ -138,7 +147,8 @@ function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
     for i = 1, #signs do
       local s = signs[i]
       if sign_here(ctx, s) then
-        paint_bubble(canvas, sprite, M.sign_box(s, cam_x, cam_y), s.bubble_text or 'i')
+        local box = M.sign_box(s, cam_x, cam_y)
+        if in_view(box) then paint_bubble(canvas, sprite, box, s.bubble_text or 'i') end
       end
     end
   end
@@ -219,7 +229,6 @@ end
 -- **The nearest enemy of the list that the eyes reach**: the player or another character (a monster sees the
 -- townsfolk, a guard sees monsters, a dog sees cats).
 function M.target(ctx, e, player_r, player_c)
-  if script.pauses_for_respect(ctx, e, player_r, player_c) then return nil end
   local best, bestd = nil, nil
   local function consider(r, c, obj)
     if not M.sees(ctx, e, r, c) then return end
@@ -235,6 +244,10 @@ function M.target(ctx, e, player_r, player_c)
       consider(o.r, o.c, o)
     end
   end
+  -- **The respect of the knight's nearness does not keep a guard from a monster**: he goes for what he sees, and it
+  -- is only the knight himself he holds back from.
+  local monster = best ~= nil and best.variant ~= nil and script.is_monster_npc(best.variant)
+  if not monster and script.pauses_for_respect(ctx, e, player_r, player_c) then return nil end
   return best
 end
 
@@ -387,7 +400,7 @@ function M.step_toward(ctx, e, tr, tc)
           if is_floor(nr, nc) then
             local n = index_of(nr, nc)
             if not done[n] and not blocked[n] and room_at[n] == room and
-               (portal_at == nil or portal_at[n] == nil) and at[n] == nil and
+               (n == target or portal_at == nil or portal_at[n] == nil) and at[n] == nil and
                (n == target or protected_pass or not protected_cells[n] or path_cell(ctx, n)) then
               local nd = dist[here] + walk_cost(ctx, n, lit, danger)
               if dist[n] == nil or nd < dist[n] then
@@ -422,7 +435,7 @@ function M.step_toward(ctx, e, tr, tc)
       if is_floor(nr, nc) then
         local n = index_of(nr, nc)
         if not seen[n] and not blocked[n] and room_at[n] == room and
-           (portal_at == nil or portal_at[n] == nil) and at[n] == nil and
+           (n == target or portal_at == nil or portal_at[n] == nil) and at[n] == nil and
            (n == target or protected_pass or not protected_cells[n]) then
           seen[n] = true
           parent[n] = here
@@ -437,10 +450,6 @@ function M.step_toward(ctx, e, tr, tc)
   if parent[here] ~= start then return nil end
   return (here - 1) // cols + 1, (here - 1) % cols + 1
 end
-
--- **The speech bubbles of the view, repainted by their own box**: the hour or a closed conversation turns one bubble
--- on or off, and the page only pays for that box and not for the whole view.
-local view = nil
 
 function M.install_view(handlers)
   view = handlers
@@ -457,9 +466,12 @@ function M.view_marks()
   for i = 1, #enemies do
     local e = enemies[i]
     if shown_here(e) then
-      local want = M.want_talk(e)
-      marks[i] = { sprite = view.sprite_box(e), bubble = want and M.talk_box(e, cx, cy) or nil,
-                   want = want, text = e.bubble_text }
+      local sprite = view.sprite_box(e)
+      if in_view(sprite) then
+        local want = M.want_talk(e)
+        marks[i] = { sprite = sprite, bubble = want and M.talk_box(e, cx, cy) or nil,
+                     want = want, text = e.bubble_text }
+      end
     end
   end
   return marks
@@ -494,12 +506,16 @@ end
 function M.bubble_box(obj)
   if obj == nil or obj.r == nil or obj.c == nil then return nil end
   if view.room_at()[view.index_of(obj.r, obj.c)] ~= view.view_room() then return nil end
+  local box = nil
   if obj.variant ~= nil then
     if not M.shown(obj) or not M.want_talk(obj) then return nil end
-    return M.talk_box(obj, view.cam_x(), view.cam_y())
+    box = M.talk_box(obj, view.cam_x(), view.cam_y())
+  else
+    if obj.want_talk == false then return nil end
+    box = M.sign_box(obj, view.cam_x(), view.cam_y())
   end
-  if obj.want_talk == false then return nil end
-  return M.sign_box(obj, view.cam_x(), view.cam_y())
+  if not in_view(box) then return nil end
+  return box
 end
 
 function M.repaint_bubble(obj, old_box)

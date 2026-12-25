@@ -334,6 +334,11 @@ bool image(int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const
 bool image_info(const char* path, char* format, size_t format_cap, uint16_t& width, uint16_t& height,
                 const char*& code, const char*& reason);
 
+// **The box of a sprite of a tile pack** (1.2.11, docs/30, docs/75): a path `pack.tpk#name` and its width, its
+// height and the anchor the pack carries for it (TPK2 version 2). A pack of version 1 has no box and says so.
+bool sprite_box(const char* path, uint16_t& width, uint16_t& height, int16_t& anchor_x, int16_t& anchor_y,
+                const char*& code, const char*& reason);
+
 bool canvas_text(int16_t slot, int16_t x, int16_t y, const char* text, uint8_t scale, uint8_t level,
                  const char* mode);
 

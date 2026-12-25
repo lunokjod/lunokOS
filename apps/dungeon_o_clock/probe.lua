@@ -1,5 +1,30 @@
 local M = {}
 
+-- **The timers of the probe**: one counter pair per call of the app, written only when the app says it probes, so
+-- outside the probe build a timed call costs a comparison and no clock (docs/96).
+M.timers = {
+  base_n = 0, base_ms = 0, base_spr = 0, capfail = 0, blockfail = 0,
+  blit_n = 0, blit_b = 0, blit_ms = 0, combat_n = 0, combat_ms = 0,
+  mini_n = 0, mini_ms = 0, save_n = 0, save_ms = 0, loading_n = 0, loading_ms = 0,
+  show_n = 0, show_ms = 0, clean_n = 0, clean_ms = 0, present_n = 0, present_ms = 0,
+  wait_n = 0, wait_ms = 0, step_n = 0, step_ms = 0, step_p = 0, turn_n = 0, turn_ms = 0,
+  turn_p = 0,
+}
+function M.timers.p_add(walk)
+  if walk.step_p0 then
+    M.timers.step_p = M.timers.step_p + M.timers.present_n - walk.step_p0
+    walk.step_p0 = nil
+  end
+end
+function M.timers.call(key, fn, ...)
+  if not M.timers.on then return fn(...) end
+  local t0 = sys.time_ms()
+  local r = fn(...)
+  M.timers[key .. '_n'] = (M.timers[key .. '_n'] or 0) + 1
+  M.timers[key .. '_ms'] = (M.timers[key .. '_ms'] or 0) + sys.time_ms() - t0
+  return r
+end
+
 -- **The probe log of a level**: the lines the tests read about the world, the view, the room and the cache.
 -- The app passes what is its own in one table, because the generator, the rooms and the cache live there.
 function M.layout(E)
@@ -62,6 +87,21 @@ function M.layout(E)
     return E.fmt('%d,%d,%d,%d', a[1], a[2], a[3], a[4])
   end
   E.log(E.tag .. 'areas pen=' .. box('pen') .. ' home=' .. box('home') .. ' field=' .. box('field'))
+  -- **What the dressing of the room put down**: the names of the props of the floor and of the walls, once each, so a
+  -- layout is checked from the log and not only from the picture.
+  local objs, hangs, seen = {}, {}, {}
+  if E.cell_obj ~= nil then
+    for i = 1, E.cols * E.rows do
+      local name = E.cell_obj[i]
+      if name ~= nil and not seen[name] then seen[name] = true; objs[#objs + 1] = name end
+      local hang = E.cell_wallprop ~= nil and E.cell_wallprop[i] or nil
+      if hang ~= nil and not seen[hang] then seen[hang] = true; hangs[#hangs + 1] = hang end
+    end
+  end
+  table.sort(objs)
+  table.sort(hangs)
+  E.log(E.tag .. 'props ' .. table.concat(objs, ' '))
+  E.log(E.tag .. 'hangs ' .. table.concat(hangs, ' '))
   local place_order = E.areas ~= nil and E.areas.place_order or nil
   if place_order ~= nil then
     for i = 1, #place_order do
@@ -92,10 +132,20 @@ function M.layout(E)
   end
   E.log(E.fmt(E.tag .. 'network doors=%d rich=%d gardens=%d', doors, rich, gardens))
   local path_tiles, castle_tiles = 0, 0
+  -- **The cobbled plaza of the crossroads is the one paving the surface carries**: any cobble off it is castle
+  -- masonry, which the surface must not have.
+  local road = E.areas ~= nil and E.areas.crossroads or nil
   for i = 1, #E.floors do
-    local name = E.floor[E.floors[i]] or ''
-    if name:find('path_', 1, true) then path_tiles = path_tiles + 1
-    elseif name:find('floor_cobble', 1, true) then castle_tiles = castle_tiles + 1 end
+    local idx = E.floors[i]
+    local name = E.floor[idx] or ''
+    if name:find('path_', 1, true) then
+      path_tiles = path_tiles + 1
+    elseif name:find('floor_cobble', 1, true) then
+      local r, c = (idx - 1) // E.cols + 1, (idx - 1) % E.cols + 1
+      if road == nil or math.abs(r - road[1]) > 2 or math.abs(c - road[2]) > 2 then
+        castle_tiles = castle_tiles + 1
+      end
+    end
   end
   E.log(E.fmt(E.tag .. 'forest path=%d castle=%d', path_tiles, castle_tiles))
   local chars = {}
@@ -120,16 +170,24 @@ function M.layout(E)
       p.kind, p.r, p.c, p.foot_r, p.foot_c, p.to_room or 0))
   end
   local landing = E.rooms.portal_landing(E.portals, E.index_of, E.cols, E.rows)
-  local blocked_props = 0
+  local blocked_props, where = 0, {}
   for idx in pairs(landing) do
     -- A wall prop counts too: no prop hangs on the wall beside a door, either side.
-    if E.cell_wallprop[idx] ~= nil or
-       (E.blocked[idx] and E.cell_obj[idx] ~= nil and E.portal_at[idx] == nil) then
+    local wall = E.cell_wallprop[idx] ~= nil
+    if wall or (E.blocked[idx] and E.cell_obj[idx] ~= nil and E.portal_at[idx] == nil) then
       blocked_props = blocked_props + 1
+      -- **What stands on a landing and where**: the line names every cell, so a failure says which prop and which
+      -- door it covers instead of a count with no place on the map.
+      where[#where + 1] = E.fmt('%d,%d:%s', (idx - 1) // E.cols + 1, (idx - 1) % E.cols + 1,
+        tostring(wall and E.cell_wallprop[idx] or E.cell_obj[idx]))
     end
   end
-  E.log(E.fmt(E.tag .. 'landing blocked=%d', blocked_props))
-  E.log(E.fmt(E.tag .. 'hour %d', E.mini.hour or 0))
+  table.sort(where)
+  E.log(E.fmt(E.tag .. 'landing blocked=%d%s', blocked_props,
+    blocked_props > 0 and (' at ' .. table.concat(where, ' ')) or ''))
+  -- **The oak of the season**: the sprite the wood asks for, which carries the season of the run on its name.
+  E.log(E.fmt(E.tag .. 'hour %d season %s tree %s', E.mini.hour or 0, require('minimap').season(E.mini),
+    require('tile_anchors').path('tree_oak_young')))
   if E.mission ~= nil then
     local m, chest = E.mission, E.mission.chest
     local reward = m.reward or {}
@@ -141,6 +199,140 @@ function M.layout(E)
   E.log(E.fmt(E.tag .. 'cache hit=%d miss=%d', E.cache.hits, E.cache.misses))
   E.say()
   E.state()
+  local asked = (app ~= nil and app.args ~= nil) and tostring(app.args.path or '') or ''
+  if asked:find('shot', 1, true) ~= nil then
+    M.shot(E)
+    app.exit()
+  end
+end
+
+-- **The whole room as a list of pictures**: with `probe shot` the app lays out every sprite of the room — floors,
+-- rugs, walls, props, objects, the people and the hearts — in the order the page draws them, with the world point
+-- of its anchor, so a tool outside the board composes the full room as a PNG at real size.
+function M.shot(E)
+  local anchors = require('tile_anchors')
+  local grid = require('grid')
+  local stepx, stepy = E.view[7], E.view[8]
+  local function world(r, c) return (c - r) * stepx, (c + r - 2) * stepy end
+  local ops = {}
+  local function add(name, ax, ay)
+    if name == nil or anchors.box(name) == nil then return end
+    ops[#ops + 1] = E.fmt('pic %d %d %s', ax, ay, name)
+  end
+  local function diagonal(fn)
+    for sum = 2, E.cols + E.rows do
+      local cmin = math.max(1, sum - E.rows)
+      local cmax = math.min(E.cols, sum - 1)
+      for c = cmax, cmin, -1 do
+        local r = sum - c
+        local idx = E.index_of(r, c)
+        if E.room_at[idx] == E.view_room then fn(idx, r, c) end
+      end
+    end
+  end
+  local order = grid.floor_order(E.cols, E.rows, E.floor, E.index_of, E.floors)
+  for i = 1, #order do
+    local idx = order[i]
+    if E.room_at[idx] == E.view_room then
+      local wx, wy = world((idx - 1) // E.cols + 1, (idx - 1) % E.cols + 1)
+      add(E.floor[idx], wx, wy)
+    end
+  end
+  diagonal(function(idx, r, c)
+    local name = E.cell_rug ~= nil and E.cell_rug[idx] or nil
+    if name ~= nil then local wx, wy = world(r, c); add(name, wx, wy) end
+  end)
+  local draw = {}
+  local function add_draw(rank, name, ox, oy, dup, wx, wy)
+    if name == nil then return nil end
+    local g = anchors.box(name)
+    if g == nil then return nil end
+    local dy = (dup ~= nil) and dup or (g[2] - g[4])
+    draw[#draw + 1] = { wy = wy, wx = wx, dy = dy, rank = rank, name = name, ox = ox or 0, oy = oy or 0 }
+    return dy
+  end
+  diagonal(function(idx, r, c)
+    if E.floor[idx] == nil then return end
+    local wx, wy = world(r, c)
+    add_draw(10, E.cell_wall_ne and E.cell_wall_ne[idx], 0, 0, -stepy // 2, wx, wy)
+    add_draw(20, E.cell_wall_nw and E.cell_wall_nw[idx], 0, 0, -stepy // 2, wx, wy)
+    add_draw(30, E.cell_wallprop and E.cell_wallprop[idx], 0, 0, -stepy // 2, wx, wy)
+    local obj_dy = add_draw(40, E.cell_obj and E.cell_obj[idx], 0, 0, nil, wx, wy)
+    local surface = E.cell_surf and E.cell_surf[idx] or nil
+    if surface ~= nil then
+      for j = 1, #surface do
+        local item = surface[j]
+        add_draw(50 + j, item.name, item.ox, item.oy - item.lift, (obj_dy or 0) + 1, wx, wy)
+      end
+    end
+    add_draw(110, E.cell_wall_se and E.cell_wall_se[idx], 0, 0, stepy // 2, wx, wy)
+    add_draw(111, E.cell_wall_sw and E.cell_wall_sw[idx], 0, 0, stepy // 2, wx, wy)
+  end)
+  local feet = E.char_dy or 0
+  -- **The picture shows the people at the task of the hour**: a neutral person with a goal is put on the goal
+  -- cell, as after its walk, so the pose of its act (praying, sitting) is the one drawn.
+  if E.combat ~= nil and E.combat.enemies ~= nil then
+    local sc = require('script')
+    for i = 1, #E.combat.enemies do
+      local e = E.combat.enemies[i]
+      local goal = e.goal
+      if goal ~= nil and e.alive ~= false and not sc.is_monster_npc(e.variant) then
+        local from, to = E.index_of(e.r, e.c), E.index_of(goal.r, goal.c)
+        if E.floor[to] ~= nil and not E.blocked[to] and E.combat.at[to] == nil then
+          if E.combat.at[from] == e then E.combat.at[from] = nil end
+          E.combat.at[to] = e
+          e.r, e.c = goal.r, goal.c
+          e.draw_x, e.draw_y = world(e.r, e.c)
+          e.goal = nil
+        end
+      end
+    end
+  end
+  if E.player ~= nil and E.combat ~= nil and E.combat.player_sprite ~= nil then
+    local wx, wy = world(E.player[1], E.player[2])
+    add_draw(100, E.combat.player_sprite(), 0, 0, feet, wx, wy)
+  end
+  if E.combat ~= nil and E.combat.enemies ~= nil then
+    for i = 1, #E.combat.enemies do
+      local e = E.combat.enemies[i]
+      if e.visible ~= false and E.room_at[E.index_of(e.r, e.c)] == E.view_room then
+        local name = E.combat.enemy_sprite(e)
+        -- The sitter is painted over its seat, as the game draws it: it takes the depth of the seat's footprint.
+        local dy = feet
+        if name ~= nil and name:find('_sit_', 1, true) ~= nil and E.cell_obj ~= nil then
+          local seat = E.cell_obj[E.index_of(e.r, e.c)]
+          local g = seat ~= nil and anchors.box(seat) or nil
+          if g ~= nil and g[2] - g[4] >= dy then dy = g[2] - g[4] + 1 end
+        end
+        add_draw((not e.alive) and 99 or 100, name, 0, 0, dy, e.draw_x, e.draw_y)
+      end
+    end
+  end
+  local function before(a, b)
+    local aw, bw = a.wy + a.dy, b.wy + b.dy
+    if aw ~= bw then return aw < bw end
+    if a.wx ~= b.wx then return a.wx > b.wx end
+    return a.rank < b.rank
+  end
+  table.sort(draw, before)
+  for i = 1, #draw do
+    local d = draw[i]
+    add(d.name, d.wx + d.ox, d.wy + d.oy)
+  end
+  if E.combat ~= nil and E.combat.pickups ~= nil then
+    for i = 1, #E.combat.pickups do
+      local p = E.combat.pickups[i]
+      if E.room_at[p.idx] == E.view_room then
+        local wx, wy = world(p.r, p.c)
+        ops[#ops + 1] = E.fmt('heart %d %d', wx, wy - 8)
+      end
+    end
+  end
+  local theme = (E.room ~= nil) and E.room.role or 'none'
+  E.log(E.fmt(E.tag .. 'shot begin room=%d seed=%d theme=%s zone=%s cols=%d rows=%d',
+    E.room_id, E.seed, theme, anchors.zone, E.cols, E.rows))
+  for i = 1, #ops do E.log(E.tag .. 'shot ' .. ops[i]) end
+  E.log(E.tag .. 'shot end')
 end
 
 -- **Where the time goes** (docs/96, phase 0): counts and milliseconds of the paths a step and a turn pay.

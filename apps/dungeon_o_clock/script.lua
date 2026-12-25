@@ -9,8 +9,8 @@ M.peaceful = {
   castle_garden = true, abbey_garden = true,
   abbey_scriptorium = true, abbey_refectory = true, abbey_kitchen = true,
   abbey_dorm = true, abbey_church = true,
-  village = true, farm = true, tavern = true,
-  castle_chapel = true, castle_chamber = true, castle_treasury = true, castle_feast = true,
+  village = true, farm = true, tavern = true, library = true,
+  castle = true, castle_chapel = true, castle_chamber = true, castle_treasury = true, castle_feast = true,
 }
 
 -- **Every NPC has hearts and attack strength**, townsfolk and NPC-monster alike: one record per kind holds
@@ -65,8 +65,8 @@ M.schedules = {
   tavern_keeper = { 'sleep', 'stand', 'stand', 'wander', 'stand', 'stand', 'wander', 'sleep' },
   monk = { 'pray', 'pray', 'work', 'work', 'eat', 'work', 'pray', 'rest' },
   nobleman = { 'sleep', 'stand', 'wander', 'stand', 'wander', 'stand', 'stand', 'sleep' },
-  town_guard = { 'patrol', 'patrol', 'stand', 'stand', 'stand', 'stand', 'patrol', 'patrol' },
-  castle_knight = { 'patrol', 'patrol', 'stand', 'stand', 'stand', 'stand', 'patrol', 'patrol' },
+  town_guard = { 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand' },
+  castle_knight = { 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand' },
   horse = { 'home', 'stand', 'wander', 'wander', 'wander', 'wander', 'wander', 'home' },
   sheep = { 'home', 'wander', 'wander', 'wander', 'wander', 'wander', 'home', 'home' },
   dog = { 'wander', 'wander', 'wander', 'wander', 'wander', 'wander', 'wander', 'wander' },
@@ -128,12 +128,19 @@ M.monk_hours = {
     { 'pray', 'work' }, { 'pray', 'work' }, { 'work', 'garden' }, { 'garden', 'work' },
     { 'work', 'pray' }, { 'garden', 'work' }, { 'pray', 'work' }, { 'pray', 'walk' },
   },
+  -- **The library** keeps the reading: some read and copy at the tables, some shelve in the store, some pray at
+  -- the lectern and some walk the aisle.
+  library = {
+    { 'read', 'shelve', 'pray' }, { 'copy', 'pray', 'shelve' }, { 'read', 'copy', 'shelve' },
+    { 'pray', 'read', 'shelve' }, { 'shelve', 'read', 'pray' }, { 'copy', 'shelve', 'pray' },
+    { 'read', 'copy', 'pray' }, { 'pray', 'shelve', 'read' },
+  },
 }
 
 M.zones = {
   forest = { 'farmer', 'dog' },
   forest_deep = { 'farmer', 'dog' },
-  garden = { 'gardener', 'farmwoman', 'cat' },
+  garden = { 'gardener', 'town_guard', 'castle_knight', 'monk', 'farmwoman', 'dog', 'cat' },
   castle_garden = { 'gardener', 'nobleman', 'cat' },
   abbey_garden = { 'monk', 'gardener', 'sheep' },
   abbey_scriptorium = { 'monk', 'monk', 'monk' },
@@ -143,13 +150,32 @@ M.zones = {
   abbey_church = { 'monk', 'monk_old', 'monk' },
   village = { 'farmer', 'farmwoman', 'merchant', 'blacksmith', 'carpenter',
               'tavern_keeper', 'town_guard', 'dog', 'cat' },
-  tavern = { 'tavern_keeper', 'merchant', 'blacksmith' },
+  tavern = { 'tavern_keeper', 'merchant', 'blacksmith', 'merchant', 'farmer', 'farmwoman',
+             'carpenter', 'town_guard', 'monk', 'nobleman', 'dog', 'cat' },
   farm = { 'farmer', 'farmwoman', 'horse', 'sheep', 'dog', 'cat' },
   castle_chapel = { 'monk', 'nobleman' },
+  library = { 'monk', 'monk_fat', 'monk_old', 'monk' },
   castle_chamber = { 'nobleman', 'town_guard' },
   castle_treasury = { 'merchant', 'castle_knight', 'nobleman' },
   castle_feast = { 'nobleman', 'castle_knight', 'tavern_keeper' },
+  -- **The throne hall is the court**: the merchant before the throne and the soldiers in formation behind him
+  -- (in the posts the layout marks), over the knights of the doors.
+  castle = { 'nobleman', 'castle_knight', 'nobleman', 'castle_knight' },
 }
+
+-- **The people a room always holds first** and the crowd the inn keeps, over the two to four the size gives.
+M.core = { tavern = { 'tavern_keeper', 'merchant', 'blacksmith' },
+  -- **The palace garden** keeps its gardener, a knight of the palace, a monk and a dog; the soldiers stand at the
+  -- doors, a pair for each one, in the posts the layout marks.
+  garden = { 'gardener', 'castle_knight', 'monk', 'dog' },
+  castle = { 'nobleman', 'castle_knight' } }
+M.crowd = { tavern = 8, garden = 5, castle = 7 }
+
+-- **The soldier who keeps the doors of a room**: the town watch by default, the king's knights in the throne hall.
+M.guard_kind = { castle = 'castle_knight' }
+-- **The guardians of a room** are the soldiers of its cast (not the sentries the layout posts at a door or in the
+-- court): they keep their cell and, when the hour of the office turns, make one round of the room and come back.
+M.guardians = { npc_town_guard = true, npc_castle_knight = true }
 
 function M.is_peaceful(role)
   return M.peaceful[role] == true
@@ -221,11 +247,13 @@ function M.attacked(e, attacker)
     local item = by_player and M.PLAYER or
       ((type(attacker) == 'table' and attacker.variant ~= nil) and attacker.variant or nil)
     if item ~= nil then
+      local known = false
       for i = 1, #enemies do
-        if enemies[i] == item then return end
+        if enemies[i] == item then known = true break end
       end
-      enemies[#enemies + 1] = item
+      if not known then enemies[#enemies + 1] = item end
     end
+    if by_player then M.raise_alarm(e) end
     return
   end
   e.fleeing = true
@@ -375,6 +403,76 @@ function M.spawn(E)
   if choices == nil or #choices == 0 then return 0 end
   local area = E.rw * E.rh
   local want = 2 + ((area >= 70) and 1 or 0) + ((area >= 120) and 1 or 0)
+  if M.crowd[E.theme] ~= nil then want = M.crowd[E.theme] end
+  local state = (E.seed + 0x9e3779b9) % 4294967296
+  if state == 0 then state = 1 end
+  local function prnd(n)
+    state = (state * 1664525 + 1013904223) % 4294967296
+    return (state // 65536) % n
+  end
+  local made, used, seq = 0, {}, {}
+  local function add(name, r, c, dir)
+    local idx = E.index_of(r, c)
+    local variant = 'npc_' .. name
+    local info = M.stats_for(variant)
+    local e = {
+      variant = variant, r = r, c = c, room = 1,
+      hp = info.hp, max_hp = info.hp, attack = info.attack, dir = dir, action = 'idle', anim_frame = 0,
+      draw_x = (c - r) * E.stepx, draw_y = (c + r - 2) * E.stepy,
+      alive = true, alerted = false, neutral = true, visible = true, want_talk = false,
+      friends = {}, enemies = {},
+    }
+    M.apply_relations(e)
+    E.combat.at[idx] = e
+    E.combat.enemies[#E.combat.enemies + 1] = e
+    E.blocked[idx] = true
+    local ok = E.path_exists()
+    E.blocked[idx] = false
+    if ok then
+      e.slot = seq[variant] or 0
+      seq[variant] = e.slot + 1
+      made = made + 1
+      used[name] = true
+    else
+      E.combat.at[idx] = nil
+      E.combat.enemies[#E.combat.enemies] = nil
+    end
+    return ok, e
+  end
+  -- **The guards of the doors**: a soldier on each side of every door, so the player walks into the room between
+  -- them. The layout marks their posts in `E.areas.guards`; a post that brings its own `dir` looks where the
+  -- layout says (the king's knights stand with their backs to the door, facing into the hall), the rest look at
+  -- the way the door opens on. A sentry holds its post at every hour: it never takes a route of the room.
+  local guards = (E.areas ~= nil) and E.areas.guards or nil
+  if guards ~= nil then
+    local guard = M.guard_kind[E.theme] or 'town_guard'
+    for i = 1, #guards do
+      local g = guards[i]
+      local dir = g.dir
+      if dir == nil then
+        dir = 'ne'
+        if g.dc == 1 then dir = 'se' elseif g.dc == -1 then dir = 'nw' elseif g.dr == 1 then dir = 'sw' end
+      end
+      local ok, e = add(guard, g.r, g.c, dir)
+      if ok then e.sentry = true end
+    end
+  end
+  -- **The court of the room**: the people the layout posts in `E.areas.court` — the merchant before the throne
+  -- and the soldiers in formation behind him — each on its cell and looking the way the post says. They count
+  -- as part of the crowd of the room.
+  local court = (E.areas ~= nil) and E.areas.court or nil
+  if court ~= nil then
+    for i = 1, #court do
+      local p = court[i]
+      local placed, e = add(p.kind, p.r, p.c, p.dir or 'ne')
+      if placed then
+        -- **The court holds its formation**: a soldier the layout posts is a sentry of its cell, as the doors are.
+        if e ~= nil and M.guardians[e.variant] then e.sentry = true end
+        want = want - 1
+      end
+    end
+    if want < 0 then want = 0 end
+  end
   local cells = {}
   for r = E.oy + 1, E.oy + E.rh do
     for c = E.ox + 1, E.ox + E.rw do
@@ -388,19 +486,17 @@ function M.spawn(E)
       end
     end
   end
-  if #cells == 0 then return 0 end
-  local state = (E.seed + 0x9e3779b9) % 4294967296
-  if state == 0 then state = 1 end
-  local function prnd(n)
-    state = (state * 1664525 + 1013904223) % 4294967296
-    return (state // 65536) % n
-  end
-  local made, used, seq = 0, {}, {}
+  local before = made
   for _ = 1, want * 5 do
-    if made >= want or #cells == 0 then break end
+    if made >= want + before or #cells == 0 then break end
     local cell = table.remove(cells, prnd(#cells) + 1)
     local name = nil
-    if made == 0 then
+    local core = M.core[E.theme]
+    if core ~= nil then
+      for i = made - before + 1, #core do
+        if M.can_walk('npc_' .. core[i]) then name = core[i]; break end
+      end
+    elseif made == before then
       for i = 1, #choices do
         if M.can_walk('npc_' .. choices[i]) then name = choices[i]; break end
       end
@@ -413,36 +509,13 @@ function M.spawn(E)
         if not used[candidate] then name = candidate; break end
       end
     end
-    local variant = 'npc_' .. name
-    local info = M.stats_for(variant)
-    local e = {
-      variant = variant, r = cell.r, c = cell.c, room = 1,
-      hp = info.hp, max_hp = info.hp, attack = info.attack, dir = 'se', action = 'idle', anim_frame = 0,
-      draw_x = (cell.c - cell.r) * E.stepx, draw_y = (cell.c + cell.r - 2) * E.stepy,
-      alive = true, alerted = false, neutral = true, visible = true, want_talk = false,
-      friends = {}, enemies = {},
-    }
-    M.apply_relations(e)
-    E.combat.at[cell.idx] = e
-    E.combat.enemies[#E.combat.enemies + 1] = e
-    E.blocked[cell.idx] = true
-    local ok = E.path_exists()
-    E.blocked[cell.idx] = false
-    if ok then
-      e.slot = seq[variant] or 0
-      seq[variant] = e.slot + 1
-      made = made + 1
-      used[name] = true
-    else
-      E.combat.at[cell.idx] = nil
-      E.combat.enemies[#E.combat.enemies] = nil
-    end
+    add(name, cell.r, cell.c, 'se')
   end
   return made
 end
 
 -- **What a kind of person does in an hour of the office**, the name of its task.
-function M.act(variant, hour, theme, e)
+function M.act(variant, hour, theme, e, roll)
   local v = M.canonical_variant(variant)
   local info = M.npcs[v]
   local name = info ~= nil and info.kind or v
@@ -451,8 +524,9 @@ function M.act(variant, hour, theme, e)
     if type(tasks) == 'table' then
       local slot = 1
       if e ~= nil then
-        local key = (e.slot ~= nil) and (e.slot * 17 + 1) or (e.r * 31 + e.c * 17)
-        slot = (key % #tasks) + 1
+        -- **The monks of a room split the acts**: each one takes the next act of the hour in the room's roll, so
+        -- a library with three monks in it has one reading, one shelving and one at the lectern.
+        slot = (((roll or 0) + (e.slot or 0)) % #tasks) + 1
       end
       return tasks[slot]
     end
@@ -553,6 +627,31 @@ local function area_cell(ctx, e, key)
   return best
 end
 
+-- **The seat of a reader**: the stools the library marks beside its tables (`areas.seats`), taken the same way
+-- as an area cell so the same room always seats the monk in the same stool.
+local function seat_cell(ctx, e)
+  local seats = ctx.areas ~= nil and ctx.areas.seats or nil
+  if seats == nil or #seats == 0 then return nil end
+  local best, count = nil, 0
+  for i = 1, #seats do
+    local s = seats[i]
+    local idx = ctx.index_of(s.r, s.c)
+    local taken = false
+    if ctx.enemies ~= nil then
+      for j = 1, #ctx.enemies do
+        local o = ctx.enemies[j]
+        if o ~= e and o.goal ~= nil and o.goal.r == s.r and o.goal.c == s.c then taken = true; break end
+      end
+    end
+    if not taken and ctx.floor_at[idx] ~= nil and not ctx.blocked[idx] and not ctx.protected_cells[idx] and
+       ctx.portal_at[idx] == nil and (ctx.at[idx] == nil or ctx.at[idx] == e) then
+      count = count + 1
+      if prnd(e, count, ctx.seed) == 0 then best = { r = s.r, c = s.c } end
+    end
+  end
+  return best
+end
+
 local function wander_cell(ctx, e)
   local cells = {}
   for r = 1, ctx.rows do
@@ -584,6 +683,8 @@ M.task_areas = {
 -- **The task of the hour on a person**: what it walks to, what it walks round, or nothing at all.
 function M.task(ctx, e, act)
   e.act, e.goal, e.wander = act, nil, nil
+  -- **The sentry of a door stands**: its schedule is the room's, but the post is not left at any hour.
+  if e.sentry then e.act = 'stand' return e.act end
   if act == 'field' or act == 'home' then
     -- **The sheep sleep in the pen**: what the yard is to the farmhands, the fenced court is to the flock.
     local key = act
@@ -596,27 +697,43 @@ function M.task(ctx, e, act)
   elseif act == 'wander' then
     e.wander = 'wander'
   elseif M.task_areas[act] ~= nil then
-    e.goal = area_cell(ctx, e, M.task_areas[act])
+    local key = M.task_areas[act]
+    if key == 'table' then e.goal = seat_cell(ctx, e) end
+    if e.goal == nil then e.goal = area_cell(ctx, e, key) end
     if e.goal == nil then e.wander = 'wander' end
   end
   return e.act
 end
 
+-- **A character holds its cell in `at` and does not block it**: `blocked` is the furniture and the walls, and the
+-- knight crosses the people of the room (25/12/2026); the guide of the others is `at`, which no one steps over.
 local function show(ctx, e, shown)
   e.visible = shown and true or false
   local idx = ctx.index_of(e.r, e.c)
   if not e.visible then
     if ctx.at[idx] == e then ctx.at[idx] = nil end
-    ctx.blocked[idx] = false
-  elseif ctx.at[idx] == nil and not (ctx.player_r == e.r and ctx.player_c == e.c) then
+  elseif ctx.at[idx] == nil then
     ctx.at[idx] = e
-    ctx.blocked[idx] = true
   end
 end
 
+-- **The cell a character comes back to** (defined under the hour helpers, read when the hidden hours are over).
+local free_near
+
+-- **One round of the room**: the waypoints of the room and then the cell it left, walked once.
+local function start_round(e)
+  if e.patrol == nil or #e.patrol == 0 then return false end
+  local route = {}
+  for i = 1, #e.patrol do route[#route + 1] = { r = e.patrol[i].r, c = e.patrol[i].c } end
+  route[#route + 1] = { r = e.r, c = e.c }
+  e.round, e.patrol_i, e.wander, e.goal = route, 1, 'round', nil
+  return true
+end
+
 -- **An hour of the office turned**: every character of the room takes its schedule and is out only in its
--- visible hours (the bat at night, the wolf at dusk).
-function M.hour(ctx, hour)
+-- visible hours (the bat at night, the wolf at dusk). `turned` says the bell of the hour has rung, which is when a
+-- guardian makes its round; a page built again in the same hour is not a turn.
+function M.hour(ctx, hour, turned)
   if ctx ~= nil then ctx.hour = hour end
   M.hour_ctx = ctx
   for i = 1, #ctx.enemies do
@@ -624,7 +741,25 @@ function M.hour(ctx, hour)
     if e.alive then
       local shown = M.visible_at(e.variant, hour)
       if e.respect_until ~= nil then shown = true end
-      local act = M.task(ctx, e, M.act(e.variant, hour, ctx.theme, e))
+      -- **The fugitive comes back**: two canonical hours after he went out of the room he is at the door he left
+      -- by, and he is not seen before that.
+      if e.gone_hour ~= nil then
+        if ((hour - e.gone_hour) % 8) < M.flee_hours then
+          shown = false
+        else
+          local cell = free_near(ctx, e.r, e.c)
+          if cell == nil then
+            shown = false
+          else
+            e.gone_hour = nil
+            e.r, e.c = cell.r, cell.c
+          end
+        end
+      end
+      local act = M.task(ctx, e, M.act(e.variant, hour, ctx.theme, e, i))
+      if turned and act ~= 'sleep' and e.sentry ~= true and M.guardians[M.canonical_variant(e.variant)] then
+        start_round(e)
+      end
       show(ctx, e, shown and act ~= 'sleep')
       if e.respect_until == nil then
         local available = M.talks_at(e.variant, hour, ctx, e) or M.trades_at(e.variant, hour, ctx, e)
@@ -640,6 +775,100 @@ local function now_ms()
 end
 M.respect_ms = 2 * 60 * 1000
 M.respect_tiles = 4
+-- **The hours a fugitive stays out of the room**: two of the canonical hours of the office (the eight of the ring, so
+-- two turns of the bell), counted by the hour index and not by milliseconds, so the wait is the same however long
+-- the game was left.
+M.flee_hours = 2
+
+-- **The door a fugitive runs for**: the nearest foot of a portal of his own room, or nothing when the room has none
+-- the eyes can read (a test grid, a room whose doors are stairs).
+local function exit_cell(ctx, e)
+  local room_at, index_of = ctx.room_at, ctx.index_of
+  if ctx.portal_at == nil or room_at == nil or index_of == nil then return nil end
+  local room = room_at[index_of(e.r, e.c)]
+  local best, bestd = nil, nil
+  for _, p in pairs(ctx.portal_at) do
+    if p.foot_r ~= nil and p.foot_c ~= nil then
+      local idx = index_of(p.foot_r, p.foot_c)
+      if room_at[idx] == room then
+        local d = math.abs(p.foot_r - e.r) + math.abs(p.foot_c - e.c)
+        if bestd == nil or d < bestd then best, bestd = { r = p.foot_r, c = p.foot_c }, d end
+      end
+    end
+  end
+  return best
+end
+
+-- **Out of the room**: the fugitive that reaches the door is gone — hidden, holding no cell, and back when two
+-- canonical hours have turned. He leaves from the nearest free cell of the door, not from the landing of the door
+-- itself: a record of a room keeps the cell of a character only when it is an ordinary one.
+local function leave_room(ctx, e)
+  e.fleeing, e.flee_player, e.flee_from = false, nil, nil
+  show(ctx, e, false)
+  local cell = free_near(ctx, e.r, e.c)
+  if cell ~= nil then e.r, e.c = cell.r, cell.c end
+  e.gone_hour = (ctx ~= nil and ctx.hour) or 0
+end
+
+-- **The cell a character comes back to**: the nearest free, unprotected cell of his room to the door he left by.
+free_near = function(ctx, r0, c0)
+  local floor_at, blocked, index_of = ctx.floor_at, ctx.blocked, ctx.index_of
+  if floor_at == nil or blocked == nil or index_of == nil or ctx.rows == nil then return nil end
+  local room = ctx.room_at ~= nil and ctx.room_at[index_of(r0, c0)] or nil
+  local best, bestd = nil, nil
+  for r = math.max(1, r0 - 7), math.min(ctx.rows, r0 + 7) do
+    for c = math.max(1, c0 - 7), math.min(ctx.cols, c0 + 7) do
+      local idx = index_of(r, c)
+      if floor_at[idx] ~= nil and not blocked[idx] and
+         not (ctx.protected_cells ~= nil and ctx.protected_cells[idx]) and
+         (ctx.portal_at == nil or ctx.portal_at[idx] == nil) and
+         (ctx.at == nil or ctx.at[idx] == nil) and
+         (room == nil or ctx.room_at[idx] == room) and
+         not (ctx.player_r == r and ctx.player_c == c) then
+        local d = math.abs(r - r0) + math.abs(c - c0)
+        if bestd == nil or d < bestd then best, bestd = { r = r, c = c }, d end
+      end
+    end
+  end
+  return best
+end
+
+-- **A soldier struck by the knight raises the room**: the flag is gathered by the turn of the room
+-- (`M.propagate_alarm`), which makes every armed one of that room take the knight for an enemy, so they all come
+-- for him and not only the one that was hit.
+function M.raise_alarm(e)
+  if e ~= nil and M.is_armed(e.variant) and not M.is_monster_npc(e.variant) then e.alarm = true end
+end
+
+-- **The soldiers of the room take up the quarrel**: one of them struck by the knight and every armed one of the room
+-- has him for an enemy.
+function M.propagate_alarm(ctx)
+  local room_at, index_of = ctx.room_at, ctx.index_of
+  if ctx.enemies == nil or room_at == nil or index_of == nil then return end
+  local proom = nil
+  for i = 1, #ctx.enemies do
+    local e = ctx.enemies[i]
+    if e.alarm and e.r ~= nil and e.c ~= nil then
+      proom = room_at[index_of(e.r, e.c)]
+      break
+    end
+  end
+  if proom == nil then return end
+  for i = 1, #ctx.enemies do
+    local o = ctx.enemies[i]
+    if o.alive and o.r ~= nil and o.c ~= nil and not M.is_monster_npc(o.variant) and
+       M.is_armed(o.variant) and room_at[index_of(o.r, o.c)] == proom then
+      local _, enemies = M.ensure_relations(o)
+      local known = false
+      for j = 1, #enemies do
+        if enemies[j] == M.PLAYER then known = true break end
+      end
+      if not known then enemies[#enemies + 1] = M.PLAYER end
+      o.alarm, o.alerted = nil, true
+    end
+  end
+  for i = 1, #ctx.enemies do ctx.enemies[i].alarm = nil end
+end
 
 local function sees_within(ctx, e, pr, pc, range)
   local index_of, room_at, floor_at, blocked = ctx.index_of, ctx.room_at, ctx.floor_at, ctx.blocked
@@ -694,11 +923,14 @@ end
 
 -- **The respect of a fallen friend**: a friendly NPC stops before a friendly corpse for two minutes, with `:-(`
 -- above the head. The bubble and the timer are cleared when the moment ends.
+-- **`changed` and `spots`**: `spots` says that something on the ground changed (a pickup taken, a chest opened) and
+-- that the ground must be drawn again; a bubble or a pose of a character is not a spot of the ground.
 function M.respect_tick(ctx, now)
   now = now or now_ms()
   local changed = kItems.collect(ctx)
+  local spots = changed
   local mission_changed, mission_said = kMissions.tick(ctx)
-  if mission_changed then changed = true end
+  if mission_changed then changed, spots = true, true end
   if mission_said ~= nil and M.notify ~= nil then M.notify(mission_said) end
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
@@ -713,7 +945,7 @@ function M.respect_tick(ctx, now)
       end
     end
   end
-  return changed
+  return changed, spots
 end
 
 local function flee_step(ctx, e, tr, tc)
@@ -742,10 +974,35 @@ local function flee_step(ctx, e, tr, tc)
   return nil
 end
 
+-- **A friendly walker keeps the pace of the page**: a step and then a pause, because the ink of the walk and the
+-- reading of the finger share the same SPI bus (eink + touch: either draw or read the digit, never both).
+local function friendly_pace(ctx, e)
+  if ctx.friendly_pause == nil or ctx.friendly_pause <= 0 then return false end
+  if e.fleeing or M.is_monster_npc(e.variant) then return false end
+  return not M.is_enemy(e, M.PLAYER)
+end
+
 function M.step(ctx, e, step)
   if e.visible == false then return nil end
+  local now = now_ms()
+  local pace = friendly_pace(ctx, e)
+  if pace and e.rest_ms ~= nil and now < e.rest_ms then return nil end
   if not M.is_monster_npc(e.variant) then
     if e.fleeing then
+      -- **Out of the room**: the way out is the nearest door of his room; reached it he is gone, hidden, and two
+      -- canonical hours turn before he is seen again (`M.hour`). Without a door in reach he only runs from the blow.
+      local door = exit_cell(ctx, e)
+      if door ~= nil then
+        if e.r == door.r and e.c == door.c then
+          leave_room(ctx, e)
+          return nil
+        end
+        local nr, nc = step(ctx, e, door.r, door.c)
+        if nr ~= nil then
+          if ctx.player_r ~= nil and nr == ctx.player_r and nc == ctx.player_c then return nil end
+          return nr, nc
+        end
+      end
       local tr, tc = nil, nil
       if e.flee_player then
         tr, tc = ctx.player_r, ctx.player_c
@@ -762,7 +1019,6 @@ function M.step(ctx, e, step)
         return nil
       end
     end
-    local now = now_ms()
     if e.respect_until ~= nil then
       if now < e.respect_until then
         if e.bubble_text == ':-(' then e.want_talk = true end
@@ -772,6 +1028,12 @@ function M.step(ctx, e, step)
       e.want_talk = talk_available(ctx, e)
     end
     if M.pauses_for_respect(ctx, e, ctx.player_r, ctx.player_c) then return nil end
+    -- **The hunt of the knight**: an armed one that has him for an enemy goes for him even without a line of sight —
+    -- the blow and the alarm have said where he is.
+    if M.is_armed(e.variant) and M.is_enemy(e, M.PLAYER) and ctx.player_r ~= nil and ctx.player_c ~= nil then
+      local nr, nc = step(ctx, e, ctx.player_r, ctx.player_c)
+      if nr ~= nil and not (nr == ctx.player_r and nc == ctx.player_c) then return nr, nc end
+    end
     local corpse, best = nil, nil
     for i = 1, #ctx.enemies do
       local c = ctx.enemies[i]
@@ -789,8 +1051,10 @@ function M.step(ctx, e, step)
         e.respect_dirty = true
         return nil
       end
-      local nr, nc = step(ctx, e, corpse.r, corpse.c)
-      if nr ~= nil then return nr, nc end
+      if not e.sentry then
+        local nr, nc = step(ctx, e, corpse.r, corpse.c)
+        if nr ~= nil then return nr, nc end
+      end
     end
   end
   local goal = e.goal
@@ -801,6 +1065,19 @@ function M.step(ctx, e, step)
     else
       nr, nc = step(ctx, e, goal.r, goal.c)
       if nr == nil then e.goal = nil end
+    end
+  elseif e.wander == 'round' then
+    -- **The round of a guardian**: the waypoints of the room and then its own cell, once; there it stands again.
+    local list = e.round
+    local at = e.patrol_i or 1
+    while list ~= nil and at <= #list and e.r == list[at].r and e.c == list[at].c do at = at + 1 end
+    if list == nil or at > #list then
+      e.wander, e.round, e.patrol_i = nil, nil, nil
+    else
+      local wp = list[at]
+      nr, nc = step(ctx, e, wp.r, wp.c)
+      -- A waypoint it cannot reach (a body in the aisle, a shut door) is skipped: the round is never a stuck guard.
+      if nr == nil then e.patrol_i = at + 1 else e.patrol_i = at end
     end
   elseif e.wander == 'patrol' then
     if e.patrol ~= nil and #e.patrol > 0 then
@@ -818,6 +1095,7 @@ function M.step(ctx, e, step)
   end
   if nr == nil then return nil end
   if ctx.player_r ~= nil and nr == ctx.player_r and nc == ctx.player_c then return nil end
+  if pace then e.rest_ms = now + ctx.friendly_pause end
   return nr, nc
 end
 
@@ -877,6 +1155,8 @@ local packs = {
   tower = 'barracks',
   castle_chamber = 'dorm', bedroom = 'dorm',
   alchemist = 'alchemy', study = 'alchemy', library = 'alchemy',
+  -- The old library is the abbey's ruin of a scriptorium, and it keeps the fallen monks and wraiths of that pack.
+  old_library = 'abbey',
 }
 
 -- `has` says whether the board carries that pack; a board without the card plays the four packs of the app, so a
@@ -953,7 +1233,7 @@ local function assign_patrol(E)
     portal_at = E.portal_at, index_of = E.index_of }
   for i = 1, #combat.enemies do
     local e = combat.enemies[i]
-    if e.alive and (not e.neutral or M.can_walk(e.variant)) then
+    if e.alive and not e.sentry and (not e.neutral or M.can_walk(e.variant)) then
       e.patrol = M.patrol_route(patrol_env, patrol_kind, rec.room_seed, i)
       e.patrol_i = 1
     end
@@ -1122,32 +1402,73 @@ do
     if probe then console.print('[dungeon_o_clock] ' .. line) end
   end
   social.signs = {
-    { title = 'Village', text = 'The road to the village.' },
-    { title = 'Abbey', text = 'The abbey of the monks.' },
-    { title = 'Castle', text = 'The gate of the castle.' },
-    { title = 'Dungeons', text = 'Stairs down in the ruins.' },
-    { title = 'Forest', text = 'Garden and deep wood.' },
+    { title = 'Village', text = 'The road to the village.', way = { -1, 0 } },
+    { title = 'Abbey', text = 'The abbey of the monks.', way = { 1, 0 } },
+    { title = 'Castle', text = 'The gate of the castle.', way = { 0, -1 } },
+    { title = 'Dungeons', text = 'Stairs down in the ruins.', way = { 0, 1 } },
+    { title = 'Forest', text = 'Garden and deep wood.', way = { 0, 1 } },
   }
+  -- **Each signpost stands beside the way it names**: the arm of the crossroads leaves the plaza towards its side
+  -- and the post goes on the first free cell at its side, walking from the edge of the room in.
   function social.forest(E)
     if E.areas == nil then return end
     local road = E.areas.crossroads
     if road == nil then return end
     local r0, c0 = road[1], road[2]
-    local offs = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 }, { -2, 2 } }
     local signs = {}
     E.areas.signs = signs
-    local function put(def, r, c)
-      if not E.place(r, c, 'signpost') then return false end
+    local function stand(def, r, c)
       signs[#signs + 1] = { r = r, c = c, wx = (c - r) * 64, wy = (c + r - 2) * 32,
                             title = def.title, text = def.text, bubble_text = 'i', want_talk = true }
+    end
+    local function put(def, r, c, landing)
+      if E.place(r, c, 'signpost') then stand(def, r, c); return true end
+      if not landing then return false end
+      -- **The landing of a door is kept clear of the furniture of the room**: a post beside the arm of the way is
+      -- not in the way of the door, so it may stand there — but the approach of a portal is no post's place either
+      -- (`E.reserved` is the whole landing, wider than the cells `E.place` refuses).
+      local idx = E.index_of(r, c)
+      if not E.inside(r, c) or E.floor_at[idx] == nil or E.blocked[idx] or E.protected_cells[idx] or
+         E.portal_at[idx] ~= nil or E.cell_obj[idx] ~= nil then return false end
+      if E.reserved ~= nil and E.reserved[idx] then return false end
+      E.cell_obj[idx], E.blocked[idx] = 'signpost', true
+      if E.path_exists ~= nil and not E.path_exists() then
+        E.cell_obj[idx], E.blocked[idx] = nil, false
+        return false
+      end
+      stand(def, r, c)
       return true
     end
+    local function beside(def)
+      local dr, dc = def.way[1], def.way[2]
+      local cells = {}
+      local r, c = r0 + dr * 3, c0 + dc * 3
+      while E.inside(r, c) do
+        cells[#cells + 1] = { r = r, c = c }
+        r, c = r + dr, c + dc
+      end
+      local flank = (dr ~= 0) and { { 0, 1 }, { 0, -1 } } or { { 1, 0 }, { -1, 0 } }
+      -- The middle of the arm first and then one cell out each way: the landing of the door at the end is kept clear.
+      local n, mid = #cells, (#cells + 1) // 2
+      for k = 0, n - 1 do
+        local order = {}
+        if mid - k >= 1 then order[#order + 1] = mid - k end
+        if k > 0 and mid + k <= n then order[#order + 1] = mid + k end
+        for o = 1, #order do
+          local cell = cells[order[o]]
+          for j = 1, #flank do
+            local rr, cc = cell.r + flank[j][1], cell.c + flank[j][2]
+            if E.inside(rr, cc) and put(def, rr, cc, true) then return true end
+          end
+        end
+      end
+      return false
+    end
     for i = 1, #social.signs do
-      local off = offs[i]
-      local placed = put(social.signs[i], r0 + off[1], c0 + off[2])
-      if not placed then
+      local def = social.signs[i]
+      if not beside(def) then
         for _, cell in ipairs(E.near(r0, c0)) do
-          if put(social.signs[i], cell.r, cell.c) then break end
+          if put(def, cell.r, cell.c) then break end
         end
       end
     end

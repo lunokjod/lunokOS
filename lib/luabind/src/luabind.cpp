@@ -6203,6 +6203,36 @@ int l_ui_image_info(lua_State* L) {
   return 1;
 }
 
+// **ui.sprite_box(path)** (1.2.11, docs/30, docs/75): the box of a sprite of a tile pack as `{w, h, ax, ay}` — the
+// size of its picture and the anchor the pack carries in the entry of the sprite (TPK2 version 2). It is the one
+// answer an app needs to place a tile: the boxes live in the packs and not in a table of the app beside them.
+int l_ui_sprite_box(lua_State* L) {
+  if (g_ui_ops.sprite_box == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
+  }
+  const char* path = luaL_checkstring(L, 1);
+  uint16_t width = 0;
+  uint16_t height = 0;
+  int16_t ax = 0;
+  int16_t ay = 0;
+  const char* code = nullptr;
+  const char* reason = nullptr;
+  if (!g_ui_ops.sprite_box(path, width, height, ax, ay, code, reason)) {
+    return push_nil_error(L, (code != nullptr) ? code : "E_INVAL",
+                          (reason != nullptr) ? reason : "the sprite has no box");
+  }
+  lua_createtable(L, 4, 0);
+  lua_pushinteger(L, width);
+  lua_rawseti(L, -2, 1);
+  lua_pushinteger(L, height);
+  lua_rawseti(L, -2, 2);
+  lua_pushinteger(L, ax);
+  lua_rawseti(L, -2, 3);
+  lua_pushinteger(L, ay);
+  lua_rawseti(L, -2, 4);
+  return 1;
+}
+
 int l_ui_pixel(lua_State* L) {
   if (g_ui_ops.pixel == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
@@ -15797,12 +15827,15 @@ int l_epub_thumbnail(lua_State* L) {
 // table `package` holds one field, `loaded`— because a module is a file of the app's own folder, named by the name
 // that was given, and the kernel is the one that refuses a name which climbs, starts at a unit or carries a dot
 // (docs/30, docs/70). And `load`, `loadfile` and `dofile` stay sealed: an app still cannot open a file and call it.
-const uint32_t kModuleCap = 64u * 1024u;
+// **A module carries the ceiling of an app's entry** (`kSourceCap` in shell.cpp, 98 304 B): both are one file of an
+// app (docs/75). It was 65 536 until 1.2.11, and `tile_anchors.lua` of `dungeon_o_clock` (65 641 B) was the module
+// that did not fit and did not say why.
+const uint32_t kModuleCap = 98304u;
 
 int l_require(lua_State* L) {
   const char* name = luaL_checkstring(L, 1);   // [name]
   if (name[0] == '\0') return luaL_error(L, "require: a module needs a name");
-  if (g_file_ops.module_source == nullptr) {
+  if (g_file_ops.module_size == nullptr || g_file_ops.module_source == nullptr) {
     return luaL_error(L, "require: this build cannot read the files of an app");
   }
 
@@ -15816,10 +15849,22 @@ int l_require(lua_State* L) {
   if (!lua_isnil(L, -1)) return 1;           // the module of the first time, whatever it was
   lua_pop(L, 1);                             // [name, package, loaded]
 
-  char* source = static_cast<char*>(malloc(kModuleCap));
-  if (source == nullptr) return luaL_error(L, "require: no memory for the module '%s'", name);
+  // **The block is the text's own size** and not the ceiling (docs/75): the ceiling is a limit and not a price, as
+  // with the entry of an app, and a file that fills it is refused the same.
   FsError err = FsError::kOk;
-  const int32_t got = g_file_ops.module_source(name, source, kModuleCap, err);
+  const int32_t size = g_file_ops.module_size(name, err);
+  if (size < 0) {
+    return luaL_error(L, "require: '%s' is not a file of this app (%s)", name, fs_error_message(err));
+  }
+  if (static_cast<uint32_t>(size) + 1u >= kModuleCap) {
+    return luaL_error(L, "require: '%s' is too big to run (%d bytes, the ceiling is %u)", name,
+                      static_cast<int>(size), static_cast<unsigned>(kModuleCap - 1u));
+  }
+  // One byte more to know whether the file grew between the question of its size and the read (docs/70).
+  const uint32_t cap = static_cast<uint32_t>(size) + 1u;
+  char* source = static_cast<char*>(malloc(cap));
+  if (source == nullptr) return luaL_error(L, "require: no memory for the module '%s'", name);
+  const int32_t got = g_file_ops.module_source(name, source, cap, err);
   char chunk[96];
   snprintf(chunk, sizeof(chunk), "@%s.lua", name);
   // A module of no bytes is a chunk that does nothing and not a missing file: only a refusal of the kernel is an error.
@@ -15828,7 +15873,9 @@ int l_require(lua_State* L) {
   // module that waits forever must not be holding the text of itself (docs/75).
   free(source);
   if (got < 0) {
-    return luaL_error(L, "require: '%s' is not a file of this app (%s)", name, fs_error_message(err));
+    const char* why = (err == FsError::kTooBig) ? "the text is bigger than it was when it was asked for"
+                                                : fs_error_message(err);
+    return luaL_error(L, "require: '%s' is not a file of this app (%s)", name, why);
   }
   if (status != LUA_OK) return lua_error(L);  // the message of the compiler is the top of the stack
 
@@ -17875,6 +17922,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "rect", l_ui_rect);
     set_function(L, "image", l_ui_image);
     set_function(L, "image_info", l_ui_image_info);
+    set_function(L, "sprite_box", l_ui_sprite_box);
     set_function(L, "pixel", l_ui_pixel);
     set_function(L, "invert", l_ui_invert);
     set_function(L, "focus", l_ui_focus);

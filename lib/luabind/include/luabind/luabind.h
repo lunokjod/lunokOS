@@ -129,8 +129,11 @@ struct FileOps {
   // the folder the app was installed in —the flash, or the card when it was installed there, and the app never learns
   // which— and from nowhere else. `name` is the one `require` was given: relative, with `/` for a folder inside the
   // app, and it may not climb (`..`), start at a unit or carry a dot — a module is a file of the app and its name is
-  // the name of that file (docs/30, docs/70). Answers how many bytes it wrote into `buf`, or -1 with `err` saying why
-  // — and `kTooBig` when the text does not fit, because half a module is not a module.
+  // the name of that file (docs/30, docs/70). **`module_size` is asked first** so that the block is the text's own
+  // size and not the ceiling (docs/75), as `read_source` does with the entry of an app. `module_source` answers how
+  // many bytes it wrote into `buf`, or -1 with `err` saying why — and `kTooBig` when the text does not fit, because
+  // half a module is not a module.
+  int32_t (*module_size)(const char* name, FsError& err);
   int32_t (*module_source)(const char* name, char* buf, uint32_t cap, FsError& err);
 };
 
@@ -1679,6 +1682,10 @@ struct UIOps {
                 uint8_t silhouette, uint8_t silhouette_level, const char*& code, const char*& reason);
   // The family, the size and the depth of a picture, without drawing it (docs/30).
   bool (*image_info)(const char* path, char* format, size_t format_cap, uint16_t& width, uint16_t& height,
+                     const char*& code, const char*& reason);
+  // **The box of a sprite of a tile pack** (1.2.11, docs/30, docs/75): `pack.tpk#name` answers the width, the
+  // height and the anchor the pack carries in the entry of the sprite, so the anchor travels in the pack.
+  bool (*sprite_box)(const char* path, uint16_t& width, uint16_t& height, int16_t& anchor_x, int16_t& anchor_y,
                      const char*& code, const char*& reason);
   // **A menu** (docs/30, docs/90): a card of options over the page. One option is a label, a tag —a short word in
   // front of it, or empty— and two bits: `hidden`, which takes it off the card and off the walk of the dial, and

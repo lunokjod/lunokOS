@@ -329,6 +329,15 @@ bool fake_space(const char* path, uint64_t& total, uint64_t& free_bytes, luabind
 const char* g_part_source = nullptr;
 int g_part_asked = 0;
 
+int32_t fake_module_size(const char* name, luabind::FsError& err) {
+  err = luabind::FsError::kOk;
+  if (g_part_source == nullptr || strcmp(name, "part") != 0) {
+    err = luabind::FsError::kNoEnt;
+    return -1;
+  }
+  return static_cast<int32_t>(strlen(g_part_source));
+}
+
 int32_t fake_module_source(const char* name, char* buf, uint32_t cap, luabind::FsError& err) {
   err = luabind::FsError::kOk;
   ++g_part_asked;
@@ -368,6 +377,7 @@ void install_fake_fs(bool with_mounts = false, bool with_format = false) {
   ops.size = &fake_size;
   ops.is_dir = &fake_is_dir;
   ops.list = &fake_list;
+  ops.module_size = &fake_module_size;
   ops.module_source = &fake_module_source;
   if (with_mounts) {
     ops.mounts = &fake_mounts;
@@ -738,7 +748,7 @@ void test_a_module_with_no_value_is_true_and_a_missing_one_says_so(void) {
                        "local ok, why = pcall(require, 'nope')\n"
                        "assert(not ok, 'a module that is not there did not fail')\n"
                        "assert(tostring(why):find('nope') ~= nil, tostring(why))"));
-  TEST_ASSERT_EQUAL_INT(2, g_part_asked);  // `part` once and `nope` once
+  TEST_ASSERT_EQUAL_INT(1, g_part_asked);  // `part` once; `nope` is refused by its size and is never read
   luabind::stop();
 }
 
@@ -752,6 +762,43 @@ void test_a_module_that_raises_says_its_name_and_its_line(void) {
   TEST_ASSERT_TRUE(run("local ok, why = pcall(require, 'part')\n"
                        "assert(not ok, 'the module did not fail')\n"
                        "assert(tostring(why):find('part.lua:1:') ~= nil, tostring(why))"));
+  luabind::stop();
+}
+
+// **A module carries the ceiling of an app's file** (1.2.11): `tile_anchors.lua` of `dungeon_o_clock` (65 641 B) went
+// over the old 65 536 B cap of `require` and the game died at its first line with a reason that named neither.
+void test_a_module_over_the_old_cap_is_read(void) {
+  static char source[70016];
+  source[0] = '-';
+  source[1] = '-';
+  memset(source + 2, 'a', 70000);
+  memcpy(source + 70002, "\nreturn 7", 10);
+  pal::init();
+  install_fake_fs();
+  g_part_source = source;
+  TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
+  TEST_ASSERT_TRUE(run("local m = require('part')\n"
+                       "assert(m == 7, tostring(m))"));
+  TEST_ASSERT_EQUAL_INT(1, g_part_asked);
+  luabind::stop();
+}
+
+// And a module that fills the ceiling is refused before it is read, saying how big it is.
+void test_a_module_that_fills_the_ceiling_is_refused(void) {
+  static char source[98305];
+  source[0] = '-';
+  source[1] = '-';
+  memset(source + 2, 'a', 98304 - 2);
+  source[98304] = '\0';
+  pal::init();
+  install_fake_fs();
+  g_part_source = source;
+  TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
+  TEST_ASSERT_TRUE(run("local ok, why = pcall(require, 'part')\n"
+                       "assert(not ok, 'a module that fills the ceiling was read')\n"
+                       "assert(tostring(why):find('too big to run') ~= nil, tostring(why))\n"
+                       "assert(tostring(why):find('98304') ~= nil, tostring(why))"));
+  TEST_ASSERT_EQUAL_INT(0, g_part_asked);
   luabind::stop();
 }
 
@@ -1791,6 +1838,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_module_is_read_once_and_the_name_remembers_it);
   RUN_TEST(test_a_module_with_no_value_is_true_and_a_missing_one_says_so);
   RUN_TEST(test_a_module_that_raises_says_its_name_and_its_line);
+  RUN_TEST(test_a_module_over_the_old_cap_is_read);
+  RUN_TEST(test_a_module_that_fills_the_ceiling_is_refused);
   RUN_TEST(test_package_carries_no_search_path);
   RUN_TEST(test_sys_delay_suspends_and_resumes_the_app);
   RUN_TEST(test_a_settled_promise_answers_at_once);

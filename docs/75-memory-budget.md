@@ -26,7 +26,7 @@ fragments memory lasts three hours and then dies, and that cannot be debugged.
 | Minimum heap seen | **Measured on the ATOM, 30/10** | **327 496 B** with the prompt alone; **315 944 B** with an app that waits; **301 640 B** with an app that draws, waits and reads |
 | VM ceiling | `kDefaultHeapBytes` in `lib/kernel/src/shell.cpp` | **131 072 B** while `heap_limit_kb()` does not say another number (it was 65 536 until 0.81.2, see the section on the floor) |
 | Ceiling per app | `IPlatform::heap_limit_kb()` | The VM's (131 072 B) while the board does not say another one |
-| **Code ceiling of an app** | `kSourceCap` in `lib/kernel/src/shell.cpp` | **98 304 B** since 0.149.0, and it was **65 536 B** since 0.143.0. It is the ceiling of **one file**: an app can be more than one with `require` (0.148.0) and each module has its own block |
+| **Code ceiling of an app** | `kSourceCap` in `lib/kernel/src/shell.cpp` and `kModuleCap` in `lib/luabind/src/luabind.cpp` | **98 304 B** since 0.149.0, and it was **65 536 B** since 0.143.0. It is the ceiling of **one file**, entry or module: an app can be more than one with `require` (0.148.0), each module asks for the block of its own size since 1.2.11, and `kModuleCap` caught up with `kSourceCap` then (it was 65 536 B) |
 | **Interpreter floor** | Measured on the emulator's ATOM, 4/11, with `sys.heap()` when an app starts | **29 842 B** before the app runs a line: 13 021 of Lua and its libraries, 13 200 of the UI library (canvas, keyboard, faces) and 3 600 of the other globals. It is what an app **cannot** use of its ceiling |
 | **Extra memory (PSRAM)** | `IPlatform::extra_memory()` (returns `{chip_bytes, total_bytes, free_bytes}`) and `pal::IExtraMemory` | **4 096 KB on the Paper** (the chip has 8 MB and the ESP32 maps half of it) and nothing on the ATOMs. It is the ceiling of an app on this board (docs/50) |
 | Where the interpreter blocks live | `IExtraMemory::allocate_in_the_extra` in `lib/pal` and `counting_alloc` in `lib/luabind/src/luabind.cpp` | **All in the extra memory** since 0.192.94 (the owner: *"from now on all memory Lua asks for must be PSRAM exclusively"*); before it was a size —4 096 B, `kExtraThreshold`— and below that they went to the chip's RAM. On a board without PSRAM, the chip's RAM and that is it (docs/20) |
@@ -284,15 +284,30 @@ the apps. The reader's chunk and the cost of this step on the emulator **have no
 four-kilobyte app. On the Bluedroid target, which has fifteen kilobytes more of `.bss`, the ceiling no longer fit in one
 piece and `run speaker` said **`no memory for the source`** with an app of 4 198 B (the owner, 6/12). Now the size is
 asked for, the size **plus one byte** is reserved —which says whether the file has grown between the question and the
-read— and a file that fills the ceiling is refused the same as before (docs/30, docs/40). **`require` still asks for its
-whole block** (`kModuleCap`, 65 536 B): on this target there is no app with modules, and the day there is, the same trim
-goes there too (docs/46 D6).
+read— and a file that fills the ceiling is refused the same as before (docs/30, docs/40). **The module takes the same
+trim and the same ceiling** (1.2.11): `require` asks `module_size` first and takes the block of the text, plus one
+byte, and `kModuleCap` is **98 304 B** as `kSourceCap` is — before, it was 65 536 B, and `tile_anchors.lua` of
+`dungeon_o_clock`, 65 641 B, said only that the path did not fit (docs/46 D6). **And `tile_anchors.lua` went down to
+3 412 B** (1.2.12): the boxes of the tiles are no longer a table of the app; each pack carries the box of every sprite
+in its directory entry and the app asks `ui.sprite_box(path)` (docs/30).
 
-`require` reads a module inside a block **of 65 536 B** (`kModuleCap`; an app's source code has a bigger ceiling since
-0.149.0, 98 304 B, and a module does not) and returns it **before the module runs a line**: the chunk already has its
-strings and the text must not live while the module waits. That is, the cost is **one big block while a module is being
-read** and nothing else: there is no second ceiling and there is no module text kept beside the app. A text that fills the
-block is refused (`E_TOOBIG`), because a text that reaches it can be a text that has been cut.
+`require` reads a module inside a block **of its own size** and returns it **before the module runs a line**: the chunk
+already has its strings and the text must not live while the module waits. That is, the cost is **one block the size of
+the module while it is being read** and nothing else: there is no second ceiling and there is no module text kept beside
+the app. A text that fills the ceiling is refused before it is read, with its size and the ceiling in the message, and a
+text that grew between the question and the read is refused too (`E_TOOBIG`), because a text that has been cut is not a
+module.
+
+## The box of a tile is in its pack (1.2.12)
+
+The sixteen packs of `dungeon_o_clock` are `TPK2` version 2: the directory entry of a sprite is 64 bytes —name, offset,
+size, `w`, `h`, anchor `x`, anchor `y` (`uint16`, `uint16`, `int16`, `int16`)— so the anchor travels in the same file as
+the picture and the table of boxes the app carried (`tile_anchors.lua`, 65 641 B) is gone. Each sprite is four bytes
+more in its pack (343 sprites of `abbey` are 1 372 B): nothing beside the 200 KB of a pack. The kernel reads both
+versions, so a pack of version 1 still draws, and `ui.sprite_box(path)` says a version 1 pack has no box instead of
+guessing one (docs/30). The cost in the app is the opposite of a table: the boxes of the zone on screen are remembered
+by `tile_anchors.lua` while it is open, as the table was (`zone_cache`), and a cache miss is one `ui.sprite_box` call
+that a preloaded pack answers from its own bytes.
 ## The face of a book, and its two blocks (8/11, 0.150.0)
 
 A face that the book carries inside itself asks for **two temporary blocks** and **one permanent one**, and none of the
@@ -1611,21 +1626,38 @@ the cache cannot allocate without eating the reserve, the picture is decoded and
 the cache block asks the no-relief door so caching never gives back a session memory or falls into the chip's RAM
 while the extra memory exists.
 
-The `TPK2` tile packs are also read whole into the extra memory when they fit: up to **four** packs share a total
-budget of **512 KB** on a board with no extra memory and **1 MiB** on the one that has PSRAM (`kPackCacheSlots`,
-`kPackPreloadBytes` and `kPackPreloadPsramBytes` in `ui.cpp`). The entity silhouette does not allocate a full mask
+The `TPK2` tile packs are also read whole into the extra memory when they fit: up to **eight** packs share a total
+budget of **512 KB** on a board with no extra memory and **1.25 MiB** on the one that has PSRAM (`kPackCacheSlots`,
+`kPackPreloadBytes` and `kPackPreloadPsramBytes` in `ui.cpp`); a room draws from up to eight packs (creatures, its
+zone, trees, seasons, items, arches, bushes and benches). **The budget is one block and not eight** (25/12/2026,
+the board: `pack creatures.tpk: no contiguous 604622 B of the extra memory` with megabytes free): a long run
+fragments the extra memory —since 0.192.94 the Lua machine asks every one of its blocks there, a string of seven
+bytes included— and a pack of six hundred kilobytes no longer finds one piece of its size. On a board with the extra
+memory the whole budget is asked **once**, when the first pack is preloaded (`pack_arena_open`), and every slot is
+carved out of that arena by first fit over the pieces of the live slots (`pack_arena_room`, at most eight): a pack
+of the biggest size fits while the arena is there. The relief gives the arena back whole when no draw is reading a
+pack (`pack_arena_close`). A board with no extra memory asks the same arena of its own RAM, where half a megabyte
+usually does not fit and it asks pack by pack as before. A preload that fails
+writes the largest piece the extra memory has in the log, and `mem` prints it in a row of its own
+(`extra largest`), because the bytes free are not the room. The entity silhouette does not allocate a full mask
 or a full dilated copy: it streams opacity rows through a ring of `2 * radius + 1` rows (for a 240×180 sprite with
 radius 5 about 714 bytes, and about 11.8 KB at the maximum 4096-pixel width, independent of height), taken with the
 no-relief allocation door. If that small block cannot be allocated, a cached picture falls back to the direct ring
 scan without a scratch; the ordinary image-cache and pack-cache budgets are not disturbed. A pack requested while the budget is full evicts the
-least recently used one, a failed load is remembered in a short list of its own until the app attaches (a failure
-never evicts a cached pack, and is still remembered when the four slots hold packs), and the preload uses the
-no-relief allocation doors so it never gives
-back another app's session cache. **A decoded picture never evicts a pack either**: the sprite being decoded may
+least recently used one, a failed load is remembered in a short list of its own until the app attaches or the
+allocator relieves the caches (a failure never evicts a cached pack, and is still remembered when every slot holds
+a pack), and the preload asks the allocation door that relieves the caches and the session memories once —a pack
+that does not fit the first time is not forgotten as dead for the rest of the app, and the failure is written to
+the log. A sprite of a pack that could not be preloaded is cached as well, validated by the size and time of the
+pack file, so the fallback reads and decodes the card once per sprite and not on every paint (docs/30, docs/75).
+**A decoded picture never evicts a pack either**: the sprite being decoded may
 point into that pack, so the image cache evicts only old pictures and draws without keeping the new one when they do
 not make room. **Both caches are under the allocator's relief**: when an ask fails, the kernel gives back the decoded
 pictures and the preloaded packs —never the pack a draw is reading— before the session memories, and does not
-touch the sessions when the freed bytes already cover the ask (docs/75). **The drawing path reads only the free
+touch the sessions when the freed bytes already cover the ask (docs/75) — **both numbers**, the free bytes and the
+largest piece (`there_is_room_for` in `kernel.cpp`, which walks the largest piece only on this path of a failed
+ask): with megabytes free and no piece of the size asked, the relief used to stop as if there were room and the ask
+failed again. **The drawing path reads only the free
 bytes** (`pal::memory_left(extra, false)`): `largest_free_bytes` is a walk of the whole TLSF pool under the heap
 lock, and on a fragmented PSRAM it was long enough to trip the interrupt watchdog; `mem` and the diagnostics keep
 that figure, the caches do not ask for it (docs/75). A sprite cache miss reads its

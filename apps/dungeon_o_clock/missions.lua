@@ -179,15 +179,18 @@ local function key_id(seed)
   return 'missionkey' .. tostring(seed) .. '1'
 end
 
-local function register_key_id(id, label, sprite)
+-- **The key says what it opens**: a quest key is neither eaten nor dropped, so the drawer showed no menu at all
+-- when it was tapped (the owner: «no té menú quan faig un toc sobre la icona de la bossa»). It carries `use` and
+-- the room of its chest, and `kItems.use` answers with the one sentence that says where it goes.
+local function register_key_id(id, label, sprite, where)
   kItems.register(id, {
     label = label or 'Chest key', sprite = sprite or 'item_key_chest',
-    type = 'quest', quest = true, buy = 0, sell = 0,
+    type = 'quest', quest = true, use = 'quest', where = where, buy = 0, sell = 0,
   })
 end
 
 local function register_key(mission)
-  register_key_id(mission.key_id, mission.key_label, mission.key_sprite)
+  register_key_id(mission.key_id, mission.key_label, mission.key_sprite, mission.target_name)
 end
 
 local function distances(world)
@@ -269,12 +272,16 @@ local function choose_target(world, seed, giver_id, dist)
   return list[(hash(seed, 29) % #list) + 1]
 end
 
-local function choose_story(kind, seed)
+function M.giver_kind(role)
+  return kGivers[role]
+end
+
+function M.choose_story(kind, seed)
   local list = kStories[kind] or kStories.farmer
   return list[(hash(seed, 17) % #list) + 1]
 end
 
-local function choose_reward(seed, story)
+function M.choose_reward(seed, story)
   local pick = story ~= nil and story.reward or nil
   if pick == nil then
     pick = kRewards[(hash(seed, 41) % #kRewards) + 1]
@@ -288,8 +295,51 @@ local function choose_reward(seed, story)
   return { kind = 'item', id = pick.id }
 end
 
+-- **The mission the game generator asked for**: the requirements list of the run already placed the giver and
+-- the chest room while the zones made their rooms, so the mission is read back from it.
+local function from_requirements(world, seed)
+  local reqs = (world ~= nil) and world.requirements or nil
+  if reqs == nil then return nil end
+  local giver_room, giver_kind, chest_room, story = nil, nil, nil, nil
+  for i = 1, #reqs do
+    local req = reqs[i]
+    if req.kind == 'character' and req.room ~= nil then
+      giver_room, giver_kind = req.room, req.giver_kind
+    elseif req.kind == 'location' and req.as == 'chest' and req.room ~= nil then
+      chest_room = req.room
+    elseif req.kind == 'story' then
+      story = req
+    end
+  end
+  if giver_room == nil or chest_room == nil or story == nil or giver_kind == nil then return nil end
+  local target = world.rooms[chest_room]
+  if target == nil or world.rooms[giver_room] == nil then return nil end
+  local mission = {
+    seed = seed,
+    id = 'm1',
+    giver_room = giver_room,
+    giver_kind = giver_kind,
+    story = story.id,
+    title = story.title,
+    target_kind = 'chest',
+    target_room = chest_room,
+    target_name = room_name(target),
+    needs_item = story.needs_item,
+    key_id = key_id(seed),
+    key_label = story.key_label or 'Chest key',
+    key_sprite = story.key_sprite or 'item_key_chest',
+    state = 'offered',
+    reward = story.reward or M.choose_reward(seed, story),
+    chest = nil,
+  }
+  register_key(mission)
+  return mission
+end
+
 function M.generate(world, seed)
   if world == nil or world.rooms == nil or #world.rooms == 0 then return nil end
+  local placed = from_requirements(world, seed)
+  if placed ~= nil then return placed end
   local dist = distances(world)
   local giver = choose_giver(world, seed, dist)
   if giver == nil then
@@ -305,7 +355,7 @@ function M.generate(world, seed)
   if target == nil then
     target = { id = giver.id, room = world.rooms[giver.id] }
   end
-  local story = choose_story(giver.kind, seed)
+  local story = M.choose_story(giver.kind, seed)
   local mission = {
     seed = seed,
     id = 'm1',
@@ -321,7 +371,7 @@ function M.generate(world, seed)
     key_label = story.key_label or 'Chest key',
     key_sprite = story.key_sprite or 'item_key_chest',
     state = 'offered',
-    reward = choose_reward(seed, story),
+    reward = M.choose_reward(seed, story),
     chest = nil,
   }
   register_key(mission)

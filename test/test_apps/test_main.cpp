@@ -442,6 +442,52 @@ bool copy_a_host_folder(hal::IStorage* storage, const char* host, const char* di
   return ok;
 }
 
+// **Every Lua module of an app goes with it**. The list of the modules used to be written by hand and a module split
+// out of another one (`layouts_castle.lua`, out of `layouts_extra.lua`) was the file a case forgot: the app died at
+// load with `require: ... is not a file of this app` and the shell sat at its prompt, which under `--no-delay` never
+// returns. The folder is read instead: every `*.lua` of the app is copied, and the plates of `res` keep their own
+// lines.
+bool copy_app_lua(hal::IStorage* storage, const char* host, const char* disk) {
+  char folder[256];
+  if (!find_a_host_folder(host, folder, sizeof(folder))) return false;
+  DIR* dir = opendir(folder);
+  if (dir == nullptr) return false;
+  storage->mkdir(disk);
+  bool ok = true;
+  struct dirent* entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    const size_t n = strlen(entry->d_name);
+    if (n < 5 || strcmp(entry->d_name + n - 4, ".lua") != 0) continue;
+    char h[512];
+    char d[512];
+    snprintf(h, sizeof(h), "%s/%s", host, entry->d_name);
+    snprintf(d, sizeof(d), "%s/%s", disk, entry->d_name);
+    if (!copy_a_host_file(storage, h, d)) {
+      ok = false;
+      break;
+    }
+  }
+  closedir(dir);
+  return ok;
+}
+
+void remove_app_lua(hal::IStorage* storage, const char* host, const char* disk) {
+  char folder[256];
+  if (!find_a_host_folder(host, folder, sizeof(folder))) return;
+  DIR* dir = opendir(folder);
+  if (dir == nullptr) return;
+  struct dirent* entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    const size_t n = strlen(entry->d_name);
+    if (n < 5 || strcmp(entry->d_name + n - 4, ".lua") != 0) continue;
+    char d[512];
+    snprintf(d, sizeof(d), "%s/%s", disk, entry->d_name);
+    storage->remove(d);
+  }
+  closedir(dir);
+  storage->remove(disk);
+}
+
 void remove_a_host_folder(hal::IStorage* storage, const char* host, const char* disk) {
   char folder[256];
   if (!find_a_host_folder(host, folder, sizeof(folder))) return;
@@ -1365,8 +1411,7 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
 
-  storage->remove("/apps/contacts/contacts.lua");
-  storage->remove("/apps/contacts/json.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/contacts");
   storage->remove("/apps/contacts/manifest.json");
   storage->remove("/apps/contacts");
   storage->mkdir("/apps/contacts");
@@ -1513,8 +1558,7 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   storage->remove("/data/contacts/Pere_Juli.json");
   storage->remove("/data/contacts/Pere.json");
   storage->remove("/data/contacts");
-  storage->remove("/apps/contacts/contacts.lua");
-  storage->remove("/apps/contacts/json.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/contacts");
   storage->remove("/apps/contacts/manifest.json");
   storage->remove("/apps/contacts");
   emu::Options opts = emu::options();
@@ -2560,13 +2604,24 @@ static bool dungeon_read_level(const char* out, int* room, int* cols_out, int* r
   return true;
 }
 
+// **A finger on the drawing of a character**: `lift` px over the ground point of its cell, where the body of the
+// sprite is drawn. The dog is 42 px tall with its anchor 36 px up, so 20 px over the ground point is the middle of
+// its body — a point the isometric maths of the tiles puts on the tile behind it.
+static void dungeon_tap_spot(emu::Gt911Panel* panel, const kernel::ui::Canvas& view, const DungeonView& dv,
+                             int r, int c, int lift, int wait) {
+  const int x = dv.x + (c - r) * dv.stepx - dv.camx;
+  const int y = dv.y + (c + r - 2) * dv.stepy - dv.camy - lift;
+  char why[192];
+  snprintf(why, sizeof(why),
+           "the target cell %d,%d at %d,%d must be in the room view %d,%d %dx%d cam %d,%d", r, c, x, y,
+           dv.x, dv.y, dv.w, dv.h, dv.camx, dv.camy);
+  TEST_ASSERT_TRUE_MESSAGE(x >= dv.x && x < dv.x + dv.w && y >= dv.y && y < dv.y + dv.h, why);
+  tap_a_page_point(panel, view, x, y, wait);
+}
+
 static void dungeon_tap_cell(emu::Gt911Panel* panel, const kernel::ui::Canvas& view, const DungeonView& dv,
                              int r, int c, int wait) {
-  const int x = dv.x + (c - r) * dv.stepx - dv.camx;
-  const int y = dv.y + (c + r - 2) * dv.stepy - dv.camy;
-  TEST_ASSERT_TRUE_MESSAGE(x >= dv.x && x < dv.x + dv.w && y >= dv.y && y < dv.y + dv.h,
-                           "the target cell must be in the room view");
-  tap_a_page_point(panel, view, x, y, wait);
+  dungeon_tap_spot(panel, view, dv, r, c, 0, wait);
 }
 
 struct DungeonPortal {
@@ -2779,7 +2834,7 @@ static int dungeon_read_npcs(const char* out, DungeonNpc* list, int max) {
   const char* at = out;
   while (count < max && (at = strstr(at, "[dungeon_o_clock] npc ")) != nullptr) {
     DungeonNpc n = {{0}, {0}, {0}, 0, 0, 0, 0};
-    if (sscanf(at, "[dungeon_o_clock] npc %31s %d,%d dir=%7s action=%15s patrol=%d talk=%d",
+    if (sscanf(at, "[dungeon_o_clock] npc %31s %d,%d dir=%7s action=%15s patrol=%d post=%*d talk=%d",
                n.variant, &n.r, &n.c, n.dir, n.action, &n.patrol, &n.talk) == 7) {
       list[count++] = n;
     }
@@ -2857,6 +2912,38 @@ static bool dungeon_theme_is_new(const char* theme) {
 // where its saves are written and removed from.
 static const char* const kDungeonAreaPacks[] = {"forest", "castle", "abbey", "catacombs"};
 
+// **Every room type has its own generator module**: the app carries one `room_<type>.lua` per design and role
+// and `room_plan.lua` requires them all, so any case that loads the generator copies the whole set.
+static const char* const kDungeonRoomFiles[] = {
+    "room_clearing.lua", "room_kings_hall.lua", "room_dining_hall.lua", "room_great_library.lua",
+    "room_guardroom.lua", "room_treasury.lua", "room_chapel.lua", "room_royal_chapel.lua", "room_chamber.lua",
+    "room_scriptorium.lua", "room_refectory.lua", "room_abbey_kitchen.lua", "room_abbey_church.lua",
+    "room_abbey_dorm.lua", "room_parterre.lua", "room_cloister.lua", "room_deep_catacomb.lua",
+    "room_walled_garden.lua", "room_deep_wood.lua", "room_crypt_hall.lua", "room_cellblock.lua",
+    "room_tavern.lua", "room_prison.lua", "room_ruins.lua", "room_traps.lua",
+    "room_catacombs.lua", "room_corridor.lua", "room_village.lua", "room_farm.lua",
+    "room_river.lua", "room_mountain.lua", "room_shrine.lua", "room_alchemist.lua",
+    "room_workshop.lua", "room_study.lua", "room_tower.lua", "room_dining.lua",
+    "room_kitchen.lua", "room_bedroom.lua", "room_barracks.lua", "room_forge.lua",
+};
+
+static void dungeon_copy_room_files(hal::IStorage* storage, const char* app) {
+  for (size_t i = 0; i < sizeof(kDungeonRoomFiles) / sizeof(kDungeonRoomFiles[0]); ++i) {
+    char host[160], disk[160];
+    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kDungeonRoomFiles[i]);
+    snprintf(disk, sizeof(disk), "%s/%s", app, kDungeonRoomFiles[i]);
+    TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(storage, host, disk), host);
+  }
+}
+
+static void dungeon_remove_room_files(hal::IStorage* storage, const char* app) {
+  for (size_t i = 0; i < sizeof(kDungeonRoomFiles) / sizeof(kDungeonRoomFiles[0]); ++i) {
+    char disk[160];
+    snprintf(disk, sizeof(disk), "%s/%s", app, kDungeonRoomFiles[i]);
+    storage->remove(disk);
+  }
+}
+
 static void dungeon_install_packs(const char* const* zones, size_t count) {
   make_card();
   // **The card's folder outlives the call**: the emulator keeps the pointer and not a copy of it.
@@ -2880,6 +2967,21 @@ static void dungeon_install_packs(const char* const* zones, size_t count) {
   TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/items.tpk",
                                             "/data/dungeon_o_clock/items.tpk"),
                            "the shared items pack must be on the card");
+  TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/trees.tpk",
+                                            "/data/dungeon_o_clock/trees.tpk"),
+                           "the shared trees pack must be on the card");
+  TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/bushes.tpk",
+                                            "/data/dungeon_o_clock/bushes.tpk"),
+                           "the shared bushes pack must be on the card");
+  TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/arches.tpk",
+                                            "/data/dungeon_o_clock/arches.tpk"),
+                           "the shared arches pack must be on the card");
+  TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/benches.tpk",
+                                            "/data/dungeon_o_clock/benches.tpk"),
+                           "the shared benches pack must be on the card");
+  TEST_ASSERT_TRUE_MESSAGE(copy_a_host_file(card, "emulator/sd/data/dungeon_o_clock/seasons.tpk",
+                                            "/data/dungeon_o_clock/seasons.tpk"),
+                           "the shared seasons pack must be on the card");
   TEST_ASSERT_TRUE(kernel::cfg::set_unit("littlefs"));
 }
 
@@ -2893,6 +2995,11 @@ static void dungeon_remove_packs() {
   }
   card->remove("/data/dungeon_o_clock/creatures.tpk");
   card->remove("/data/dungeon_o_clock/items.tpk");
+  card->remove("/data/dungeon_o_clock/trees.tpk");
+  card->remove("/data/dungeon_o_clock/bushes.tpk");
+  card->remove("/data/dungeon_o_clock/arches.tpk");
+  card->remove("/data/dungeon_o_clock/benches.tpk");
+  card->remove("/data/dungeon_o_clock/seasons.tpk");
   card->remove("/data/dungeon_o_clock");
   card->remove("/data");
 }
@@ -2904,42 +3011,13 @@ static void dungeon_install_app_packs(hal::IStorage* storage, const char* const*
                                     "/apps/dungeon_o_clock/dungeon_o_clock.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/manifest.json",
                                     "/apps/dungeon_o_clock/manifest.json"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/roles.lua",
-                                    "/apps/dungeon_o_clock/roles.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/minimap.lua",
-                                    "/apps/dungeon_o_clock/minimap.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/room_gen.lua",
-                                    "/apps/dungeon_o_clock/room_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/grid.lua",
-                                    "/apps/dungeon_o_clock/grid.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua",
-                                    "/apps/dungeon_o_clock/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua",
-                                    "/apps/dungeon_o_clock/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/dungeon_o_clock/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/dungeon_o_clock/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/dungeon_o_clock/dialogue.lua"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/dungeon_o_clock"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/dungeon_o_clock/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/dungeon_o_clock/res/dialogues.txt"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dungeon_gen.lua",
-                                    "/apps/dungeon_o_clock/dungeon_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
-                                    "/apps/dungeon_o_clock/layouts_extra.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/tile_anchors.lua",
-                                    "/apps/dungeon_o_clock/tile_anchors.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/probe.lua",
-                                    "/apps/dungeon_o_clock/probe.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/settings.lua",
-                                    "/apps/dungeon_o_clock/settings.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/sprites.lua",
-                                    "/apps/dungeon_o_clock/sprites.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/battle.lua",
-                                    "/apps/dungeon_o_clock/battle.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/page.lua",
-                                    "/apps/dungeon_o_clock/page.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua",
-                                    "/apps/dungeon_o_clock/missions.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/marks.ttf",
+                                    "/apps/dungeon_o_clock/res/marks.ttf"));
 }
 
 static void dungeon_install_app(hal::IStorage* storage) {
@@ -2958,27 +3036,11 @@ static void dungeon_remove_installed_app(hal::IStorage* storage) {
   kernel::vfs::drop_tree("/session/dungeon_o_clock", gone);
   dungeon_remove_packs();
   storage->remove("/apps/dungeon_o_clock/res/dialogues.txt");
+  storage->remove("/apps/dungeon_o_clock/res/marks.ttf");
   storage->remove("/apps/dungeon_o_clock/res");
-  storage->remove("/apps/dungeon_o_clock/dungeon_o_clock.lua");
-  storage->remove("/apps/dungeon_o_clock/roles.lua");
-  storage->remove("/apps/dungeon_o_clock/minimap.lua");
-  storage->remove("/apps/dungeon_o_clock/room_gen.lua");
-  storage->remove("/apps/dungeon_o_clock/grid.lua");
-  storage->remove("/apps/dungeon_o_clock/enemy.lua");
-  storage->remove("/apps/dungeon_o_clock/script.lua");
-  storage->remove("/apps/dungeon_o_clock/difficulty.lua");
-  storage->remove("/apps/dungeon_o_clock/items.lua");
-  storage->remove("/apps/dungeon_o_clock/dialogue.lua");
-  storage->remove("/apps/dungeon_o_clock/dungeon_gen.lua");
-  storage->remove("/apps/dungeon_o_clock/layouts_extra.lua");
-  storage->remove("/apps/dungeon_o_clock/tile_anchors.lua");
-  storage->remove("/apps/dungeon_o_clock/probe.lua");
-  storage->remove("/apps/dungeon_o_clock/settings.lua");
-  storage->remove("/apps/dungeon_o_clock/sprites.lua");
-  storage->remove("/apps/dungeon_o_clock/battle.lua");
-  storage->remove("/apps/dungeon_o_clock/page.lua");
-  storage->remove("/apps/dungeon_o_clock/missions.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/dungeon_o_clock");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
+  dungeon_remove_room_files(storage, "/apps/dungeon_o_clock");
   storage->remove("/apps/dungeon_o_clock");
 }
 
@@ -2999,48 +3061,22 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   // Terce: the page the right way round, so the tabard check does not depend on the hour this machine is up.
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
 
-  dungeon_install_packs(kDungeonAreaPacks, 4);
+  // The case walks through the walled garden and the Great Hall: their tiles live in the courtyard and the feast
+  // packs.
+  static const char* const kPacks[] = {"forest", "castle", "abbey", "catacombs", "courtyard", "feast"};
+  dungeon_install_packs(kPacks, 6);
   storage->mkdir("/apps/dungeon_o_clock");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dungeon_o_clock.lua",
                                     "/apps/dungeon_o_clock/dungeon_o_clock.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/manifest.json",
                                     "/apps/dungeon_o_clock/manifest.json"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/roles.lua",
-                                    "/apps/dungeon_o_clock/roles.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/minimap.lua",
-                                    "/apps/dungeon_o_clock/minimap.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/room_gen.lua",
-                                    "/apps/dungeon_o_clock/room_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/grid.lua",
-                                    "/apps/dungeon_o_clock/grid.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua",
-                                    "/apps/dungeon_o_clock/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua",
-                                    "/apps/dungeon_o_clock/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/dungeon_o_clock/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/dungeon_o_clock/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/dungeon_o_clock/dialogue.lua"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/dungeon_o_clock"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/dungeon_o_clock/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/dungeon_o_clock/res/dialogues.txt"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dungeon_gen.lua",
-                                    "/apps/dungeon_o_clock/dungeon_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
-                                    "/apps/dungeon_o_clock/layouts_extra.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/tile_anchors.lua",
-                                    "/apps/dungeon_o_clock/tile_anchors.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/probe.lua",
-                                    "/apps/dungeon_o_clock/probe.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/settings.lua",
-                                    "/apps/dungeon_o_clock/settings.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/sprites.lua",
-                                    "/apps/dungeon_o_clock/sprites.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/battle.lua",
-                                    "/apps/dungeon_o_clock/battle.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/page.lua",
-                                    "/apps/dungeon_o_clock/page.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua",
-                                    "/apps/dungeon_o_clock/missions.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/marks.ttf",
+                                    "/apps/dungeon_o_clock/res/marks.ttf"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
   storage->remove("/data/dungeon_o_clock/game.txt");
   storage->remove("/data/dungeon_o_clock/levels.txt");
@@ -3234,7 +3270,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
       3, sscanf(combat_line, "[dungeon_o_clock] combat hp=%d enemies=%d hearts=%d",
                 &combat_hp, &combat_enemies, &combat_hearts),
       combat_line);
-  TEST_ASSERT_GREATER_THAN_MESSAGE(0, combat_hearts, "the forest must place a heart on the map");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, combat_hearts, "the forest places no hearts: the food restores health");
 
   // **The tile cache survives the app being closed and opened again.**
   kernel::shell::close_app();
@@ -3333,12 +3369,12 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
     Portal p = {{0}, 0, 0, 0, 0, 0};
     if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
                p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
-        p.to == 11) {
+        p.to == 13) {
       gate = p;
       break;
     }
   }
-  TEST_ASSERT_TRUE_MESSAGE(gate.r > 0, "the forest must connect to the castle through its gate");
+  TEST_ASSERT_TRUE_MESSAGE(gate.r > 0, "the forest clearing must open the walled garden");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
@@ -3352,7 +3388,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
     Portal p = {{0}, 0, 0, 0, 0, 0};
     if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
                p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
-        p.to == 11) {
+        p.to == 13) {
       gate = p;
       break;
     }
@@ -3360,20 +3396,71 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   capture_begin();
   dungeon_tap_cell(panel, view, dv, gate.r, gate.c, 3200);
   capture_end(g_out, sizeof(g_out));
-  DungeonState castle_st;
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &castle_st), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(11, castle_st.room, "the forest gate must open the castle");
-  const int castle_knight_x = dv.x + (castle_st.pc - castle_st.pr) * dv.stepx - castle_st.camx;
-  const int castle_knight_y = dv.y + (castle_st.pc + castle_st.pr - 2) * dv.stepy - castle_st.camy;
+  DungeonState garden_st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &garden_st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(13, garden_st.room, "the forest clearing must open the walled garden");
+  const int knight_x = dv.x + (garden_st.pc - garden_st.pr) * dv.stepx - garden_st.camx;
+  const int knight_y = dv.y + (garden_st.pc + garden_st.pr - 2) * dv.stepy - garden_st.camy;
   // **Two pixels of the tabard of the pose the knight takes at the foot of a door**: he paints them white over
   // the dark doorway, and the offsets follow the sprite the pack carries.
-  TEST_ASSERT_EQUAL_STRING_MESSAGE("nw", castle_st.dir, "the knight must face into the room after crossing the door");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(castle_knight_x - 6),
-                                                 static_cast<uint16_t>(castle_knight_y - 36)),
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("se", garden_st.dir, "the knight must face into the room after crossing the door");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(knight_x + 4),
+                                                 static_cast<uint16_t>(knight_y - 35)),
                                   "the knight must be drawn in front of the doorway threshold");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(castle_knight_x - 8),
-                                                 static_cast<uint16_t>(castle_knight_y - 36)),
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(knight_x + 5),
+                                                 static_cast<uint16_t>(knight_y - 35)),
                                   "the knight must be drawn in front of the doorway threshold");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  const char* garden_level = strstr(g_out, "[dungeon_o_clock] level ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(garden_level, g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(garden_level, "theme=garden"), garden_level);
+  int garden_room_id = 0, garden_cols = 0, garden_rows = 0, garden_conn = 0;
+  char garden_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &garden_room_id, &garden_cols, &garden_rows,
+                                              garden_theme, sizeof(garden_theme), &garden_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(13, garden_room_id, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  Portal hall_door = {{0}, 0, 0, 0, 0, 0};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
+        p.to == 14) {
+      hall_door = p;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(hall_door.r > 0, "the walled garden must open the king's hall");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=13\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           hall_door.fr, hall_door.fc, garden_cols, garden_rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
+        p.to == 14) {
+      hall_door = p;
+      break;
+    }
+  }
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, hall_door.r, hall_door.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  DungeonState hall_st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &hall_st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(14, hall_st.room, "the walled garden must open the king's hall");
+
+  // **The castle up staircase goes to the previous dungeon and the catacombs down staircase comes back.**
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
@@ -3384,7 +3471,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   char castle_theme[32] = {0};
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &castle_room_id, &castle_cols, &castle_rows,
                                               castle_theme, sizeof(castle_theme), &castle_conn), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(11, castle_room_id, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(14, castle_room_id, g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   Portal up_now = {{0}, 0, 0, 0, 0, 0};
   for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
@@ -3401,29 +3488,29 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
     Portal p = {{0}, 0, 0, 0, 0, 0};
     if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
                p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
-        p.to == lroom) {
+        p.to == 13) {
       castle_back = p;
       break;
     }
   }
-  TEST_ASSERT_TRUE_MESSAGE(castle_back.r > 0, "the castle must keep the door back to the forest");
-  TEST_ASSERT_EQUAL_INT_MESSAGE(castle_back.fr, castle_st.pr, "the knight must arrive at the return door foot");
-  TEST_ASSERT_EQUAL_INT_MESSAGE(castle_back.fc, castle_st.pc, "the knight must arrive at the return door foot");
+  TEST_ASSERT_TRUE_MESSAGE(castle_back.r > 0, "the king's hall must keep the door back to the garden");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(castle_back.fr, hall_st.pr, "the knight must arrive at the return door foot");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(castle_back.fc, hall_st.pc, "the knight must arrive at the return door foot");
   Portal wing = {{0}, 0, 0, 0, 0, 0};
   for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
     Portal p = {{0}, 0, 0, 0, 0, 0};
     if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
                p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
-        p.to != lroom) {
+        p.to == 19) {
       wing = p;
       break;
     }
   }
-  TEST_ASSERT_TRUE_MESSAGE(wing.r > 0, "the castle must open to its own wing");
+  TEST_ASSERT_TRUE_MESSAGE(wing.r > 0, "the king's hall must open its own wing");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=14\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            wing.fr, wing.fc, castle_cols, castle_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -3434,39 +3521,39 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   capture_end(g_out, sizeof(g_out));
   DungeonState wing_st;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &wing_st), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(16, wing_st.room, "the castle wing must open the Great Hall");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(19, wing_st.room, "the castle wing must open the royal chamber");
 
-  // **The abbey quarter opens from the castle wing**: the Great Hall opens the abbey scriptorium,
-  // and that room opens the abbey cloister, which has three doors and wins the route check.
+  // **The abbey quarter opens from the castle wing**: the royal chamber opens the abbey dormitory, and the
+  // scriptorium of the abbey opens the cloister, which has three doors and wins the route check.
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
-  int hall_room = 0, hall_cols = 0, hall_rows = 0, hall_conn = 0;
-  char hall_theme[32] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &hall_room, &hall_cols, &hall_rows,
-                                              hall_theme, sizeof(hall_theme), &hall_conn), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(16, hall_room, g_out);
-  TEST_ASSERT_EQUAL_STRING("castle_feast", hall_theme);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(1, hall_conn, "every portal of the Great Hall must stay reachable");
-  Portal garden_door = {{0}, 0, 0, 0, 0, 0};
+  int chamber_room = 0, chamber_cols = 0, chamber_rows = 0, chamber_conn = 0;
+  char chamber_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &chamber_room, &chamber_cols, &chamber_rows,
+                                              chamber_theme, sizeof(chamber_theme), &chamber_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(19, chamber_room, g_out);
+  TEST_ASSERT_EQUAL_STRING("castle_chamber", chamber_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, chamber_conn, "every portal of the royal chamber must stay reachable");
+  Portal dorm_door = {{0}, 0, 0, 0, 0, 0};
   for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
     Portal p = {{0}, 0, 0, 0, 0, 0};
     if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
                p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
-        p.to == 21) {
-      garden_door = p;
+        p.to == 20) {
+      dorm_door = p;
       break;
     }
   }
-  TEST_ASSERT_TRUE_MESSAGE(garden_door.r > 0, "the Great Hall must open the castle interior garden");
+  TEST_ASSERT_TRUE_MESSAGE(dorm_door.r > 0, "the royal chamber must open the abbey dormitory");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=16\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
-           garden_door.fr, garden_door.fc, hall_cols, hall_rows);
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           dorm_door.fr, dorm_door.fc, chamber_cols, chamber_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
@@ -3474,24 +3561,31 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   capture_begin();
-  dungeon_tap_cell(panel, view, dv, garden_door.fr, garden_door.fc, 3200);
+  dungeon_tap_cell(panel, view, dv, dorm_door.fr, dorm_door.fc, 3200);
   capture_end(g_out, sizeof(g_out));
-  DungeonState garden_st;
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &garden_st), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(21, garden_st.room, "the castle garden must open as room 21");
+  DungeonState dorm_st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &dorm_st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(20, dorm_st.room, "the abbey quarter must open at the dormitory");
 
+  // **The scriptorium of the abbey**, probed on its own, opens the abbey cloister, which has three doors and
+  // wins the route check. The save is dropped first: a saved room answers the probe with the room it holds.
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
-  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=21\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
-  int garden_room = 0, garden_cols = 0, garden_rows = 0, garden_conn = 0;
-  char garden_theme[32] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &garden_room, &garden_cols, &garden_rows,
-                                              garden_theme, sizeof(garden_theme), &garden_conn), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(21, garden_room, g_out);
-  TEST_ASSERT_EQUAL_STRING("abbey_scriptorium", garden_theme);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(1, garden_conn, "every portal of the abbey scriptorium must stay reachable");
+  int scriptorium_room = 0, scriptorium_cols = 0, scriptorium_rows = 0, scriptorium_conn = 0;
+  char scriptorium_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &scriptorium_room, &scriptorium_cols,
+                                              &scriptorium_rows, scriptorium_theme,
+                                              sizeof(scriptorium_theme), &scriptorium_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(21, scriptorium_room, g_out);
+  TEST_ASSERT_EQUAL_STRING("abbey_scriptorium", scriptorium_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, scriptorium_conn,
+                                "every portal of the abbey scriptorium must stay reachable");
   DungeonNpc scribes[16];
   const int nscribes = dungeon_read_npcs(g_out, scribes, 16);
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(2, nscribes, "the abbey scriptorium must hold monks");
@@ -3515,7 +3609,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
            "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=21\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
-           abbey_door.fr, abbey_door.fc, garden_cols, garden_rows);
+           abbey_door.fr, abbey_door.fc, scriptorium_cols, scriptorium_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
@@ -3553,7 +3647,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=5\ncleared_seeds=\n",
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=14\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=5\ncleared_seeds=\n",
            up_now.fr, up_now.fc, castle_cols, castle_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -3613,27 +3707,11 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   storage->remove("/data/dungeon_o_clock");
   kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
   storage->remove("/apps/dungeon_o_clock/res/dialogues.txt");
+  storage->remove("/apps/dungeon_o_clock/res/marks.ttf");
   storage->remove("/apps/dungeon_o_clock/res");
-  storage->remove("/apps/dungeon_o_clock/dungeon_o_clock.lua");
-  storage->remove("/apps/dungeon_o_clock/roles.lua");
-  storage->remove("/apps/dungeon_o_clock/minimap.lua");
-  storage->remove("/apps/dungeon_o_clock/room_gen.lua");
-  storage->remove("/apps/dungeon_o_clock/grid.lua");
-  storage->remove("/apps/dungeon_o_clock/enemy.lua");
-  storage->remove("/apps/dungeon_o_clock/script.lua");
-  storage->remove("/apps/dungeon_o_clock/difficulty.lua");
-  storage->remove("/apps/dungeon_o_clock/items.lua");
-  storage->remove("/apps/dungeon_o_clock/dialogue.lua");
-  storage->remove("/apps/dungeon_o_clock/dungeon_gen.lua");
-  storage->remove("/apps/dungeon_o_clock/layouts_extra.lua");
-  storage->remove("/apps/dungeon_o_clock/tile_anchors.lua");
-  storage->remove("/apps/dungeon_o_clock/probe.lua");
-  storage->remove("/apps/dungeon_o_clock/settings.lua");
-  storage->remove("/apps/dungeon_o_clock/sprites.lua");
-  storage->remove("/apps/dungeon_o_clock/battle.lua");
-  storage->remove("/apps/dungeon_o_clock/page.lua");
-  storage->remove("/apps/dungeon_o_clock/missions.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/dungeon_o_clock");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
+  dungeon_remove_room_files(storage, "/apps/dungeon_o_clock");
   storage->remove("/apps/dungeon_o_clock");
 }
 
@@ -3819,7 +3897,7 @@ void test_the_dungeon_o_clock_stairs_keep_health_and_remember_the_stair(void) {
   kernel::vfs::Dropped gone;
   kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
 
-  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=11\"");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=14\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
   DungeonView dv;
@@ -3840,21 +3918,21 @@ void test_the_dungeon_o_clock_stairs_keep_health_and_remember_the_stair(void) {
                            "the level record was not saved");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels, "|castle|"), levels);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels, ";s"), "the saved level must remember the staircase");
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_clear_room_enemies(levels, sizeof(levels), "|11|castle|"), levels);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_clear_room_enemies(levels, sizeof(levels), "|14|castle|"), levels);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=14\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\ncleared=0\nkills=0\ncleared_seeds=\n",
            up.fr, up.fc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
   DungeonState before;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &before), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(11, before.room, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(14, before.room, g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(3, before.hp, g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   capture_begin();
@@ -4334,7 +4412,46 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
     TEST_ASSERT_TRUE_MESSAGE(strcmp(r.tier, "specific") == 0 || strcmp(r.tier, "secondary") == 0 ||
                                  strcmp(r.tier, "fill") == 0, r.tier);
   }
-  const DungeonArchRoom* r = dungeon_arch_room(rooms, nrooms, 11);
+  // **The rooms of a zone stand together**: the cells of each zone join side to side, one piece of the plan, so a
+  // quarter of the castle is a place and not a room dropped between the rooms of another zone.
+  static const char* const kZones[] = {"forest", "castle", "abbey", "catacombs"};
+  for (size_t z = 0; z < sizeof(kZones) / sizeof(kZones[0]); ++z) {
+    bool cell[6][6] = {};
+    int total = 0, start_gc = 0, start_gr = 0;
+    for (int i = 0; i < nrooms; ++i) {
+      if (strcmp(rooms[i].zone, kZones[z]) != 0) continue;
+      cell[rooms[i].gc][rooms[i].gr] = true;
+      if (total == 0 || rooms[i].gr * 10 + rooms[i].gc < start_gr * 10 + start_gc) {
+        start_gc = rooms[i].gc;
+        start_gr = rooms[i].gr;
+      }
+      ++total;
+    }
+    TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, total, kZones[z]);
+    bool seen[6][6] = {};
+    int queue_gc[32], queue_gr[32], head = 0, tail = 0, reached = 1;
+    const int dgc[] = {-1, 1, 0, 0}, dgr[] = {0, 0, -1, 1};
+    seen[start_gc][start_gr] = true;
+    queue_gc[tail] = start_gc;
+    queue_gr[tail] = start_gr;
+    ++tail;
+    while (head < tail) {
+      const int gc = queue_gc[head], gr = queue_gr[head];
+      ++head;
+      for (int d = 0; d < 4; ++d) {
+        const int ngc = gc + dgc[d], ngr = gr + dgr[d];
+        if (ngc < 1 || ngc > 5 || ngr < 1 || ngr > 5) continue;
+        if (!cell[ngc][ngr] || seen[ngc][ngr]) continue;
+        seen[ngc][ngr] = true;
+        ++reached;
+        queue_gc[tail] = ngc;
+        queue_gr[tail] = ngr;
+        ++tail;
+      }
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(total, reached, kZones[z]);
+  }
+  const DungeonArchRoom* r = dungeon_arch_room(rooms, nrooms, 14);
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("castle", r->zone);
   TEST_ASSERT_EQUAL_STRING("specific", r->tier);
@@ -4348,7 +4465,7 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_EQUAL_STRING("castle_feast", r->role);
   TEST_ASSERT_EQUAL_STRING("dining_hall", r->design);
   TEST_ASSERT_TRUE_MESSAGE(r->w >= 11 && r->h >= 8, "the dining hall must be a wide hall");
-  r = dungeon_arch_room(rooms, nrooms, 6);
+  r = dungeon_arch_room(rooms, nrooms, 11);
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("castle", r->zone);
   TEST_ASSERT_EQUAL_STRING("specific", r->tier);
@@ -4360,7 +4477,7 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_EQUAL_STRING("forest", r->zone);
   TEST_ASSERT_EQUAL_STRING("specific", r->tier);
   TEST_ASSERT_EQUAL_STRING("clearing", r->design);
-  TEST_ASSERT_TRUE_MESSAGE(r->w >= 13 && r->h >= 11, "the forest clearing must be the largest outdoor room");
+  TEST_ASSERT_TRUE_MESSAGE(r->w >= 13 && r->h >= 11, "the forest clearing must stay a big outdoor room");
   r = dungeon_arch_room(rooms, nrooms, 7);
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("forest", r->zone);
@@ -4375,7 +4492,7 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_EQUAL_STRING("forest", r->zone);
   TEST_ASSERT_EQUAL_STRING("secondary", r->tier);
   TEST_ASSERT_EQUAL_STRING("walled_garden", r->design);
-  r = dungeon_arch_room(rooms, nrooms, 14);
+  r = dungeon_arch_room(rooms, nrooms, 6);
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("forest", r->zone);
   TEST_ASSERT_EQUAL_STRING("secondary", r->tier);
@@ -4389,7 +4506,7 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("castle", r->zone);
   TEST_ASSERT_EQUAL_STRING("secondary", r->tier);
-  TEST_ASSERT_EQUAL_STRING("chapel", r->design);
+  TEST_ASSERT_EQUAL_STRING("royal_chapel", r->design);
   r = dungeon_arch_room(rooms, nrooms, 19);
   TEST_ASSERT_NOT_NULL(r);
   TEST_ASSERT_EQUAL_STRING("castle", r->zone);
@@ -4530,22 +4647,15 @@ void test_the_dungeon_o_clock_corridors_align_their_doors_and_zones(void) {
                            "end\n"
                            "print('genprobe bad ' .. bad)\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "roles.lua", "dungeon_gen.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/genprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/genprobe"),
+                           "every Lua module of the app must be on the disk");
+  dungeon_copy_room_files(storage, "/apps/genprobe");
   pump_captured(900, g_out, sizeof(g_out), "run genprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "genprobe bad 0"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/genprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/genprobe");
+  dungeon_remove_room_files(storage, "/apps/genprobe");
   storage->remove("/apps/genprobe/app.lua");
   storage->remove("/apps/genprobe/manifest.json");
   storage->remove("/apps/genprobe");
@@ -4591,9 +4701,10 @@ void test_the_dungeon_o_clock_rooms_cut_off_door_pockets(void) {
   dungeon_remove_installed_app(storage);
 }
 
-// **Layouts respect protected floor and keep the deep wood's feature**: a protected garden cell keeps its floor,
-// and the deep wood places its dead tree in the middle instead of leaving the feature to chance.
-void test_the_dungeon_o_clock_layouts_keep_protected_floor_and_forest_feature(void) {
+// **Layouts respect protected floor and the deep wood's ways fork**: a protected garden cell keeps its floor, and the
+// ways of the deep wood join the two farthest doors with a trunk bent through the middle of the room, run the third
+// door into the nearest way, and keep off the border of the room.
+void test_the_dungeon_o_clock_layouts_keep_protected_floor_and_fork_the_deep_wood_ways(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
   opts.board = "m5stack-paper";
@@ -4633,27 +4744,42 @@ void test_the_dungeon_o_clock_layouts_keep_protected_floor_and_forest_feature(vo
                            "local garden, grow, gidx = make('abbey_garden', 11, 9, 5, 6)\n"
                            "local mid = gidx(grow.cy, grow.cx)\n"
                            "print('garden floor ' .. tostring(garden.floor_at[mid] == 'floor_marker'))\n"
-                           "local deep, droom, didx = make('forest_deep', 11, 9, nil, nil)\n"
-                           "print('deep feature ' .. tostring(deep.cell_obj[didx(droom.cy, droom.cx)] == 'tree_dead'))\n"
+                           "make('forest_deep', 11, 9, nil, nil)\n"
+                           "print('deep ok')\n"
+                           "local grid = require('grid')\n"
+                           "local gcols, grows = 22, 16\n"
+                           "local gfloor, gblocked, gprot = {}, {}, {}\n"
+                           "local function gix(r, c) return (r - 1) * gcols + c end\n"
+                           "local room = { x = 2, y = 2, w = 18, h = 12 }\n"
+                           "for r = room.y, room.y + room.h - 1 do for c = room.x, room.x + room.w - 1 do\n"
+                           "  gfloor[gix(r, c)] = 'floor_marker'\n"
+                           "end end\n"
+                           "local GE = { cols = gcols, rows = grows, floor_at = gfloor, blocked = gblocked,\n"
+                           "  protected_cells = gprot, index_of = gix,\n"
+                           "  is_floor = function(r, c) return gfloor[gix(r, c)] ~= nil end }\n"
+                           "local doors = { { kind = 'door', foot_idx = gix(13, 11) }, { kind = 'door', foot_idx = gix(8, 19) },\n"
+                           "  { kind = 'door', foot_idx = gix(2, 11) } }\n"
+                           "grid.paint_fork(GE, doors, gix(8, 11), room)\n"
+                           "local ways = 0\n"
+                           "for i = 1, gcols * grows do\n"
+                           "  local n = gfloor[i]\n"
+                           "  if n ~= nil and n:find('path_', 1, true) ~= nil then ways = ways + 1 end\n"
+                           "end\n"
+                           "print('fork ways ' .. ways)\n"
+                           "print('fork junction ' .. gfloor[gix(8, 11)])\n"
+                           "print('fork edge kept ' .. tostring(gfloor[gix(13, 19)] == 'floor_marker'))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua",
-                                         "roles.lua", "layouts_extra.lua", "tile_anchors.lua", "room_gen.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/layoutprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/layoutprobe"),
+                           "every Lua module of the app must be on the disk");
   pump_captured(500, g_out, sizeof(g_out), "run layoutprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "garden floor true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "deep feature true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "deep ok"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fork ways 20"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fork junction path_ne_se_sw"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fork edge kept true"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/layoutprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/layoutprobe");
   storage->remove("/apps/layoutprobe/app.lua");
   storage->remove("/apps/layoutprobe/manifest.json");
   storage->remove("/apps/layoutprobe");
@@ -4736,7 +4862,7 @@ void test_the_dungeon_o_clock_rejects_a_stale_saved_room(void) {
   kernel::vfs::Dropped gone;
   kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
 
-  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=11\"");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=14\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   DungeonPortal portals[16];
   const int nportals = dungeon_read_portals(g_out, portals, 16);
@@ -4758,12 +4884,12 @@ void test_the_dungeon_o_clock_rejects_a_stale_saved_room(void) {
 
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nsize=41x32\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=14\nplayer=%d,%d\nsize=41x32\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            fr, fc);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt",
-                              "dungeon_o_clock_levels 12\n7|11|castle|40|30|1|||\n"));
+                              "dungeon_o_clock_levels 12\n7|14|castle|40|30|1|||\n"));
   storage->remove("/session/dungeon_o_clock/state");
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
@@ -4799,7 +4925,7 @@ void test_the_dungeon_o_clock_discards_stale_room_records(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
   DungeonArchRoom arch[32];
   const int narch = dungeon_read_arch_rooms(g_out, arch, 32);
-  const DungeonArchRoom* castle = dungeon_arch_room(arch, narch, 11);
+  const DungeonArchRoom* castle = dungeon_arch_room(arch, narch, 17);
   TEST_ASSERT_NOT_NULL_MESSAGE(castle, g_out);
   DungeonView dv;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
@@ -4811,15 +4937,15 @@ void test_the_dungeon_o_clock_discards_stale_room_records(void) {
   const int nportals = dungeon_read_portals(g_out, portals, 16);
   DungeonPortal gate = {{0}, 0, 0, 0, 0, 0};
   for (int i = 0; i < nportals; ++i) {
-    if (strcmp(portals[i].kind, "door") == 0 && portals[i].to == 11) gate = portals[i];
+    if (strcmp(portals[i].kind, "door") == 0 && portals[i].to == 17) gate = portals[i];
   }
-  TEST_ASSERT_TRUE_MESSAGE(gate.r > 0, "the forest must connect to the castle through its gate");
+  TEST_ASSERT_TRUE_MESSAGE(gate.r > 0, "the forest clearing must open the castle guardroom");
 
   char levels_text[4096] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels_text, sizeof(levels_text)),
                            "the start room record was not saved");
   char stale_levels[4096] = {0};
-  const int stale_len = snprintf(stale_levels, sizeof(stale_levels), "%s7|11|castle|40|30|1|||\n", levels_text);
+  const int stale_len = snprintf(stale_levels, sizeof(stale_levels), "%s7|14|castle|40|30|1|||\n", levels_text);
   TEST_ASSERT_TRUE_MESSAGE(stale_len > 0 && stale_len < static_cast<int>(sizeof(stale_levels)),
                            "the levels text does not fit the test buffer");
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", stale_levels));
@@ -4841,7 +4967,7 @@ void test_the_dungeon_o_clock_discards_stale_room_records(void) {
   capture_end(g_out, sizeof(g_out));
   DungeonState entered;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &entered), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(11, entered.room, "the gate must open the castle room");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(17, entered.room, "the gate must open the castle guardroom");
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
@@ -4849,8 +4975,8 @@ void test_the_dungeon_o_clock_discards_stale_room_records(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(11, room, g_out);
-  TEST_ASSERT_EQUAL_STRING("castle", theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(17, room, g_out);
+  TEST_ASSERT_EQUAL_STRING("castle_guard", theme);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, conn, g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(castle->w + 1, cols,
                                 "a stale record must be rebuilt at the plan width");
@@ -5994,6 +6120,109 @@ void test_the_dungeon_o_clock_counts_the_days_while_it_is_closed(void) {
   dungeon_remove_installed_app(storage);
 }
 
+// **The season under the hour**: the year turns every five days of the run, from the autumn it opens in, and it
+// turns with the game closed because it is read from the same clock the day is. The oak of the wood is asked by its
+// bare name and the season of the run goes on the name of the sprite, so the same tree is the autumn oak on day 1
+// and the winter oak on day 6.
+void test_the_dungeon_o_clock_turns_the_season_every_five_days(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  const int64_t kMatins = 1767225600000LL;
+  const int64_t kDay = 3 * 60 * 60 * 1000;
+  struct When {
+    int days;
+    const char* season;
+  };
+  const When kWhen[] = {{0, "autumnus"}, {5, "hiems"}, {20, "autumnus"}};
+  const char* const kOak[] = {"tree_oak_young_autumnus", "tree_oak_young_hiems", "tree_oak_young_autumnus"};
+  for (size_t i = 0; i < sizeof(kWhen) / sizeof(kWhen[0]); ++i) {
+    TEST_ASSERT_TRUE(clock->set_epoch_ms(kMatins + kWhen[i].days * kDay + 2000));
+    pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    char hour_line[160] = {0};
+    if (!dungeon_read_line(g_out, "[dungeon_o_clock] hour ", hour_line, sizeof(hour_line))) {
+      char msg[512];
+      snprintf(msg, sizeof(msg), "the day %d leaves no hour line in the console: %.200s", kWhen[i].days, g_out);
+      TEST_FAIL_MESSAGE(msg);
+    }
+    char want[48] = {0};
+    snprintf(want, sizeof(want), "season %s", kWhen[i].season);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(hour_line, want), hour_line);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(hour_line, kOak[i]), hour_line);
+    // **The ground of another season is not a hit**: the season goes in the head of the view block, so the
+    // run that opens in a new season draws its base again instead of blitting the oaks of the day before.
+    const char* perf_line = dungeon_last_perf(g_out);
+    TEST_ASSERT_NOT_NULL_MESSAGE(perf_line, g_out);
+    int hit = -1, miss = -1;
+    TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(perf_line, "hit=", &hit), perf_line);
+    TEST_ASSERT_TRUE_MESSAGE(dungeon_perf_int(perf_line, "miss=", &miss), perf_line);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, hit, perf_line);
+    TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, miss, perf_line);
+    kernel::shell::close_app();
+    pump_captured(5, nullptr, 0);
+  }
+  dungeon_remove_installed_app(storage);
+}
+
+// **The length of the day and of the season are settings of the clock**: the two lists of the settings page write
+// `day_hours` and `season_days` in the file of the app, and the run counts its days and turns its year by them — with
+// nine hours a day and ten days a season, eighteen hours after the first Matins the run is on its third day and
+// ninety hours after it, on day eleven, the wood is in the winter.
+void test_the_dungeon_o_clock_reads_the_lengths_of_the_day_and_the_season(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  storage->remove("/cfg/dungeon_o_clock/dungeon_o_clock.txt");
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/cfg/dungeon_o_clock"));
+  TEST_ASSERT_TRUE(write_text(storage, "/cfg/dungeon_o_clock/dungeon_o_clock.txt",
+                              "silhouette=0\ndifficulty=normal\nday_hours=9\nseason_days=10\n"));
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  const int64_t kMatins = 1767225600000LL;
+  const int64_t kHour = 60 * 60 * 1000;
+  struct When {
+    int hours;
+    int days;
+    const char* season;
+  };
+  const When kWhen[] = {{0, 1, "autumnus"}, {18, 3, "autumnus"}, {90, 11, "hiems"}};
+  for (size_t i = 0; i < sizeof(kWhen) / sizeof(kWhen[0]); ++i) {
+    TEST_ASSERT_TRUE(clock->set_epoch_ms(kMatins + 2000 + kWhen[i].hours * kHour));
+    pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    DungeonState st;
+    TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &st), g_out);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(kWhen[i].days, st.days, g_out);
+    char hour_line[160] = {0};
+    TEST_ASSERT_TRUE_MESSAGE(dungeon_read_line(g_out, "[dungeon_o_clock] hour ", hour_line, sizeof(hour_line)),
+                             g_out);
+    char want[48] = {0};
+    snprintf(want, sizeof(want), "season %s", kWhen[i].season);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(hour_line, want), hour_line);
+    kernel::shell::close_app();
+    pump_captured(5, nullptr, 0);
+  }
+  storage->remove("/cfg/dungeon_o_clock/dungeon_o_clock.txt");
+  dungeon_remove_installed_app(storage);
+}
+
 // **A new game opens at Lauds**: the run's clock starts at the first daylight hour, whatever the wall clock says,
 // and the following bell turns with the run and not with the absolute cycle.
 void test_the_dungeon_o_clock_new_game_opens_at_lauds(void) {
@@ -6596,9 +6825,13 @@ void test_the_dungeon_o_clock_new_game_dialog_keeps_and_restarts(void) {
   capture_begin();
   tap_a_page_point(panel, view, new_x, button_y, 800);
   capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_live_shape(state, sizeof(state)), "the gear must open the settings page again");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=settings"), state);
   capture_begin();
   tap_a_page_point(panel, view, new_game_x, new_game_y, 800);
   capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   capture_begin();
   tap_a_page_point(panel, view, accept_x, door_y, 1600);
   capture_end(g_out, sizeof(g_out));
@@ -6868,8 +7101,9 @@ void test_the_dungeon_o_clock_combat_hurts_and_restarts_after_death(void) {
   dungeon_remove_installed_app(storage);
 }
 
-// **A heart on the floor restores one life and is removed**: the knight walks onto a saved heart and comes out
-// with one more heart and one less pickup.
+// **A heart on the floor restores one life and is removed**: the rooms place none (the food of the drawer restores
+// health), so the test seeds one in the level record as an old save carries it; the knight walks onto it and comes
+// out with one more life and the pickup gone.
 void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
@@ -6899,7 +7133,7 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
   const int nportals = dungeon_read_portals(g_out, portals, 16);
   int initial_hearts = 0;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_last_combat(g_out, nullptr, nullptr, &initial_hearts), g_out);
-  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, initial_hearts, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, initial_hearts, "the rooms place no hearts: the food restores health");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 
@@ -6908,52 +7142,67 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
                            "the level record was not saved");
   const char* line = dungeon_level_line(levels, 7, 16);
   TEST_ASSERT_NOT_NULL_MESSAGE(line, levels);
-  char hearts_field[512] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_field(line, 7, hearts_field, sizeof(hearts_field)), line);
+  // **The heart of an old save**: the generator leaves no hearts, so the record is seeded with one on a free cell
+  // that has a free, portal-free and enemy-free neighbour to stand on.
   int hr = 0, hc = 0, pr = 0, pc = 0;
   bool found = false;
-  char copy[512];
-  snprintf(copy, sizeof(copy), "%s", hearts_field);
-  for (char* token = strtok(copy, ";"); token != nullptr && !found; token = strtok(nullptr, ";")) {
-    int r = 0, c = 0;
-    if (sscanf(token, "%d,%d", &r, &c) != 2) continue;
-    if (r < 1 || r > rows || c < 1 || c > cols) continue;
-    if (grid[(r - 1) * cols + (c - 1)] != '.') continue;
-    bool enemy_near_heart = false;
-    for (int j = 0; j < n; ++j) {
-      if (!enemies[j].alive) continue;
-      const int er = (r > enemies[j].r) ? (r - enemies[j].r) : (enemies[j].r - r);
-      const int ec = (c > enemies[j].c) ? (c - enemies[j].c) : (enemies[j].c - c);
-      if (er + ec <= 1) enemy_near_heart = true;
-    }
-    if (enemy_near_heart) continue;
-    for (int d = 0; d < 4 && !found; ++d) {
-      const int sr = r + ((d == 0) ? -1 : ((d == 1) ? 1 : 0));
-      const int sc = c + ((d == 2) ? -1 : ((d == 3) ? 1 : 0));
-      if (sr < 1 || sr > rows || sc < 1 || sc > cols) continue;
-      if (grid[(sr - 1) * cols + (sc - 1)] != '.') continue;
-      bool portal_cell = false;
-      for (int j = 0; j < nportals; ++j) {
-        if ((sr == portals[j].r && sc == portals[j].c) ||
-            (sr == portals[j].fr && sc == portals[j].fc)) portal_cell = true;
-      }
-      if (portal_cell) continue;
-      bool enemy_near_start = false;
+  for (int r = 1; r <= rows && !found; ++r) {
+    for (int c = 1; c <= cols && !found; ++c) {
+      if (grid[(r - 1) * cols + (c - 1)] != '.') continue;
+      bool enemy_near_heart = false;
       for (int j = 0; j < n; ++j) {
         if (!enemies[j].alive) continue;
-        const int er = (sr > enemies[j].r) ? (sr - enemies[j].r) : (enemies[j].r - sr);
-        const int ec = (sc > enemies[j].c) ? (sc - enemies[j].c) : (enemies[j].c - sc);
-        if (er + ec <= 1) enemy_near_start = true;
+        const int er = (r > enemies[j].r) ? (r - enemies[j].r) : (enemies[j].r - r);
+        const int ec = (c > enemies[j].c) ? (c - enemies[j].c) : (enemies[j].c - c);
+        if (er + ec <= 1) enemy_near_heart = true;
       }
-      if (enemy_near_start) continue;
-      hr = r;
-      hc = c;
-      pr = sr;
-      pc = sc;
-      found = true;
+      if (enemy_near_heart) continue;
+      for (int d = 0; d < 4 && !found; ++d) {
+        const int sr = r + ((d == 0) ? -1 : ((d == 1) ? 1 : 0));
+        const int sc = c + ((d == 2) ? -1 : ((d == 3) ? 1 : 0));
+        if (sr < 1 || sr > rows || sc < 1 || sc > cols) continue;
+        if (grid[(sr - 1) * cols + (sc - 1)] != '.') continue;
+        bool portal_cell = false;
+        for (int j = 0; j < nportals; ++j) {
+          if ((sr == portals[j].r && sc == portals[j].c) ||
+              (sr == portals[j].fr && sc == portals[j].fc)) portal_cell = true;
+        }
+        if (portal_cell) continue;
+        bool enemy_near_start = false;
+        for (int j = 0; j < n; ++j) {
+          if (!enemies[j].alive) continue;
+          const int er = (sr > enemies[j].r) ? (sr - enemies[j].r) : (enemies[j].r - sr);
+          const int ec = (sc > enemies[j].c) ? (sc - enemies[j].c) : (enemies[j].c - sc);
+          if (er + ec <= 1) enemy_near_start = true;
+        }
+        if (enemy_near_start) continue;
+        hr = r;
+        hc = c;
+        pr = sr;
+        pc = sc;
+        found = true;
+      }
     }
   }
-  TEST_ASSERT_TRUE_MESSAGE(found, "the Great Hall must have a heart with a safe free neighbour");
+  TEST_ASSERT_TRUE_MESSAGE(found, "the Great Hall must have a free cell with a safe free neighbour");
+  const auto with_heart = [&](char* out, size_t cap) -> bool {
+    const char* hearts_at = nullptr;
+    const char* shape_at = nullptr;
+    int pipes = 0;
+    for (const char* at = line; *at != '\0' && *at != '\n'; ++at) {
+      if (*at != '|') continue;
+      ++pipes;
+      if (pipes == 7) hearts_at = at + 1;
+      else if (pipes == 8) { shape_at = at + 1; break; }
+    }
+    if (hearts_at == nullptr || shape_at == nullptr) return false;
+    snprintf(out, cap, "%.*s%d,%d|%s", static_cast<int>(hearts_at - levels), levels, hr, hc, shape_at);
+    return true;
+  };
+  char seeded[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(with_heart(seeded, sizeof(seeded)), levels);
+  TEST_ASSERT_TRUE_MESSAGE(write_text(storage, "/data/dungeon_o_clock/levels.txt", seeded),
+                           "the level record must take the seeded heart");
 
   char body[512];
   snprintf(body, sizeof(body),
@@ -6977,7 +7226,316 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
   int hp = 0, heart_count = 0;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_last_combat(g_out, &hp, nullptr, &heart_count), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, hp, g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(initial_hearts - 1, heart_count, "the picked heart must leave the floor");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, heart_count, "the picked heart must leave the floor");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **The knight can hit an animal NPC** (25/12/2026, the owner: *«no puc pegar a un NPC animal?»*): the dog of the
+// clearing has a free cell beside it, the knight stands there and a tap on the body of the dog — its drawing, 20 px
+// over the ground point of its cell — takes one of its two lives (`attack npc_dog ... hp=1`). The tap is on the
+// drawing and not on the cell on purpose: the isometric maths of the tiles alone put that point on the tile behind
+// the dog, and the knight walked there without ever striking.
+void test_the_dungeon_o_clock_hits_an_animal_npc(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  // Terce: the page the right way round, so the hour does not change the cast of the room.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  char grid[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  DungeonNpc npcs[16];
+  const int npc_count = dungeon_read_npcs(g_out, npcs, 16);
+  int dog_r = 0, dog_c = 0;
+  for (int i = 0; i < npc_count; ++i) {
+    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
+      dog_r = npcs[i].r;
+      dog_c = npcs[i].c;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(dog_r > 0, "the clearing of the run must hold a dog");
+  // The knight takes the free cell beside the dog that no other character stands on.
+  static const int kDirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+  int pr = 0, pc = 0;
+  for (int i = 0; i < 4 && pr == 0; ++i) {
+    const int nr = dog_r + kDirs[i][0], nc = dog_c + kDirs[i][1];
+    if (nr < 1 || nr > rows || nc < 1 || nc > cols) continue;
+    if (grid[(nr - 1) * cols + (nc - 1)] != '.') continue;
+    bool taken = false;
+    for (int j = 0; j < npc_count; ++j) {
+      if (npcs[j].r == nr && npcs[j].c == nc) taken = true;
+    }
+    if (taken) continue;
+    pr = nr;
+    pc = nc;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(pr > 0, "the dog must have a free cell beside it");
+  DungeonState state;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &state), g_out);
+  // The app writes the game back when it leaves, so the room is seeded once it is closed.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n",
+           state.depth, room, pr, pc, cols, rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState placed;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &placed), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(pr, placed.pr, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(pc, placed.pc, g_out);
+  const int now_npcs = dungeon_read_npcs(g_out, npcs, 16);
+  int near_r = 0, near_c = 0;
+  for (int i = 0; i < now_npcs; ++i) {
+    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
+      near_r = npcs[i].r;
+      near_c = npcs[i].c;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(abs(near_r - pr) + abs(near_c - pc) == 1,
+                           "the dog must be the cell beside the knight");
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_spot(panel, view, dv, near_r, near_c, 20, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] attack npc_dog "),
+                               "a tap on the dog beside the knight must hit it");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **The knight walks to the dog and hits it**: the tap on the dog's cell is not the blow itself when the dog is far,
+// the knight takes the way to the free cell beside it and only then strikes. This is the case the owner met when
+// the clearing's dog did not answer his finger at all.
+void test_the_dungeon_o_clock_walks_to_hit_an_animal_npc(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  // Terce: the page the right way round, so the hour does not change the cast of the room.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  char grid[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  DungeonNpc npcs[16];
+  const int npc_count = dungeon_read_npcs(g_out, npcs, 16);
+  int dog_r = 0, dog_c = 0;
+  for (int i = 0; i < npc_count; ++i) {
+    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
+      dog_r = npcs[i].r;
+      dog_c = npcs[i].c;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(dog_r > 0, "the clearing of the run must hold a dog");
+  static const int kDirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+  const auto free_cell = [&](int r, int c) {
+    if (r < 1 || r > rows || c < 1 || c > cols) return false;
+    if (grid[(r - 1) * cols + (c - 1)] != '.') return false;
+    for (int j = 0; j < npc_count; ++j) {
+      if (npcs[j].r == r && npcs[j].c == c) return false;
+    }
+    return true;
+  };
+  // The third cell of the way out of the dog's own cell, free of other characters.
+  int pr = 0, pc = 0, frontier[64] = {0}, next[64] = {0}, seen[512] = {0};
+  int count = 1;
+  frontier[0] = dog_r * cols + dog_c;
+  seen[frontier[0] % 512] = 1;
+  for (int depth = 0; depth < 3 && pr == 0; ++depth) {
+    int next_count = 0;
+    for (int i = 0; i < count && pr == 0; ++i) {
+      const int r = frontier[i] / cols, c = frontier[i] % cols;
+      for (int d = 0; d < 4 && pr == 0; ++d) {
+        const int nr = r + kDirs[d][0], nc = c + kDirs[d][1];
+        if (!free_cell(nr, nc)) continue;
+        const int at = nr * cols + nc;
+        if (seen[at % 512]) continue;
+        seen[at % 512] = 1;
+        next[next_count++] = at;
+        if (depth == 2) {
+          pr = nr;
+          pc = nc;
+        }
+      }
+    }
+    memcpy(frontier, next, sizeof(int) * static_cast<size_t>(next_count));
+    count = next_count;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(pr > 0, "the dog must have a cell three steps away in the clearing");
+  DungeonState state;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &state), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n",
+           state.depth, room, pr, pc, cols, rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState placed;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &placed), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(pr, placed.pr, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(pc, placed.pc, g_out);
+  const int now_npcs = dungeon_read_npcs(g_out, npcs, 16);
+  int near_r = 0, near_c = 0;
+  for (int i = 0; i < now_npcs; ++i) {
+    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
+      near_r = npcs[i].r;
+      near_c = npcs[i].c;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(abs(near_r - pr) + abs(near_c - pc) == 3,
+                           "the dog must be three steps from the knight");
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, near_r, near_c, 6000);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] attack npc_dog "),
+                               "the knight must walk to the dog and hit it");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **The knight walks through a character** (25/12/2026: *«vull que es puguin atravessar els personatges amb el
+// jugador»*): the dog of the clearing stands between two free cells, the knight is on one of them and taps the
+// other; the way is two steps through the dog's own cell and not the long way round it.
+void test_the_dungeon_o_clock_walks_through_a_character(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  // Terce: the page the right way round, so the hour does not change the cast of the room.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  char grid[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  DungeonNpc npcs[16];
+  const int npc_count = dungeon_read_npcs(g_out, npcs, 16);
+  const auto free_cell = [&](int r, int c) {
+    if (r < 1 || r > rows || c < 1 || c > cols) return false;
+    if (grid[(r - 1) * cols + (c - 1)] != '.') return false;
+    for (int j = 0; j < npc_count; ++j) {
+      if (npcs[j].r == r && npcs[j].c == c) return false;
+    }
+    return true;
+  };
+  int dog_r = 0, dog_c = 0;
+  for (int i = 0; i < npc_count; ++i) {
+    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
+      dog_r = npcs[i].r;
+      dog_c = npcs[i].c;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(dog_r > 0, "the clearing of the run must hold a dog");
+  // The two free cells of a straight line with the dog in the middle.
+  int ar = 0, ac = 0, br = 0, bc = 0;
+  if (free_cell(dog_r, dog_c - 1) && free_cell(dog_r, dog_c + 1)) {
+    ar = dog_r; ac = dog_c - 1; br = dog_r; bc = dog_c + 1;
+  } else if (free_cell(dog_r - 1, dog_c) && free_cell(dog_r + 1, dog_c)) {
+    ar = dog_r - 1; ac = dog_c; br = dog_r + 1; bc = dog_c;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(ar > 0, "the dog must stand between two free cells of the clearing");
+  DungeonState state;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &state), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n",
+           state.depth, room, ar, ac, cols, rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState placed;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &placed), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(ar, placed.pr, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(ac, placed.pc, g_out);
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, br, bc, 6000);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonState walked;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &walked), g_out);
+  char why[192];
+  snprintf(why, sizeof(why), "the knight must end on %d,%d across the dog, and it is on %d,%d", br, bc,
+           walked.pr, walked.pc);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(br, walked.pr, why);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(bc, walked.pc, why);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, walked.steps, "the way through the dog is two steps");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   dungeon_remove_installed_app(storage);
@@ -7015,32 +7573,14 @@ void test_the_dungeon_o_clock_skeleton_crosses_protected_cells_only_in_open_room
                             "{\"title\":\"Bones\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                             "\"boards\":[\"esp32\"]}",
                             kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/bones_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/bones_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/bones_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/bones_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/bones_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/bones_probe/missions.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/room_gen.lua", "/apps/bones_probe/room_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/roles.lua", "/apps/bones_probe/roles.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
-                                    "/apps/bones_probe/layouts_extra.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/bones_probe"));
   pump_captured(160, g_out, sizeof(g_out), "run bones_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bones open 1,2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bones closed nil,"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bones portal nil,"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bones neutral nil,"), g_out);
-  storage->remove("/apps/bones_probe/enemy.lua");
-  storage->remove("/apps/bones_probe/script.lua");
-  storage->remove("/apps/bones_probe/difficulty.lua");
-  storage->remove("/apps/bones_probe/items.lua");
-  storage->remove("/apps/bones_probe/dialogue.lua");
-  storage->remove("/apps/bones_probe/missions.lua");
-  storage->remove("/apps/bones_probe/room_gen.lua");
-  storage->remove("/apps/bones_probe/roles.lua");
-  storage->remove("/apps/bones_probe/layouts_extra.lua");
-  storage->remove("/apps/bones_probe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/bones_probe");
   storage->remove("/apps/bones_probe/manifest.json");
   storage->remove("/apps/bones_probe");
 }
@@ -7077,16 +7617,7 @@ void test_the_dungeon_o_clock_monsters_see_across_the_room(void) {
                            "{\"title\":\"Sight\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
                            kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/sight_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/sight_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/sight_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/sight_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/sight_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/sight_probe/missions.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/room_gen.lua", "/apps/sight_probe/room_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/roles.lua", "/apps/sight_probe/roles.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
-                                    "/apps/sight_probe/layouts_extra.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/sight_probe"));
   pump_captured(160, g_out, sizeof(g_out), "run sight_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reach yyyyyyy"), g_out);
@@ -7094,16 +7625,7 @@ void test_the_dungeon_o_clock_monsters_see_across_the_room(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wall n"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "room false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "target true true"), g_out);
-  storage->remove("/apps/sight_probe/enemy.lua");
-  storage->remove("/apps/sight_probe/script.lua");
-  storage->remove("/apps/sight_probe/difficulty.lua");
-  storage->remove("/apps/sight_probe/items.lua");
-  storage->remove("/apps/sight_probe/dialogue.lua");
-  storage->remove("/apps/sight_probe/missions.lua");
-  storage->remove("/apps/sight_probe/room_gen.lua");
-  storage->remove("/apps/sight_probe/roles.lua");
-  storage->remove("/apps/sight_probe/layouts_extra.lua");
-  storage->remove("/apps/sight_probe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/sight_probe");
   storage->remove("/apps/sight_probe/manifest.json");
   storage->remove("/apps/sight_probe");
 }
@@ -7172,8 +7694,7 @@ void test_the_dungeon_o_clock_taps_the_nearest_free_tile(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "void 3,19 n=18"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "own nil"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tie 3,3 n=2"), g_out);
-  storage->remove("/apps/grid_probe/grid.lua");
-  storage->remove("/apps/grid_probe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/grid_probe");
   storage->remove("/apps/grid_probe/manifest.json");
   storage->remove("/apps/grid_probe");
 }
@@ -7353,16 +7874,7 @@ void test_the_dungeon_o_clock_keeps_a_hidden_character_out_of_the_room(void) {
                            "{\"title\":\"Visible\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
                            kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/visible_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/visible_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/visible_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/visible_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/visible_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/visible_probe/missions.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/room_gen.lua", "/apps/visible_probe/room_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/roles.lua", "/apps/visible_probe/roles.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
-                                    "/apps/visible_probe/layouts_extra.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/visible_probe"));
   pump_captured(160, g_out, sizeof(g_out), "run visible_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "seen true"), g_out);
@@ -7371,16 +7883,7 @@ void test_the_dungeon_o_clock_keeps_a_hidden_character_out_of_the_room(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rows false,true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(
       strstr(g_out, "pack npc_dog,2,3,1,1,0,0,,npc_cat npc_dog,2,3,1,1,1,0,,npc_cat"), g_out);
-  storage->remove("/apps/visible_probe/enemy.lua");
-  storage->remove("/apps/visible_probe/script.lua");
-  storage->remove("/apps/visible_probe/difficulty.lua");
-  storage->remove("/apps/visible_probe/items.lua");
-  storage->remove("/apps/visible_probe/dialogue.lua");
-  storage->remove("/apps/visible_probe/missions.lua");
-  storage->remove("/apps/visible_probe/room_gen.lua");
-  storage->remove("/apps/visible_probe/roles.lua");
-  storage->remove("/apps/visible_probe/layouts_extra.lua");
-  storage->remove("/apps/visible_probe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/visible_probe");
   storage->remove("/apps/visible_probe/manifest.json");
   storage->remove("/apps/visible_probe");
 }
@@ -7428,17 +7931,54 @@ void test_the_dungeon_o_clock_attacked_npc_flees_or_answers(void) {
       "script.apply_relations(skel)\n"
       "script.attacked(skel, true)\n"
       "console.print('monster ' .. tostring(script.is_enemy(skel, 'player')) .. ' ' ..\n"
-      "  tostring(skel.fleeing == true))\n";
+      "  tostring(skel.fleeing == true))\n"
+      "local g = { enemies = { farmer }, at = {}, blocked = {}, room_at = room_at, floor_at = floor_at,\n"
+      "  protected_cells = {}, index_of = idx, is_floor = function() return true end, areas = {},\n"
+      "  cols = 4, rows = 4, hour = 2, player_r = 4, player_c = 4, theme = 'village',\n"
+      "  portal_at = { [idx(2, 4)] = { r = 1, c = 4, foot_r = 2, foot_c = 4, kind = 'door' } } }\n"
+      "farmer.r, farmer.c = 2, 2\n"
+      "farmer.visible = true\n"
+      "g.at[idx(2, 2)], g.blocked[idx(2, 2)] = farmer, true\n"
+      "local f1r, f1c = enemy.npc_step(g, farmer)\n"
+      "farmer.r, farmer.c = f1r, f1c\n"
+      "local f2r, f2c = enemy.npc_step(g, farmer)\n"
+      "farmer.r, farmer.c = f2r, f2c\n"
+      "console.print('door ' .. tostring(f1r) .. ',' .. tostring(f1c) .. ' ' ..\n"
+      "  tostring(f2r) .. ',' .. tostring(f2c) .. ' ' .. tostring(farmer.fleeing))\n"
+      "local f3r = enemy.npc_step(g, farmer)\n"
+      "console.print('gone ' .. tostring(f3r) .. ' ' .. tostring(farmer.visible) .. ' ' ..\n"
+      "  tostring(farmer.gone_hour))\n"
+      "script.hour(g, 3)\n"
+      "console.print('hidden ' .. tostring(farmer.visible))\n"
+      "script.hour(g, 4)\n"
+      "console.print('back ' .. tostring(farmer.visible) .. ' ' ..\n"
+      "  tostring(g.at[idx(farmer.r, farmer.c)] == farmer))\n"
+      "local s1 = { variant = 'npc_town_guard', r = 1, c = 1, hp = 3, alive = true, neutral = true }\n"
+      "local s2 = { variant = 'npc_town_guard', r = 1, c = 2, hp = 3, alive = true, neutral = true }\n"
+      "local knight = { variant = 'npc_castle_knight', r = 3, c = 3, hp = 3, alive = true, neutral = true }\n"
+      "local hand = { variant = 'npc_farmer', r = 1, c = 3, hp = 2, alive = true, neutral = true }\n"
+      "script.apply_relations(s1)\n"
+      "script.apply_relations(s2)\n"
+      "script.apply_relations(knight)\n"
+      "script.apply_relations(hand)\n"
+      "room_at[idx(3, 3)] = 2\n"
+      "script.attacked(s1, true)\n"
+      "script.propagate_alarm({ enemies = { s1, s2, knight, hand }, index_of = idx, room_at = room_at })\n"
+      "console.print('alarm ' .. tostring(script.is_enemy(s1, 'player')) .. ' ' ..\n"
+      "  tostring(script.is_enemy(s2, 'player')) .. ' ' .. tostring(script.is_enemy(knight, 'player')) .. ' ' ..\n"
+      "  tostring(script.is_enemy(hand, 'player')))\n"
+      "local gd = { variant = 'npc_town_guard', r = 1, c = 1, hp = 3, alive = true, neutral = true }\n"
+      "script.apply_relations(gd)\n"
+      "local mon = { variant = 'skeleton_sword', r = 1, c = 3, hp = 2, alive = true, visible = true }\n"
+      "local gc = { enemies = { gd, mon }, at = { [idx(1, 1)] = gd, [idx(1, 3)] = mon }, blocked = {},\n"
+      "  room_at = room_at, floor_at = floor_at, protected_cells = {}, portal_at = {}, index_of = idx,\n"
+      "  is_floor = function() return true end, cols = 4, rows = 4 }\n"
+      "console.print('guard_monster ' .. tostring(enemy.target(gc, gd, 1, 2) == mon))\n";
   TEST_ASSERT_TRUE(add_app(storage, "flee_probe",
                            "{\"title\":\"Flee\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
                            kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/flee_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/flee_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/flee_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/flee_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/flee_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/flee_probe/missions.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/flee_probe"));
   pump_captured(160, g_out, sizeof(g_out), "run flee_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stats 2 3"), g_out);
@@ -7449,13 +7989,13 @@ void test_the_dungeon_o_clock_attacked_npc_flees_or_answers(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "auto_guard true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "target true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monster true false"), g_out);
-  storage->remove("/apps/flee_probe/enemy.lua");
-  storage->remove("/apps/flee_probe/script.lua");
-  storage->remove("/apps/flee_probe/difficulty.lua");
-  storage->remove("/apps/flee_probe/items.lua");
-  storage->remove("/apps/flee_probe/dialogue.lua");
-  storage->remove("/apps/flee_probe/missions.lua");
-  storage->remove("/apps/flee_probe/app.lua");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "door 2,3 2,4 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone nil false 2"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hidden false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "alarm true true false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "guard_monster true"), g_out);
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/flee_probe");
   storage->remove("/apps/flee_probe/manifest.json");
   storage->remove("/apps/flee_probe");
 }
@@ -7508,25 +8048,14 @@ void test_the_dungeon_o_clock_neutral_npc_prefers_lit_paths(void) {
                            "{\"title\":\"Paths\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
                            kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/paths_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/paths_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/paths_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/paths_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/paths_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/paths_probe/missions.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/paths_probe"));
   pump_captured(160, g_out, sizeof(g_out), "run paths_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "path 2,2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "lit 2,1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "danger 4,1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "field true"), g_out);
-  storage->remove("/apps/paths_probe/enemy.lua");
-  storage->remove("/apps/paths_probe/script.lua");
-  storage->remove("/apps/paths_probe/difficulty.lua");
-  storage->remove("/apps/paths_probe/items.lua");
-  storage->remove("/apps/paths_probe/dialogue.lua");
-  storage->remove("/apps/paths_probe/missions.lua");
-  storage->remove("/apps/paths_probe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/paths_probe");
   storage->remove("/apps/paths_probe/manifest.json");
   storage->remove("/apps/paths_probe");
 }
@@ -7612,17 +8141,48 @@ void test_the_dungeon_o_clock_npcs_have_stats_relations_and_monster_hours(void) 
       "  friends = {}, enemies = {} }\n"
       "local ctx = { enemies = { skel }, player_r = 2, player_c = 2,\n"
       "  room_at = { [6] = 1, [7] = 1 }, index_of = function(r, c) return (r - 1) * 4 + c end }\n"
-      "console.print('auto ' .. tostring(enemy.auto_target(ctx) == skel))\n";
+      "console.print('auto ' .. tostring(enemy.auto_target(ctx) == skel))\n"
+      // **The guardians make one round at every hour that turns and the sentries stand**: a guardian stands at the
+      // hour of the room, walks the room and its own cell once when the bell rings and ends where it was; a sentry
+      // of a door never takes that round.
+      "local gctx = { index_of = function(r, c) return (r - 1) * 10 + c end, cols = 10, rows = 10,\n"
+      "  floor_at = {}, room_at = {}, blocked = {}, at = {}, protected_cells = {}, portal_at = {},\n"
+      "  enemies = {}, player_r = 10, player_c = 10, hour = 3, theme = 'village', seed = 42,\n"
+      "  areas = { places = {} }, is_floor = function() return true end }\n"
+      "for i = 1, 100 do gctx.floor_at[i] = 'floor_dirt'; gctx.room_at[i] = 1 end\n"
+      "local guardian = { variant = 'npc_town_guard', r = 1, c = 1, hp = 3, alive = true, visible = true,\n"
+      "  neutral = true, patrol = { { r = 1, c = 5 }, { r = 5, c = 1 } }, patrol_i = 1 }\n"
+      "local sentry = { variant = 'npc_town_guard', r = 2, c = 2, hp = 3, alive = true, visible = true,\n"
+      "  neutral = true, sentry = true, patrol = { { r = 1, c = 5 } }, patrol_i = 1 }\n"
+      "script.apply_relations(guardian)\n"
+      "script.apply_relations(sentry)\n"
+      "gctx.enemies = { guardian, sentry }\n"
+      "script.hour(gctx, 3)\n"
+      "console.print('guard_stand ' .. tostring(guardian.wander == nil and guardian.act == 'stand' and\n"
+      "  sentry.wander == nil and sentry.act == 'stand'))\n"
+      "script.hour(gctx, 4, true)\n"
+      "console.print('guard_round ' .. tostring(guardian.wander == 'round' and #guardian.round == 3 and\n"
+      "  guardian.round[3].r == 1 and guardian.round[3].c == 1 and sentry.wander == nil and\n"
+      "  sentry.act == 'stand'))\n"
+      "local function toward(c, e, tr, tc)\n"
+      "  if e.r ~= tr then return e.r + (tr > e.r and 1 or -1), e.c end\n"
+      "  if e.c ~= tc then return e.r, e.c + (tc > e.c and 1 or -1) end\n"
+      "  return nil\n"
+      "end\n"
+      "local walked = 0\n"
+      "while walked < 80 do\n"
+      "  local nr, nc = script.step(gctx, guardian, toward)\n"
+      "  if nr == nil then break end\n"
+      "  guardian.r, guardian.c = nr, nc\n"
+      "  walked = walked + 1\n"
+      "end\n"
+      "console.print('guard_home ' .. tostring(guardian.r == 1 and guardian.c == 1 and\n"
+      "  guardian.wander == nil) .. ' ' .. tostring(walked))\n";
   TEST_ASSERT_TRUE(add_app(storage, "relations_probe",
                            "{\"title\":\"Relations\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
                            kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/relations_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/relations_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/relations_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/relations_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/relations_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/relations_probe/missions.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/relations_probe"));
   pump_captured(160, g_out, sizeof(g_out), "run relations_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stats 0 2 3 3 1"), g_out);
@@ -7635,13 +8195,10 @@ void test_the_dungeon_o_clock_npcs_have_stats_relations_and_monster_hours(void) 
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hours 10000000 00000010"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "routines 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "auto true"), g_out);
-  storage->remove("/apps/relations_probe/enemy.lua");
-  storage->remove("/apps/relations_probe/script.lua");
-  storage->remove("/apps/relations_probe/difficulty.lua");
-  storage->remove("/apps/relations_probe/items.lua");
-  storage->remove("/apps/relations_probe/dialogue.lua");
-  storage->remove("/apps/relations_probe/missions.lua");
-  storage->remove("/apps/relations_probe/app.lua");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "guard_stand true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "guard_round true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "guard_home true 16"), g_out);
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/relations_probe");
   storage->remove("/apps/relations_probe/manifest.json");
   storage->remove("/apps/relations_probe");
 }
@@ -7823,16 +8380,7 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
                            "{\"title\":\"Hour\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
                            kSource));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/enemy.lua", "/apps/hour_probe/enemy.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/script.lua", "/apps/hour_probe/script.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/difficulty.lua", "/apps/hour_probe/difficulty.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/items.lua", "/apps/hour_probe/items.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dialogue.lua", "/apps/hour_probe/dialogue.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/missions.lua", "/apps/hour_probe/missions.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/room_gen.lua", "/apps/hour_probe/room_gen.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/roles.lua", "/apps/hour_probe/roles.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/layouts_extra.lua",
-                                    "/apps/hour_probe/layouts_extra.lua"));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/hour_probe"));
   storage->mkdir("/apps/hour_probe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/hour_probe/res/dialogues.txt"));
@@ -7872,15 +8420,7 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mournclose true :-("), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradesleep false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "yard true home"), g_out);
-  storage->remove("/apps/hour_probe/enemy.lua");
-  storage->remove("/apps/hour_probe/script.lua");
-  storage->remove("/apps/hour_probe/difficulty.lua");
-  storage->remove("/apps/hour_probe/items.lua");
-  storage->remove("/apps/hour_probe/dialogue.lua");
-  storage->remove("/apps/hour_probe/missions.lua");
-  storage->remove("/apps/hour_probe/room_gen.lua");
-  storage->remove("/apps/hour_probe/roles.lua");
-  storage->remove("/apps/hour_probe/layouts_extra.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/hour_probe");
   storage->remove("/apps/hour_probe/res/dialogues.txt");
   storage->remove("/apps/hour_probe/res");
   storage->remove("/apps/hour_probe/app.lua");
@@ -8090,9 +8630,10 @@ void test_the_dungeon_o_clock_comes_back_from_a_sleep_with_its_page_drawn(void) 
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   const int bar = static_cast<int>(view.y);
-  const int line = static_cast<int>(kernel::ui::font_line_height(-1, 4));
+  // The sign of the hour: the hour over the season, two lines of scale 3, the air and the two rules.
+  const int band_h = 2 * static_cast<int>(kernel::ui::font_line_height(-1, 3)) + 18;
   const int band_x = static_cast<int>(view.width) - 16 - kDungeonMinimap;
-  const int band_y = bar + static_cast<int>(view.height) - 16 - kDungeonMinimap - (line + 10) - 4;
+  const int band_y = bar + static_cast<int>(view.height) - 16 - kDungeonMinimap - band_h - 4;
   const int key_x = static_cast<int>(view.width) - 16 - dungeon_settings_key_width();
   const int key_y = bar + dungeon_map_key_y(view.height) - 42;
   const auto ink_in = [glass](int x0, int y0, int w, int h) {
@@ -8104,7 +8645,7 @@ void test_the_dungeon_o_clock_comes_back_from_a_sleep_with_its_page_drawn(void) 
     }
     return ink;
   };
-  const int band_before = ink_in(band_x, band_y, kDungeonMinimap, line + 10);
+  const int band_before = ink_in(band_x, band_y, kDungeonMinimap, band_h);
   const int key_before = ink_in(key_x, key_y, dungeon_settings_key_width(), 84);
   TEST_ASSERT_GREATER_THAN_MESSAGE(100, band_before, "the hour sign is drawn before the sleep");
   TEST_ASSERT_GREATER_THAN_MESSAGE(100, key_before, "the key is drawn before the sleep");
@@ -8120,7 +8661,7 @@ void test_the_dungeon_o_clock_comes_back_from_a_sleep_with_its_page_drawn(void) 
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dungeon_o_clock comes back where it was"), g_out);
   TEST_ASSERT_EQUAL_STRING("dungeon_o_clock", kernel::shell::app_id());
-  TEST_ASSERT_GREATER_THAN_MESSAGE(band_before / 2, ink_in(band_x, band_y, kDungeonMinimap, line + 10),
+  TEST_ASSERT_GREATER_THAN_MESSAGE(band_before / 2, ink_in(band_x, band_y, kDungeonMinimap, band_h),
                                    "the hour sign must be drawn again after the wake");
   TEST_ASSERT_GREATER_THAN_MESSAGE(key_before / 2, ink_in(key_x, key_y, dungeon_settings_key_width(), 84),
                                    "the key must be drawn again after the wake");
@@ -8187,12 +8728,12 @@ void test_the_dungeon_o_clock_returns_in_silence_with_its_page_in_the_buffer(voi
     }
     return ink;
   };
-  const int line = static_cast<int>(kernel::ui::font_line_height(-1, 4));
+  const int band_h = 2 * static_cast<int>(kernel::ui::font_line_height(-1, 3)) + 18;
   const int band_x = static_cast<int>(page.width) - 16 - kDungeonMinimap;
-  const int band_y = static_cast<int>(page.height) - 16 - kDungeonMinimap - (line + 10) - 4;
+  const int band_y = static_cast<int>(page.height) - 16 - kDungeonMinimap - band_h - 4;
   const int key_x = static_cast<int>(page.width) - 16 - dungeon_settings_key_width();
   const int key_y = dungeon_map_key_y(page.height) - 42;
-  TEST_ASSERT_GREATER_THAN_MESSAGE(100, ink_in(band_x, band_y, kDungeonMinimap, line + 10),
+  TEST_ASSERT_GREATER_THAN_MESSAGE(100, ink_in(band_x, band_y, kDungeonMinimap, band_h),
                                    "the hour sign must be in the buffer the page composes against");
   TEST_ASSERT_GREATER_THAN_MESSAGE(100, ink_in(key_x, key_y, dungeon_settings_key_width(), 84),
                                    "the key must be in the buffer the page composes against");
@@ -8332,7 +8873,7 @@ void test_the_dungeon_o_clock_levels_keep_landings_clear(void) {
   TEST_ASSERT_NOT_NULL(storage);
   dungeon_install_app(storage);
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
-  const int rooms[] = {12, 11, 5, 10};
+  const int rooms[] = {12, 6, 5, 10};
   for (size_t i = 0; i < sizeof(rooms) / sizeof(rooms[0]); ++i) {
     storage->remove("/data/dungeon_o_clock/game.txt");
     storage->remove("/data/dungeon_o_clock/levels.txt");
@@ -8355,7 +8896,10 @@ void test_the_dungeon_o_clock_levels_keep_landings_clear(void) {
     TEST_ASSERT_TRUE_MESSAGE(dungeon_read_line(g_out, "[dungeon_o_clock] landing ", landing, sizeof(landing)), why);
     int blocked_props = -1;
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(landing, "blocked=%d", &blocked_props), landing);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, blocked_props, "no object may stand in front of a door or a staircase");
+    char landing_why[512];
+    snprintf(landing_why, sizeof(landing_why), "room %d: %s -- no object may stand in front of a door or a staircase",
+             rooms[i], landing);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, blocked_props, landing_why);
     kernel::shell::close_app();
     pump_captured(5, nullptr, 0);
   }
@@ -10053,8 +10597,7 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   pump_turns(20);
   storage->remove("/session/agenda/state");
   storage->remove("/session/agenda");
-  storage->remove("/apps/agenda/agenda.lua");
-  storage->remove("/apps/agenda/events.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/agenda");
   storage->remove("/apps/agenda/manifest.json");
   storage->remove("/apps/agenda");
   opts = emu::options();
@@ -17698,8 +18241,7 @@ void test_the_dungeon_sprite_clip_helper_pads_for_the_silhouette(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clip bottom true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clip none true"), g_out);
   close_any_app();
-  storage->remove("/apps/cliphelp/sprites.lua");
-  storage->remove("/apps/cliphelp/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/cliphelp");
   storage->remove("/apps/cliphelp/manifest.json");
   storage->remove("/apps/cliphelp");
   opts = emu::options();
@@ -17734,12 +18276,12 @@ void test_the_dungeon_o_clock_sarcophagus_lies_along_the_ne_sw_wall(void) {
                                     "/apps/propprobe/tile_anchors.lua"));
   pump_captured(160, g_out, sizeof(g_out), "run propprobe");
   int left = 0, right = 0, top_left = 0, top_right = 0;
-  for (int y = 20; y < 20 + 108; ++y) {
+  for (int y = 20; y < 20 + 137; ++y) {
     for (int x = 20; x < 20 + 160; ++x) {
       if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) != 0) continue;
       if (x < 20 + 80) ++left;
       else ++right;
-      if (y < 20 + 54) {
+      if (y < 20 + 68) {
         if (x < 20 + 80) ++top_left;
         else ++top_right;
       }
@@ -17750,8 +18292,7 @@ void test_the_dungeon_o_clock_sarcophagus_lies_along_the_ne_sw_wall(void) {
   TEST_ASSERT_GREATER_THAN_MESSAGE(top_left + 200, top_right,
                                    "the sarcophagus must lie along the NE-SW diagonal");
   close_any_app();
-  storage->remove("/apps/propprobe/tile_anchors.lua");
-  storage->remove("/apps/propprobe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/propprobe");
   storage->remove("/apps/propprobe/manifest.json");
   storage->remove("/apps/propprobe");
   dungeon_remove_packs();
@@ -17782,7 +18323,7 @@ void test_the_difficulty_changes_the_generators(void) {
                            "for i = 1, #difficulty.values do\n"
                            "  local level = difficulty.values[i]\n"
                            "  console.print('enemy ' .. level .. ' ' ..\n"
-                           "    script.enemy_wanted('castle', 1, 10, 10, level))\n"
+                           "    script.enemy_wanted('catacombs', 1, 10, 10, level))\n"
                            "end\n"
                            "local a = dungeon.make_world(7, 'normal')\n"
                            "local b = dungeon.make_world(7, 'insane')\n"
@@ -17791,14 +18332,9 @@ void test_the_difficulty_changes_the_generators(void) {
                            "console.print('corridor ' .. script.enemy_wanted('corridor', 1, 20, 5, 'debug') .. ' ' ..\n"
                            "  script.enemy_wanted('corridor', 1, 20, 5, 'insane'))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua",
-                                         "room_gen.lua", "roles.lua", "layouts_extra.lua", "dungeon_gen.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/diffprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/diffprobe"),
+                           "every Lua module of the app must be on the disk");
+  dungeon_copy_room_files(storage, "/apps/diffprobe");
   pump_captured(160, g_out, sizeof(g_out), "run diffprobe");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enemy debug 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enemy easy 2"), g_out);
@@ -17808,11 +18344,8 @@ void test_the_difficulty_changes_the_generators(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "plan delta 2 2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "corridor 0 4"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/diffprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/diffprobe");
+  dungeon_remove_room_files(storage, "/apps/diffprobe");
   storage->remove("/apps/diffprobe/app.lua");
   storage->remove("/apps/diffprobe/manifest.json");
   storage->remove("/apps/diffprobe");
@@ -17948,13 +18481,8 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
                            "script.social.close(true)\n"
                            "console.print('social done')\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/itemprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/itemprobe"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/itemprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/itemprobe/res/dialogues.txt"));
@@ -17981,11 +18509,7 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social options 5"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social done"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/itemprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/itemprobe");
   storage->remove("/apps/itemprobe/res/dialogues.txt");
   storage->remove("/apps/itemprobe/res");
   storage->remove("/apps/itemprobe/app.lua");
@@ -18099,13 +18623,8 @@ void test_the_dungeon_o_clock_items_floor_pickups_and_collection(void) {
                            "print('freed ' .. tostring(item_ok2) .. ' ' .. tostring(cellf[item_idx] == nil) .. ' ' ..\n"
                            "  #items.bag())\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/pickprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/pickprobe"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/pickprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/pickprobe/res/dialogues.txt"));
@@ -18123,11 +18642,7 @@ void test_the_dungeon_o_clock_items_floor_pickups_and_collection(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "full true true false true 4"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "freed true true 4"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/pickprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/pickprobe");
   storage->remove("/apps/pickprobe/res/dialogues.txt");
   storage->remove("/apps/pickprobe/res");
   storage->remove("/apps/pickprobe/app.lua");
@@ -18522,6 +19037,7 @@ void test_the_dungeon_o_clock_combat_queue_paints_and_order(void) {
       "  cache = cache, kMini = { dirty = false }, ui = { idle = function() return true end,\n"
       "    present = function() return true end }, perf = perf, kProbe = false, kFastMode = nil,\n"
       "  view = function() return 500, 300, nil end,\n"
+      "  in_view = function(b) return b ~= nil and b[1] + b[3] > 0 and b[1] < 500 and b[2] + b[4] > 0 and b[2] < 300 end,\n"
       "})\n"
       "combat.run_fn(function() order[#order + 1] = 'fn1' end)\n"
       "local m = { from_x = 0, from_y = 0, to_x = 30, to_y = 0, draw_x = 0, draw_y = 0, walk_pose = 0 }\n"
@@ -18544,6 +19060,13 @@ void test_the_dungeon_o_clock_combat_queue_paints_and_order(void) {
       "print('strike1 ' .. paints .. ' ' .. att.action .. ' ' .. def.action)\n"
       "combat.update(1100)\n"
       "print('strike2 ' .. paints .. ' ' .. att.action .. ' ' .. def.action .. ' ' .. tostring(strike_done))\n"
+      "local far_paints, far_done = paints, false\n"
+      "combat.strike({ action = 'idle', anim_frame = 0, draw_x = 600, draw_y = 400 },\n"
+      "  { action = 'idle', anim_frame = 0, draw_x = 620, draw_y = 400 }, false,\n"
+      "  function() far_done = true end, { 600, 400, 40, 20 })\n"
+      "combat.update(3000)\n"
+      "combat.update(3100)\n"
+      "print('far ' .. (paints - far_paints) .. ' ' .. tostring(far_done))\n"
       "local clean_done = false\n"
       "combat.clean_task(function() clean_done = true end)\n"
       "combat.update(2000)\n"
@@ -18568,12 +19091,13 @@ void test_the_dungeon_o_clock_combat_queue_paints_and_order(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walk2 fn1,walk,fn2 3 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "strike1 4 attack hit"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "strike2 5 idle idle true"), g_out);
+  // A strike whose two boxes are outside the window of the map asks for no paint at all.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "far 0 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clean1 true 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clean2 1 false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clean3 true 1"), g_out);
   close_any_app();
-  storage->remove("/apps/battleprobe/battle.lua");
-  storage->remove("/apps/battleprobe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/battleprobe");
   storage->remove("/apps/battleprobe/manifest.json");
   storage->remove("/apps/battleprobe");
   opts = emu::options();
@@ -18624,13 +19148,8 @@ void test_the_dungeon_o_clock_social_close_clears_the_bubble_and_mutes_animals(v
                            "script.social.open(dog)\n"
                            "print('animal ' .. tostring(script.social.is_open()))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/socialbubbleprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/socialbubbleprobe"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/socialbubbleprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/socialbubbleprobe/res/dialogues.txt"));
@@ -18646,11 +19165,7 @@ void test_the_dungeon_o_clock_social_close_clears_the_bubble_and_mutes_animals(v
   close_any_app();
   storage->remove("/apps/socialbubbleprobe/res/dialogues.txt");
   storage->remove("/apps/socialbubbleprobe/res");
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/socialbubbleprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/socialbubbleprobe");
   storage->remove("/apps/socialbubbleprobe/app.lua");
   storage->remove("/apps/socialbubbleprobe/manifest.json");
   storage->remove("/apps/socialbubbleprobe");
@@ -18704,8 +19219,7 @@ void test_the_dungeon_o_clock_items_save_load(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "old 0 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caps 0 4 potion goblet"), g_out);
   close_any_app();
-  storage->remove("/apps/saveitemprobe/items.lua");
-  storage->remove("/apps/saveitemprobe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/saveitemprobe");
   storage->remove("/apps/saveitemprobe/manifest.json");
   storage->remove("/apps/saveitemprobe");
   opts = emu::options();
@@ -18778,8 +19292,7 @@ void test_the_dungeon_o_clock_shop_menus_and_transactions(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poor Not enough coins."), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "full The drawer is full."), g_out);
   close_any_app();
-  storage->remove("/apps/shopmoduleprobe/items.lua");
-  storage->remove("/apps/shopmoduleprobe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/shopmoduleprobe");
   storage->remove("/apps/shopmoduleprobe/manifest.json");
   storage->remove("/apps/shopmoduleprobe");
   opts = emu::options();
@@ -18883,8 +19396,7 @@ void test_the_dungeon_o_clock_trade_between_player_and_npc(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 0 60"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "persist 8 1 potion 72"), g_out);
   close_any_app();
-  storage->remove("/apps/tradeprobe/items.lua");
-  storage->remove("/apps/tradeprobe/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/tradeprobe");
   storage->remove("/apps/tradeprobe/manifest.json");
   storage->remove("/apps/tradeprobe");
   opts = emu::options();
@@ -19001,14 +19513,8 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
                            "script.social.tick()\n"
                            "print('rebuild late ' .. tostring(late_tapped) .. ' ' .. tostring(script.social.is_open()))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua",
-                                         "settings.lua", "tile_anchors.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/dialogshop/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/dialogshop"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/dialogshop/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/dialogshop/res/dialogues.txt"));
@@ -19038,11 +19544,7 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Farmer"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social options 3"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/dialogshop/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/dialogshop");
   storage->remove("/apps/dialogshop/res/dialogues.txt");
   storage->remove("/apps/dialogshop/res");
   storage->remove("/apps/dialogshop/app.lua");
@@ -19207,13 +19709,8 @@ void test_the_dungeon_o_clock_drawer_trade_page(void) {
                            "local gr = settings.grid_rect\n"
                            "print('grid_view ' .. gr.x .. ' ' .. gr.y .. ' ' .. gr.cell .. ' ' .. gr.gap)\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "settings.lua", "tile_anchors.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/draweruiprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/draweruiprobe"),
+                           "every Lua module of the app must be on the disk");
   dungeon_install_packs(kDungeonAreaPacks, 4);
   pump_captured(160, g_out, sizeof(g_out), "run draweruiprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
@@ -19254,11 +19751,7 @@ void test_the_dungeon_o_clock_drawer_trade_page(void) {
   TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(0, first_ink, "the first grid cell must draw its item icon");
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, empty_ink, "an empty grid cell must stay empty");
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/draweruiprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/draweruiprobe");
   storage->remove("/apps/draweruiprobe/app.lua");
   storage->remove("/apps/draweruiprobe/manifest.json");
   storage->remove("/apps/draweruiprobe");
@@ -19303,6 +19796,7 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "  m.state == 'offered'\n"
                            "print('gen ' .. tostring(same) .. ' ' .. tostring(valid) .. ' ' .. m.giver_kind .. ' ' .. m.target_kind)\n"
                            "local ctx = { room_id = m.giver_room, hour = 4, theme = 'forest', enemies = {} }\n"
+                           "if m.needs_item ~= nil then items.give(m.needs_item) end\n"
                            "script.hour_ctx = ctx\n"
                            "print('talks ' .. tostring(script.talks_at('npc_' .. m.giver_kind, 4, ctx)))\n"
                            "local opt = missions.option(m.giver_kind, ctx)\n"
@@ -19330,6 +19824,7 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "local locked, lsaid = missions.tick(cctx)\n"
                            "print('locked ' .. tostring(locked) .. ' ' .. tostring(lsaid ~= nil and lsaid:find('locked', 1, true) ~= nil) ..\n"
                            "  ' ' .. tostring(cell_obj[chestidx] == 'chest') .. ' ' .. m.state)\n"
+                           "if m.needs_item ~= nil then items.give(m.needs_item) end\n"
                            "script.social.open({ variant = 'npc_' .. m.giver_kind, want_talk = true })\n"
                            "local function find(title)\n"
                            "  for _, c in ipairs(ui.tree()) do\n"
@@ -19421,14 +19916,9 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "  tostring(mneed ~= nil and mneed.title ~= nil) .. ' ' ..\n"
                            "  tostring(mneed ~= nil and tostring(mneed.key_sprite):find('^item_key_') ~= nil))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua",
-                                         "script.lua", "roles.lua", "dungeon_gen.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/missionprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/missionprobe"),
+                           "every Lua module of the app must be on the disk");
+  dungeon_copy_room_files(storage, "/apps/missionprobe");
   storage->mkdir("/apps/missionprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/missionprobe/res/dialogues.txt"));
@@ -19453,11 +19943,8 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "under true true 1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stories true true true true true true true true true"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/missionprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/missionprobe");
+  dungeon_remove_room_files(storage, "/apps/missionprobe");
   storage->remove("/apps/missionprobe/res/dialogues.txt");
   storage->remove("/apps/missionprobe/res");
   storage->remove("/apps/missionprobe/app.lua");
@@ -19487,6 +19974,7 @@ void test_the_dungeon_o_clock_hud_shows_the_coins(void) {
                            "local items = require('items')\n"
                            "local missions = require('missions')\n"
                            "local room = require('room_gen')\n"
+                           "local hud = require('hud')\n"
                            "items.new_run()\n"
                            "missions.new_run()\n"
                            "local world = { rooms = { { id = 1, role = 'forest', w = 10, h = 10 } } }\n"
@@ -19502,31 +19990,37 @@ void test_the_dungeon_o_clock_hud_shows_the_coins(void) {
                            "items.load_save({ coins = '9', bag = '', collected = '' })\n"
                            "text = room.counter_text(3, 4, world, {}, 1, 1, 2, 'normal')\n"
                            "print('hud9 ' .. tostring(text:find('\\nCoins 9', 1, true) ~= nil))\n"
+                           "local v = room.counter_values(3, 4, world, {}, 1, 1, 2, 'normal')\n"
+                           "print('hudvalues ' .. tostring(v ~= nil and v.day == 2 and v.cleared == 3 and\n"
+                           "  v.kills == 4 and v.rooms == 0 and v.total == 1 and v.coins == 9 and\n"
+                           "  v.name == 'Forest'))\n"
+                           "print('hudface ' .. tostring(hud.face ~= nil))\n"
+                           "local r = hud.build(3, v)\n"
+                           "print('hudrows ' .. tostring(r ~= nil and #r == 2 and r[1][1].mark == 1 and\n"
+                           "  r[1][1].text == '3' and r[1][2].mark == 2 and r[1][3].mark == 3 and\n"
+                           "  r[2][1].mark == 4 and r[2][1].text:sub(1, 2) == '4/' and r[2][2].mark == 5 and\n"
+                           "  r[2][2].text == '0/1' and r[2][3].mark == 6 and r[2][3].text == '1/1'))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua",
-                                         "room_gen.lua", "roles.lua", "layouts_extra.lua", "tile_anchors.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/hudprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/hudprobe"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/hudprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/hudprobe/res/dialogues.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/marks.ttf",
+                                    "/apps/hudprobe/res/marks.ttf"));
   pump_captured(160, g_out, sizeof(g_out), "run hudprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hud0 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hudmission true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "huddone true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hud9 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hudvalues true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hudface true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hudrows true"), g_out);
   close_any_app();
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/hudprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/hudprobe");
   storage->remove("/apps/hudprobe/res/dialogues.txt");
+  storage->remove("/apps/hudprobe/res/marks.ttf");
   storage->remove("/apps/hudprobe/res");
   storage->remove("/apps/hudprobe/app.lua");
   storage->remove("/apps/hudprobe/manifest.json");
@@ -19629,13 +20123,8 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
                            "  tostring(script.talks_at('npc_town_guard', 7)) .. ' ' ..\n"
                            "  tostring(script.talks_at('npc_dog', 4, forest)))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/dialogprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/dialogprobe"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/dialogprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/dialogprobe/res/dialogues.txt"));
@@ -19659,11 +20148,7 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
   close_any_app();
   storage->remove("/apps/dialogprobe/res/dialogues.txt");
   storage->remove("/apps/dialogprobe/res");
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/dialogprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/dialogprobe");
   storage->remove("/apps/dialogprobe/app.lua");
   storage->remove("/apps/dialogprobe/manifest.json");
   storage->remove("/apps/dialogprobe");
@@ -19769,13 +20254,8 @@ void test_the_dungeon_o_clock_social_story_dialogue_uses_places(void) {
                            "print('pick3 ' .. tostring(pick('Farewell')))\n"
                            "print('closed ' .. tostring(not script.social.is_open()))\n"
                            "while true do sys.delay(20):await() end\n"));
-  static const char* const kModules[] = {"difficulty.lua", "items.lua", "dialogue.lua", "missions.lua", "script.lua"};
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char host[128], disk[128];
-    snprintf(host, sizeof(host), "apps/dungeon_o_clock/%s", kModules[i]);
-    snprintf(disk, sizeof(disk), "/apps/socialprobe/%s", kModules[i]);
-    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
-  }
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/socialprobe"),
+                           "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/socialprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/socialprobe/res/dialogues.txt"));
@@ -19803,11 +20283,7 @@ void test_the_dungeon_o_clock_social_story_dialogue_uses_places(void) {
   close_any_app();
   storage->remove("/apps/socialprobe/res/dialogues.txt");
   storage->remove("/apps/socialprobe/res");
-  for (size_t i = 0; i < sizeof(kModules) / sizeof(kModules[0]); ++i) {
-    char disk[128];
-    snprintf(disk, sizeof(disk), "/apps/socialprobe/%s", kModules[i]);
-    storage->remove(disk);
-  }
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/socialprobe");
   storage->remove("/apps/socialprobe/app.lua");
   storage->remove("/apps/socialprobe/manifest.json");
   storage->remove("/apps/socialprobe");
@@ -31328,11 +31804,7 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
 
   storage->remove("/apps/reader/reader.lua");
   storage->remove("/apps/reader/manifest.json");
-  storage->remove("/apps/reader/library.lua");
-  storage->remove("/apps/reader/chapters.lua");
-  storage->remove("/apps/reader/notice.lua");
-  storage->remove("/apps/reader/marks.lua");
-  storage->remove("/apps/reader/notes.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/reader");
   storage->remove("/apps/reader");
   storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
   storage->remove("/epub/la-vaca-cega.epub");
@@ -31439,15 +31911,7 @@ void test_the_cover_of_the_book_fills_the_page(void) {
 
   storage->remove("/apps/reader/reader.lua");
   storage->remove("/apps/reader/manifest.json");
-  storage->remove("/apps/reader/library.lua");
-  storage->remove("/apps/reader/chapters.lua");
-  storage->remove("/apps/reader/notice.lua");
-  storage->remove("/apps/reader/look.lua");
-  storage->remove("/apps/reader/lists.lua");
-  storage->remove("/apps/reader/cells.lua");
-  storage->remove("/apps/reader/marks.lua");
-  storage->remove("/apps/reader/notes.lua");
-  storage->remove("/apps/reader/links.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/reader");
   storage->remove("/apps/reader");
   storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
   storage->remove("/epub/la-vaca-cega.epub");
@@ -31493,12 +31957,10 @@ void test_an_app_reads_its_own_modules_and_no_one_elses(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   TEST_ASSERT_FALSE(kernel::app_running());
-  storage->remove("/apps/split/part.lua");
-  storage->remove("/apps/split/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/split");
   storage->remove("/apps/split/manifest.json");
   storage->remove("/apps/split");
-  storage->remove("/apps/other/secret.lua");
-  storage->remove("/apps/other/app.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/other");
   storage->remove("/apps/other/manifest.json");
   storage->remove("/apps/other");
 }
@@ -31649,9 +32111,7 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   storage->remove("/apps/sample");
   storage->remove("/apps/reader/reader.lua");
   storage->remove("/apps/reader/manifest.json");
-  storage->remove("/apps/reader/library.lua");
-  storage->remove("/apps/reader/chapters.lua");
-  storage->remove("/apps/reader/notice.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/reader");
   storage->remove("/apps/reader");
   storage->remove("/data/reader");
 
@@ -31757,9 +32217,7 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
 
   storage->remove("/apps/reader/reader.lua");
   storage->remove("/apps/reader/manifest.json");
-  storage->remove("/apps/reader/library.lua");
-  storage->remove("/apps/reader/chapters.lua");
-  storage->remove("/apps/reader/notice.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/reader");
   storage->remove("/apps/reader");
   storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
   storage->remove("/epub/la-vaca-cega.epub");
@@ -31848,9 +32306,7 @@ void test_the_three_taps_do_not_close_the_book(void) {
 
   storage->remove("/apps/reader/reader.lua");
   storage->remove("/apps/reader/manifest.json");
-  storage->remove("/apps/reader/library.lua");
-  storage->remove("/apps/reader/chapters.lua");
-  storage->remove("/apps/reader/notice.lua");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/reader");
   storage->remove("/apps/reader");
   storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
   storage->remove("/epub/la-vaca-cega.epub");
@@ -36444,7 +36900,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_architect_fills_remaining_rooms);
   RUN_TEST(test_the_dungeon_o_clock_corridors_align_their_doors_and_zones);
   RUN_TEST(test_the_dungeon_o_clock_rooms_cut_off_door_pockets);
-  RUN_TEST(test_the_dungeon_o_clock_layouts_keep_protected_floor_and_forest_feature);
+  RUN_TEST(test_the_dungeon_o_clock_layouts_keep_protected_floor_and_fork_the_deep_wood_ways);
   RUN_TEST(test_the_dungeon_o_clock_tavern_is_beside_the_start_with_the_shopkeepers);
   RUN_TEST(test_the_dungeon_o_clock_rejects_a_stale_saved_room);
   RUN_TEST(test_the_dungeon_o_clock_discards_stale_room_records);
@@ -36458,6 +36914,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_camera_turns_one_page_at_a_time);
   RUN_TEST(test_the_dungeon_o_clock_monsters_see_across_the_room);
   RUN_TEST(test_the_dungeon_o_clock_counts_the_days_while_it_is_closed);
+  RUN_TEST(test_the_dungeon_o_clock_turns_the_season_every_five_days);
+  RUN_TEST(test_the_dungeon_o_clock_reads_the_lengths_of_the_day_and_the_season);
   RUN_TEST(test_the_dungeon_o_clock_new_game_opens_at_lauds);
   RUN_TEST(test_the_dungeon_o_clock_forest_crossroads_have_info_signs);
   RUN_TEST(test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk);
@@ -36469,6 +36927,9 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_combat_hurts_and_restarts_after_death);
   RUN_TEST(test_the_dungeon_o_clock_heart_pickup_restores_health);
   RUN_TEST(test_the_dungeon_o_clock_skeleton_crosses_protected_cells_only_in_open_rooms);
+  RUN_TEST(test_the_dungeon_o_clock_hits_an_animal_npc);
+  RUN_TEST(test_the_dungeon_o_clock_walks_to_hit_an_animal_npc);
+  RUN_TEST(test_the_dungeon_o_clock_walks_through_a_character);
   RUN_TEST(test_the_dungeon_o_clock_taps_the_nearest_free_tile);
   RUN_TEST(test_the_dungeon_o_clock_taps_outside_the_map_and_keeps_the_interface);
   RUN_TEST(test_the_dungeon_o_clock_keeps_a_hidden_character_out_of_the_room);

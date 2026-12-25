@@ -299,7 +299,12 @@ function M.use(slot, ctx)
   if id == nil then return false, 'Nothing there.' end
   local item = item_of(id)
   if item == nil then return false, 'Nothing there.' end
-  if item.quest then return false, 'That is needed for a task.' end
+  if item.quest then
+    if item.use == 'quest' and item.where ~= nil then
+      return false, string.format('%s: the chest of the %s.', item.label, item.where)
+    end
+    return false, 'That is needed for a task.'
+  end
   local said, effect
   if item.type == 'consumable' and item.heal ~= nil then
     local combat = ctx ~= nil and ctx.combat or nil

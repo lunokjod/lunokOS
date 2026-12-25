@@ -28,7 +28,6 @@
 
 import argparse
 import os
-import re
 import struct
 
 import lz4_block
@@ -41,7 +40,6 @@ except ImportError:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "apps", "dungeon_o_clock")
 PACKS = os.path.join(ROOT, "emulator", "sd", "data", "dungeon_o_clock")
-ANCHORS = os.path.join(APP, "tile_anchors.lua")
 MASTER = os.path.join(APP, "res", "icon-source.png")
 DRAWING = os.path.join(APP, "res", "source", "icon.png")
 TITLE = os.path.join(APP, "res", "source", "Dungeon'o'clock title.png")
@@ -74,19 +72,22 @@ BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
 
 def read_pack(path):
-    """The raw bytes of a TPK2 pack and its directory: sprite name -> (offset, size, payload)."""
+    """The raw bytes of a TPK2 pack, its directory and the box of every sprite (the entry of a version 2 pack)."""
     with open(path, "rb") as handle:
         data = handle.read()
     magic, version, count, buckets, reserved, directory_offset = struct.unpack_from("<4sHHHHI", data, 0)
-    if magic != b"TPK2" or version != 1:
+    if magic != b"TPK2" or version not in (1, 2):
         raise SystemExit("%s is not a TPK2 pack" % path)
-    entries = {}
+    entry = 64 if version == 2 else 56
+    entries, boxes = {}, {}
     for index in range(count):
-        at = directory_offset + index * 56
+        at = directory_offset + index * entry
         name = data[at:at + 48].split(b"\0", 1)[0].decode("ascii")
         offset, size = struct.unpack_from("<II", data, at + 48)
         entries[name] = (offset, size, data[offset:offset + size])
-    return data, entries
+        if version == 2:
+            boxes[name] = struct.unpack_from("<HHhh", data, at + 56)
+    return data, entries, boxes
 
 
 def rle2_decode(payload):
@@ -131,37 +132,18 @@ def rle2_decode(payload):
     return out
 
 
-def unpack_box(v):
-    h = v % 1024
-    v //= 1024
-    w = v % 1024
-    v //= 1024
-    ay = v % 1024 - 512
-    v //= 1024
-    return (w, h, v - 512, ay)
+ZONES = ("forest", "castle", "abbey", "catacombs", "throne", "feast", "kitchen", "barracks", "stable",
+         "alchemy", "dorm", "courtyard")
 
 
 def read_boxes():
-    """The placement box of every zone's sprites: zone -> name -> (w, h, anchor x, anchor y)."""
-    text = open(ANCHORS).read()
-    names = re.findall(r"'([^']*)'", re.search(r"local kName = \{\n(.*?)\n\}", text, re.S).group(1))
-    packed = [int(v) for v in re.findall(r"\d+", re.search(r"local kBox = \{\n(.*?)\n\}", text, re.S).group(1))]
-    block = re.search(r"local geom = \{(.*?)\n\}", text, re.S).group(1)
-    zones = {}
-    for zone, body in re.findall(r"\n  (\w+) = \{\n(.*?)\n  \},", block, re.S):
-        table = {}
-        for at, name in enumerate(names):
-            table[name] = unpack_box(packed[int(re.findall(r"\d+", body)[at]) - 1])
-        zones[zone] = table
-    return zones
+    """The box of every sprite of every zone: zone -> name -> (w, h, anchor x, anchor y), from the packs."""
+    return {zone: read_pack(os.path.join(PACKS, zone + ".tpk"))[2] for zone in ZONES}
 
 
 def read_creature_boxes():
-    """The placement box of every character: name -> (w, h, anchor x, anchor y)."""
-    text = open(ANCHORS).read()
-    names = re.findall(r"'([^']*)'", re.search(r"local kCreature = \{\n(.*?)\n\}", text, re.S).group(1))
-    packed = [int(v) for v in re.findall(r"\d+", re.search(r"local kCBox = \{\n(.*?)\n\}", text, re.S).group(1))]
-    return {name: unpack_box(packed[at]) for at, name in enumerate(names)}
+    """The box of every character: name -> (w, h, anchor x, anchor y), from `creatures.tpk`."""
+    return read_pack(os.path.join(PACKS, "creatures.tpk"))[2]
 
 
 def atlas_rle2(payload):
@@ -199,9 +181,9 @@ class Art:
         return self.packs[zone]
 
     def frame(self, zone, name):
-        data, entries = self.pack(zone)
+        data, entries, _boxes = self.pack(zone)
         if name not in entries:
-            data, entries = self.pack("creatures")
+            data, entries, _boxes = self.pack("creatures")
         return sprite_image(data, entries, name)
 
     def box(self, zone, name, scale=1.0):

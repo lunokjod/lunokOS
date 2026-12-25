@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# Builds the creatures, items and twelve zone packs and tile_anchors.lua from the generated 2x sheets.
+# Builds the creatures, items and twelve zone packs from the generated 2x sheets, each sprite with its box in
+# the pack (TPK2 version 2).
 
 import math
 import os
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 ZONE_ORDER = ("forest", "castle", "abbey", "catacombs",
@@ -248,7 +249,7 @@ FURNISH_SLOTS = {
         ("castle_statue_knight_facing_sw", 88, 118), ("castle_statue_knight_facing_se", 88, 118),
         ("castle_statue_king_facing_se", 88, 132), ("castle_statue_queen_facing_sw", 88, 130),
         ("castle_statue_lion_facing_sw", 88, 92), ("castle_statue_lion_facing_se", 88, 102),
-        ("castle_statue_bust_facing_sw", 88, 96), None,
+        ("castle_statue_bust_facing_sw", 48, 72), None,
         ("anvil_ne_sw", 54, 52), ("bellows_ne_sw", 52, 58),
         ("forge_stone_sw", 84, 122), ("workbench_nw_se", 92, 88),
         ("grindstone_ne_sw", 52, 74), ("training_dummy_sw", 64, 100),
@@ -330,24 +331,27 @@ ABBEY_CLOISTER_SLOTS = [
     ("floor_slab_c", 128, 64), ("floor_slab_worn", 128, 64), ("floor_slab_tomb_a", 128, 64), ("floor_slab_tomb_b", 128, 64),
     ("floor_cloister_tile", 128, 64), ("floor_cobble_b", 128, 64), ("floor_grass_b", 128, 64), ("floor_flower_b", 128, 64),
     ("lavatorium", 96, 132), ("garth_cross", 44, 96), ("bench_stone", 72, 52), ("hedge_low_ne", 72, 48),
-    ("hedge_low_nw", 72, 48), ("hedge_corner", 72, 48), ("planter_herb", 72, 48), ("tree_yew", 100, 140),
+    ("hedge_low_nw", 72, 48), None, ("planter_herb", 72, 48), ("tree_yew", 100, 140),
     ("floor_mosaic_abbey", 128, 64), ("floor_inlay_abbey", 128, 64), ("floor_checker_abbey", 128, 64),
-    ("altar_plain_nw_se", 84, 106), ("choir_stall_ne_sw", 76, 100), ("choir_stall_nw_se", 76, 100),
+    ("altar_cross_nw_se", 84, 106), ("choir_stall_ne_sw", 76, 100), ("choir_stall_nw_se", 76, 100),
     ("scriptorium_desk_nw_se", 84, 72), ("abbey_table_nw_se", 84, 84),
 ]
 # **The missing hedge orientations**: the sheet draws only NE/NW; the south and east borders use the same
 # box hedge mirrored, as the shared fence tiles do.
 ABBEY_HEDGE_SLOTS = [
     ("hedge_low_se", 72, 64), ("hedge_low_sw", 72, 64),
-    ("hedge_corner_e", 80, 96), ("hedge_corner_w", 80, 96), ("hedge_corner_s", 144, 64),
+    None, None, None,
 ]
 ABBEY_FURNISH_SLOTS = [
     ("bed_abbey_head_ne", 148, 112), ("bed_abbey_head_sw", 148, 112),
     ("bed_abbey_head_nw", 148, 112), ("bed_abbey_head_se", 148, 112),
-    ("chair_abbey_facing_sw", 48, 70), ("chair_abbey_facing_se", 48, 70),
-    ("chair_abbey_facing_ne", 48, 46), ("chair_abbey_facing_nw", 48, 46),
+    ("chair_abbey_facing_sw", 48, 68), ("chair_abbey_facing_se", 48, 68),
+    ("chair_abbey_facing_ne", 48, 59), ("chair_abbey_facing_nw", 48, 59),
 ]
 ABBEY_CHAIR_SLOTS = {slot[0] for slot in ABBEY_FURNISH_SLOTS if slot[0].startswith("chair_abbey_")}
+# Slots every zone pack carries: the four facing chairs and the plain oak table (the library lays reading tables
+# and desks with it in any zone's pack, leaving the alchemy bench of the alchemy pack for the still room).
+ABBEY_SHARED_SLOTS = ABBEY_CHAIR_SLOTS | {"abbey_table_nw_se"}
 # **The replacement cloister arcade**: full-height seamless bays of prompt_arcade_abbey, overriding the old low
 # arcade slots of the cloister sheet once the sheet is present.
 ABBEY_ARCADE_SLOTS = [
@@ -360,9 +364,10 @@ ABBEY_ARCADE_SLOTS = [
 # **The down stairwell** the sheets draw as a block: the correction sheet has three slots in one row (castle,
 # abbey, catacombs), a flat opening in the floor like the old atlas had, and its box is the diamond of one cell:
 # the sheet draws that diamond 1.57:1 (640 x 407) where the floor is 2:1 (128 x 64), so the ink is squashed
-# vertically into the cell footprint, the same one `floor_*` and `path_*` use.
+# vertically into the cell footprint, the same one `floor_*` and `path_*` use. The alchemy sheet draws a flight
+# rising out of the floor in that slot, so the pack of the library takes the stone stairwell of the castle slot.
 STAIRS_DOWN_SHEET = "prompt_stairs_down.png"
-STAIRS_DOWN_COLUMN = {"castle": 0, "abbey": 1, "catacombs": 2}
+STAIRS_DOWN_COLUMN = {"castle": 0, "abbey": 1, "catacombs": 2, "alchemy": 0}
 STAIRS_DOWN_BOX = (128, 64, 64, 32)
 
 PAL = {
@@ -500,7 +505,7 @@ PAL = {
         "crate": "crate", "barrel_stack": "barrel", "crate_stack": "crate",
         "armor_stand": "saint_se", "training_dummy": "saint_sw", "brazier": "torch",
         "candelabra": "lantern", "cabinet": "sack", "shelf": "crate", "bookcase": "tapestry",
-        "bed": "bench_a", "desk": "bench_b", "statue": "saint_se", "altar": "altar_plain_nw_se",
+        "bed": "bench_a", "desk": "bench_b", "statue": "saint_se", "altar": "altar_cross_nw_se",
         "lectern": "bench_a", "kneeler": "bench_a", "sarcophagus": "stone_pot",
         "coffin": "stone_pot", "bones": "stone_pot", "cage": "crate",
         "iron_maiden": "saint_sw", "pillory": "low_wall", "torture_rack": "bench_a",
@@ -575,6 +580,16 @@ WALL_DECOR_OLD = {
     "skull": (26, 38, -10, 90),
     "cage": (22, 54, -12, 94),
 }
+# **The panels hung on a wall**: the sheets draw the banner, the painting, the mirror and the tapestry as one
+# frontal sign with a hanger, so they are sheared onto the face of the wall they hang on (see `category_art`).
+WALL_SHEAR = set()
+for _name in ("banner", "painting", "mirror", "tapestry"):
+    WALL_SHEAR.add(_name + "_ne")
+    WALL_SHEAR.add(_name + "_nw")
+# **Only the sign sheets**: a zone without a sign of its own takes what its palette has (the forest hangs a gate or a
+# boulder under those names) and a gate or a rock is not sheared onto a wall.
+WALL_SHEAR_SLOTS = {"banner", "tapestry", "painting", "mirror", "star_chart"}
+
 WALL_DECOR = set(WALL_DECOR_OLD)
 GENERATED_DECOR_SLOTS = {
     "painting", "tapestry", "banner", "shield", "sconce", "lantern", "torch",
@@ -632,6 +647,7 @@ CAT_BOX = {
     'fence_sw': (72, 70, 64, 38),
     'fireplace_ne': (54, 82, 4, 82),
     'fireplace_nw': (54, 82, 50, 82),
+    'firewood': (66, 44, 33, 38),
     'floor_brick': (128, 64, 64, 32),
     'floor_checker': (128, 64, 64, 32),
     'floor_cobble': (128, 64, 64, 32),
@@ -731,6 +747,7 @@ CAT_BOX = {
     'tree_oak': (180, 224, 90, 212),
     'tree_pine': (206, 282, 110, 268),
     'trough': (84, 66, 42, 46),
+    'tun': (86, 96, 43, 88),
     'wall_alt_ne': (72, 132, 8, 128),
     'wall_alt_nw': (72, 132, 64, 128),
     'wall_alt_se': (72, 132, 8, 100),
@@ -746,10 +763,13 @@ CAT_BOX = {
     'wall_low_sw': (72, 84, 64, 52),
     'wall_ne': (72, 132, 8, 128),
     'wall_nw': (72, 132, 64, 128),
-    'wall_reinforced_ne': (80, 136, 16, 128),
-    'wall_reinforced_nw': (80, 136, 64, 128),
-    'wall_reinforced_se': (80, 136, 16, 104),
-    'wall_reinforced_sw': (80, 136, 64, 104),
+    # **A wall variant is a wall bay of the same size**: the reinforced variant carried an 80 x 136 box (the
+    # sheet it came from), so it stood taller and wider than the plain wall of its own row; it takes the plain
+    # bay, and one art (the castle's own reinforced wall, the catacombs' block) is cut to the same wall.
+    'wall_reinforced_ne': (72, 132, 8, 128),
+    'wall_reinforced_nw': (72, 132, 64, 128),
+    'wall_reinforced_se': (72, 132, 8, 100),
+    'wall_reinforced_sw': (72, 132, 64, 100),
     'wall_ruined_ne': (72, 132, 8, 128),
     'wall_ruined_nw': (72, 132, 64, 128),
     'wall_ruined_se': (72, 132, 8, 100),
@@ -795,6 +815,8 @@ def slot_spec(zone, category):
         return None, False
     palette = PAL[zone]
     slot = palette.get(category)
+    if slot is None:
+        slot = SHARED_EXTRA_SLOTS.get(category)
     if slot is None:
         suffix = category_suffix(category)
         base = category[:-3] if suffix else category
@@ -947,8 +969,241 @@ def decor_sign(art, slot):
     return -1 if slope < -2 else (1 if slope > 2 else 0)
 
 
+# **The walls of the packs on the 2:1 lattice**: most zone sheets draw their wall block at a slope of 0.6 to
+# 0.7 (the base falls close to 40 px over the 64 px of a cell) while the floor and the abbey walls follow
+# the lattice (32 px over 64 px), so a row of those walls steps up at every tile. The affine matrix
+#     x' = x,   y' = b*x + d*y + t   with   d = 1 / (|m| + 0.5),   b = 0.5 * sign(m) - d*m
+# sends the wall direction (1, m) to (1, 0.5 * sign(m)) and keeps the thickness direction (1,
+# -0.5 * sign(m)) of the top cap and the end face at -0.5 * sign(m): the volume of the wall stays a box on
+# the lattice. The anchor is recomputed from the ink box, so the wall stays on the edge of its cell. Walls
+# already on the lattice (abbey, feast, dorm) are left alone, and so are the irregular ones whose base line
+# is not a straight wall edge (the abbey benches). A variant already on the lattice whose base sits off the
+# line of its plain wall (the low wall, taken from another box) is only moved down or up onto that line.
+WALL_ISO_TOL = 0.025
+WALL_ISO_TOP_TOL = 0.03
+
+
+def wall_iso_kind(category):
+    """`wall`, `opening`, `corner` or None: the categories that stand in the wall line of a room."""
+    if category not in CAT_BOX:
+        return None
+    if category == "wall_corner":
+        return "corner"
+    if category.endswith(("_ne", "_nw", "_se", "_sw")):
+        if category.startswith("wall_"):
+            return "wall"
+        if category.startswith(("arch_", "door_open_", "door_barred_")):
+            return "opening"
+    return None
+
+
+def _wall_edge_points(art, which, x0, x1):
+    w, h = art.size
+    alpha = art.getchannel("A").tobytes()
+    pts = []
+    for x in range(x0, x1):
+        ys = range(h - 1, -1, -1) if which == "bottom" else range(h)
+        for y in ys:
+            if alpha[y * w + x] >= 128:
+                pts.append((x, y))
+                break
+    return pts
+
+
+def _line_fit(pts):
+    n = len(pts)
+    if n < 2:
+        return None
+    sx = sum(p[0] for p in pts)
+    sy = sum(p[1] for p in pts)
+    sxx = sum(p[0] * p[0] for p in pts)
+    sxy = sum(p[0] * p[1] for p in pts)
+    den = n * sxx - sx * sx
+    if den == 0:
+        return None
+    m = (n * sxy - sx * sy) / den
+    c = (sy - m * sx) / n
+    res = sum(abs(y - (m * x + c)) for x, y in pts) / n
+    return m, c, res
+
+
+def _wall_base_line(art, sign):
+    """The straight base line of a wall block through the bottom of its ink, with a RANSAC that ignores the
+    opening of a door, the leaf of an open door and the curved end of the tile."""
+    w, _h = art.size
+    pts = _wall_edge_points(art, "bottom", 2, w - 2)
+    best = None
+    n = len(pts)
+    for i in range(0, n, 2):
+        x1, y1 = pts[i]
+        for j in range(i + 12, n, 2):
+            x2, y2 = pts[j]
+            if x2 == x1:
+                continue
+            m = (y2 - y1) / (x2 - x1)
+            if m * sign < 0 or not (0.25 <= abs(m) <= 0.95):
+                continue
+            c = y1 - m * x1
+            inliers = [p for p in pts if abs(p[1] - (m * p[0] + c)) <= 1.3]
+            if best is None or len(inliers) > best[0]:
+                best = (len(inliers), inliers)
+    if best is None or best[0] < 12:
+        return None
+    fit = _line_fit(best[1])
+    if fit is None or fit[2] > 1.0:
+        return None
+    return fit[0], fit[1]
+
+
+def _wall_top_line(art):
+    w, _h = art.size
+    pts = _wall_edge_points(art, "top", int(w * 0.2), int(w * 0.8))
+    return _line_fit(pts) if len(pts) >= 8 else None
+
+
+def _iso_warp(art, box, b, d, t):
+    """Apply `x' = x, y' = b*x + d*y + t` in cell-relative coordinates and return the cropped art with its
+    anchor moved by the same amount, so the wall keeps its place on the cell edge."""
+    _w, _h, ax, ay = box
+    alpha = art.getchannel("A").tobytes()
+    w, h = art.size
+    x0, x1 = w, 0
+    y0, y1 = h, 0
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if alpha[row + x] >= 128:
+                if x < x0:
+                    x0 = x
+                if x > x1:
+                    x1 = x
+                if y < y0:
+                    y0 = y
+                if y > y1:
+                    y1 = y
+    x1 += 1
+    y1 += 1
+    ux = [x0 - ax, x1 - ax]
+    uy = [y0 - ay, y1 - ay]
+    ys = [b * x + d * y + t for x in ux for y in uy]
+    uy0 = math.floor(min(ys))
+    uy1 = math.ceil(max(ys))
+    ux0 = ux[0]
+    w2 = ux[1] - ux[0]
+    h2 = uy1 - uy0
+    # output (xo, yo) -> input ((xo + ux0) + ax, ((yo + uy0) - b*(xo + ux0) - t)/d + ay)
+    data = (1.0, 0.0, float(ux0 + ax), -b / d, 1.0 / d, (uy0 - b * ux0 - t) / d + ay)
+    warped = art.transform((w2, h2), Image.AFFINE, data, resample=Image.BILINEAR)
+    px = warped.load()
+    for y in range(h2):
+        for x in range(w2):
+            r, g, bl, al = px[x, y]
+            if al >= 128:
+                px[x, y] = (0, 0, 0, 255) if r + g + bl < 384 else (255, 255, 255, 255)
+            else:
+                px[x, y] = (0, 0, 0, 0)
+    return warped, (w2, h2, -ux0, -uy0)
+
+
+def iso_walls(mg, tile_arts, geom):
+    """Put every wall of the built packs in the 2:1 lattice of the floor (see `wall_iso_kind`)."""
+    for zone in sorted(tile_arts):
+        tiles = tile_arts[zone]
+        boxes = geom[zone]
+        ref = {}
+        for suffix in ("ne", "nw", "se", "sw"):
+            cat = "wall_" + suffix
+            if cat not in tiles:
+                continue
+            box = unpack_box(boxes[cat])
+            sign = 1 if suffix in ("ne", "sw") else -1
+            line = _wall_base_line(tiles[cat], sign)
+            if line is not None:
+                ref[suffix] = (line[0], line[0] * box[2] + line[1] - box[3])
+        for cat in sorted(tiles):
+            kind = wall_iso_kind(cat)
+            if kind is None or kind == "corner":
+                continue
+            art = tiles[cat]
+            box = unpack_box(boxes[cat])
+            w, h, ax, ay = box
+            suffix = cat[-2:]
+            top = _wall_top_line(art)
+            sign = 1 if suffix in ("ne", "sw") else -1
+            line = _wall_base_line(art, sign)
+            if line is None:
+                continue
+            m, c = line
+            k = m * ax + c - ay
+            target = ref.get(suffix, (m, k))[1]
+            if kind == "wall" and zone in WALL_RECTIFY_ZONES:
+                # **A wall whose foot and rail the sheet drew apart**: `wall_rectify` puts both on the lattice
+                # and levels the height of the face column by column — an affine cannot, it takes the rail as
+                # far off as it brings the foot home. The panel is then moved onto the base line of the plain
+                # wall of the zone, as every other wall variant is.
+                art2, box2 = wall_rectify(art, cat, box)
+                if art2 is not art:
+                    lines = _wall_face_lines(art2)
+                    k2 = lines[0][0] * ax + lines[0][1] - box2[3] if lines is not None else k
+                    if abs(k2 - target) > 2.0:
+                        art2, box2 = _iso_warp(art2, box2, 0.0, 1.0, target - k2)
+                    art2, box2 = mg.trim_box(art2, box2)
+                    tiles[cat] = art2
+                    boxes[cat] = packed_box(*box2)
+                    print("%s %s: wall on the 2:1 lattice %dx%d anchor (%d,%d)" % (
+                        zone, cat, box2[0], box2[1], box2[2], box2[3]))
+                    continue
+            if top is not None and abs(abs(top[0]) - 0.5) <= WALL_ISO_TOP_TOL:
+                # The face is on the lattice already: a wall variant that only sits beside its base line
+                # (the low wall of another box) is moved onto it, nothing else.
+                if kind == "wall" and abs(abs(m) - 0.5) <= 0.035 and abs(k - target) > 2.0:
+                    art2, box2 = _iso_warp(art, box, 0.0, 1.0, target - k)
+                else:
+                    continue
+            else:
+                if abs(abs(m) - 0.5) <= WALL_ISO_TOL:
+                    continue
+                d = 1.0 / (abs(m) + 0.5)
+                b = 0.5 * sign - d * m
+                art2, box2 = _iso_warp(art, box, b, d, target - d * k)
+            art2, box2 = mg.trim_box(art2, box2)
+            tiles[cat] = art2
+            boxes[cat] = packed_box(*box2)
+            print("%s %s: wall on the 2:1 lattice %dx%d anchor (%d,%d)" % (zone, cat, box2[0], box2[1],
+                                                                          box2[2], box2[3]))
+        # The corner is the two plain walls of the zone meeting in the corner cell: `wall_nw` and `wall_ne`
+        # are drawn one over the other in cell-relative coordinates, so the corner has the height, the slope,
+        # the top cap and the base of the walls it joins. The corner piece of the sheets is drawn at its own
+        # scale (it stands over the walls) and in catacombs and courtyard it is an inside corner, so the
+        # sheet tile is not used.
+        if "wall_corner" not in tiles or "wall_ne" not in tiles or "wall_nw" not in tiles:
+            continue
+        sheet_corner = tiles["wall_corner"]
+        sb = unpack_box(boxes["wall_corner"])
+        left = _line_fit(_wall_edge_points(sheet_corner, "bottom", int(sb[0] * 0.16), int(sb[0] * 0.44)))
+        right = _line_fit(_wall_edge_points(sheet_corner, "bottom", int(sb[0] * 0.56), int(sb[0] * 0.84)))
+        if left is None or right is None or not (left[0] < -0.15 and right[0] > 0.15):
+            print("%s wall_corner: the sheet has no outer corner (inside corner); the corner is wall_nw + wall_ne"
+                  % zone)
+        art_ne, box_ne = tiles["wall_ne"], unpack_box(boxes["wall_ne"])
+        art_nw, box_nw = tiles["wall_nw"], unpack_box(boxes["wall_nw"])
+        ux0 = min(-box_nw[2], -box_ne[2])
+        ux1 = max(box_nw[0] - box_nw[2], box_ne[0] - box_ne[2])
+        uy0 = min(-box_nw[3], -box_ne[3])
+        uy1 = max(box_nw[1] - box_nw[3], box_ne[1] - box_ne[3])
+        corner = Image.new("RGBA", (ux1 - ux0, uy1 - uy0), (0, 0, 0, 0))
+        corner.alpha_composite(art_nw, (-box_nw[2] - ux0, -box_nw[3] - uy0))
+        corner.alpha_composite(art_ne, (-box_ne[2] - ux0, -box_ne[3] - uy0))
+        corner, corner_box = mg.trim_box(corner, (ux1 - ux0, uy1 - uy0, -ux0, -uy0))
+        tiles["wall_corner"] = corner
+        boxes["wall_corner"] = packed_box(*corner_box)
+        print("%s wall_corner: corner built from wall_nw + wall_ne %dx%d anchor (%d,%d)" % (
+            zone, corner_box[0], corner_box[1], corner_box[2], corner_box[3]))
+
+
 def category_art(mg, zone, category, arts):
     base, side = wall_decor_side(category)
+    slot = None
     if base is not None:
         slot, _ = slot_spec(zone, base)
         art = arts[slot]
@@ -962,8 +1217,12 @@ def category_art(mg, zone, category, arts):
         art = arts[slot]
         if flip or (zone, category) in CATEGORY_FLIP:
             art = art.transpose(Image.FLIP_LEFT_RIGHT)
+        if slot == "wood_gate" and category.startswith("wood_gate"):
+            return iso_gate(art, 1 if category.endswith("_ne") else -1)
     if (zone, category) in CATEGORY_WARP:
         art = tile_perspective(art)
+    if (zone, category) in CATEGORY_ISO:
+        art = iso_alchemy_table(art)
     box = CAT_BOX_BY_ZONE.get(zone, {}).get(category)
     if box is None:
         box = CAT_BOX.get(category)
@@ -971,7 +1230,15 @@ def category_art(mg, zone, category, arts):
         return art, tile_box_for(category, art)
     w, h, ax, ay = box
     if is_grid_tile(category):
-        return resize_ink(art, w, h), box
+        art = resize_ink(art, w, h)
+        if category in WALL_SHEAR and slot in WALL_SHEAR_SLOTS:
+            # **A flat panel hung on a wall** leans with the wall it hangs on: the banner, the painting, the mirror
+            # and the tapestry the sheets draw as a frontal sign are sheared to the face of the wall, hanging from
+            # the far end (`ax`), so the sign leans down along the wall and never pokes over its cornice.
+            k = 0.5 if category.endswith("_ne") else -0.5
+            art, off = shear_vertical(art, k, ax)
+            return art, (art.width, art.height, ax, ay + off)
+        return art, box
     scale = min(1.0, w / float(art.width), h / float(art.height))
     sw = max(1, int(round(art.width * scale)))
     sh = max(1, int(round(art.height * scale)))
@@ -980,6 +1247,8 @@ def category_art(mg, zone, category, arts):
         # 128 px depth the old 552-wide box carried.
         return resize_ink(art, sw, sh), furnish_box(sw, sh)
     art = resize_ink(art, sw, sh)
+    if (zone, category) in CATEGORY_ISO:
+        return art, furnish_box(sw, sh)
     if (zone, category) in CATEGORY_PERSPECTIVE:
         art = tile_perspective(art)
         target = CATEGORY_PERSPECTIVE[(zone, category)]
@@ -1110,6 +1379,51 @@ def align_openings(zone, arts):
             arts[slot] = iso_align_opening(art, wall)
 
 
+# **The low wooden gate** (`wood_gate_ne`, `wood_gate_nw`): it stands on the fence line of a cell edge. The generated
+# sheets draw it almost from the front —a base of 0.2 where the floor is 2:1—, so it is sheared until the base and
+# the top rail follow the edge, cut to the width of the fence and given the box that puts its base on the fence's.
+GATE_W = 72
+GATE_AX = 8
+GATE_LINE = 21.5  # the base line of the fence of a pack, y = +-0.5 x - 21.5 under the centre of the cell
+
+
+def gate_base(art):
+    """The slope of the base of a gate and the y of that line at x = 0."""
+    w, h = art.size
+    alpha = art.getchannel("A").tobytes()
+    xs, ys = [], []
+    for x in range(int(w * 0.22), max(int(w * 0.22) + 1, int(w * 0.82))):
+        for y in range(h - 1, -1, -1):
+            if alpha[y * w + x] >= 128:
+                xs.append(x)
+                ys.append(y)
+                break
+    if not xs:
+        return 0.0, 0.0
+    mx = sum(xs) / float(len(xs))
+    my = sum(ys) / float(len(ys))
+    den = sum((x - mx) ** 2 for x in xs)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den if den else 0.0
+    return slope, my - slope * mx
+
+
+def iso_gate(art, sign):
+    """The gate art sheared to the 2:1 of the floor, as wide as the fence, with the box that stands it in place."""
+    target = 0.5 * sign
+    slope, _ = gate_base(art)
+    k = target - slope
+    w, h = art.size
+    nh = h + int(math.ceil(abs(k) * w))
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1, 0, 0, -k, 1, min(0.0, k * w)), resample=Image.Resampling.BICUBIC)
+    sh = max(1, int(round(nh * GATE_W / float(w))))
+    out = resize_ink(warped, GATE_W, sh)
+    _, c = gate_base(out)
+    ax = GATE_AX if sign > 0 else GATE_W - GATE_AX
+    ay = c + (0.5 if sign > 0 else -0.5) * ax + GATE_LINE
+    return out, (GATE_W, sh, ax, max(1, min(sh - 1, int(round(ay)))))
+
+
 def clean_cell(cell):
     w, h = cell.size
     mask = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
@@ -1205,6 +1519,13 @@ def furnish_box(w, h):
     return (w, h, w // 2, max(1, h - w // 4))
 
 
+# The shelves and cabinets are boxes drawn with leaning vertical edges and a base rim off the room's 2:1 axes;
+# `iso_shelf` reprojects the lid and the two faces of the body onto a 2:1 box of the same size and own anchor.
+FURNISH_BOX_ISO = {"shelf_stocked_nw_se", "shelf_empty_nw_se", "cabinet_nw_se", "cabinet_ne_sw"}
+# **The bust on its plinth** is squashed into the box its prompt asked for (88 x 96 for 88 x 131 of ink) and its
+# base is drawn with one rim at 0.39 and the other at -0.54; `iso_bust` reads its three axes and sends them to the
+# room's with one linear map.
+BUST = "castle_statue_bust_facing_sw"
 FURNISH_WARDROBES = {
     "castle_bookcase_carved_facing_sw", "castle_bookcase_carved_facing_se",
     "castle_bookcase_carved_facing_ne", "castle_bookcase_carved_facing_nw",
@@ -1234,6 +1555,9 @@ CATEGORY_PERSPECTIVE = {("feast", "chair"): None}
 CATEGORY_FLIP = {("feast", "table")}
 # The feast trestle also has shallow 0.35/0.42 top edges; warp it to the room's 2:1 axes before sizing it.
 CATEGORY_WARP = {("feast", "table")}
+# The alchemy bench is drawn with its top face on axes of about +0.53 and -0.34; the affine matrix turns both to
+# the room's +-0.50 and leaves its legs vertical.
+CATEGORY_ISO = {("alchemy", "table")}
 
 
 def furnish_boundary(art):
@@ -1266,7 +1590,1105 @@ def furnish_slope(pts, positive):
     return best_s
 
 
+# **The bar workbench** (`workbench_nw_se`): the furnishing sheet draws its top skewed, one edge at -0.70 and the
+# other at +0.29 where a 2:1 top is +-0.50. A vertical shear and a touch of vertical scale bring both edges to the
+# axes of the room and leave the width of the drawing alone, so the counter stays as wide as it was cut —
+# `tile_perspective` squeezed it to 72 px.
+def workbench_top(art):
+    """The slopes of the two edges of the top, from the left corner up to the apex and from there to the right."""
+    w, h = art.size
+    alpha = art.getchannel("A").tobytes()
+    top = [None] * w
+    for x in range(w):
+        for y in range(h):
+            if alpha[y * w + x] >= 128:
+                top[x] = y
+                break
+    xs = [x for x in range(w) if top[x] is not None]
+    if len(xs) < 9:
+        return -0.5, 0.5
+    apex = min(xs, key=lambda x: top[x])
+
+    def fit(x0, x1):
+        pts = [(x, top[x]) for x in range(x0, x1) if top[x] is not None]
+        if len(pts) < 4:
+            return None
+        mx = sum(p[0] for p in pts) / len(pts)
+        my = sum(p[1] for p in pts) / len(pts)
+        den = sum((p[0] - mx) ** 2 for p in pts)
+        return sum((p[0] - mx) * (p[1] - my) for p in pts) / den if den else None
+
+    s_l, s_r = fit(xs[0] + 2, apex), fit(apex + 2, xs[-1] - 1)
+    if s_l is None or s_r is None:
+        return -0.5, 0.5
+    return s_l, s_r
+
+
+def iso_workbench(art):
+    s_l, s_r = workbench_top(art)
+    span = s_r - s_l
+    if span <= 0.1:
+        return art
+    d = 1.0 / span
+    c = 0.5 - d * s_r
+    w, h = art.size
+    ys = [c * x + d * y for x in (0, w) for y in (0, h)]
+    min_y = min(ys)
+    nh = max(1, int(math.ceil(max(ys) - min_y)))
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1.0, 0.0, 0.0, -c, 1.0 / d, -min_y / d),
+                           resample=Image.Resampling.BICUBIC)
+    return resize_ink(warped, w, nh)
+
+
+def table_top_slopes(art):
+    """The two tabletop axes of the alchemy bench, from the straight rim at each corner before the bottles rise."""
+    w, h = art.size
+    alpha = art.getchannel("A").tobytes()
+    top = [None] * w
+    for x in range(w):
+        for y in range(h):
+            if alpha[y * w + x] >= 128:
+                top[x] = y
+                break
+    xs = [x for x in range(w) if top[x] is not None]
+    if len(xs) < 24:
+        return 0.5, 0.5
+
+    def fit(x0, x1):
+        pts = [(x, top[x]) for x in range(x0, x1 + 1) if top[x] is not None]
+        if len(pts) < 4:
+            return None
+        mx = sum(p[0] for p in pts) / len(pts)
+        my = sum(p[1] for p in pts) / len(pts)
+        den = sum((p[0] - mx) ** 2 for p in pts)
+        return sum((p[0] - mx) * (p[1] - my) for p in pts) / den if den else None
+
+    left = fit(xs[0] + 2, xs[0] + max(6, int(w * 0.13)))
+    right = fit(xs[-1] - max(6, int(w * 0.14)), xs[-1] - 1)
+    if left is None or right is None or left >= 0 or right <= 0:
+        return 0.5, 0.5
+    return right, -left
+
+
+def iso_alchemy_table(art):
+    """Turn the alchemy bench's tabletop axes to the room's 2:1 axes with an affine matrix (legs stay vertical),
+    keeping the sprite's width and cropping the sheared slack, so its volume stays as drawn."""
+    s_pos, s_neg = table_top_slopes(art)
+    if abs(s_pos - 0.5) < 0.03 and abs(s_neg - 0.5) < 0.03:
+        return art
+    a = 1.0 / (s_pos + s_neg)
+    b = (s_neg - s_pos) / (2.0 * (s_pos + s_neg))
+    w, h = art.size
+    ys = [a * y + b * x for x in (0, w) for y in (0, h)]
+    min_y, max_y = min(ys), max(ys)
+    nh = max(1, int(math.ceil(max_y - min_y)))
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1.0, 0.0, 0.0, -b / a, 1.0 / a, min_y / a),
+                           resample=Image.Resampling.BICUBIC)
+    out = Image.new("RGBA", (w, nh), (0, 0, 0, 0))
+    sp, op = warped.load(), out.load()
+    for y in range(nh):
+        for x in range(w):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    box = out.getbbox()
+    return out.crop(box) if box else out
+
+
+def _solve2(px, py, ax, ay, bx, by):
+    det = ax * by - ay * bx
+    return (px * by - py * bx) / det, (ax * py - ay * px) / det
+
+
+def abbey_table_corners(art):
+    """The tabletop corners of the plain oak table (left, back, right, front) from the straight rims of its
+    silhouette; the two rims are the table's horizontal axes."""
+    w, h = art.size
+    alpha = art.getchannel("A").tobytes()
+    top = [None] * w
+    for x in range(w):
+        for y in range(h):
+            if alpha[y * w + x] >= 128:
+                top[x] = y
+                break
+    xs = [x for x in range(w) if top[x] is not None]
+    if len(xs) < 24:
+        return None
+    ymin = min(top[x] for x in xs)
+    apex = next(x for x in xs if top[x] == ymin)
+
+    def fit(x0, x1):
+        pts = [(x, top[x]) for x in range(x0, x1 + 1) if top[x] is not None]
+        if len(pts) < 4:
+            return None
+        mx = sum(p[0] for p in pts) / len(pts)
+        my = sum(p[1] for p in pts) / len(pts)
+        den = sum((p[0] - mx) ** 2 for p in pts)
+        s = sum((p[0] - mx) * (p[1] - my) for p in pts) / den if den else None
+        return None if s is None else (s, my - s * mx)
+
+    left, right = fit(xs[0], apex - 2), fit(apex + 2, xs[-1])
+    if left is None or right is None:
+        return None
+    s_bl, b_bl = left
+    s_br, b_br = right
+    if not (0.15 < s_br < 1.2 and 0.15 < -s_bl < 1.2):
+        return None
+    lx = float(xs[0])
+    rx = float(xs[-1])
+    Lc = (lx, s_bl * lx + b_bl)
+    Rc = (rx, s_br * rx + b_br)
+    bx = (b_br - b_bl) / (s_bl - s_br)
+    Bc = (bx, s_bl * bx + b_bl)
+    Fc = (Lc[0] + Rc[0] - Bc[0], Lc[1] + Rc[1] - Bc[1])
+    return Lc, Bc, Rc, Fc, s_bl, s_br
+
+
+def iso_abbey_table(art):
+    """The plain oak table is drawn from a higher camera than the room: its top edges slope +0.600 and -0.666
+    where the room's are +-0.50. The source camera is recovered from those two slopes, the tabletop's real sides
+    and the table's height are measured in that camera, and the sprite is reprojected into the room's 2:1 camera
+    (the 3D change of projection): the top face is mapped by the camera matrix and the vertical faces (apron and
+    legs) by the planes of the two front faces, so the table keeps its size, its real proportions and height."""
+    corners = abbey_table_corners(art)
+    w, h = art.size
+    if corners is None:
+        return art, furnish_box(w, h)
+    L, B, R, F, s_bl, s_br = corners
+    s_pos, s_neg = s_br, -s_bl
+    sin_th = min(0.95, math.sqrt(s_pos * s_neg))
+    cos_th = math.sqrt(1.0 - sin_th * sin_th)
+    ang = math.atan(s_neg / sin_th)
+    sin_a, cos_a = math.sin(ang), math.cos(ang)
+    eA_s = (sin_a, cos_a * sin_th)
+    eB_s = (cos_a, -sin_a * sin_th)
+    zS = (0.0, cos_th)
+    u = (B[0] - L[0], B[1] - L[1])
+    v = (F[0] - L[0], F[1] - L[1])
+    LA = math.hypot(*v) / math.hypot(*eA_s)
+    LB = math.hypot(*u) / math.hypot(*eB_s)
+    eA_t = (0.7071067811865476, 0.3535533905932738)
+    eB_t = (0.7071067811865476, -0.3535533905932738)
+    cth = 0.8660254037844386
+    scale = (R[0] - L[0]) / ((LA + LB) * eA_t[0])
+    aT = (eA_t[0] * scale, eA_t[1] * scale)
+    bT = (eB_t[0] * scale, eB_t[1] * scale)
+    zT = (0.0, cth * scale)
+    Ft = (LA * aT[0], LA * aT[1])
+    Bt = (LB * bT[0], LB * bT[1])
+    Rt = (Ft[0] + Bt[0], Ft[1] + Bt[1])
+    alpha = art.getchannel("A").tobytes()
+    height = 0.0
+    minx = miny = 1e9
+    maxx = maxy = -1e9
+    for y in range(h):
+        for x in range(w):
+            if alpha[y * w + x] < 128:
+                continue
+            al, be = _solve2(x - L[0], y - L[1], v[0], v[1], u[0], u[1])
+            if -0.02 <= al <= 1.02 and -0.02 <= be <= 1.02:
+                al = min(1.0, max(0.0, al))
+                be = min(1.0, max(0.0, be))
+                tx = al * Ft[0] + be * Bt[0]
+                ty = al * Ft[1] + be * Bt[1]
+            elif x <= F[0]:
+                a_, h_ = _solve2(x - F[0], y - F[1], eA_s[0], eA_s[1], zS[0], zS[1])
+                if h_ < -0.5:
+                    continue
+                tx = Ft[0] + a_ * aT[0] + h_ * zT[0]
+                ty = Ft[1] + a_ * aT[1] + h_ * zT[1]
+                height = max(height, h_)
+            else:
+                b_, h_ = _solve2(x - F[0], y - F[1], eB_s[0], eB_s[1], zS[0], zS[1])
+                if h_ < -0.5:
+                    continue
+                tx = Ft[0] + b_ * bT[0] + h_ * zT[0]
+                ty = Ft[1] + b_ * bT[1] + h_ * zT[1]
+                height = max(height, h_)
+            minx, maxx = min(minx, tx), max(maxx, tx)
+            miny, maxy = min(miny, ty), max(maxy, ty)
+    if height <= 1.0:
+        return art, furnish_box(w, h)
+    x0 = int(math.floor(minx)) - 1
+    x1 = int(math.ceil(maxx)) + 1
+    y0 = int(math.floor(miny)) - 1
+    y1 = int(math.ceil(maxy)) + 1
+    out_w, out_h = x1 - x0 + 1, y1 - y0 + 1
+    src = art.load()
+
+    def sample(xs, ys):
+        if xs <= -1 or ys <= -1 or xs >= w or ys >= h:
+            return 0.0, 0.0, 0.0, 0.0
+        xi, yi = int(math.floor(xs)), int(math.floor(ys))
+        fx, fy = xs - xi, ys - yi
+
+        def px(xx, yy):
+            if xx < 0 or yy < 0 or xx >= w or yy >= h:
+                return (255, 255, 255, 0)
+            return src[xx, yy]
+
+        p00, p10, p01, p11 = px(xi, yi), px(xi + 1, yi), px(xi, yi + 1), px(xi + 1, yi + 1)
+
+        def blend(k):
+            return ((p00[k] * (1 - fx) + p10[k] * fx) * (1 - fy) +
+                    (p01[k] * (1 - fx) + p11[k] * fx) * fy)
+
+        return blend(0), blend(1), blend(2), blend(3)
+
+    out = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    op = out.load()
+    for Y in range(out_h):
+        ty = y0 + Y
+        for X in range(out_w):
+            tx = x0 + X
+            al, be = _solve2(tx, ty, Ft[0], Ft[1], Bt[0], Bt[1])
+            if -0.01 <= al <= 1.01 and -0.01 <= be <= 1.01:
+                xs, ys = L[0] + al * v[0] + be * u[0], L[1] + al * v[1] + be * u[1]
+            elif tx <= Ft[0]:
+                a_, h_ = _solve2(tx - Ft[0], ty - Ft[1], aT[0], aT[1], zT[0], zT[1])
+                if h_ < -0.01:
+                    continue
+                xs, ys = F[0] + a_ * eA_s[0] + h_ * zS[0], F[1] + a_ * eA_s[1] + h_ * zS[1]
+            else:
+                b_, h_ = _solve2(tx - Ft[0], ty - Ft[1], bT[0], bT[1], zT[0], zT[1])
+                if h_ < -0.01:
+                    continue
+                xs, ys = F[0] + b_ * eB_s[0] + h_ * zS[0], F[1] + b_ * eB_s[1] + h_ * zS[1]
+            red, green, blue, a = sample(xs, ys)
+            if a >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) / 1000.0
+                op[X, Y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    box = out.getbbox()
+    if box is None:
+        return art, furnish_box(w, h)
+    art2 = out.crop(box)
+    midx = Rt[0] / 2.0
+    floor_y = Rt[1] / 2.0 + height * scale * cth
+    ax = midx - (x0 + box[0])
+    ay = floor_y - (y0 + box[1])
+    return art2, (art2.width, art2.height, int(round(ax)), int(round(ay)))
+
+
+def _homography(src, dst):
+    """The eight coefficients of the projective map that sends four source points to four destination points."""
+    rows, rhs = [], []
+    for (x, y), (u, v) in zip(src, dst):
+        rows.append([x, y, 1.0, 0.0, 0.0, 0.0, -u * x, -u * y])
+        rhs.append(u)
+        rows.append([0.0, 0.0, 0.0, x, y, 1.0, -v * x, -v * y])
+        rhs.append(v)
+    for i in range(8):
+        pivot = max(range(i, 8), key=lambda r: abs(rows[r][i]))
+        rows[i], rows[pivot] = rows[pivot], rows[i]
+        rhs[i], rhs[pivot] = rhs[pivot], rhs[i]
+        if abs(rows[i][i]) < 1e-12:
+            return None
+        for r in range(i + 1, 8):
+            f = rows[r][i] / rows[i][i]
+            for c in range(i, 8):
+                rows[r][c] -= f * rows[i][c]
+            rhs[r] -= f * rhs[i]
+    sol = [0.0] * 8
+    for i in range(7, -1, -1):
+        sol[i] = (rhs[i] - sum(rows[i][c] * sol[c] for c in range(i + 1, 8))) / rows[i][i]
+    return sol
+
+
+def _in_quad(quad, x, y):
+    sign = None
+    for i in range(4):
+        ax, ay = quad[i]
+        bx, by = quad[(i + 1) % 4]
+        cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+        if abs(cross) < 1e-9:
+            continue
+        side = cross > 0
+        if sign is None:
+            sign = side
+        elif side != sign:
+            return False
+    return True
+
+
+def shelf_corners(art):
+    """The corners of a shelf box: the lid's top face (left, back, right, front) from the straight rims of the
+    silhouette and the top of the front vertical edge, and the body's three visible vertical edges (top and
+    bottom of the left, front and right ones) from the long dark runs of the drawing."""
+    w, h = art.size
+    px = art.load()
+    top = [None] * w
+    bot = [None] * w
+    for x in range(w):
+        for y in range(h):
+            if px[x, y][3] >= 128:
+                top[x] = y
+                break
+        for y in range(h - 1, -1, -1):
+            if px[x, y][3] >= 128:
+                bot[x] = y
+                break
+    xs = [x for x in range(w) if top[x] is not None]
+    if len(xs) < 24:
+        return None
+    ymin = min(top[x] for x in xs)
+    apex = next(x for x in xs if top[x] == ymin)
+
+    def fit(x0, x1):
+        pts = [(x, top[x]) for x in range(x0, x1 + 1) if top[x] is not None]
+        if len(pts) < 4:
+            return None
+        mx = sum(p[0] for p in pts) / len(pts)
+        my = sum(p[1] for p in pts) / len(pts)
+        den = sum((p[0] - mx) ** 2 for p in pts)
+        s = sum((p[0] - mx) * (p[1] - my) for p in pts) / den if den else None
+        return None if s is None else (s, my - s * mx)
+
+    left, right = fit(xs[0] + 2, apex - 2), fit(apex + 2, xs[-1] - 2)
+    if left is None or right is None:
+        return None
+    s_bl, b_bl = left
+    s_br, b_br = right
+    if not (0.15 < s_br < 1.2 and 0.15 < -s_bl < 1.2):
+        return None
+    lx, rx = float(xs[0]), float(xs[-1])
+    L = (lx, s_bl * lx + b_bl)
+    R = (rx, s_br * rx + b_br)
+    bx = (b_br - b_bl) / (s_bl - s_br)
+    B = (bx, s_bl * bx + b_bl)
+
+    def dark(x, y):
+        red, green, blue, alpha = px[x, y]
+        return alpha >= 128 and (red * 299 + green * 587 + blue * 114) // 1000 < 140
+
+    def runs(x):
+        out, st = [], None
+        for y in range(h):
+            if dark(x, y):
+                if st is None:
+                    st = y
+            elif st is not None:
+                out.append((st, y - 1))
+                st = None
+        if st is not None:
+            out.append((st, h - 1))
+        return out
+
+    def verticals(x0, x1):
+        found = []
+        for x in range(x0, x1 + 1):
+            for st, en in runs(x):
+                if en - st >= 8:
+                    found.append((en - st, x, st, en))
+        if not found:
+            return None
+        longest = max(f[0] for f in found)
+        return [f for f in found if f[0] >= longest * 0.75]
+
+    def mean(group, edge_x):
+        return (sum(k[1] for k in group) / len(group), min(k[2] for k in group),
+                max(k[3] for k in group))
+
+    fb = max(xs, key=lambda x: bot[x])
+    Fb = (float(fb), float(bot[fb]))
+    lefts = verticals(xs[0], xs[0] + int(w * 0.15))
+    rights = verticals(xs[-1] - int(w * 0.15), xs[-1])
+    mids = verticals(int(xs[0] + w * 0.20), int(xs[0] + w * 0.80))
+    if not lefts or not rights or not mids:
+        return None
+    fronts = [k for k in mids if abs(k[3] - Fb[1]) <= 4]
+    if not fronts:
+        return None
+    left_x = min(k[1] for k in lefts)
+    right_x = max(k[1] for k in rights)
+    lx_b, lt_y, lb_y = mean([k for k in lefts if k[1] <= left_x + 3], left_x)
+    rx_b, rt_y, rb_y = mean([k for k in rights if k[1] >= right_x - 3], right_x)
+    nose = min(fronts, key=lambda k: abs(k[1] - Fb[0]))
+    fx_b, ft_y, _fb_y = mean([k for k in fronts if abs(k[1] - nose[1]) <= 3], nose[1])
+    return (L, B, R, (fx_b, ft_y), (lx_b, lt_y), (fx_b, ft_y), (rx_b, rt_y),
+            (lx_b, lb_y), Fb, (rx_b, rb_y))
+
+
+def _shelf_fit(art, box, tw, th):
+    """Scale the corrected shelf to the size its prompt asked for, keeping its aspect and its anchor."""
+    if not tw or not th:
+        return art, box
+    scale = min(tw / float(art.width), th / float(art.height))
+    sw = max(1, int(round(art.width * scale)))
+    sh = max(1, int(round(art.height * scale)))
+    if (sw, sh) == art.size:
+        return art, box
+    ax = box[2] * sw / float(art.width)
+    ay = box[3] * sh / float(art.height)
+    return resize_ink(art, sw, sh), (sw, sh, int(round(ax)), int(round(ay)))
+
+
+def iso_shelf(art, tw=None, th=None):
+    """The shelves and cabinets of the room-furniture sheet are boxes drawn with their vertical edges leaning and
+    their base rim on other slopes than their top, where the room's boxes have vertical edges and +-0.50 rims.
+    The source camera is recovered from the lid's top rims, the lid's and the body's real widths, depth and height
+    are measured in it, and the drawing is reprojected into the room's 2:1 camera: the lid's top face and the two
+    vertical faces of the body are three planes, each with its own projective map (homography), so the body keeps
+    its vertical edges and its size and the lid keeps the overhang it was drawn with."""
+    corners = shelf_corners(art)
+    w, h = art.size
+    if corners is None:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    L, B, R, F, Lt, Ft, Rt, Lb, Fb, Rb = corners
+    v = (F[0] - L[0], F[1] - L[1])
+    u = (B[0] - L[0], B[1] - L[1])
+    if v[0] < 1.0 or u[0] < 1.0 or R[0] - F[0] < 1.0:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    s_pos = (v[1] / v[0] + (R[1] - B[1]) / (R[0] - B[0])) / 2.0
+    s_neg = (-u[1] / u[0] - (R[1] - F[1]) / (R[0] - F[0])) / 2.0
+    if not (0.15 < s_pos < 1.3 and 0.15 < s_neg < 1.3):
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    sin_th = min(0.95, math.sqrt(s_pos * s_neg))
+    cos_th = math.sqrt(1.0 - sin_th * sin_th)
+    ang = math.atan(s_neg / sin_th)
+    eA_s = (math.sin(ang), math.cos(ang) * sin_th)
+    eB_s = (math.cos(ang), -math.sin(ang) * sin_th)
+    LA = math.hypot(*v) / math.hypot(*eA_s)
+    LB = math.hypot(*u) / math.hypot(*eB_s)
+    eA_t = (0.7071067811865476, 0.3535533905932738)
+    eB_t = (0.7071067811865476, -0.3535533905932738)
+    cth = 0.8660254037844386
+    scale = (R[0] - L[0]) / ((LA + LB) * eA_t[0])
+    aT = (eA_t[0] * scale, eA_t[1] * scale)
+    bT = (eB_t[0] * scale, eB_t[1] * scale)
+    Ht = (Fb[1] - Ft[1]) / cos_th * cth * scale
+    if Ht <= 1.0:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    Lp = (0.0, 0.0)
+    Fp = (LA * aT[0], LA * aT[1])
+    Bp = (LB * bT[0], LB * bT[1])
+    Rp = (Fp[0] + Bp[0], Fp[1] + Bp[1])
+    top_map = _homography([L, F, R, B], [Lp, Fp, Rp, Bp])
+    if top_map is None:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+
+    def lid_x(point):
+        den = top_map[6] * point[0] + top_map[7] * point[1] + 1.0
+        return (top_map[0] * point[0] + top_map[1] * point[1] + top_map[2]) / den
+
+    xl, xf, xr = lid_x(Lt), lid_x(Ft), lid_x(Rt)
+    Tl = (xl, Lp[1] + 0.5 * (xl - Lp[0]))
+    Tf = (xf, Tl[1] + 0.5 * (xf - xl))
+    Tr = (xr, Tf[1] - 0.5 * (xr - xf))
+    Bl = (Tl[0], Tl[1] + Ht)
+    Bf = (Tf[0], Tf[1] + Ht)
+    Br = (Tr[0], Tr[1] + Ht)
+    faces = (
+        ((Lp, Fp, Rp, Bp), (L, F, R, B)),
+        ((Tl, Tf, Bf, Bl), (Lt, Ft, Fb, Lb)),
+        ((Tf, Tr, Br, Bf), (Ft, Rt, Rb, Fb)),
+    )
+    maps = [_homography(list(tgt), list(src_)) for tgt, src_ in faces]
+    if any(m is None for m in maps):
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    quads = [list(tgt) for tgt, _ in faces]
+    xs = [p[0] for q in quads for p in q]
+    ys = [p[1] for q in quads for p in q]
+    x0, x1 = int(math.floor(min(xs))) - 1, int(math.ceil(max(xs))) + 1
+    y0, y1 = int(math.floor(min(ys))) - 1, int(math.ceil(max(ys))) + 1
+    out = Image.new("RGBA", (x1 - x0 + 1, y1 - y0 + 1), (0, 0, 0, 0))
+    src = art.load()
+    op = out.load()
+
+    def sample(xs_, ys_):
+        if xs_ <= -1 or ys_ <= -1 or xs_ >= w or ys_ >= h:
+            return 255, 255, 255, 0
+        xi, yi = int(math.floor(xs_)), int(math.floor(ys_))
+        fx, fy = xs_ - xi, ys_ - yi
+
+        def px(xx, yy):
+            if xx < 0 or yy < 0 or xx >= w or yy >= h:
+                return 255, 255, 255, 0
+            return src[xx, yy]
+
+        p00, p10, p01, p11 = px(xi, yi), px(xi + 1, yi), px(xi, yi + 1), px(xi + 1, yi + 1)
+
+        def blend(k):
+            return ((p00[k] * (1 - fx) + p10[k] * fx) * (1 - fy) +
+                    (p01[k] * (1 - fx) + p11[k] * fx) * fy)
+
+        return blend(0), blend(1), blend(2), blend(3)
+
+    for Y in range(out.height):
+        ty = y0 + Y
+        for X in range(out.width):
+            tx = x0 + X
+            for quad, m in zip(quads, maps):
+                if not _in_quad(quad, tx, ty):
+                    continue
+                den = m[6] * tx + m[7] * ty + 1.0
+                if abs(den) < 1e-9:
+                    break
+                xs_ = (m[0] * tx + m[1] * ty + m[2]) / den
+                ys_ = (m[3] * tx + m[4] * ty + m[5]) / den
+                red, green, blue, alpha = sample(xs_, ys_)
+                if alpha >= 128:
+                    grey = (red * 299 + green * 587 + blue * 114) / 1000.0
+                    op[X, Y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+                break
+    ink = out.getbbox()
+    if ink is None:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    art2 = out.crop(ink)
+    ax = (Bl[0] + Br[0]) / 2.0 - (x0 + ink[0])
+    ay = (Bl[1] + Br[1]) / 2.0 - (y0 + ink[1])
+    return _shelf_fit(art2, (art2.width, art2.height, int(round(ax)), int(round(ay))), tw, th)
+
+
+def bust_axes(art):
+    """The three axes of a statue's plinth: the left and right rims of the base, fitted on the silhouette under its
+    lowest point, and the upright edge, which the plinth draws vertical."""
+    w, h = art.size
+    px = art.load()
+    bot = [None] * w
+    for x in range(w):
+        for y in range(h - 1, -1, -1):
+            if px[x, y][3] >= 128:
+                bot[x] = y
+                break
+    xs = [x for x in range(w) if bot[x] is not None]
+    if len(xs) < 20:
+        return None
+    fb = max(xs, key=lambda x: bot[x])
+
+    def fit(x0, x1):
+        pts = [(x, bot[x]) for x in range(x0, x1 + 1) if bot[x] is not None]
+        if len(pts) < 6:
+            return None
+        mx = sum(p[0] for p in pts) / len(pts)
+        my = sum(p[1] for p in pts) / len(pts)
+        den = sum((p[0] - mx) ** 2 for p in pts)
+        if not den:
+            return None
+        return sum((p[0] - mx) * (p[1] - my) for p in pts) / den
+
+    s_left = fit(xs[0], fb - 3)
+    s_right = fit(fb + 3, xs[-1])
+    if s_left is None or s_right is None:
+        return None
+    if not (0.2 < s_left < 1.0 and -1.0 < s_right < -0.2):
+        return None
+    return (s_left, s_right, 0.0), (float(fb), float(bot[fb]))
+
+
+def bust_slopes(art):
+    """The two rims of the base as two slopes over the panel: the left one and the right one."""
+    axes = bust_axes(art)
+    if axes is None:
+        return 0.5, 0.5
+    (s_left, s_right, _lean), _base = axes
+    return s_left, -s_right
+
+
+def _axis_map(src_axes, dst_axes):
+    """The linear map of the object's 3D frame: the matrix that sends the two floor axes of the drawing to the two
+    floor axes of the room (`x' = a x + b y`, `y' = c x + d y`). A frame that draws its upright edge upright keeps
+    it upright under the map and only stretches it, which is what the squashed sheets need."""
+    (ax, ay), (bx, by) = src_axes[0], src_axes[1]
+    det = ax * by - ay * bx
+    if abs(det) < 1e-9:
+        return None
+    i00, i01, i10, i11 = by / det, -bx / det, -ay / det, ax / det
+    (tx1, ty1), (tx2, ty2) = dst_axes[0], dst_axes[1]
+    return ((tx1 * i00 + tx2 * i10, tx1 * i01 + tx2 * i11),
+            (ty1 * i00 + ty2 * i10, ty1 * i01 + ty2 * i11))
+
+
+def iso_bust(art, tw=None, th=None):
+    """The bust of the room-furniture sheet: its prompt box squashes the ink (88 x 96 for 88 x 131) and its base is
+    drawn with one rim at 0.39 and the other at -0.54 where the room has +-0.50. The three axes of the plinth are
+    read off the base and sent to the room's with `_axis_map`, the whole drawing is resampled through that map, so
+    the rims land on +-0.50 and the upright edges stay upright, and the result is scaled to the size the room asks
+    for with the anchor at the front corner of the base."""
+    axes = bust_axes(art)
+    w, h = art.size
+    if axes is None:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    (s_left, s_right, _lean), _base = axes
+    frame = _axis_map([(1.0, s_left), (1.0, s_right)], [(1.0, 0.5), (1.0, -0.5)])
+    art2 = _frame_art(art, frame)
+    if art2 is None:
+        return _shelf_fit(art, furnish_box(w, h), tw, th)
+    return _shelf_fit(art2, furnish_box(art2.width, art2.height), tw, th)
+
+
+def _frame_art(art, frame):
+    """The art resampled through the linear frame of the object, 1 bit, cut to its ink. None when the frame has no
+    area."""
+    if frame is None:
+        return None
+    (a, b), (c, d) = frame
+    det = a * d - b * c
+    if abs(det) < 1e-9:
+        return None
+    w, h = art.size
+    ia, ib, ic, id_ = d / det, -b / det, -c / det, a / det
+    corners = [(0, 0), (w, 0), (0, h), (w, h)]
+    xs = [a * x + b * y for x, y in corners]
+    ys = [c * x + d * y for x, y in corners]
+    x0, x1 = int(math.floor(min(xs))) - 1, int(math.ceil(max(xs))) + 1
+    y0, y1 = int(math.floor(min(ys))) - 1, int(math.ceil(max(ys))) + 1
+    out = Image.new("RGBA", (x1 - x0 + 1, y1 - y0 + 1), (0, 0, 0, 0))
+    src, op = art.load(), out.load()
+    for Y in range(out.height):
+        py = y0 + Y
+        for X in range(out.width):
+            px_ = x0 + X
+            sx, sy = ia * px_ + ib * py, ic * px_ + id_ * py
+            if sx < -1 or sy < -1 or sx >= w or sy >= h:
+                continue
+            xi, yi = int(math.floor(sx)), int(math.floor(sy))
+            fx, fy = sx - xi, sy - yi
+            acc = [0.0, 0.0, 0.0, 0.0]
+            for dx, dy, wgt in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)),
+                                (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+                xx, yy = xi + dx, yi + dy
+                if 0 <= xx < w and 0 <= yy < h:
+                    p = src[xx, yy]
+                    for k in range(4):
+                        acc[k] += p[k] * wgt
+            if acc[3] >= 128:
+                grey = (acc[0] * 299 + acc[1] * 587 + acc[2] * 114) / 1000.0
+                op[X, Y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    ink = out.getbbox()
+    if ink is None:
+        return None
+    return out.crop(ink)
+
+
+# **The three props drawn off the room's floor axes**. The room draws a floor cell as a 2:1 diamond, `x = X - Y` and
+# `y = 0.5 (X + Y) - Z`, and the sheets drew these three with other slopes: the kneelers of the chapel (+0.67 / -0.73,
+# and their top rail the same), the chest of the castle wing (its depth at -0.375) and the altar with its candles (the
+# long side at +0.30 and the depth at -0.64). Each one is read as the 3D model the sheet drew — the boxes of the piece,
+# the vault of the lid, the candles — and re-projected: every surface the model has is sampled from the sheet's own
+# projection, so the upright edges keep their pixels and only the floor axes turn to the room's. The matrix that takes
+# one projection to the other is the depth shear that keeps `x`: `y' = y + (0.5 - kx) X + (0.5 - ky) Y`, i.e.
+# `Z' = Z - (0.5 - kx) X - (0.5 - ky) Y` on the 3D point.
+KNEELERS = {"kneeler_chapel_se", "kneeler_chapel_sw"}
+KNEELER_BOXES = ((37.35, 62.35, 23.35, 30.35, 35.5, 42.5),   # the rail
+                 (41.30, 58.50, 21.50, 32.30, 12.0, 35.5),   # the upright panel
+                 (40.00, 58.50, 21.50, 40.00, 0.0, 12.0))    # the base
+KNEELER_AXES = (0.70, 0.70)
+ALTAR_BOX = (94.5, 151.5, 68.6, 93.5, 0.0, 40.0)
+ALTAR_CANDLES = ((103.0, 83.0, 5.0, 40.0, 84.0), (133.0, 71.0, 5.0, 40.0, 84.0))
+ALTAR_AXES = (0.298, 0.64)
+ALTAR_SIZE = (84, 106)
+CHEST_BOX = (70.9, 110.5, 20.6, 70.6, 0.0, 34.0)
+CHEST_VAULT = (90.7, 19.8, 26.8, 34.0, 20.6, 70.6)           # centre X, half width, height, rim, Y0, Y1
+CHEST_AXES = (0.5, 0.375)
+CHEST_SIZE = (92, 82)
+SARCO_BOX = (120.5, 166.5, 7.5, 117.5, 0.0, 30.0)
+SARCO_LID = (110.0, 166.5, 7.5, 110.0, 30.0, 37.0)
+SARCO_AXES = (0.4565, 0.2636)
+SARCO_SIZE = (160, 108)
+# The plinth of every castle statue is measured off its own drawing (`statue_base`): these are the sprites that
+# get the box-and-column walk and not the bust, which has its own `iso_bust`.
+CASTLE_STATUES = {
+    "castle_statue_king_facing_se", "castle_statue_queen_facing_sw",
+    "castle_statue_knight_facing_se", "castle_statue_knight_facing_sw",
+    "castle_statue_lion_facing_se", "castle_statue_lion_facing_sw",
+    "castle_statue_saint_facing_se", "castle_statue_saint_facing_sw",
+}
+
+
+def _nearer(best, X, Y, Z):
+    """Keep the surface point nearest to the viewer: the one with the largest `X + Y`."""
+    if best is None or X + Y > best[3]:
+        return (X, Y, Z, X + Y)
+    return best
+
+
+def _box_hit(box, x, y, kx, ky, best):
+    """The three faces of a box the room sees: the top, the +y face and the +x face."""
+    x0, x1, y0, y1, z0, z1 = box
+    s = kx + ky
+    X = (y + ky * x + z1) / s
+    Y = X - x
+    if x0 <= X <= x1 and y0 <= Y <= y1:
+        best = _nearer(best, X, Y, z1)
+    X = x + y1
+    if x0 <= X <= x1:
+        Z = kx * X + ky * y1 - y
+        if z0 <= Z <= z1:
+            best = _nearer(best, X, y1, Z)
+    Y = x1 - x
+    if y0 <= Y <= y1:
+        Z = kx * x1 + ky * Y - y
+        if z0 <= Z <= z1:
+            best = _nearer(best, x1, Y, Z)
+    return best
+
+
+def _vault_hit(vault, x, y, kx, ky, best):
+    """The half ellipse of a lid along Y."""
+    xm, ra, rb, zb, y0, y1 = vault
+    s = kx + ky
+    k = ky * x + y + zb
+    a1 = 1.0 / (ra * ra) + (s * s) / (rb * rb)
+    a2 = -2.0 * xm / (ra * ra) - 2.0 * k * s / (rb * rb)
+    a3 = (xm / ra) ** 2 + (k / rb) ** 2 - 1.0
+    disc = a2 * a2 - 4 * a1 * a3
+    if disc < 0:
+        return best
+    for X in ((-a2 + math.sqrt(disc)) / (2 * a1), (-a2 - math.sqrt(disc)) / (2 * a1)):
+        Y = X - x
+        Z = s * X - ky * x - y
+        if y0 <= Y <= y1 and Z >= zb - 1e-6:
+            best = _nearer(best, X, Y, Z)
+    return best
+
+
+def _candle_hit(candle, x, y, kx, ky, best):
+    """A candle standing on the top: a vertical cylinder."""
+    cx, cy, r, z0, z1 = candle
+    b = -2.0 * (cx + cy + x)
+    c = cx * cx + (x + cy) ** 2 - r * r
+    disc = b * b - 8.0 * c
+    if disc < 0:
+        return best
+    for X in ((-b + math.sqrt(disc)) / 4.0, (-b - math.sqrt(disc)) / 4.0):
+        Z = kx * X + ky * (X - x) - y
+        if z0 <= Z <= z1:
+            best = _nearer(best, X, X - x, Z)
+    return best
+
+
+def _reproject(art, hit, kx, ky, pad=40):
+    """The art through the 3D model: `hit` answers the surface point of the piece over a pixel of the room's
+    projection, and the pixel is sampled where the sheet's own projection (`kx`, `ky`) draws that point."""
+    w, h = art.size
+    src = art.load()
+    out = Image.new("RGBA", (w, h + pad * 2), (0, 0, 0, 0))
+    op = out.load()
+    for Y in range(out.height):
+        y = Y - pad
+        for x in range(w):
+            best = hit(x, y)
+            if best is None:
+                continue
+            X, Yw, Z, _ = best
+            sy = kx * X + ky * Yw - Z
+            yi = int(math.floor(sy))
+            fy = sy - yi
+            acc = [0.0, 0.0, 0.0, 0.0]
+            for dy, wgt in ((0, 1.0 - fy), (1, fy)):
+                yy = yi + dy
+                if 0 <= yy < h:
+                    p = src[x, yy]
+                    for k in range(4):
+                        acc[k] += p[k] * wgt
+            if acc[3] >= 128:
+                grey = (acc[0] * 299 + acc[1] * 587 + acc[2] * 114) / 1000.0
+                op[x, Y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    ink = out.getbbox()
+    return out.crop(ink) if ink else art
+
+
+def _column_reproject(art, hit, kx, ky, stamp=()):
+    """The same model walked the other way round: `x` is the same in both projections, so the boxes tell where
+    every row of a column lands, and the drawing above or below them travels with the box it touches instead of
+    being cut off (`_reproject` can only see what the boxes cover). `stamp` are pieces put back after the walk in
+    the room's own coordinates: a piece standing over the model cannot follow it."""
+    w, h = art.size
+    src = art.load()
+    maps = []
+    for x in range(w):
+        rows = {}
+        for y in range(h):
+            best = hit(x, y)
+            if best is not None:
+                rows[y] = 0.5 * (best[0] + best[1]) - best[2]
+        if not rows:
+            maps.append(None)
+            continue
+        top, bottom = min(rows), max(rows)
+        col = []
+        for y in range(h):
+            if y in rows:
+                col.append(rows[y])
+            elif y < top:
+                col.append(rows[top] + (y - top))
+            else:
+                col.append(rows[bottom] + (y - bottom))
+        maps.append(col)
+    ys = [v for col in maps if col for v in col]
+    first, last = int(math.floor(min(ys))), int(math.ceil(max(ys)))
+    out = Image.new("RGBA", (w, last - first + 1), (0, 0, 0, 0))
+    op = out.load()
+    for x, col in enumerate(maps):
+        if col is None:
+            continue
+        lo, hi = int(math.floor(col[0])), int(math.ceil(col[h - 1]))
+        j = 0
+        for dest in range(lo, hi + 1):
+            while j + 1 < h and abs(col[j + 1] - dest) <= abs(col[j] - dest):
+                j += 1
+            red, green, blue, alpha = src[x, j]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, dest - first] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    for sx, sy, tile in stamp:
+        out.paste(tile, (int(round(sx)), int(round(sy - first))), tile)
+    ink = out.getbbox()
+    return out.crop(ink) if ink else art
+
+
+def iso_kneeler(art, mirror=False):
+    """The kneeler of the chapel re-projected from +-0.70 to the room's +-0.50; the `_sw` drawing is the same piece
+    the other way round, so it goes through the model mirrored and comes back."""
+    src = art.transpose(Image.FLIP_LEFT_RIGHT) if mirror else art
+
+    def hit(x, y):
+        best = None
+        for box in KNEELER_BOXES:
+            best = _box_hit(box, x, y, 0.5, 0.5, best)
+        return best
+
+    out = _reproject(src, hit, *KNEELER_AXES)
+    return out.transpose(Image.FLIP_LEFT_RIGHT) if mirror else out
+
+
+def iso_altar(art):
+    """The altar with its candles re-projected: the long side from +0.30 and the depth from -0.64 to +-0.50."""
+    if art.size != ALTAR_SIZE:
+        return art
+
+    def hit(x, y):
+        best = _box_hit(ALTAR_BOX, x, y, 0.5, 0.5, None)
+        for candle in ALTAR_CANDLES:
+            best = _candle_hit(candle, x, y, 0.5, 0.5, best)
+        return best
+
+    return _reproject(art, hit, *ALTAR_AXES)
+
+
+def iso_chest(art):
+    """The chest of the castle wing re-projected: the depth from -0.375 to -0.50. The other sheets draw their own
+    chest (other sizes), and they are left as they are."""
+    if art.size != CHEST_SIZE:
+        return None
+
+    def hit(x, y):
+        best = _box_hit(CHEST_BOX, x, y, 0.5, 0.5, None)
+        return _vault_hit(CHEST_VAULT, x, y, 0.5, 0.5, best)
+
+    return _reproject(art, hit, *CHEST_AXES)
+
+
+def iso_sarcophagus(art):
+    """The sarcophagus with its effigy: the floor axes of the sheet are +0.457 and -0.264, and the room draws
+    +-0.50. The cornice of the lid and the effigy rise over the boxes, so the walk is the column one."""
+    if art.size != SARCO_SIZE:
+        return art
+
+    def hit(x, y):
+        best = _box_hit(SARCO_LID, x, y, SARCO_AXES[0], SARCO_AXES[1], None)
+        return _box_hit(SARCO_BOX, x, y, SARCO_AXES[0], SARCO_AXES[1], best)
+
+    return _column_reproject(art, hit, *SARCO_AXES)
+
+
+def statue_base(art):
+    """The plinth of a castle statue, read off its own drawing: the two floor axes on the bottom rim of the
+    silhouette, the three corners of that rim and the height of the plinth up to the widest band of the outline.
+    None when the rim does not hold enough columns to be measured."""
+    w, h = art.size
+    alpha = art.getchannel("A").load()
+    bottom = [None] * w
+    for x in range(w):
+        for y in range(h - 1, -1, -1):
+            if alpha[x, y] >= 128:
+                bottom[x] = y
+                break
+    xs = [x for x in range(w) if bottom[x] is not None]
+    if len(xs) < 24:
+        return None
+    front = max(xs, key=lambda x: bottom[x])
+    left, right = xs[0], xs[-1]
+
+    def slope(x0, x1):
+        pts = [(x, bottom[x]) for x in range(x0, x1 + 1) if bottom[x] is not None]
+        if len(pts) < 8:
+            return None
+        mx = sum(p[0] for p in pts) / len(pts)
+        my = sum(p[1] for p in pts) / len(pts)
+        den = sum((p[0] - mx) ** 2 for p in pts)
+        if den == 0.0:
+            return None
+        return sum((p[0] - mx) * (p[1] - my) for p in pts) / den
+
+    kx, kr = slope(left, front - 2), slope(front + 2, right)
+    if kx is None or kr is None or kx < 0.15 or kr > -0.15:
+        return None
+    ky = -kr
+    # The left corner of the rim sits at X0 = Y1, the front corner at X1 - Y1 = front, the right one at X1 - Y0.
+    y1 = (bottom[left] - kx * left) / (kx + ky)
+    x0 = y1 + left
+    x1 = y1 + front
+    y0 = x1 - right
+    widths = [sum(1 for x in range(w) if alpha[x, y] >= 128) for y in range(h)]
+    widest = max(widths)
+    top = min(y for y in range(h) if widths[y] >= widest - 1)
+    return kx, ky, (x0, x1, y0, y1), bottom[front] - top
+
+
+def iso_statue(art):
+    """The castle statues: their plinths were drawn on floor axes of +0.30..+0.37 and -0.35..-0.42 where the room
+    draws +-0.50. The plinth goes through its box up to its top and the figure over it is carried by the column
+    walk, so the base lands on the room's axes and the figure keeps the height it was drawn with — an affine
+    change of the axes would have made the statue half as tall again."""
+    got = statue_base(art)
+    if got is None:
+        return art
+    kx, ky, (x0, x1, y0, y1), plinth = got
+    box = (x0, x1, y0, y1, 0.0, float(plinth))
+
+    def hit(x, y):
+        return _box_hit(box, x, y, kx, ky, None)
+
+    return _column_reproject(art, hit, kx, ky)
+
+
+# **The four-poster bed** of the castle wing is drawn in perspective: the sheet lays its base on +0.332/+0.462 but
+# its canopy on +0.332/+0.315, where the room draws +-0.50 both ways. The canopy is a plane of its own, so its four
+# corners go through the homography of that plane before the walk and the two boxes then send the base and the
+# canopy to the room's axes while the posts keep the height they were drawn with.
+BED_BODY = (155.8, 211.8, 80.8, 155.8, 0.0, 88.5)
+BED_CANOPY = (158.0, 209.6, 81.35, 155.25, 88.5, 93.5)
+BED_CANOPY_QUAD = ((0.0, 29.8), (73.9, 6.8), (126.7, 23.7), (51.6, 47.8))
+BED_AXES = (0.332, 0.462)
+BED_CORNER_DROP = (0.0, 0.0, 0.0, 0.0)  # rows each canopy corner (left, back, right, front) goes down
+# The finials, as the drawing has them: the centre and the radius of the ball of each corner (left, back, right,
+# front). They are copied, not redrawn: the sheet draws them smaller the further back the corner is.
+BED_BALLS = ((9.0, 23.5, 7.5), (78.5, 3.5, 7.5), (126.0, 16.5, 7.5), (55.0, 39.0, 7.5))
+BED_SIZE = (132, 140)
+BEDS = {"castle_bed_four_poster_facing_se", "castle_bed_four_poster_facing_sw"}
+
+
+def _in_poly(poly, px, py):
+    """Even-odd crossing test, for the polygon of more than four corners the band of a piece needs."""
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > py) != (y2 > py) and px < x1 + (py - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _quad_rectify(art, src, dst, pad, drop=0.0):
+    """The drawing inside the `src` quadrilateral resampled into the `dst` one — the canopy sent to the shape the
+    floor's axes give it — on a canvas `pad` rows taller, the rest of the drawing left where it is. `drop` also
+    takes the band that hangs `drop` rows under the two near edges of the quad, which is the valance of the
+    canopy: it was drawn with the same flat axes and would keep the ceiling looking flat."""
+    w, h = art.size
+    px = art.load()
+    out = Image.new("RGBA", (w, h + pad), (0, 0, 0, 0))
+    out.paste(art, (0, pad))
+    op = out.load()
+    m = _homography(dst, src)
+    if m is None:
+        return out
+    poly = list(dst)
+    if drop:
+        fwd = _homography(src, dst)
+        low = {}
+        for i in (0, 2, 3):
+            sx, sy = src[i][0], src[i][1] + drop
+            den = fwd[6] * sx + fwd[7] * sy + 1.0
+            low[i] = ((fwd[0] * sx + fwd[1] * sy + fwd[2]) / den,
+                      (fwd[3] * sx + fwd[4] * sy + fwd[5]) / den)
+        poly = [dst[0], dst[1], dst[2], low[2], low[3], low[0]]
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    for y in range(int(math.floor(min(ys))), int(math.ceil(max(ys))) + 1):
+        for x in range(int(math.floor(min(xs))), int(math.ceil(max(xs))) + 1):
+            if not (0 <= x < w and 0 <= y + pad < h + pad) or not _in_poly(poly, x, y):
+                continue
+            den = m[6] * x + m[7] * y + 1.0
+            xi = int(round((m[0] * x + m[1] * y + m[2]) / den))
+            yi = int(round((m[3] * x + m[4] * y + m[5]) / den))
+            red = green = blue = alpha = 0
+            if 0 <= xi < w and 0 <= yi < h:
+                red, green, blue, alpha = px[xi, yi]
+            if alpha >= 128:
+                op[x, y + pad] = (0, 0, 0, 255) if (red * 299 + green * 587 + blue * 114) // 1000 < 140 \
+                    else (255, 255, 255, 255)
+            else:
+                op[x, y + pad] = (0, 0, 0, 0)
+    return out
+
+
+def _ball(art, cx, cy, radius):
+    """The ball of a corner of the drawing, cut round: the piece itself, at its own size, on a transparent tile."""
+    n = int(math.ceil(radius)) * 2 + 1
+    tile = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    tp = tile.load()
+    px = art.load()
+    w, h = art.size
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x - radius, y - radius
+            if dx * dx + dy * dy > radius * radius:
+                continue
+            qx, qy = int(round(cx + dx)), int(round(cy + dy))
+            if 0 <= qx < w and 0 <= qy < h:
+                red, green, blue, alpha = px[qx, qy]
+                if alpha >= 128:
+                    tp[x, y] = (0, 0, 0, 255) if (red * 299 + green * 587 + blue * 114) // 1000 < 140 \
+                        else (255, 255, 255, 255)
+    return tile
+
+
+def iso_bed(art, mirror=False):
+    """The four-poster bed: the canopy is drawn flat, so its quad is rectified to the floor's axes and the piece
+    walks its two boxes. The `_se` drawing is the same piece the other way round, so it goes through the model
+    mirrored and comes back."""
+    if art.size != BED_SIZE:
+        return art
+    src = art.transpose(Image.FLIP_LEFT_RIGHT) if mirror else art
+    kx, ky = BED_AXES
+    x0, x1, y0, y1, _, z = BED_CANOPY
+    dst = [(X - Y, kx * X + ky * Y - z + d)
+           for (X, Y), d in zip(((x0, y1), (x0, y0), (x1, y0), (x1, y1)), BED_CORNER_DROP)]
+    pad = 16
+    flat = _quad_rectify(src, BED_CANOPY_QUAD, dst, pad, drop=12)
+
+    def hit(x, y):
+        best = _box_hit(BED_CANOPY, x, y - pad, kx, ky, None)
+        return _box_hit(BED_BODY, x, y - pad, kx, ky, best)
+
+    stamps = []
+    for i, ((bcx, bcy, br), (X, Y)) in enumerate(zip(BED_BALLS, ((x0, y1), (x0, y0), (x1, y0), (x1, y1)))):
+        tile = _ball(src, bcx, bcy, br)
+        ox = bcx - BED_CANOPY_QUAD[i][0]     # where the ball sits over its corner in the drawing
+        oy = bcy - BED_CANOPY_QUAD[i][1]
+        stamps.append((X - Y + ox - br, 0.5 * (X + Y) - z + oy - br, tile))
+    out = _column_reproject(flat, hit, kx, ky, stamp=stamps)
+    return out.transpose(Image.FLIP_LEFT_RIGHT) if mirror else out
+
+
 def furnish_perspective(art, name):
+    if name == "workbench_nw_se":
+        return iso_workbench(art)
+    if name in KNEELERS:
+        return iso_kneeler(art, name.endswith("_sw"))
+    if name == "altar_candles_nw_se":
+        return iso_altar(art)
+    if name == "sarcophagus_effigy_ne_sw":
+        return iso_sarcophagus(art)
+    if name in CASTLE_STATUES:
+        return iso_statue(art)
+    if name in BEDS:
+        return iso_bed(art, name.endswith("_se"))
     if name not in FURNISH_WARDROBES:
         return art
     pts = furnish_boundary(art)
@@ -1330,6 +2752,146 @@ def tile_perspective(art):
     return out
 
 
+# **The abbey chairs** of the furnishing sheet are drawn four times at four different sizes, and the back-facing
+# pair is a third shorter than the front-facing one, so the old 2:1 warp and 48 x 46 box turned the chair seen
+# from behind into a child's chair. The front tile is the one chair of the room: `abbey_chairs` keeps it as it
+# is and renders the back view from a small 3D model of its parts (the seat slab, the four posts, the backrest
+# board and the four stretchers) in the room's 2:1 camera, textured with the wood of the front tile. The seat is
+# the same 48 x 24 diamond 23 px over the anchor in all four sprites, the chair has one volume, and the pairs are
+# exact mirrors; the back sprites are 8 px shorter only because the backrest is at the near side of the footprint.
+CHAIR_SIDE = 48.0 / math.sqrt(2.0)
+CHAIR_HALF = CHAIR_SIDE / 2.0
+CHAIR_SEAT_Z = 23.0
+CHAIR_SLAB_T = 5.0
+CHAIR_LEG = 6.4
+CHAIR_POST_Z = 45.0
+CHAIR_BOARD_Z = (24.6, 42.6)
+CHAIR_RAIL_Z = (10.5, 15.5)
+CHAIR_LINE = 1.3
+
+
+def _chair_proj(view, x, y, z):
+    """A point of the chair in the room's 2:1 camera, measured from the centre of its footprint."""
+    if view == "sw":
+        return (0.70710678 * (x - y), 0.35355339 * (x + y) - z)
+    return (0.70710678 * (y - x), -0.35355339 * (x + y) - z)
+
+
+def _chair_unproj(view, sx, sy, const, plane):
+    """The point of the chair drawn at screen (sx, sy) on the plane `const` of its own axis `plane`."""
+    if plane == "z":
+        a = sx / 0.70710678
+        b = (sy + const) / 0.35355339
+        return ((a + b) / 2.0, (b - a) / 2.0, const)
+    if view == "sw":
+        if plane == "y":
+            x = sx / 0.70710678 + const
+            return (x, const, 0.35355339 * (x + const) - sy)
+        y = const - sx / 0.70710678
+        return (const, y, 0.35355339 * (const + y) - sy)
+    if plane == "y":
+        x = const - sx / 0.70710678
+        return (x, const, -0.35355339 * (x + const) - sy)
+    y = sx / 0.70710678 + const
+    return (const, y, -0.35355339 * (const + y) - sy)
+
+
+def abbey_chair_front(mg, art):
+    """The chair of the front tile on the 2:1 camera: the sheet's SW drawing at 48 x 68 (box 24, 57)."""
+    return mg.trim_box(resize_ink(tile_perspective(art), 48, 70), furnish_box(48, 70))
+
+
+def abbey_chair_back(base, box, ss=8):
+    """The same chair half a turn round: the 3D model in the room's 2:1 camera on the front tile's wood."""
+    ax, ay = box[2], box[3]
+    h, leg = CHAIR_HALF, CHAIR_LEG
+    z_seat, z_slab, z_post = CHAIR_SEAT_Z, CHAIR_SEAT_Z - CHAIR_SLAB_T, CHAIR_POST_Z
+    z_b0, z_b1 = CHAIR_BOARD_Z
+    z_r0, z_r1 = CHAIR_RAIL_Z
+    bx0, bx1 = -h + leg, h - leg
+    lw = max(1, int(round(CHAIR_LINE * ss)))
+    xmin, xmax, ymin, ymax = -26.0, 26.0, -52.0, 14.0
+    tw, th = int(xmax - xmin), int(ymax - ymin)
+    canvas = Image.new("RGBA", (tw * ss, th * ss), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    bp = base.load()
+    bw, bh = base.size
+
+    def at(x, y, z):
+        sx, sy = _chair_proj("ne", x, y, z)
+        return ((sx - xmin) * ss, (sy - ymin) * ss)
+
+    def face(pts, fill=(255, 255, 255, 255)):
+        draw.polygon(pts, fill=fill, outline=(0, 0, 0, 255), width=lw)
+
+    def wood(pts, plane, const):
+        px_pts = [at(*p) for p in pts]
+        layer = Image.new("RGBA", (tw, th), (255, 255, 255, 255))
+        lp = layer.load()
+        for py in range(th):
+            sy = ymin + py + 0.5
+            for px in range(tw):
+                loc = _chair_unproj("ne", xmin + px + 0.5, sy, const, plane)
+                bsx, bsy = _chair_proj("sw", *loc)
+                x, y = int(math.floor(bsx + ax)), int(math.floor(bsy + ay))
+                if 0 <= x < bw and 0 <= y < bh:
+                    lp[px, py] = bp[x, y]
+        mask = Image.new("L", (tw * ss, th * ss), 0)
+        ImageDraw.Draw(mask).polygon(px_pts, fill=255)
+        canvas.paste(layer.resize((tw * ss, th * ss), Image.Resampling.NEAREST), (0, 0), mask)
+        draw.polygon(px_pts, outline=(0, 0, 0, 255), width=lw)
+
+    def box3(x0, x1, y0, y1, z0, z1, cap=False):
+        # the faces the room sees in this view: the chair's left (-x) and its back (-y)
+        face([at(x0, y0, z0), at(x0, y1, z0), at(x0, y1, z1), at(x0, y0, z1)])
+        face([at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1), at(x0, y0, z1)])
+        if cap:
+            face([at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1)])
+
+    # the front legs, the slab's two visible sides, the seat, the stretchers, the board and the back posts
+    box3(h - leg, h, h - leg, h, 0, z_slab)
+    box3(-h, -h + leg, h - leg, h, 0, z_slab)
+    face([at(-h, -h, z_slab), at(h, -h, z_slab), at(h, -h, z_seat), at(-h, -h, z_seat)])
+    face([at(-h, -h, z_slab), at(-h, h, z_slab), at(-h, h, z_seat), at(-h, -h, z_seat)])
+    wood([(-h, h, z_seat), (-h, -h, z_seat), (h, -h, z_seat), (h, h, z_seat)], "z", z_seat)
+    face([at(bx0, -h, z_r0), at(bx1, -h, z_r0), at(bx1, -h, z_r1), at(bx0, -h, z_r1)])
+    face([at(-h, -h + leg, z_r0), at(-h, h - leg, z_r0), at(-h, h - leg, z_r1), at(-h, -h + leg, z_r1)])
+    wood([(bx0, -h, z_b1), (bx1, -h, z_b1), (bx1, -h, z_b0), (bx0, -h, z_b0)], "y", -h)
+    box3(h - leg, h, -h, -h + leg, 0, z_post, cap=True)
+    box3(-h, -h + leg, -h, -h + leg, 0, z_post, cap=True)
+
+    small = canvas.resize((tw, th), Image.Resampling.BOX)
+    out = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    sp, op = small.load(), out.load()
+    for y in range(th):
+        for x in range(tw):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    ink = out.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if ink is None:
+        return base, box
+    x0, y0, x1, y1 = ink
+    art = out.crop(ink)
+    return art, (art.width, art.height, int(round(-xmin - x0)), int(round(-ymin - y0)))
+
+
+def abbey_chairs(mg, arts):
+    """The four faces of the abbey chair: the sheet's front tile and its 3D back view, in exact mirrors."""
+    front = abbey_chair_front(mg, arts["chair_abbey_facing_sw"])
+    back = abbey_chair_back(*front)
+    out = {
+        "chair_abbey_facing_sw": front,
+        "chair_abbey_facing_ne": back,
+    }
+    for src, dst in (("chair_abbey_facing_sw", "chair_abbey_facing_se"),
+                     ("chair_abbey_facing_ne", "chair_abbey_facing_nw")):
+        art, box = out[src]
+        out[dst] = (art.transpose(Image.FLIP_LEFT_RIGHT), (box[0], box[1], box[0] - box[2], box[3]))
+    return out
+
+
 def extract_furnish(mg, path, slots, cols_count=8, rows_count=8, raw=()):
     """The props of one furnishing sheet, each cut out of its slot and scaled to the size its prompt asked."""
     sheet = load_sheet(path)
@@ -1367,18 +2929,10 @@ def abbey_slot_box(name, w, h):
         return (w, h, w // 2, h // 2)
     panel = name.startswith(("wall_", "arcade_", "door_", "arch_", "lavatorium_wall_", "hedge_"))
     if panel:
-        # **The clipped hedge pieces are centred on their cell**: the anchor is the middle of the hedge run (or the
-        # bend of a corner) so the block sits in the middle of its tile instead of on the cell edge.
+        # **The clipped hedge pieces are centred on their cell**: the anchor is the middle of the hedge run so the
+        # block sits in the middle of its tile instead of on the cell edge.
         if name.startswith("hedge_"):
             ay = HEDGE_H - HEDGE_SKIRT
-            if name == "hedge_corner":
-                return (64, HEDGE_H, 32, ay - 32)
-            if name == "hedge_corner_e":
-                return (40, HEDGE_H + 32, 32, ay)
-            if name == "hedge_corner_w":
-                return (40, HEDGE_H + 32, 8, ay)
-            if name == "hedge_corner_s":
-                return (64, HEDGE_H, 32, ay)
             if name.endswith("_ne") or name.endswith("_se"):
                 return (w, HEDGE_H, 40, ay - 16)
             if name.endswith("_nw") or name.endswith("_sw"):
@@ -1464,7 +3018,10 @@ def extract_abbey_cloister(mg, path):
     arts = {}
     for ri in range(8):
         for ci in range(8):
-            name, w, h = ABBEY_CLOISTER_SLOTS[ri * 8 + ci]
+            slot = ABBEY_CLOISTER_SLOTS[ri * 8 + ci]
+            if slot is None:
+                continue
+            name, w, h = slot
             x0, y0, x1, y1 = cells[ri][ci]
             cell = clean_cell(sheet.crop((x0, y0, x1 + 1, y1 + 1)))
             bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
@@ -1492,29 +3049,6 @@ def extract_abbey_cloister(mg, path):
     for name, src in (("hedge_low_se", "hedge_low_ne"), ("hedge_low_sw", "hedge_low_nw")):
         if src in arts:
             arts[name] = arts[src].copy()
-    def corner_art(parts):
-        xmin = min(x for _, x, _ in parts)
-        ymin = min(y for _, _, y in parts)
-        xmax = max(x + art.width for art, x, _ in parts)
-        ymax = max(y + art.height for art, _, y in parts)
-        out = Image.new("RGBA", (xmax - xmin, ymax - ymin), (0, 0, 0, 0))
-        for art, x, y in parts:
-            out.alpha_composite(art, (x - xmin, y - ymin))
-        return out
-    nw, ne = arts.get("hedge_low_nw"), arts.get("hedge_low_ne")
-    se, sw = arts.get("hedge_low_se"), arts.get("hedge_low_sw")
-    if nw is not None and ne is not None and se is not None and sw is not None:
-        ay = -(HEDGE_H - HEDGE_SKIRT)
-        fy = -(HEDGE_H - HEDGE_SKIRT - 32)
-        arts["hedge_corner"] = corner_art([(nw, -64, ay), (ne, -8, ay)])
-        arts["hedge_corner_e"] = corner_art([(ne, -8, ay), (sw, 0, fy)])
-        arts["hedge_corner_w"] = corner_art([(se, -72, fy), (nw, -64, ay)])
-        arts["hedge_corner_s"] = corner_art([(se, -72, fy), (sw, 0, fy)])
-        # **Each arm of a corner reaches only the midpoint of the shared edge**: the straight of the neighbouring
-        # cell already covers from its centre to that midpoint, so a full-length arm would overlap it by half a cell.
-        for name, x0, x1 in (("hedge_corner", 32, 96), ("hedge_corner_e", 40, 80),
-                             ("hedge_corner_w", 0, 40), ("hedge_corner_s", 40, 104)):
-            arts[name] = arts[name].crop((x0, 0, x1, arts[name].height))
     return arts
 
 
@@ -1639,6 +3173,17 @@ def packed_box(w, h, ax, ay):
     return (((ax + 512) * 1024 + (ay + 512)) * 1024 + w) * 1024 + h
 
 
+def unpack_box(v):
+    """The box a `packed_box` wrote: w, h, anchor x, anchor y."""
+    h = v % 1024
+    v //= 1024
+    w = v % 1024
+    v //= 1024
+    ay = v % 1024 - 512
+    v //= 1024
+    return w, h, v - 512, ay
+
+
 def tile_box_for(category, art):
     w, h = art.size
     if category.startswith(("floor_", "rug_", "path_")):
@@ -1680,154 +3225,6 @@ def build_monster_frames(mg, name, target):
     return made
 
 
-def write_anchors(mg, geom, creature_geom, item_geom, path):
-    keys = sorted({name for zone in ZONE_ORDER for name in geom[zone]})
-    ckeys = sorted(creature_geom)
-    ikeys = sorted(item_geom)
-    # **One list of names and one list of boxes for the twelve zones**: written out as name=number pairs the same
-    # anchors took 115 kB, and a module may carry 64 kB.
-    boxes, index, rows = [], {}, {}
-    for zone in ZONE_ORDER:
-        row = []
-        for name in keys:
-            value = geom[zone].get(name, 0)
-            i = index.get(value)
-            if i is None:
-                i = len(boxes) + 1
-                index[value] = i
-                boxes.append(value)
-            row.append(str(i))
-        rows[zone] = row
-    lines = [
-        "-- Generated by tools/make_dungeon_o_clock_tiles.py; do not edit.",
-        "local M = {}",
-        "M.zone = 'forest'",
-        "-- **The packs of a zone and the shared packs of the characters and the items**: the app's own `res/tiles`",
-        "-- first and `/sd/data/dungeon_o_clock/` when the app does not carry the pack, so a small install can",
-        "-- leave them on the card and a card brings the rest, the cast and the items.",
-        "local packs = {",
-    ]
-    for zone in ZONE_ORDER:
-        lines.append("  %s = '%s.tpk'," % (zone, zone))
-    lines.append("}")
-    lines.append("local creatures = '%s.tpk'" % mg.CREATURES_PACK)
-    lines.append("local items = '%s.tpk'" % mg.ITEMS_PACK)
-    def chunk(values, width=32):
-        return [",".join(values[i:i + width]) + "," for i in range(0, len(values), width)]
-
-    lines.append("local kName = {")
-    lines.extend(chunk(["'%s'" % k for k in keys]))
-    lines.append("}")
-    lines.append("local kBox = {")
-    lines.extend(chunk([str(v) for v in boxes], 24))
-    lines.append("}")
-    lines.append("local geom = {")
-    for zone in ZONE_ORDER:
-        lines.append("  %s = {" % zone)
-        lines.extend(chunk(rows[zone], 64))
-        lines.append("  },")
-    lines.append("}")
-    lines.append("local kCreature = {")
-    lines.extend(chunk(["'%s'" % k for k in ckeys], 16))
-    lines.append("}")
-    lines.append("local kCBox = {")
-    cboxes = [creature_geom[name] for name in ckeys]
-    lines.extend(chunk([str(v) for v in cboxes], 24))
-    lines.append("}")
-    lines.append("local kItem = {")
-    lines.extend(chunk(["'%s'" % k for k in ikeys], 16))
-    lines.append("}")
-    lines.append("local kItemBox = {")
-    iboxes = [item_geom[name] for name in ikeys]
-    lines.extend(chunk([str(v) for v in iboxes], 24))
-    lines.append("}")
-    lines.append("""local kAt = {}
-for i = 1, #kName do kAt[kName[i]] = i end
-local kCat = {}
-for i = 1, #kCreature do kCat[kCreature[i]] = i end
-local kItemAt = {}
-for i = 1, #kItem do kItemAt[kItem[i]] = i end
-local zone_paths, zone_boxes, zone_name = {}, {}, nil
-local cboxes = {}
-local itemboxes = {}
-local kApp = '/res/tiles/'
-local kCard = '/sd/data/dungeon_o_clock/'
-local kBase = {}
--- **Only the current zone's names are kept** (docs/75): the paths and boxes of a zone are rebuilt from
--- the tables of the module when it is entered again, so visiting all twelve zones does not grow the heap.
-local function zone_cache()
-  if zone_name ~= M.zone then
-    zone_name = M.zone
-    zone_paths, zone_boxes = {}, {}
-  end
-  return zone_paths, zone_boxes
-end
-local function pack_dir(pack)
-  local dir = kBase[pack]
-  if dir == nil then
-    dir = kApp
-    if fs == nil or fs.stat == nil or fs.stat(dir .. pack) == nil then dir = kCard end
-    kBase[pack] = dir
-  end
-  return dir
-end
-local function decode(v)
-  local h = v % 1024; v = (v - h) // 1024
-  local w = v % 1024; v = (v - w) // 1024
-  local ay = v % 1024 - 512
-  local ax = (v - (ay + 512)) // 1024 - 512
-  return { w, h, ax, ay }
-end
--- **A pack is the app's own `res/tiles` or the card's `/sd/data/dungeon_o_clock`**: the directory is asked
--- once for each pack and kept in `kBase`.
-function M.path(name)
-  if kCat[name] ~= nil then return pack_dir(creatures) .. creatures .. '#' .. name end
-  if kItemAt[name] ~= nil then return pack_dir(items) .. items .. '#' .. name end
-  local paths = zone_cache()
-  local p = paths[name]
-  if p == nil then
-    local pack = packs[M.zone] or (M.zone .. '.tpk')
-    p = pack_dir(pack) .. pack .. '#' .. name
-    paths[name] = p
-  end
-  return p
-end
--- **Is the pack of a zone on the board**: its `res/tiles` first, the card after it; a board without a pack has
--- no tiles, and a room whose theme wants a pack it does not carry falls back to the pack of its area.
-function M.has(name)
-  if packs[name] == nil or fs == nil or fs.stat == nil then return false end
-  return fs.stat(pack_dir(packs[name]) .. packs[name]) ~= nil
-end
-function M.box(name)
-  local at = kCat[name]
-  if at ~= nil then
-    local g = cboxes[name]
-    if g == nil then g = decode(kCBox[at]); cboxes[name] = g end
-    return g
-  end
-  local i = kItemAt[name]
-  if i ~= nil then
-    local g = itemboxes[name]
-    if g == nil then g = decode(kItemBox[i]); itemboxes[name] = g end
-    return g
-  end
-  local _, boxes = zone_cache()
-  local g = boxes[name]
-  if g == nil then
-    at = kAt[name]
-    if at == nil then return nil end
-    g = decode(kBox[geom[M.zone][at]]); boxes[name] = g
-  end
-  return g
-end
-return M
-""")
-    text = "\n".join(lines)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    return len(text)
-
-
 # The zone sheets that call the same shared prop by another slot name.
 SHARED_ALIAS = {
     "dead_tree": "tree_dead",
@@ -1836,16 +3233,738 @@ SHARED_ALIAS = {
     "stone_fence": "fence_ne",
 }
 
+# **The props the feast sheet alone draws but every pack carries**: the wine tun on its stand and the firewood,
+# whose slots of `prompt_zone_feast.png` no other sheet has.
+SHARED_EXTRA_SLOTS = {"firewood": "firewood", "tun": "tun"}
 
-def build(mg, out_dir=None):
+# **The royal garden** (`prompt_garden.md`/`.png`): 64 tiles for the walled garden east of the clearing — lawns,
+# parterres and marble paving, a lily pond and a stone rill, hedges and balustrades, arches and gates, the great
+# fountain and the stone ornaments, topiaries, trees and the gardener's wheelbarrow. They are packed into the
+# `courtyard` pack, which is the one the garden draws with.
+GARDEN_SLOTS = [
+    ("lawn", 128, 64), ("lawn_daisy", 128, 64), ("gravel_fine", 128, 64), ("gravel_coarse", 128, 64),
+    ("cobble_round", 128, 64), ("flagstone", 128, 64), ("marble_checker", 128, 64), ("kerb", 128, 64),
+    ("path_straight", 128, 64), ("path_corner", 128, 64), ("path_t", 128, 64), ("path_cross", 128, 64),
+    ("parterre_box", 128, 64), ("parterre_flower", 128, 64), ("flower_border", 128, 64), ("herb_bed", 128, 64),
+    ("water_still", 128, 64), ("water_ripple", 128, 64), ("water_lily", 128, 64), ("basin_rim", 128, 64),
+    ("rill_straight", 128, 64), ("rill_corner", 128, 64), ("mosaic_floor", 128, 64), ("gravel_ring", 128, 64),
+    ("hedge_ne", 72, 132), ("hedge_nw", 72, 132), ("wall_stone_ne", 72, 132), ("wall_stone_nw", 72, 132),
+    ("garden_wall_corner", 128, 132), ("low_wall_ne", 72, 84), ("balustrade_ne", 72, 84), ("balustrade_sw", 72, 84),
+    ("arch_round_ne", 72, 132), ("arch_round_nw", 72, 132), ("arch_double_ne", 72, 132), ("arch_double_nw", 72, 132),
+    ("arch_flowered", 128, 130), ("trellis", 72, 120), ("gate_iron_ne", 72, 132), ("gate_pillar", 72, 132),
+    ("fountain", 128, 128), ("fountain_small", 84, 96), ("basin_low", 76, 44), ("sundial", 48, 64),
+    ("garden_statue", 56, 128), ("obelisk", 56, 132), ("urn", 40, 66), ("column_round", 56, 124),
+    ("bench_stone", 64, 54), ("bench_wood", 64, 54), ("topiary_ball", 60, 96), ("topiary_cone", 60, 112),
+    ("pot_flowers", 36, 44), ("planter_stone", 72, 48), ("birdbath", 44, 84), ("hedge_low", 64, 44),
+    ("tree_cypress", 88, 180), ("tree_lime", 130, 160), ("tree_yew", 100, 140), ("tree_blossom", 120, 150),
+    ("bush_rose", 74, 48), ("bush_lilac", 74, 48), ("pool_steps", 128, 130), ("wheelbarrow", 64, 46),
+]
+
+
+def garden_slot_box(name, w, h):
+    if name.startswith(("path_", "water_", "rill_", "mosaic_", "gravel_", "marble_", "parterre_", "flower_",
+                        "herb_", "lawn", "cobble_", "flagstone", "kerb")):
+        return (w, h, w // 2, h // 2)
+    if name in ("hedge_ne", "hedge_nw"):
+        # `hedge_perspective` stands the block on its own face of the cell: the anchors of the panels, not those
+        # of the abbey's free hedge, which leave it in the middle of the lawn.
+        return (w, HEDGE_H, 8 if name.endswith("_ne") else 64, HEDGE_H - HEDGE_SKIRT)
+    if name == "pool_steps":
+        return (w, h, w // 2, max(1, h - 32))
+    if name.startswith(("hedge_ne", "hedge_nw", "wall_stone_", "garden_wall_", "arch_round_", "arch_double_",
+                        "gate_iron_", "gate_pillar", "low_wall_", "balustrade_", "trellis")):
+        if name.endswith(("_ne", "_nw")):
+            return (w, h, 8 if name.endswith("_ne") else 64, h - 4)
+        if name.endswith(("_se", "_sw")):
+            return (w, h, 8 if name.endswith("_se") else 64, max(1, h - 32))
+        if name.endswith("_corner"):
+            return (w, h, w // 2, h - 4)
+    return furnish_box(w, h)
+
+
+def garden_orient(name, art):
+    """A `_ne` panel descends to the right and a `_nw` one to the left; mirror the art when the sheet drew the other."""
+    sign = 0
+    if name.endswith(("_ne", "_sw")):
+        sign = 1
+    elif name.endswith(("_nw", "_se")):
+        sign = -1
+    if sign == 0:
+        return art
+    slope = edge_slope(art)
+    if (sign > 0 and slope < 0) or (sign < 0 and slope > 0):
+        return art.transpose(Image.FLIP_LEFT_RIGHT)
+    return art
+
+
+def garden_edges(art):
+    """The two slopes of a drawn block: the strongest slope going up to the right and the strongest going down."""
+    w, h = art.size
+    light, alpha = art.convert("L").load(), art.getchannel("A").load()
+
+    def ink(x, y):
+        return 0 <= x < w and 0 <= y < h and alpha[x, y] >= 128 and light[x, y] < 128
+
+    runs = {}
+    for y in range(h):
+        for x in range(w - 6):
+            if not ink(x, y):
+                continue
+            for dy in range(-6, 7):
+                if ink(x + 6, y + dy):
+                    key = round(dy / 6.0, 2)
+                    runs[key] = runs.get(key, 0) + 1
+                    break
+    up = [(c, s) for s, c in runs.items() if s < -0.15]
+    down = [(c, s) for s, c in runs.items() if s > 0.15]
+    if not up or not down:
+        return -0.5, 0.5
+    return max(up)[1], max(down)[1]
+
+
+def iso_edges(art, box):
+    """A block whose two axes came off the 2:1 grid: an affine puts them back on +0.5 and -0.5, width kept."""
+    w, h, ax, ay = box
+    found = []
+    for top in (True, False):
+        for positive in (True, False):
+            slope, count = panel_slope(art, top, positive)
+            if slope is not None:
+                found.append((count, slope))
+    if not found or max(c for c, _ in found) < 25:
+        return art, box
+    s_pos = max((c, s) for c, s in found if s > 0)[1]
+    s_neg = max((c, s) for c, s in found if s < 0)[1]
+    if s_pos - s_neg < 0.8:
+        return art, box
+    d = 1.0 / (s_pos - s_neg)
+    c = 0.5 - d * s_pos
+    if abs(d - 1.0) < 0.04 and abs(c) < 0.04:
+        return art, box
+    vals = [c * (x - ax) + d * (y - ay) for x in (0, w) for y in (0, h)]
+    off = int(math.ceil(-min(vals)))
+    nh = max(1, int(math.ceil(max(vals) + off)))
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1.0, 0.0, 0.0, c / d, 1.0 / d, ay - (c * ax) / d - off / d),
+                           resample=Image.Resampling.BICUBIC)
+    return ink_of(warped), (w, nh, ax, off)
+
+
+def panel_slope(art, top, positive=True):
+    """The slope of a panel: the line that holds most of the top (the rail) or of the bottom (the base) of it."""
+    w, h = art.size
+    light, alpha = art.convert("L").load(), art.getchannel("A").load()
+    points = []
+    for x in range(w):
+        for y in (range(h) if top else range(h - 1, -1, -1)):
+            if alpha[x, y] >= 128 and light[x, y] < 130:
+                points.append((x, y))
+                break
+    if len(points) < 8:
+        return None, 0
+    signs = (1,) if positive else (-1,)
+    best, best_count = None, 0
+    for step in range(20, 121):
+        for sign in signs:
+            slope = sign * step / 100.0
+            hist = {}
+            for x, y in points:
+                key = int((y - slope * x) // 1.5)
+                hist[key] = hist.get(key, 0) + 1
+            count = max(hist.values())
+            if count > best_count:
+                best, best_count = slope, count
+    return best, best_count
+
+
+def shear_vertical(art, k, x0):
+    """Vertical shear that keeps the column `x0`: the canvas grows where the drawing leaves the box."""
+    w, h = art.size
+    shifts = [k * (x - x0) for x in (0, w - 1)]
+    off = int(math.ceil(-min(shifts)))
+    nh = max(1, int(math.ceil(h + max(shifts) + off)))
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1.0, 0.0, 0.0, -k, 1.0, k * x0 - off),
+                           resample=Image.Resampling.BICUBIC)
+    return ink_of(warped), off
+
+
+def ink_of(warped):
+    """A warped drawing back to one bit of ink and paper, its grey edges cut in two."""
+    out = Image.new("RGBA", warped.size, (0, 0, 0, 0))
+    sp, op = warped.load(), out.load()
+    for y in range(warped.height):
+        for x in range(warped.width):
+            red, green, blue, alpha = sp[x, y]
+            if alpha >= 128:
+                grey = (red * 299 + green * 587 + blue * 114) // 1000
+                op[x, y] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    return out
+
+
+# **A wall panel drawn with its face off the 2:1 axes**: the throne sheet's plain walls come with their foot at
+# +0.43 and their rail at +0.51 — the face is then not a plane of the room's camera at all, its height shrinks
+# along the panel, and every joint of a run steps. No affine can mend it: a vertical shear would take the rail to
+# +0.58 and a scale moves the foot only as far as it moves the rail. `wall_rectify` puts the foot back on the
+# lattice, brings the rail with it and gives the face one height, column by column, the anchor column keeping its
+# foot where it was. The pieces with a bench or a trough in front stay out: their lowest line is the bench and not
+# the foot of the wall.
+WALL_RECTIFY_SKIP = ("wall_bench", "wall_lavatorium")
+# The sheets that go through it: the throne walls are the ones the owner asked for. The courtyard's
+# `wall_stone` (foot 0.44) and the abbey's `wall_reinforced` (0.29) measure the same and wait for his word.
+WALL_RECTIFY_ZONES = {"throne"}
+
+
+def _theil(pts):
+    """The slope of a cloud of points by the median of its pairwise slopes: a curled end or a merlon does not
+    move it."""
+    slopes = []
+    for i in range(len(pts)):
+        x1, y1 = pts[i]
+        for j in range(i + 1, len(pts)):
+            x2, y2 = pts[j]
+            if x2 != x1:
+                slopes.append((y2 - y1) / float(x2 - x1))
+    if not slopes:
+        return None
+    slopes.sort()
+    return slopes[len(slopes) // 2]
+
+
+def _wall_face_lines(art):
+    """The foot and the rail of a wall panel: the lowest and the highest ink of every column that holds a full
+    face (the curled ends of the tile are out), each a line `(slope, offset)` by the median of the pairwise
+    slopes. `None` when the drawing has no face to measure."""
+    w, h = art.size
+    alpha = art.getchannel("A").load()
+    columns = []
+    for x in range(1, w - 1):
+        ys = [y for y in range(h) if alpha[x, y] >= 128]
+        if ys:
+            columns.append((x, ys[0], ys[-1]))
+    if len(columns) < 8:
+        return None
+    tall = sorted(b - t for _, t, b in columns)
+    limit = tall[len(tall) // 2] * 0.5
+    body = [(x, t, b) for x, t, b in columns if b - t >= limit]
+    if len(body) < 8:
+        return None
+    foot = [(x, b) for x, t, b in body]
+    rail = [(x, t) for x, t, b in body if w // 4 <= x <= 3 * w // 4] or [(x, t) for x, t, b in body]
+    m_foot, m_rail = _theil(foot), _theil(rail)
+    if m_foot is None or m_rail is None:
+        return None
+    return ((m_foot, sum(y - m_foot * x for x, y in foot) / float(len(foot))),
+            (m_rail, sum(y - m_rail * x for x, y in rail) / float(len(rail))))
+
+
+def wall_rectify(art, name, box):
+    """The foot and the rail of a wall panel over the 2:1 axes of the room, the height of its face made
+    constant; the anchor column keeps its foot where it was. The art comes back unchanged when it is already
+    there or when the face cannot be measured."""
+    w, h, ax, ay = box
+    if name.endswith("_corner") or name.startswith(WALL_RECTIFY_SKIP) or art.size != (w, h):
+        return art, box
+    want = 0.5 if name.endswith(("_ne", "_sw")) else -0.5
+    lines = _wall_face_lines(art)
+    if lines is None:
+        return art, box
+    (m_foot, c_foot), (m_rail, c_rail) = lines
+    if abs(m_foot - want) <= 0.03 and abs(m_rail - want) <= 0.03:
+        return art, box
+    foot = m_foot * ax + c_foot
+    height = foot - (m_rail * ax + c_rail)
+    heights = [m_foot * x + c_foot - (m_rail * x + c_rail) for x in (0, ax, w - 1)]
+    if height < 8 or max(heights) > min(heights) * 1.35:
+        return art, box
+    src = art.load()
+    rows = []
+    for x in range(w):
+        y_foot, y_rail = m_foot * x + c_foot, m_rail * x + c_rail
+        high = y_foot - y_rail
+        if high < 8:
+            continue
+        foot2 = foot + want * (x - ax)
+        for y in range(h):
+            if src[x, y][3] >= 128:
+                rows.append(int(round(foot2 - (y_foot - y) * height / high)))
+    if not rows:
+        return art, box
+    first = min(rows)
+    out = Image.new("RGBA", (w, max(rows) - first + 1), (0, 0, 0, 0))
+    op = out.load()
+    for x in range(w):
+        y_foot, y_rail = m_foot * x + c_foot, m_rail * x + c_rail
+        high = y_foot - y_rail
+        if high < 8:
+            continue
+        foot2 = foot + want * (x - ax)
+        for y in range(h):
+            red, green, blue, alpha_v = src[x, y]
+            if alpha_v < 128:
+                continue
+            new_y = int(round(foot2 - (y_foot - y) * height / high))
+            grey = (red * 299 + green * 587 + blue * 114) // 1000
+            op[x, new_y - first] = (0, 0, 0, 255) if grey < 140 else (255, 255, 255, 255)
+    ink = out.getbbox()
+    if ink is None:
+        return art, box
+    out = out.crop(ink)
+    return out, (out.width, out.height, ax - ink[0], ay - first - ink[1])
+
+
+# **The curtain is the one hanging the sheets draw square to the page**: throne and feast give it a level rod and
+# the dorm sheet draws its own on the wall already (rod on the slope of the 2:1 lattice, folds upright, hem on the
+# base). Hung as it came, a frontal curtain reads as a cloth floating in front of the stone, and shearing it onto
+# the wall squeezed the swag into a dark rag (the owner: «es horrible»): the packs take the dorm drawing instead
+# (see `build`), and `curtain_panel` is the reading that says which sheet drew the curtain as an elevation.
+def curtain_panel(art):
+    """The ink of a curtain drawn square to the page, or None when the sheet drew it on a wall already: the rod
+    of a frontal curtain is one long row of ink near the top, and the rod of the dorm sheet is a slope."""
+    w, h = art.size
+    light, alpha = art.convert("L").load(), art.getchannel("A").load()
+
+    def ink(x, y):
+        return alpha[x, y] >= 128 and light[x, y] < 130
+
+    if not any(len([x for x in range(w) if ink(x, y)]) >= w * 3 // 5 for y in range(max(1, h // 3))):
+        return None
+    bbox = art.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if bbox is None:
+        return None
+    return bbox[0], bbox[1], bbox[2] - 1, bbox[3] - 1
+
+
+def panel_perspective(art, name, box):
+    """A wall panel drawn off the 2:1 axes: shear it until its rail and its base run at 0.5, the anchor kept."""
+    w, h, ax, ay = box
+    if not name.endswith(("_ne", "_nw", "_sw", "_se")):
+        return art, box
+    if ax not in (8, 32, 40, 64):
+        return art, box
+    # **A free-standing arch has no rail**: its crown is a curve and the base, which `stand_arch` shears, is the
+    # only line that can be read.
+    if name.startswith(("arch_round_", "arch_double_")):
+        return art, box
+    want = 0.5 if name.endswith(("_ne", "_sw")) else -0.5
+    slope, held = 0, 0
+    for top in (True, False):
+        got, count = panel_slope(art, top, want > 0)
+        if count > held:
+            slope, held = got, count
+    if slope is None or held < 25 or abs(slope - want) <= 0.06:
+        return art, box
+    art, off = shear_vertical(art, want - slope, ax)
+    return art, (art.width, art.height, ax, ay + off)
+
+
+def stand_arch(art, name, box):
+    """A free-standing arch stands on the line of its two feet: that line is sheared to 0.5, the anchor column
+    kept, and `anchor_panel` then sets it on the face of the cell."""
+    w, h, ax, ay = box
+    if ax not in (8, 64) or w != 72:
+        return art, box
+    want = 0.5 if name.endswith("_ne") else -0.5
+    slope, held = panel_slope(art, False, want > 0)
+    if slope is None or held < 12 or abs(slope - want) <= 0.06:
+        return art, box
+    art, off = shear_vertical(art, want - slope, ax)
+    return art, (art.width, art.height, ax, ay + off)
+
+
+def corner_perspective(art, name, box):
+    """A wall corner has both faces: an affine puts one on +0.5 and the other on -0.5, the anchor kept."""
+    w, h, ax, ay = box
+    if not name.endswith("_corner") or w < 96:
+        return art, box
+    s_pos, pos_held = panel_slope(art, True, True)
+    s_neg, neg_held = panel_slope(art, False, False)
+    if None in (s_pos, s_neg) or min(pos_held, neg_held) < 25 or s_pos - s_neg < 0.8:
+        return art, box
+    d = 1.0 / (s_pos - s_neg)
+    c = 0.5 - d * s_pos
+    if abs(d - 1.0) < 0.04 and abs(c) < 0.04:
+        return art, box
+    ys = [c * x + d * y for x in (0, w) for y in (0, h)]
+    min_y = min(ys)
+    nh = max(1, int(math.ceil(max(ys) - min_y)))
+    keep = ay - (c * ax + d * ay) - min_y
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1.0, 0.0, 0.0, -c / d, 1.0 / d, (keep - min_y) / d),
+                           resample=Image.Resampling.BICUBIC)
+    return ink_of(warped), (w, nh, ax, ay)
+
+
+def arch_feet(art):
+    """The two feet of a free-standing arch: the deepest column of each half, and how deep it is."""
+    w, h = art.size
+    light, alpha = art.convert("L").load(), art.getchannel("A").load()
+    feet = []
+    for half in (0, 1):
+        bottom = {}
+        for x in range(w):
+            if (x < w // 2) != (half == 0):
+                continue
+            ys = [y for y in range(h) if alpha[x, y] >= 128 and light[x, y] < 130]
+            if ys:
+                bottom[x] = ys[-1]
+        if not bottom:
+            return None
+        deep = max(bottom.values())
+        cols = [x for x, y in bottom.items() if y >= deep - 4]
+        feet.append((sum(cols) / float(len(cols)), deep))
+    return feet[0], feet[1]
+
+
+def free_arch(art, box):
+    """A free-standing arch over a way: its two feet stand on the two side edges of the way cell, 64 px apart
+    and 32 px one above the other, and the line that joins them crosses the anchor."""
+    w, h, ax, ay = box
+    feet = arch_feet(art)
+    if feet is None:
+        return art, box
+    (lx, ly), (rx, ry) = feet
+    dx, dy = rx - lx, ry - ly
+    if dx < 20:
+        return art, box
+    s = 64.0 / dx
+    k = (-32.0 - dy) / dx
+    cx = (lx + rx) / 2.0
+    ys = [y + k * (x - cx) for x in (0, w) for y in (0, h)]
+    top = min(ys)
+    nw, nh = max(1, int(round(w * s))), max(1, int(math.ceil(max(ys) - top)))
+    warped = art.transform((nw, nh), Image.Transform.AFFINE,
+                           (1.0 / s, 0.0, 0.0, -k / s, 1.0, -top + k * cx),
+                           resample=Image.Resampling.BICUBIC)
+    out = ink_of(warped)
+    feet = arch_feet(out) or ((0, 0), (0, 0))
+    (lx, ly), (rx, ry) = feet
+    nax = min(max(1, int(round(s * ax))), out.width - 2)
+    nay = int(round(ly + (ry - ly) * (nax - lx) / float(max(1, rx - lx))))
+    return out, (out.width, out.height, nax, nay)
+
+
+def prop_axes(art, box):
+    """A box prop whose two faces came off the 2:1 grid: an affine puts one on +0.5 and the other on -0.5."""
+    w, h, ax, ay = box
+    s_pos, pos_held = panel_slope(art, False, True)
+    s_neg, neg_held = panel_slope(art, False, False)
+    if None in (s_pos, s_neg) or min(pos_held, neg_held) < 25 or s_pos - s_neg < 0.4:
+        return art, box
+    d = 1.0 / (s_pos - s_neg)
+    c = 0.5 - d * s_pos
+    if abs(d - 1.0) < 0.04 and abs(c) < 0.04:
+        return art, box
+    ys = [c * x + d * y for x in (0, w) for y in (0, h)]
+    min_y = min(ys)
+    nh = max(1, int(math.ceil(max(ys) - min_y)))
+    keep = ay - (c * ax + d * ay) - min_y
+    warped = art.transform((w, nh), Image.Transform.AFFINE,
+                           (1.0, 0.0, 0.0, -c / d, 1.0 / d, (keep - min_y) / d),
+                           resample=Image.Resampling.BICUBIC)
+    return ink_of(warped), (w, nh, ax, ay)
+
+
+def anchor_panel(art, name, box):
+    """A panel stands on its own face of the cell: as every wall of the packs, the base passes 28 px above the
+    anchor of a `_ne` panel and 30 px below the anchor of a `_sw` one."""
+    w, h, ax, ay = box
+    if not name.endswith(("_ne", "_nw", "_sw", "_se")) or ax not in (8, 64) or not 0 <= ax < art.width:
+        return box
+    light, alpha = art.convert("L").load(), art.getchannel("A").load()
+    ys = [y for y in range(art.height) if alpha[ax, y] >= 128 and light[ax, y] < 130]
+    if not ys:
+        return box
+    return (w, h, ax, ys[-1] + (28 if name.endswith(("_ne", "_nw")) else -30))
+
+
+def extract_garden(mg, path):
+    sheet = load_sheet(path)
+    cells = sheet_cells(mg, sheet, 8, 8)
+    arts, geom, boxes = {}, {}, {}
+    for ri in range(8):
+        for ci in range(8):
+            name, w, h = GARDEN_SLOTS[ri * 8 + ci]
+            x0, y0, x1, y1 = cells[ri][ci]
+            cell = clean_cell(sheet.crop((x0, y0, x1 + 1, y1 + 1)))
+            bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+            if bbox is None:
+                raise SystemExit("empty garden slot %s %d,%d" % (name, ri + 1, ci + 1))
+            if name == "hedge_nw":
+                # **The sheet draws `hedge_nw` as a dark slab that does not read as a hedge**: the pack stands
+                # the one hedge the sheet drew well, mirrored, with its face to the other side.
+                ne, ne_box = arts["hedge_ne"], boxes["hedge_ne"]
+                art = ne.transpose(Image.FLIP_LEFT_RIGHT)
+                box = (art.width, art.height, art.width - ne_box[2], ne_box[3])
+                arts[name], geom[name], boxes[name] = art, packed_box(*box), box
+                continue
+            art = mg.knight_2x_bitmap(cell.crop(bbox))
+            art = garden_orient(name, art)
+            art = resize_ink(art, w, h)
+            if name.startswith(("wall_stone_", "garden_wall_", "gate_iron_")):
+                art = wall_perspective(art, name)
+            elif name in ("hedge_ne", "hedge_nw"):
+                art = hedge_perspective(art, name)
+            box = garden_slot_box(name, art.width, art.height)
+            if name == "pool_steps":
+                art, box = iso_edges(art, box)
+            if name == "arch_flowered":
+                art, box = free_arch(art, box)
+            if name == "planter_stone":
+                art, box = prop_axes(art, box)
+            if name.startswith(("arch_round_", "arch_double_")):
+                art, box = stand_arch(art, name, box)
+            art, box = panel_perspective(art, name, box)
+            art, box = corner_perspective(art, name, box)
+            box = anchor_panel(art, name, box)
+            art, box = mg.trim_box(art, box)
+            arts[name] = art
+            geom[name] = packed_box(*box)
+            boxes[name] = box
+    # **The wall fountain of the sheet looks east**: its mirror, which looks south, lets the garden set a pair of
+    # them on the two sides of the crossing, each facing the way it stands beside.
+    fountain, fbox = arts["fountain_small"], boxes["fountain_small"]
+    mirror = fountain.transpose(Image.FLIP_LEFT_RIGHT)
+    mbox = (mirror.width, mirror.height, mirror.width - fbox[2], fbox[3])
+    arts["fountain_small_nw"], geom["fountain_small_nw"] = mirror, packed_box(*mbox)
+    # **The low wall of the sheet is drawn for the north-east face**: its mirror stands on the west wall and on the
+    # east wall, so a low wall always runs parallel to the wall it lies on.
+    wall, lbox = arts["low_wall_ne"], boxes["low_wall_ne"]
+    mir = wall.transpose(Image.FLIP_LEFT_RIGHT)
+    arts["low_wall_nw"] = mir
+    geom["low_wall_nw"] = packed_box(mir.width, mir.height, mir.width - lbox[2], lbox[3])
+    light, alpha = mir.convert("L").load(), mir.getchannel("A").load()
+    edge = [y for y in range(mir.height) if alpha[8, y] >= 128 and light[8, y] < 130]
+    arts["low_wall_se"] = mir
+    geom["low_wall_se"] = packed_box(mir.width, mir.height, 8, (edge[-1] - 30) if edge else lbox[3])
+    # **The clipped hedge is drawn on a north-east face**: its south-west anchor closes the two front corners of
+    # the rim on the line the balustrades stand on, the same block read from the other side.
+    hedge, hbox = arts["hedge_ne"], boxes["hedge_ne"]
+    light, alpha = hedge.convert("L").load(), hedge.getchannel("A").load()
+    foot = [y for y in range(hedge.height) if alpha[64, y] >= 128 and light[64, y] < 130]
+    sbox = (hedge.width, hedge.height, 64, (foot[-1] - 30) if foot else hbox[3])
+    arts["hedge_sw"], boxes["hedge_sw"] = hedge, sbox
+    geom["hedge_sw"] = packed_box(*sbox)
+    return arts, geom
+
+# **The trees sheet** (`prompt_trees.md`/`.png`): sixteen mature trees in a 4 x 4 grid of 512 px slots, packed
+# once into the shared `trees.tpk` so every zone draws the same wood. The slot pivot is (256, 384) and the ink's
+# lowest row is at 396, so the anchor stands 12 px over the foot of the tree.
+TREE_SLOTS = [
+    ("tree_oak", 340, 330), ("tree_oak_old", 380, 340), ("tree_beech", 320, 340), ("tree_chestnut", 340, 330),
+    ("tree_pine", 230, 370), ("tree_fir", 250, 360), ("tree_cypress", 130, 380), ("tree_poplar", 160, 370),
+    ("tree_birch", 190, 320), ("tree_lime", 300, 330), ("tree_willow", 340, 300), ("tree_elm", 280, 350),
+    ("tree_fruit", 230, 230), ("tree_blossom", 240, 240), ("tree_yew", 240, 260), ("tree_dead", 320, 330),
+]
+TREE_FOOT = 12
+# **The seasons sheet** (`prompt_trees_seasons.md`/`.png`): four oaks of the deep wood, one per column, each one
+# drawn in the four seasons of the year, one per row — spring, summer, autumn and winter —, in the same 4 x 4 grid
+# of 512 px slots as the trees sheet. The sixteen go to a pack of their own with the season on the name
+# (`seasons.tpk`): the app asks it for the oak of the season in force through `tile_anchors.locate`, and a board
+# that does not carry the pack draws the plain oak of the trees pack.
+SEASON_PACK = "seasons"
+SEASON_OAKS = [("tree_oak_young", 230, 250), ("tree_oak_mature", 300, 320),
+               ("tree_oak_great", 350, 340), ("tree_oak_ancient", 380, 350)]
+SEASON_ROWS = ("ver", "aestas", "autumnus", "hiems")
+# **The ground of the wood lives in the trees pack**: the fallen log and the stump are what the wood leaves under its
+# trees, and the pack gives them to a room of any zone. Each zone sheet draws its own slot with something else (the
+# catacombs sheet puts a coffin and a skull in the two), so the pack keeps the forest's and the zone packs carry
+# neither log nor stump at all.
+TREE_EXTRA_SLOTS = ("log", "stump")
+TREE_EXTRA_FROM = ("forest",)
+# **The bushes live in a pack of their own** (`bushes.tpk`): the bush of the forest sheet and the lilac and the rose
+# of the garden sheet, so a room of any zone — the cloister, the orchard, the forest — draws the same shrubs. The
+# zone sheets drew other things in the slot of the bush (the catacombs its bones, the throne and the feast a whole
+# tree), so the pack takes the forest's bush and the two flowering ones of the courtyard and no zone pack carries a
+# bush any more.
+BUSH_PACK = "bushes"
+BUSH_SLOTS = ("bush", "bush_lilac", "bush_rose")
+BUSH_FROM = ("forest", "courtyard")
+
+# **The arches of the rooms live in a pack of their own** (`arches.tpk`): the bays of the cloister arcade and the
+# stone and rose arches of the garden are the same pieces in any room that wants them — the abbey and the feast
+# packs carry the first twice today and the courtyard the others —, so they are taken out of the packs of the
+# zones and packed once. `tile_anchors.locate` asks the arches pack for a name the zone of the room has not.
+ARCH_PACK = "arches"
+ARCH_SLOTS = ("arcade_ne", "arcade_nw", "arcade_corner", "arcade_plain_ne", "arcade_plain_nw",
+              "arcade_plain_corner", "arcade_parapet_ne", "arcade_parapet_nw",
+              "arch_round_ne", "arch_round_nw", "arch_double_ne", "arch_double_nw", "arch_flowered")
+# **The benches live in a pack of their own** (`benches.tpk`): the sheets draw the plain bench along NE-SW and the
+# trestle table of the Cistercian sheet runs NW-SE, so the refectory needs the same bench turned the other way.
+# The bench is symmetric and the mirror is the whole drawing of the other way (the hedges and the path tiles are
+# mirrored the same way, for the orientation the sheet does not draw), so the pack carries both and every zone
+# takes them from there — `tile_anchors.locate` asks the bench pack for a bench the zone has not.
+BENCH_PACK = "benches"
+BENCH_SLOTS = ("bench", "bench_nw_se")
+# **The order the zones are asked for the bench**: the abbey sheet draws the plain Cistercian bench of oak planks,
+# and the pack keeps it for every room.
+BENCH_FROM = ("abbey",)
+# **The garden sheet draws the stone arches thinner than the cloister sheet**: the pack keeps the abbey's, and the
+# order of this list is the order the zones are asked for a name.
+ARCH_FROM = ("abbey", "courtyard")
+
+# **What no room draws leaves the packs for good**, so a zone pack carries only the tiles its rooms use: the names
+# of `DROPPED_SLOTS` go out of every zone pack and of the shared one it was in, and no pack keeps them. They are the
+# ten names of the palette that draw another object in every sheet — `altar` is a table in the castle, the altar of
+# the abbey, an alchemist's table in the catacombs and a fountain in the garden; `cabinet` is a chest, a sack, a
+# chest and a planter; `statue` and `training_dummy` are the saint of the abbey sheet at two sizes, which the pack
+# already has as `armor_stand`, `throne` and `iron_maiden` — the name says nothing and the drawing is the same one
+# scaled to `CAT_BOX[nombre]`; and the names whose drawing is, pixel for pixel, the one of another name of the same
+# pack (the abbey's `floor_checker_abbey` and `floor_checker`, `cloister_pier` and `column`, `wall_plain_c_ne` and
+# `wall_cracked_ne`, the four `hedge_low_se/sw` of the two sheets), and the iron gate of the garden, which on the rim
+# of the walled garden read as a way out that is not one.
+# **Every other tile of the sheets stays in its pack** (`unused.tpk` is gone): the garden's sundial, obelisk,
+# topiaries, trellis, wheelbarrow, rill, basin and rims, the old `path_straight`/`_corner`/`_t`/`_cross` of the mask
+# set, the tomb slabs, the lavatorium walls and the arcade bays are drawn by the layouts of the abbey and the garden.
+DROPPED_SLOTS = (
+    "altar", "anvil", "bed", "bellows", "cabinet", "forge", "grindstone", "potion", "statue",
+    "training_dummy",
+    "cloister_pier", "door_round_ne", "door_round_nw",
+    "floor_checker_abbey", "floor_mosaic_abbey", "hedge_low_se", "hedge_low_sw",
+    "wall_plain_c_ne", "wall_plain_c_nw", "wall_plain_corner",
+    # The iron gate of the garden sheet: in the rim of the walled garden it read as a door that is not one.
+    "gate_iron_ne",
+)
+PARKED_PACKS = ()
+ARCH_KEPT = ARCH_SLOTS
+
+
+def park(tile_arts, geom, names, shared):
+    """Take `names` out of every zone pack and of the shared packs, and keep, for each, the drawing of the first
+    pack that has it (`shared` is a list of `(sprites, boxes)` of the packs off the zones: the trees, the bushes,
+    the arches and the benches)."""
+    sprites, boxes = {}, {}
+    for name in names:
+        for zone in sorted(tile_arts):
+            if name in tile_arts[zone] and name not in sprites:
+                sprites[name], boxes[name] = tile_arts[zone][name], geom[zone][name]
+        for zone in sorted(tile_arts):
+            tile_arts[zone].pop(name, None)
+            geom[zone].pop(name, None)
+        for arts, bxs in shared:
+            if name in arts and name not in sprites:
+                sprites[name], boxes[name] = arts[name], bxs[name]
+            arts.pop(name, None)
+            bxs.pop(name, None)
+    return sprites, boxes
+
+
+# **The forest pack is only the forest**: the clearing and the deep wood draw grass, leaf litter, roots, dirt and the
+# wildflower, the cobbled plaza round the crossroads, the crops and the ploughed beds of the garden quadrant, the
+# path tiles of the via crucis and of the fork, the gate and the arch of a door, and what the wood puts down — a
+# boulder, rubble, the signpost, the trough and the hay bale, the open and the roofed well. The furniture of the
+# castle and of the monastery, the statues, the thrones, the altars, the racks, the torches and the bones are not of
+# a forest: the sheet draws them in the slot of a tree or of a clump of grass, and every other zone pack carries the
+# real ones. A forest room that asks for a name out of this list is a room of another pack
+# (`dungeon_room_tiles_check.py` says so).
+FOREST_SLOTS = (
+    "floor_grass", "floor_leaf", "floor_roots", "floor_dirt", "floor_flower", "floor_cobble",
+    "floor_crops_ne_sw", "floor_crops_nw_se", "floor_plowed_ne_sw", "floor_plowed_nw_se",
+    "path_isolated", "path_ne", "path_nw", "path_se", "path_sw",
+    "path_ne_nw", "path_ne_se", "path_ne_sw", "path_nw_se", "path_se_nw", "path_se_sw", "path_sw_nw",
+    "path_ne_se_nw", "path_ne_se_sw", "path_ne_se_sw_nw", "path_ne_sw_nw", "path_se_sw_nw",
+    "arch_ne", "arch_nw", "wood_gate_ne", "wood_gate_nw",
+    "boulder", "hay_bale", "rubble", "signpost", "trough", "well_open", "well_roofed",
+    # **The ground of the wood goes to `trees.tpk`**: the stump and the fallen log leave the forest sheet for the
+    # shared pack (`TREE_EXTRA_SLOTS`) and the forest pack keeps neither, but the build takes them from here.
+    "log", "stump",
+    # **The two the whole game draws in any room**: the chest of a mission (`missions.lua` writes it into the cell
+    # of the room) and the coins of a floor pickup and of the purse icon of the settings. The forest sheet draws a
+    # pile of rubble in the slot of both, so the pack takes the real chest and the real coins of the furnish sheet.
+    "chest", "coins",
+)
+# **The zones whose pack carries only what their rooms draw**: any other zone keeps the whole sheet.
+ZONE_SLOTS = {"forest": FOREST_SLOTS}
+
+# **Repeated tree tiles dropped from the zone packs**: these names share `tree_oak`'s old drawing in these zones;
+# the shared `trees.tpk` carries their own trees, so the alias is not packed twice.
+DUPLICATE_DROPS = {
+    "castle": ("tree_pine",), "abbey": ("tree_pine",), "catacombs": ("tree_pine", "tree_dead"),
+    "throne": ("tree_pine",), "feast": ("tree_pine",), "barracks": ("tree_pine",),
+    "stable": ("tree_pine",), "alchemy": ("tree_pine",), "dorm": ("tree_pine",),
+}
+
+
+def tree_slot_box(w, h):
+    return (w, h, w // 2, h - TREE_FOOT)
+
+
+def extract_trees(mg, path):
+    sheet = load_sheet(path)
+    cells = sheet_cells(mg, sheet, 4, 4)
+    arts, geom = {}, {}
+    for ri in range(4):
+        for ci in range(4):
+            name, w, h = TREE_SLOTS[ri * 4 + ci]
+            x0, y0, x1, y1 = cells[ri][ci]
+            cell = clean_cell(sheet.crop((x0, y0, x1 + 1, y1 + 1)))
+            bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+            if bbox is None:
+                raise SystemExit("empty trees slot %s %d,%d" % (name, ri + 1, ci + 1))
+            art = resize_ink(mg.knight_2x_bitmap(cell.crop(bbox)), w, h)
+            art, box = mg.trim_box(art, tree_slot_box(w, h))
+            arts[name] = art
+            geom[name] = packed_box(*box)
+    return arts, geom
+
+
+def extract_seasons(mg, path):
+    """The four oaks of the seasons sheet, one per column, in the four rows of the year."""
+    sheet = load_sheet(path)
+    cells = sheet_cells(mg, sheet, 4, 4)
+    arts, geom = {}, {}
+    for ci, (oak, w, h) in enumerate(SEASON_OAKS):
+        ink = {}
+        for ri in range(4):
+            x0, y0, x1, y1 = cells[ri][ci]
+            cell = clean_cell(sheet.crop((x0, y0, x1 + 1, y1 + 1)))
+            bbox = cell.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+            if bbox is None:
+                raise SystemExit("empty seasons slot %s %s" % (oak, SEASON_ROWS[ri]))
+            ink[ri] = mg.knight_2x_bitmap(cell.crop(bbox))
+        # **One scale for the four seasons of a column**, the smallest of the two axes of the summer box, so the
+        # same trunk and the same foot come out in every row and no season passes the box of the sheet.
+        sw, sh = ink[SEASON_ROWS.index("aestas")].size
+        scale = min(w / sw, h / sh)
+        for ri, season in enumerate(SEASON_ROWS):
+            one = ink[ri]
+            aw, ah = round(one.size[0] * scale), round(one.size[1] * scale)
+            art = resize_ink(one, aw, ah)
+            name = "%s_%s" % (oak, season)
+            arts[name] = art
+            geom[name] = packed_box(aw, ah, aw // 2, ah - TREE_FOOT)
+    return arts, geom
+
+
+def build(mg, out_dir=None, only=None):
+    """The packs of every zone, or only those of `only` (the others are left as they are on the card)."""
     out_dir = out_dir or mg.OUT
     os.makedirs(out_dir, exist_ok=True)
+    zones = [z for z in ZONE_ORDER if only is None or z in only]
     zone_arts = {}
-    for zone in ZONE_ORDER:
+    for zone in zones:
         path = os.path.join(mg.SOURCE, "prompt_zone_%s.png" % zone)
         zone_arts[zone] = extract_zone_tiles(mg, zone, path)
     # **The shared props win everywhere**: the doors, stairs, columns, trees and wells of `prompt_shared.png` replace
     # the zone's own drawing of the same slot, so every pack carries one art for the pieces all of them repeat.
+    if "feast" not in zone_arts and only is not None:
+        # **The firewood and the tun come from the feast sheet** whatever pack is being rebuilt.
+        zone_arts["feast"] = extract_zone_tiles(mg, "feast", os.path.join(mg.SOURCE, "prompt_zone_feast.png"))
+    for slot in SHARED_EXTRA_SLOTS.values():
+        art = zone_arts["feast"].get(slot)
+        if art is not None:
+            for zone in zones:
+                zone_arts[zone][slot] = art
+    # **The curtain of the room is the dorm sheet's**: it is the one sheet that draws the curtain on the wall (see
+    # `curtain_panel`), and the frontal ones of the throne and feast sheets hang as a cloth in front of the stone.
+    if "dorm" not in zone_arts:
+        zone_arts["dorm"] = extract_zone_tiles(mg, "dorm", os.path.join(mg.SOURCE, "prompt_zone_dorm.png"))
+    hanging = zone_arts["dorm"].get("curtain")
+    if hanging is not None:
+        for zone in zones:
+            art = zone_arts[zone].get("curtain")
+            if art is not None and curtain_panel(art) is not None:
+                zone_arts[zone]["curtain"] = hanging
     shared_path = os.path.join(mg.SOURCE, "prompt_shared.png")
     if os.path.exists(shared_path):
         shared = extract_zone_tiles(mg, "shared", shared_path)
@@ -1853,7 +3972,7 @@ def build(mg, out_dir=None):
         for old_name, new_name in SHARED_ALIAS.items():
             if new_name in shared:
                 shared[old_name] = shared[new_name]
-        for zone in ZONE_ORDER:
+        for zone in zones:
             for name, art in shared.items():
                 if name in zone_arts[zone]:
                     zone_arts[zone][name] = art
@@ -1863,15 +3982,21 @@ def build(mg, out_dir=None):
     cloister_path = os.path.join(mg.SOURCE, "prompt_zone_abbey_cloister.png")
     if os.path.exists(cloister_path):
         extra = extract_abbey_cloister(mg, cloister_path)
-        zone_arts["abbey"].update(extra)
-        for name, w, h in ABBEY_CLOISTER_SLOTS + ABBEY_HEDGE_SLOTS:
-            art, box = mg.trim_box(extra[name], abbey_slot_box(name, w, h))
+        zone_arts.setdefault("abbey", {}).update(extra)
+        for slot in ABBEY_CLOISTER_SLOTS + ABBEY_HEDGE_SLOTS:
+            if slot is None:
+                continue
+            name, w, h = slot
+            if name == "abbey_table_nw_se":
+                art, box = iso_abbey_table(extra[name])
+            else:
+                art, box = mg.trim_box(extra[name], abbey_slot_box(name, w, h))
             abbey_extra_arts[name] = art
             abbey_extra_geom[name] = packed_box(*box)
     arcade_path = os.path.join(mg.SOURCE, "prompt_arcade_abbey.png")
     if os.path.exists(arcade_path):
         extra = extract_abbey_arcade(mg, arcade_path)
-        zone_arts["abbey"].update(extra)
+        zone_arts.setdefault("abbey", {}).update(extra)
         for name, w, h in ABBEY_ARCADE_SLOTS:
             art, box = mg.trim_box(extra[name], abbey_slot_box(name, w, h))
             abbey_extra_arts[name] = art
@@ -1879,59 +4004,172 @@ def build(mg, out_dir=None):
     abbey_furnish_path = os.path.join(mg.SOURCE, "prompt_furnish_abbey.png")
     if os.path.exists(abbey_furnish_path):
         extra = extract_furnish(mg, abbey_furnish_path, ABBEY_FURNISH_SLOTS, 4, 2, ABBEY_CHAIR_SLOTS)
-        zone_arts["abbey"].update(extra)
+        zone_arts.setdefault("abbey", {}).update(extra)
+        chairs = abbey_chairs(mg, extra)
         for name, w, h in ABBEY_FURNISH_SLOTS:
             art = extra[name]
             if name in ABBEY_CHAIR_SLOTS:
-                art = resize_ink(tile_perspective(art), w, h)
-                art, box = mg.trim_box(art, furnish_box(w, h))
-                zone_arts["abbey"][name] = art
+                art, box = chairs[name]
+                zone_arts.setdefault("abbey", {})[name] = art
             else:
                 art, box = mg.trim_box(art, furnish_box(w, h))
             abbey_extra_arts[name] = art
             abbey_extra_geom[name] = packed_box(*box)
+    garden_path = os.path.join(mg.SOURCE, "prompt_garden.png")
+    garden_arts, garden_geom = {}, {}
+    if os.path.exists(garden_path):
+        garden_arts, garden_geom = extract_garden(mg, garden_path)
+        print("garden: %d tiles taken from prompt_garden.png" % len(garden_arts))
+    trees_path = os.path.join(mg.SOURCE, "prompt_trees.png")
+    tree_arts, tree_geom = {}, {}
+    if os.path.exists(trees_path):
+        tree_arts, tree_geom = extract_trees(mg, trees_path)
+        print("trees: %d trees taken from prompt_trees.png" % len(tree_arts))
+    seasons_path = os.path.join(mg.SOURCE, "prompt_trees_seasons.png")
+    season_arts, season_geom = {}, {}
+    if os.path.exists(seasons_path):
+        season_arts, season_geom = extract_seasons(mg, seasons_path)
+        print("seasons: %d oaks taken from prompt_trees_seasons.png" % len(season_arts))
     furnish_arts = {}
     for stem, slots in FURNISH_SLOTS.items():
-        furnish_arts.update(extract_furnish(mg, os.path.join(mg.SOURCE, stem + ".png"), slots))
+        furnish_arts.update(extract_furnish(mg, os.path.join(mg.SOURCE, stem + ".png"), slots,
+                                            raw=FURNISH_BOX_ISO))
     furnish_trim = {}
     for name in sorted(FURNISH_BOX):
+        if name in FURNISH_BOX_ISO:
+            art, box = iso_shelf(furnish_arts[name], *FURNISH_BOX[name])
+            furnish_trim[name] = mg.trim_box(art, box)
+            continue
+        if name == BUST:
+            art, box = iso_bust(furnish_arts[name], *FURNISH_BOX[name])
+            furnish_trim[name] = mg.trim_box(art, box)
+            continue
         art = furnish_perspective(furnish_arts[name], name)
         w, h = FURNISH_BOX[name]
         if art.size != (w, h):
             w, h = art.size
         furnish_trim[name] = mg.trim_box(art, furnish_box(w, h))
-    item_arts = {}
-    for stem, slots in ITEMS_SLOTS.items():
-        item_arts.update(extract_furnish(mg, os.path.join(mg.SOURCE, stem + ".png"), slots))
-    item_trim = {}
-    item_geom = {}
-    for name in sorted(ITEM_BOX):
-        art, box = mg.trim_box(item_arts[name], furnish_box(*ITEM_BOX[name]))
-        item_trim[name] = art
-        item_geom[name] = packed_box(*box)
+    item_arts, item_trim, item_geom = {}, {}, {}
+    if only is None:
+        for stem, slots in ITEMS_SLOTS.items():
+            item_arts.update(extract_furnish(mg, os.path.join(mg.SOURCE, stem + ".png"), slots))
+        for name in sorted(ITEM_BOX):
+            art, box = mg.trim_box(item_arts[name], furnish_box(*ITEM_BOX[name]))
+            item_trim[name] = art
+            item_geom[name] = packed_box(*box)
     stairs_arts = extract_stairs_down(mg)
     geom = {}
     tile_arts = {}
-    for zone in ZONE_ORDER:
+    for zone in zones:
         geom[zone] = {}
         tile_arts[zone] = {}
         for cat in sorted(CAT_BOX):
+            if zone in ZONE_SLOTS and cat not in ZONE_SLOTS[zone]:
+                continue
             if cat == "stairs_down" and stairs_arts is not None and zone in stairs_arts:
                 art, box = stairs_arts[zone], STAIRS_DOWN_BOX
             else:
                 art, box = category_art(mg, zone, cat, zone_arts[zone])
             art, box = mg.trim_box(art, box)
+            # **The chest of the castle wing** is re-projected here, on the cut sprite: the model of `iso_chest` is in
+            # the pixels the room draws, and the sheets hand their chest 3 px taller before the trim.
+            if cat == "chest":
+                fixed = iso_chest(art)
+                if fixed is not None:
+                    art, box = fixed, furnish_box(*fixed.size)
             tile_arts[zone][cat] = art
             geom[zone][cat] = packed_box(*box)
         for name in sorted(FURNISH_BOX):
+            if zone in ZONE_SLOTS and name not in ZONE_SLOTS[zone]:
+                continue
             art, box = furnish_trim[name]
             tile_arts[zone][name] = art
             geom[zone][name] = packed_box(*box)
-        if zone == "abbey" or zone == "feast":
-            for name in sorted(abbey_extra_arts):
-                if zone == "abbey" or name.find("chair_abbey_") != -1:
-                    tile_arts[zone][name] = abbey_extra_arts[name]
-                    geom[zone][name] = abbey_extra_geom[name]
+        # Every zone carries the facing chairs and the plain oak table: layouts place them in any zone's rooms.
+        for name in sorted(abbey_extra_arts):
+            if zone in ZONE_SLOTS:
+                continue
+            if zone == "abbey" or zone == "feast" or name in ABBEY_SHARED_SLOTS:
+                tile_arts[zone][name] = abbey_extra_arts[name]
+                geom[zone][name] = abbey_extra_geom[name]
+        if zone == "courtyard":
+            for name in sorted(garden_arts):
+                tile_arts[zone][name] = garden_arts[name]
+                geom[zone][name] = garden_geom[name]
+    for zone, names in DUPLICATE_DROPS.items():
+        if zone not in tile_arts:
+            continue
+        for name in names:
+            tile_arts[zone].pop(name, None)
+            geom[zone].pop(name, None)
+    # **Every tree of the wood lives in the shared `trees.tpk`**: a zone sheet draws its own oak, birch and dead tree
+    # and they are the same three names in every pack, so the packs of the zones carry no `tree_` at all and
+    # `tile_anchors.locate` hands any room the tree of the shared pack.
+    for zone in sorted(tile_arts):
+        for name in sorted(tile_arts[zone]):
+            if name.startswith("tree_") and name in tree_arts:
+                tile_arts[zone].pop(name)
+                geom[zone].pop(name)
+    # **The ground of the wood goes with the trees** (see `TREE_EXTRA_SLOTS`): the bush, the fallen log and the stump
+    # of the forest sheet, out of every zone pack so that a room of any zone — the cloister, the orchard, the forest —
+    # draws the same three. A build of another zone alone leaves them where they are: the trees pack is written only
+    # with its whole set.
+    for zone in TREE_EXTRA_FROM:
+        for name in TREE_EXTRA_SLOTS:
+            if name in tile_arts.get(zone, {}):
+                tree_arts[name] = tile_arts[zone].pop(name)
+                tree_geom[name] = geom[zone].pop(name)
+    for zone in sorted(tile_arts):
+        for name in TREE_EXTRA_SLOTS:
+            tile_arts[zone].pop(name, None)
+            geom[zone].pop(name, None)
+    # **The bushes go to their own pack** (see `BUSH_SLOTS`): the forest's bush and the two flowering bushes of the
+    # garden, out of every zone pack; a build that does not carry the two sheets leaves the pack on the card as it is.
+    bush_sprites, bush_boxes = {}, {}
+    for name in BUSH_SLOTS:
+        for zone in BUSH_FROM:
+            if name in tile_arts.get(zone, {}):
+                bush_sprites[name] = tile_arts[zone].pop(name)
+                bush_boxes[name] = geom[zone].pop(name)
+                break
+    for zone in sorted(tile_arts):
+        for name in BUSH_SLOTS:
+            tile_arts[zone].pop(name, None)
+            geom[zone].pop(name, None)
+    # **The benches go to their own pack**: the plain bench of the first zone of `BENCH_FROM` that has it and its
+    # mirror, out of every zone pack so that a room of any zone draws the bench along either diagonal (see
+    # `BENCH_SLOTS`).
+    bench_sprites, bench_boxes = {}, {}
+    for zone in BENCH_FROM + tuple(sorted(tile_arts)):
+        if "bench" in tile_arts.get(zone, {}):
+            art, box = tile_arts[zone].pop("bench"), geom[zone].pop("bench")
+            bench_sprites = {"bench": art, "bench_nw_se": art.transpose(Image.FLIP_LEFT_RIGHT)}
+            bench_boxes = {name: box for name in bench_sprites}
+            break
+    for zone in sorted(tile_arts):
+        tile_arts[zone].pop("bench", None)
+        geom[zone].pop("bench", None)
+    # **The arches go to their own pack**: taken from the first zone of `ARCH_FROM` that has them, and out of every
+    # zone pack so that a room of any zone draws the same ones (see `ARCH_SLOTS`).
+    arch_sprites, arch_boxes = {}, {}
+    for name in ARCH_SLOTS:
+        for zone in ARCH_FROM + tuple(sorted(tile_arts)):
+            if name in tile_arts.get(zone, {}):
+                art, box = tile_arts[zone].pop(name), geom[zone].pop(name)
+                if name not in arch_sprites:
+                    arch_sprites[name], arch_boxes[name] = art, box
+    iso_walls(mg, tile_arts, geom)
+    # **What no room draws leaves the zone packs**: the three parked packs are written whole or not at all, out of
+    # the same `only is None` gate as the rest, so a build of one zone does not thin the packs of the card.
+    parked = []
+    if only is None:
+        off_zones = [(tree_arts, tree_geom), (bush_sprites, bush_boxes), (arch_sprites, arch_boxes),
+                     (bench_sprites, bench_boxes)]
+        # **The names that go for good**: taken out of every pack and thrown away, no pack keeps them.
+        park(tile_arts, geom, DROPPED_SLOTS, off_zones)
+        for pack_name, names in PARKED_PACKS:
+            parked_sprites, parked_boxes = park(tile_arts, geom, names, off_zones)
+            parked.append((pack_name, parked_sprites, parked_boxes, len(names)))
 
     creature_arts = {}
     creature_geom = {}
@@ -1941,42 +4179,90 @@ def build(mg, out_dir=None):
         creature_arts[name] = art
         creature_geom[name] = packed_box(*box)
 
-    for name, art in mg.build_knight_2x_frames(mg.KNIGHT_2X_SHEET).items():
-        add_creature(name.replace("knight_2x_", "knight_", 1), art)
-    for name, art in mg.cast_npc_frames(mg.build_npc_2x_sheets()).items():
-        add_creature(name, art)
-    for mon, target in MONSTER_TARGET.items():
-        for name, art in build_monster_frames(mg, mon, target).items():
+    if only is None:
+        for name, art in mg.build_knight_2x_frames(mg.KNIGHT_2X_SHEET).items():
+            add_creature(name.replace("knight_2x_", "knight_", 1), art)
+        for name, art in mg.cast_npc_frames(mg.build_npc_2x_sheets()).items():
             add_creature(name, art)
+        for mon, target in MONSTER_TARGET.items():
+            for name, art in build_monster_frames(mg, mon, target).items():
+                add_creature(name, art)
     ui = {
         "heart_full": mg.make_heart(36, False), "heart_empty": mg.make_heart(36, True),
         "npc_talk": mg.make_talk_bubble(mg.TALK_SIZE),
         "minimap_frame": mg.make_minimap_frame(mg.MINIMAP_FRAME_SHEET, mg.MINIMAP_FRAME_SIZE),
     }
 
-    def write_pack(name, sprites):
+    def write_pack(name, sprites, boxes):
         pack_path = os.path.join(out_dir, name + ".tpk")
         atlases = mg.build_atlases(sprites)
-        packed = mg.pack_atlases(atlases, pack_path)
+        packed = mg.pack_atlases(atlases, pack_path, boxes)
         if packed > mg.PACK_PRELOAD_LIMIT:
             raise SystemExit("the %s pack is %d bytes, over the %d bytes the kernel preloads" %
                              (name, packed, mg.PACK_PRELOAD_LIMIT))
         print("%s: %d sprites in %d atlases, %d bytes, %d under the %d KiB preload ceiling" %
               (name, len(sprites), len(atlases), packed, mg.PACK_PRELOAD_LIMIT - packed,
                mg.PACK_PRELOAD_LIMIT >> 10))
-        sheet_path = os.path.join(out_dir, name + ".png")
+        os.makedirs(mg.SHEETS, exist_ok=True)
+        sheet_path = os.path.join(mg.SHEETS, name + ".png")
         mg.write_sheet(sprites, sheet_path, name)
         print("%s: contact sheet %d bytes" % (os.path.relpath(sheet_path, mg.ROOT), os.path.getsize(sheet_path)))
 
-    write_pack(mg.CREATURES_PACK, creature_arts)
-    write_pack(mg.ITEMS_PACK, item_trim)
-    for zone in ZONE_ORDER:
+    # **The four sprites of the interface have no placement of their own** (the page draws them with a size it
+    # gives): their anchor is the middle of the picture (docs/75).
+    ui_boxes = {name: (art.size[0], art.size[1], art.size[0] // 2, art.size[1] // 2) for name, art in ui.items()}
+    if only is None:
+        write_pack(mg.CREATURES_PACK, creature_arts, {n: unpack_box(v) for n, v in creature_geom.items()})
+        write_pack(mg.ITEMS_PACK, item_trim, {n: unpack_box(v) for n, v in item_geom.items()})
+    for zone in zones:
         sprites = dict(tile_arts[zone])
         sprites.update(ui)
-        write_pack(zone, sprites)
-    anchors_path = os.path.join(mg.APP, "tile_anchors.lua")
-    size = write_anchors(mg, geom, creature_geom, item_geom, anchors_path)
-    print("%s: %d bytes" % (os.path.relpath(anchors_path, mg.ROOT), size))
+        boxes = {name: unpack_box(geom[zone][name]) for name in tile_arts[zone]}
+        boxes.update(ui_boxes)
+        write_pack(zone, sprites, boxes)
+    # **The trees pack is written whole or not at all**: the sixteen trees of the sheet and the bush, the log and the
+    # stump of the forest, so a build of one zone that does not carry the forest leaves the pack on the card as it is.
+    if tree_arts:
+        if len(tree_arts) == len(TREE_SLOTS) + len(TREE_EXTRA_SLOTS):
+            write_pack(mg.TREES_PACK, tree_arts, {n: unpack_box(v) for n, v in tree_geom.items()})
+        else:
+            print("%s: %d of %d sprites in this build, the pack on the card is left as it is" %
+                  (mg.TREES_PACK, len(tree_arts), len(TREE_SLOTS) + len(TREE_EXTRA_SLOTS)))
+    # **The seasons pack is written whole or not at all**: the sixteen oaks of the sheet — four trees, four seasons
+    # each —, so a build that does not carry the sheet leaves the pack on the card as it is.
+    if season_arts:
+        want = len(SEASON_OAKS) * len(SEASON_ROWS)
+        if len(season_arts) == want:
+            write_pack(SEASON_PACK, season_arts, {n: unpack_box(v) for n, v in season_geom.items()})
+        else:
+            print("%s: %d of %d oaks in this build, the pack on the card is left as it is" %
+                  (SEASON_PACK, len(season_arts), want))
+    # **The bushes pack is written whole or not at all**: the three shrubs, so a build that does not carry the forest
+    # and the courtyard leaves the pack on the card as it is.
+    if bush_sprites:
+        if len(bush_sprites) == len(BUSH_SLOTS):
+            write_pack(mg.BUSH_PACK, bush_sprites, {n: unpack_box(b) for n, b in bush_boxes.items()})
+        else:
+            print("%s: %d of %d bushes in this build, the pack on the card is left as it is" %
+                  (mg.BUSH_PACK, len(bush_sprites), len(BUSH_SLOTS)))
+    # **The bench pack is written whenever its bench is in the build**: a build of one zone takes the bench from that
+    # zone when it is the one of `BENCH_FROM`, and the pack on the card is left as it is otherwise.
+    if bench_sprites:
+        write_pack(BENCH_PACK, bench_sprites, {n: unpack_box(b) for n, b in bench_boxes.items()})
+    # **A pack of arches is written whole or not at all**: a build of one zone would leave the arches it does not
+    # carry out of `arches.tpk`, so a partial set leaves the pack on the card as it is.
+    if arch_sprites:
+        if len(arch_sprites) == len(ARCH_KEPT):
+            write_pack(ARCH_PACK, arch_sprites, {n: unpack_box(b) for n, b in arch_boxes.items()})
+        else:
+            print("%s: %d of %d arches in this build, the pack on the card is left as it is" %
+                  (ARCH_PACK, len(arch_sprites), len(ARCH_KEPT)))
+    for pack_name, parked_sprites, parked_boxes, want in parked:
+        if len(parked_sprites) == want:
+            write_pack(pack_name, parked_sprites, {n: unpack_box(b) for n, b in parked_boxes.items()})
+        else:
+            print("%s: %d of %d parked tiles in this build, the pack on the card is left as it is" %
+                  (pack_name, len(parked_sprites), want))
 
 
 

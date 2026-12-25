@@ -10,26 +10,55 @@ local root_canvas = {
   disc = function(_, x, y, r, level) return ui.disc(x, y, r, level or 0) end,
 }
 
--- **The hours of the office**: a whole cycle of the eight every three hours, so each one is
--- twenty-two minutes and a half of the wall clock, and the bell says when it turns.
+-- **The hours of the office**: a whole cycle of the eight to a day of the game, so the bell says when one turns.
 M.hours = { 'Matins', 'Lauds', 'Prime', 'Terce', 'Sext', 'None', 'Vespers', 'Compline' }
-local kCycleMs = 3 * 60 * 60 * 1000
-local kHourMs = kCycleMs // 8
+-- **How long a day of the game lasts on the wall clock and how many days a season takes**: the two settings of the
+-- clock page. Three hours a day makes each hour twenty-two minutes and a half; the settings page offers three, six
+-- or nine hours a day and five, ten or twenty days a season.
+M.day_hours = 3
+M.season_days = 5
 
--- **The sign of the hour**, centred on the ring and just above it: as wide as the minimap, so it reads as hers.
--- A rule over and a rule under, a small cross on each side of the word, and the word in the middle at scale 3 —
--- the widest name fills seven eighths of the band and scale 4 does not fit inside the ring. The band is the line
--- of the page plus ten pixels and the word is centred by the line of its own scale, so it clears both rules.
+local function cycle_ms() return M.day_hours * 60 * 60 * 1000 end
+local function hour_ms() return cycle_ms() // 8 end
+
+-- **The seasons of the year**, in Latin as the office names them: the run opens in the autumn and the wood turns
+-- every `M.season_days` days of the run.
+M.seasons = { 'autumnus', 'hiems', 'ver', 'aestas' }
+
+-- The line of the face in use and not a number of the five by seven: the disk's face is taller.
+local function small_line()
+  local line = ui.line_height(3)
+  if line == nil or line <= 0 then line = 21 end
+  return line
+end
+
+-- The air between the two words of the sign, and the air of the rules over and under them.
+local kSignGap, kSignAir = 4, 5
+
+-- **The height of the sign of the hour**: the hour over the season, one line each, the air and the two rules. The
+-- map stops at `mini.y - M.hour_tall() - 4`, which is where the canvas of the sign is placed.
+function M.hour_tall()
+  return 2 * small_line() + kSignGap + 2 * kSignAir + 4
+end
+
+-- **The sign of the hour and the season**, centred on the ring and just above it: as wide as the minimap, so it
+-- reads as hers. A rule over and a rule under, a small cross on each side of the words, the hour at scale 3 —the
+-- widest name fills seven eighths of the band and scale 4 does not fit inside the ring— and under it the season
+-- of the run, at the same scale because scale 2 is a blot (docs/93). Each word is centred by the line of its own
+-- scale, so both clear the rules whichever face is in use.
 function M.paint_hour(canvas, mini)
   local w, h = mini.size, mini.hour_h
   canvas:clear(15)
   canvas:rect(0, 0, w, 2, 0)
   canvas:rect(0, h - 2, w, 2, 0)
+  local line = small_line()
+  local top = (h - (2 * line + kSignGap)) // 2
   local word = M.hours[mini.hour] or ''
   local tw = ui.text_width(word, 3) or 0
-  -- The line of the face in use and not a number of the five by seven: the disk's face is taller.
-  local line = ui.line_height(3) or 21
-  canvas:text((w - tw) // 2, (h - line) // 2, word, 3, 0)
+  canvas:text((w - tw) // 2, top, word, 3, 0)
+  local season = M.season(mini)
+  local sw = ui.text_width(season, 3) or 0
+  canvas:text((w - sw) // 2, top + line + kSignGap, season, 3, 0)
   local cy = h // 2
   for _, cx in ipairs({ 6, w - 7 }) do
     canvas:rect(cx - 1, cy - 5, 3, 11, 0)
@@ -37,8 +66,8 @@ function M.paint_hour(canvas, mini)
   end
 end
 
-function M.hour_page(keep, mini, w, margin, line)
-  local tall = line + 10
+function M.hour_page(keep, mini)
+  local tall = M.hour_tall()
   mini.hour_h = tall
   local art = ui.canvas(mini.size, tall)
   if art == nil then return end
@@ -63,7 +92,7 @@ end
 local function cycle_at(mini, t)
   local at = mini.day_at
   if at == -1 then
-    at = t - kHourMs
+    at = t - hour_ms()
     if at == -1 then at = -2 end
     mini.day_at = at
   end
@@ -75,7 +104,8 @@ function M.hour_tick(mini)
   local t = M.now_ms()
   local at = cycle_at(mini, t)
   local elapsed = (at ~= nil and at ~= 0 and t >= at) and (t - at) or t
-  local index = ((elapsed % kCycleMs) * 8 // kCycleMs) + 1
+  local cycle = cycle_ms()
+  local index = ((elapsed % cycle) * 8 // cycle) + 1
   if index == mini.hour then return nil end
   local first = mini.hour == 0
   mini.hour = index
@@ -84,17 +114,57 @@ function M.hour_tick(mini)
   return 'The bell rings ' .. M.hours[index] .. '.'
 end
 
--- **The day of the run**: the eight hours make a day of three hours of the wall clock, so the day is a turn of the
--- same cycle and it keeps turning with the game closed. `mini.day_at` is the clock of the first Matins of the run,
--- kept in the save, and the day is the cycle counted from there.
+-- **The day of the run**: the eight hours make a day, so the day is a turn of the same cycle and it keeps turning
+-- with the game closed. `mini.day_at` is the clock the day count starts from, kept in the save, and the day is the
+-- cycle counted from there.
 function M.day(mini)
   local t = M.now_ms()
   local at = cycle_at(mini, t)
+  local cycle = cycle_ms()
   if at == nil or at == 0 or t < at then
-    at = t - (t % kCycleMs)
+    at = t - (t % cycle)
     mini.day_at = at
   end
-  return 1 + (t - at) // kCycleMs
+  return 1 + (t - at) // cycle
+end
+
+-- **The season of the run**: `M.season_days` days of the clock each, and the year turns from the autumn the run
+-- opens in.
+function M.season(mini)
+  return M.seasons[((M.day(mini) - 1) // M.season_days) % #M.seasons + 1]
+end
+
+-- **A longer or shorter day keeps the day the run is in**: the clock of the first Matins moves so the day number
+-- and the hour of the day are the ones already on the glass, and only the pace from here on changes.
+function M.set_day_hours(hours, mini)
+  if hours == nil or hours == M.day_hours then return end
+  if mini == nil then
+    M.day_hours = hours
+    return
+  end
+  local t = M.now_ms()
+  local at = cycle_at(mini, t)
+  local cycle = cycle_ms()
+  if at ~= nil and at ~= 0 and t >= at then
+    local elapsed = t - at
+    local day = 1 + elapsed // cycle
+    local phase = (elapsed % cycle) / cycle
+    M.day_hours = hours
+    local next_cycle = cycle_ms()
+    mini.day_at = t - (day - 1) * next_cycle - math.floor(phase * next_cycle)
+    if mini.day_at == -1 then mini.day_at = -2 end
+  else
+    M.day_hours = hours
+  end
+  if mini.hour_art ~= nil then mini.hour_art:invalidate() end
+end
+
+-- **A longer or shorter season reads the year of the day the run is in** with the new length, and the sign of the
+-- hour is painted again.
+function M.set_season_days(days, mini)
+  if days == nil or days == M.season_days then return end
+  M.season_days = days
+  if mini ~= nil and mini.hour_art ~= nil then mini.hour_art:invalidate() end
 end
 
 local function decode_shape(shape, w, h)

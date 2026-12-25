@@ -3,6 +3,7 @@
 local M = {}
 local kDifficulty = require('difficulty')
 local kItems = require('items')
+local minimap = require('minimap')
 local tile_anchors = require('tile_anchors')
 
 local kPrefs = '/cfg/dungeon_o_clock.txt'
@@ -12,8 +13,16 @@ local kGridCellMax = 84
 local kGridCellMin = 65
 -- Two options need two rows: a shorter card put Use and Drop side by side and cut their words.
 local kItemMenuW, kItemMenuH = 260, 240
+-- **The two settings of the clock**: how long a day of the game lasts on the wall clock and how many days a season
+-- takes. `minimap` reads them at every tick, so a change is in force the moment it is made.
+local kClocks = {
+  { key = 'day_hours', label = 'Day length', values = { 3, 6, 9 }, words = { '3 h', '6 h', '9 h' } },
+  { key = 'season_days', label = 'Season length', values = { 5, 10, 20 },
+    words = { '5 days', '10 days', '20 days' } },
+}
 
 M.thickness = 0
+M.selectors = {}
 M.mini = nil
 M.grid = nil
 M.grid_rect = nil
@@ -130,8 +139,41 @@ local function clamp(value)
   return value
 end
 
+-- **The row of the clock a key names and the index of its value**: `minimap` keeps the numbers of the run and the
+-- page only shows them as words, so the option writes through `minimap` and the day, the hour and the season follow.
+local function clock_row(key)
+  for i = 1, #kClocks do
+    if kClocks[i].key == key then return kClocks[i] end
+  end
+  return nil
+end
+
+local function clock_index(key)
+  local row, now = clock_row(key), minimap[key]
+  for i = 1, #row.values do
+    if row.values[i] == now then return i end
+  end
+  return 1
+end
+
+local function clock_set(key, value, mini)
+  local row = clock_row(key)
+  for i = 1, #row.values do
+    if row.values[i] == value then
+      if key == 'day_hours' then
+        minimap.set_day_hours(value, mini)
+      else
+        minimap.set_season_days(value, mini)
+      end
+      return true
+    end
+  end
+  return false
+end
+
 local function save_settings()
-  local body = 'silhouette=' .. tostring(M.thickness) .. '\ndifficulty=' .. kDifficulty.current() .. '\n'
+  local body = 'silhouette=' .. tostring(M.thickness) .. '\ndifficulty=' .. kDifficulty.current() ..
+    '\nday_hours=' .. tostring(minimap.day_hours) .. '\nseason_days=' .. tostring(minimap.season_days) .. '\n'
   local written, why = fs.write(kPrefs, body)
   if written == nil then
     local said = (type(why) == 'table') and (why.code or why.message) or why
@@ -146,6 +188,10 @@ local function load_settings()
   if value ~= nil then M.thickness = clamp(value) end
   local level = text:match('difficulty=([%a]+)')
   if level ~= nil then kDifficulty.set_current(level) end
+  local hours = tonumber(text:match('day_hours=(%d+)'))
+  if hours ~= nil then clock_set('day_hours', hours, nil) end
+  local days = tonumber(text:match('season_days=(%d+)'))
+  if days ~= nil then clock_set('season_days', days, nil) end
 end
 
 load_settings()
@@ -260,8 +306,8 @@ local function close_card()
     M.card:release()
     M.card = nil
   end
-  if M.selector ~= nil then M.selector.choosing = false end
-  M.cancel_difficulty = false
+  for _, row in pairs(M.selectors) do row.widget.choosing = false end
+  M.cancel_pick = false
 end
 
 local function header(keep, mini, W, margin, text)
@@ -456,8 +502,8 @@ end
 
 function M.show(keep, mini, W, H, margin)
   ui.clear(15)
-  M.selector = nil
-  M.want_difficulty = false
+  M.selectors = {}
+  M.want_selector = nil
   local t = M.trade
   local top = header(keep, mini, W, margin, t ~= nil and 'Drawer' or 'Settings')
   local full = W - 2 * margin
@@ -507,15 +553,25 @@ function M.show(keep, mini, W, H, margin)
     keep(slider)
   end
   local diff_y = label_y + line + mini.gap + mini.button_h + mini.gap
-  local selector = ui.selector(full, mini.button_h)
-  if selector ~= nil then
-    selector.label = 'Difficulty'
-    selector.items = kDifficulty.labels
-    selector.index = kDifficulty.index_of(kDifficulty.current())
-    selector.on_open = function() M.want_difficulty = true end
-    selector:place(margin, diff_y)
-    keep(selector)
-    M.selector, M.selector_y = selector, diff_y
+  -- **The three lists of the page**: the difficulty and the two lengths of the clock, one under the other, each one a
+  -- door to the picker the tick puts up (`on_open`).
+  local function add_selector(key, label, words, index, y)
+    local sel = ui.selector(full, mini.button_h)
+    if sel == nil then return y end
+    sel.label = label
+    sel.items = words
+    sel.index = index
+    sel.on_open = function() M.want_selector = key end
+    sel:place(margin, y)
+    keep(sel)
+    M.selectors[key] = { widget = sel, y = y }
+    return y + mini.button_h + mini.gap
+  end
+  local y = add_selector('difficulty', 'Difficulty', kDifficulty.labels,
+    kDifficulty.index_of(kDifficulty.current()), diff_y)
+  for i = 1, #kClocks do
+    local row = kClocks[i]
+    y = add_selector(row.key, row.label, row.words, clock_index(row.key), y)
   end
 end
 
@@ -568,37 +624,52 @@ function M.tick(mini)
     end
     return
   end
-  if M.want_difficulty and M.selector ~= nil and M.card == nil then
-    M.want_difficulty = false
+  local want = M.want_selector
+  if want ~= nil and M.selectors[want] ~= nil and M.card == nil then
+    M.want_selector = nil
+    local row, words, index, title = M.selectors[want], nil, 1, 'Difficulty'
+    if want == 'difficulty' then
+      words, index = kDifficulty.labels, kDifficulty.index_of(kDifficulty.current())
+    else
+      local clock = clock_row(want)
+      words, index, title = clock.words, clock_index(want), clock.label
+    end
     local caps = ui.caps()
     local W = (caps ~= nil and caps.width) or 540
     local H = (caps ~= nil and caps.height) or 892
     local h = math.min(H - 32, 500)
     local card = ui.picker(W - 64, h)
     if card ~= nil then
-      card.title = 'Difficulty'
-      card.items = kDifficulty.labels
-      card.index = kDifficulty.index_of(kDifficulty.current())
-      card.on_pick = function(_, index) M.pick_difficulty = index end
-      card.on_cancel = function() M.cancel_difficulty = true end
-      local y = M.selector_y or 16
+      card.title = title
+      card.items = words
+      card.index = index
+      card.on_pick = function(_, picked)
+        M.pick_selector, M.pick_index = want, picked
+      end
+      card.on_cancel = function() M.cancel_pick = true end
+      local y = row.y
       if y + h > H - 16 then y = H - 16 - h end
       card:place(32, math.max(16, y))
       M.card = card
-      M.selector.choosing = true
+      row.widget.choosing = true
       ui.focus(card)
       ui.present()
     end
   end
-  if M.pick_difficulty ~= nil and M.card ~= nil then
-    local index = M.pick_difficulty
-    M.pick_difficulty = nil
+  if M.pick_selector ~= nil and M.card ~= nil then
+    local key, index = M.pick_selector, M.pick_index
+    M.pick_selector = nil
     close_card()
-    kDifficulty.set_current(kDifficulty.value_at(index))
-    if M.selector ~= nil then M.selector.index = kDifficulty.index_of(kDifficulty.current()) end
+    if key == 'difficulty' then
+      kDifficulty.set_current(kDifficulty.value_at(index))
+      M.selectors[key].widget.index = kDifficulty.index_of(kDifficulty.current())
+    else
+      clock_set(key, clock_row(key).values[index], mini)
+      M.selectors[key].widget.index = clock_index(key)
+    end
     save_settings()
     ui.present()
-  elseif M.cancel_difficulty then
+  elseif M.cancel_pick then
     close_card()
     ui.present()
   end
@@ -630,7 +701,7 @@ function M.close(mini, save, build, sync, show)
   M.mini = mini
   close_card()
   M.grid_cells = nil
-  M.selector = nil
+  M.selectors = {}
   M.trade = nil
   M.trade_pick = nil
   M.trade_confirm = false

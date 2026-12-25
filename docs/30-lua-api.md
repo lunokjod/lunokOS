@@ -26,6 +26,9 @@ nothing is worth `true`. What stays loaded lives in **`package.loaded`**, which 
   `dofile` are still `nil` (docs/20).
 - **The reason is size**: every module is a chunk with its own code ceiling and its own 200 locals, that is,
   an app of one thousand five hundred lines can grow (docs/46, D6).
+- **The size**: a module carries the ceiling of a file of an app, **98 304 B** (docs/75), and the block it is read
+  into is the size of the text and not the ceiling; a module over it is refused before it is read, with its size
+  and the ceiling in the message (`too big to run`).
 - **Errors**: a name that is no file, a name that leaves the app and a module that blows up are a **Lua
   error** (they can be caught with `pcall`); the one of a module that blows up says the file name and the line
   (`part.lua:1: boom`).
@@ -2472,6 +2475,7 @@ its own** (12/12): `map:pump()` downloads what is missing and the page only read
 | `ui.line_height([scale])` | pixels | **The height of a line** with the system's face (0.121.0). `ui.text` puts **the top** of the line at `y`, that is, a text centred in a box is `y + (height − ui.line_height(scale)) / 2`. It is the other half of `ui.text_width` and **it is not assumed**, because the system's two faces do not make the same line: the disc's outline one makes eleven pixels of line per step and the flash's five by seven table makes seven (docs/92) |
 | `ui.image(x, y, path, [w], [h], [mode], [mask], [silhouette], [silhouette level])` | `true` or `nil, error` | **An image from a file**: without `w` or `h` it is drawn at the file's size; with a size, it is scaled to the nearest. **`mask`** (0.169.0, the seventh) leaves the pixels that the PNG says are transparent as they were underneath instead of painting the alpha's white on them. **`silhouette`** (1.1.98, the eighth) is the thickness in pixels, 0 to 5, of the entity silhouette: the kernel streams the sprite's opacity rows through a bounded row window, dilates them and paints the ring around the opaque pixels with **`silhouette level`** (the ninth, 0 to 15, paper 15 by default) after the sprite is drawn, skipping the sprite's own opaque pixels. It needs no extra tilepack assets and is not a Lua pixel loop; a value outside 0 to 5 or a level outside 0 to 15 is `E_INVAL` |
 | `ui.image_info(path)` | `{format, width, height}` or `nil, error` | What the file's header says, **without drawing it** |
+| `ui.sprite_box(path)` | `{w, h, ax, ay}` or `nil, error` | **The box of a sprite of a tile pack** (1.2.12): a path `pack.tpk#name`, and the width and height of its picture and the anchor its pack carries in the entry of the sprite (`TPK2` version 2, docs/75). It is what places a tile: `x = cell_x - ax`, `y = cell_y - ay`. A pack of version 1 has no box (`E_INVAL`, `the pack carries no box for this sprite`) and a name that is not in the pack is `E_NOENT` |
 | `ui.load_font(path)` | `font` or `nil, error` | **A face from a file**: from its `res/` (`/res/x.lfont`, `.bdf`, `.pcf` or `.ttf`) or from the disk's faces folder (`/fonts/dejavusans.ttf`, see below, docs/70); the block of glyphs is the app's and counts towards its budget, and a `.ttf` is the whole file |
 | `ui.font(font)` · `cv:font(font)` | `true` or `nil, error` | The view's face and a canvas's; `nil` goes back to the system's |
 | `font:text_width(text, [scale])` | pixels | How long a line is with this face |
@@ -2505,7 +2509,10 @@ its own** (12/12): `map:pump()` downloads what is missing and the page only read
   tile packs (a run token of one to fifteen pixels of any of the sixteen levels, transparent runs of their own,
   the same row tokens). A path of the form `/res/tiles/tiles.tpk#name` selects one sprite from a `TPK2` tile pack (a hash
   table and fixed directory of names, offsets and sizes); the pack is one file on the flash instead of hundreds
-  of PNGs. **A pack may keep its sprites in an atlas**: the directory payload of a sprite can be a `CRP2`
+  of PNGs. **A directory entry of version 2 carries the box of the sprite as well** (1.2.12, docs/75): 64 bytes —
+  its name, the offset and the size of the payload and `w`, `h`, the anchor `x` and the anchor `y` — so the anchor
+  of a tile travels in the pack with its picture and `ui.sprite_box(path)` is the door that answers it; a pack of
+  version 1 has no box. **A pack may keep its sprites in an atlas**: the directory payload of a sprite can be a `CRP2`
   descriptor —the atlas's offset and size in the pack, the rectangle `x, y, w, h` of the sprite in the atlas and
   one to four rectangles of other sprites packed inside it to clear— and the kernel cuts the rectangle out of the
   `RLE2` atlas at draw time (`decode_rle2_crop`), walking its rows up to the sprite and building only the rows of
@@ -3008,11 +3015,14 @@ order of appearance: **a canvas made later stays in front of** the one that was 
   1 MB, at most 64 KB per picture, only when 192 KB stay free). `RLE2` frames keep their two-bit states instead
   of a four-bit row and a separate mask; `RLE4` frames are cached like any other four-bit picture, with their
   one-bit mask. A later draw of the same path draws from the cache
-  without asking flash for the file; up to four `TPK2` packs share a total of 512 KB of extra memory (1 MiB on a
+  without asking flash for the file; up to eight `TPK2` packs share a total of 512 KB of extra memory (1.25 MiB on a
   board with PSRAM), with LRU eviction and a short list of failed packs of its own (a failure never evicts a cached
-  pack, is still remembered when the four slots hold packs, and a decoded picture never evicts a pack either), and
-  changing the app clears both.
+  pack, is still remembered when every slot holds a pack, and a decoded picture never evicts a pack either), and
+  changing the app or the allocator's relief clears the list of failures.
   The allocator's relief also gives them back before any session memory, except the pack a draw is reading.
+  A pack that does not fit the first time is asked again with the relief and its failure is written to the log;
+  a sprite of a pack that could not be preloaded is cached too, validated by the size and time of the pack file,
+  so the fallback reads and decodes the card once per sprite and not on every paint.
   Decoded pictures under `/data` or `/sd` are not cached, except the sprites of a `TPK2` pack (`path#sprite`):
   a sprite of a pack already in extra memory asks neither a `stat` nor a read of the card, and its decoded crop
   stays while the slot that loaded the pack lives (a slot released, evicted or reloaded drops its crops)

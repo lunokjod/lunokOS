@@ -6,11 +6,17 @@
 #  under `res/source/`: the zone pack of every zone (forest, castle, abbey,
 #  catacombs and the eight new wings) with the zone's generated tiles and the
 #  shared heart and sign sprites, one `creatures` pack shared by all of them
-#  with the knight, the sixteen townsfolk and every monster of the game, and
-#  one `items` pack shared by all of them with the 128 item and mission objects.
+#  with the knight, the sixteen townsfolk and every monster of the game, one
+#  `items` pack shared by all of them with the 128 item and mission objects,
+#  one `trees` pack shared by every zone with the sixteen mature trees of
+#  `prompt_trees.png` and the ground of the wood (the fallen log and the stump
+#  of the forest sheet) and one `bushes` pack with the three shrubs (the bush
+#  of the forest and the lilac and the rose of the garden).
 #  Every sprite is cut to its ink: the AABB is trimmed and its placement box
-#  follows the cut, and `tile_anchors.lua` maps each logical name to its pack
-#  and placement box. The trimmed sprites of a pack are packed side by side in
+#  follows the cut, and the box (w, h, anchor x, anchor y) is written into the
+#  directory entry of the sprite in its pack (`TPK2` version 2), so the anchor
+#  travels in the same file as the picture and the app asks the kernel for it.
+#  The trimmed sprites of a pack are packed side by side in
 #  RLE2 atlases (`build_atlases`): a sprite's directory payload is a `CRP2`
 #  descriptor that names the atlas and the sprite's rectangle in it, the kernel
 #  cuts it out at draw time, and two names of the same drawing share the
@@ -21,9 +27,10 @@
 #  to a board with PSRAM; a board with no extra memory keeps the 512 KiB one
 #  and reads the rest from the card.
 #
-#  Every pack is written next to a `<pack>.png` contact sheet of the sprites it carries, so the
-#  sprites can be looked at as an image; `--sheets-only` redraws the sheets from the packs already
-#  on the card without rebuilding them, and `--atlas-png` writes the RLE2 atlases themselves as
+#  Every pack also gets a `<pack>.png` contact sheet of the sprites it carries, so the sprites can
+#  be looked at as an image: they go to `build/rooms/tiles/sheets/`, never to the card, which carries
+#  the `.tpk` files and nothing else. `--sheets-only` redraws the sheets from the packs already on the
+#  card without rebuilding them, and `--atlas-png` writes the RLE2 atlases themselves as
 #  `<pack>-atlas.png` (ink black, paper white, empty in grey) to debug a crop.
 #
 #  Usage:
@@ -49,11 +56,18 @@ except ImportError:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "apps", "dungeon_o_clock")
 SOURCE = os.path.join(APP, "res", "source")
-# **The packs go to the card and nowhere else**: thirteen of them are megabytes and the board's littlefs is
-# 12,4, so the app carries none. The emulator's card directory is where a build puts them.
+# **The packs go to the card and nowhere else**: they are megabytes together and the board's littlefs is
+# 12,4, so the app carries none. The emulator's card directory is where a build puts them, and **only the `.tpk`
+# files**: the pictures that let a pack be looked at are debug output and stay out of the card, under `build/`.
 OUT = os.path.join(ROOT, "emulator", "sd", "data", "dungeon_o_clock")
+SHEETS = os.path.join(ROOT, "build", "rooms", "tiles", "sheets")
+# **No pack is parked any more** (see `PARKED_PACKS` of `dungeon_new_tiles.py`): every tile a sheet draws lives in
+# the pack of its zone, and the layouts of the abbey and the garden place all of them.
+PARKED = ()
 CREATURES_PACK = "creatures"
 ITEMS_PACK = "items"
+TREES_PACK = "trees"
+BUSH_PACK = "bushes"
 
 # **How an atlas is packed**: the screens of one pack are trimmed and laid side by side in shelves this wide,
 # and an atlas is closed before its RLE2 payload passes the cap. The cap is small on purpose: the kernel
@@ -487,19 +501,26 @@ def rle2_decode(payload):
 
 
 def read_pack(path):
-    """The raw bytes of a TPK2 pack and its directory: sprite name -> (offset, size, payload)."""
+    """The raw bytes of a TPK2 pack, its directory and the box of every sprite.
+
+    Version 1 has 56-byte entries (name, offset, size) and no box; version 2 has 64 (name, offset, size, w, h,
+    anchor x, anchor y), so the anchor of a sprite travels in the pack with its picture (docs/30, docs/75).
+    """
     with open(path, "rb") as handle:
         data = handle.read()
     magic, version, count, _buckets, _reserved, directory_offset = struct.unpack_from("<4sHHHHI", data, 0)
-    if magic != b"TPK2" or version != 1:
+    if magic != b"TPK2" or version not in (1, 2):
         raise SystemExit("%s is not a TPK2 pack" % path)
-    entries = {}
+    entry = 64 if version == 2 else 56
+    entries, boxes = {}, {}
     for index in range(count):
-        at = directory_offset + index * 56
+        at = directory_offset + index * entry
         name = data[at:at + 48].split(b"\0", 1)[0].decode("ascii")
         offset, size = struct.unpack_from("<II", data, at + 48)
         entries[name] = (offset, size, data[offset:offset + size])
-    return data, entries
+        if version == 2:
+            boxes[name] = struct.unpack_from("<HHhh", data, at + 56)
+    return data, entries, boxes
 
 
 def unpack_atlas(payload):
@@ -536,7 +557,7 @@ def sprite_image(data, entries, name):
 
 def pack_sprites(path):
     """Every sprite of a pack as an RGBA image, keyed by name."""
-    data, entries = read_pack(path)
+    data, entries, _boxes = read_pack(path)
     return {name: sprite_image(data, entries, name) for name in entries}
 
 
@@ -563,7 +584,7 @@ def write_atlas_png(path, sheet_path):
     The atlases are stacked top to bottom in the order they sit in the pack, with a red separator, so how the
     trimmed sprites fit together can be looked at when a crop of a sprite comes out wrong.
     """
-    data, entries = read_pack(path)
+    data, entries, _boxes = read_pack(path)
     atlases = atlas_images(data, entries)
     if not atlases:
         raise SystemExit("the pack has no atlas: %s" % path)
@@ -771,15 +792,17 @@ def crp2_descriptor(atlas_offset, atlas_size, rect, erase=()):
     return bytes(out)
 
 
-def pack_atlases(atlases, path):
+def pack_atlases(atlases, path, boxes):
     """Write a TPK2 pack whose sprites are cut out of the shared RLE2 atlases.
 
-    TPK2: magic, version u16, count u16, buckets u16, reserved u16, directory offset u32; a u16 hash
-    table (entry index + 1); 56-byte directory entries (48-byte name, payload offset u32, payload
-    size u32); then the atlas payloads and the CRP2 descriptors. A descriptor names the atlas, the
-    rectangle of the sprite and any rectangle to erase; identical descriptors share their bytes, so
-    two names of the same drawing still share their payload offset. The kernel finds a sprite by
-    FNV-1a name hash and cuts it out of the atlas.
+    TPK2 version 2: magic, version u16, count u16, buckets u16, reserved u16, directory offset u32; a u16
+    hash table (entry index + 1); 64-byte directory entries (48-byte name, payload offset u32, payload size
+    u32 and the box of the sprite: w u16, h u16, anchor x i16, anchor y i16); then the atlas payloads and
+    the CRP2 descriptors. A descriptor names the atlas, the rectangle of the sprite and any rectangle to
+    erase; identical descriptors share their bytes, so two names of the same drawing still share their
+    payload offset. **The anchor lives in the entry** (docs/30, docs/75): the app asks the kernel for the
+    box of a sprite and there is no table of boxes beside the pack. The kernel finds a sprite by FNV-1a
+    name hash and cuts it out of the atlas.
     """
     names = sorted(name for atlas in atlases for name in atlas["rects"])
     rects = {}
@@ -794,8 +817,14 @@ def pack_atlases(atlases, path):
     for name in names:
         if len(name) >= 48 or not name.isascii():
             raise SystemExit("sprite name does not fit the pack directory: %s" % name)
+        box = boxes.get(name)
+        if box is None:
+            raise SystemExit("the sprite %s has no box for its pack" % name)
+        w, h, ax, ay = box
+        if not (0 <= w <= 0xFFFF and 0 <= h <= 0xFFFF and -0x8000 <= ax <= 0x7FFF and -0x8000 <= ay <= 0x7FFF):
+            raise SystemExit("the box of %s does not fit the pack entry: %s" % (name, box))
     directory_offset = 16 + buckets * 2
-    at = directory_offset + len(names) * 56
+    at = directory_offset + len(names) * 64
     atlas_at = []
     for atlas in atlases:
         atlas_at.append(at)
@@ -818,12 +847,13 @@ def pack_atlases(atlases, path):
             bucket = (bucket + 1) % buckets
         table[bucket] = index + 1
     out = bytearray(b"TPK2")
-    out += struct.pack("<HHHHI", 1, len(names), buckets, 0, directory_offset)
+    out += struct.pack("<HHHHI", 2, len(names), buckets, 0, directory_offset)
     for value in table:
         out += struct.pack("<H", value)
     for name, offset, size in entries:
         out += name.encode("ascii").ljust(48, b"\0")
         out += struct.pack("<II", offset, size)
+        out += struct.pack("<HHhh", *boxes[name])
     for atlas in atlases:
         out += atlas["payload"]
     for payload in descriptors:
@@ -837,34 +867,39 @@ def pack_atlases(atlases, path):
 
 def main():
     parser = argparse.ArgumentParser(description="Build the generated 2x packs of Dungeon o'Clock")
-    parser.add_argument("--out", default=OUT, help="folder for the fourteen packs")
+    parser.add_argument("--out", default=OUT, help="folder for the fifteen packs")
     parser.add_argument("--sheets-only", action="store_true",
                         help="write the PNG contact sheets of the packs already on the card, without repacking")
     parser.add_argument("--atlas-png", action="store_true",
                         help="write the RLE2 atlases of the packs already on the card as <pack>-atlas.png")
+    parser.add_argument("--zone", default="",
+                        help="only these zone packs, comma separated (the rest are left as they are on the card)")
     args = parser.parse_args()
     import dungeon_new_tiles
     if args.sheets_only:
-        for pack in (CREATURES_PACK, ITEMS_PACK) + dungeon_new_tiles.ZONE_ORDER:
+        os.makedirs(SHEETS, exist_ok=True)
+        for pack in PARKED + (CREATURES_PACK, ITEMS_PACK, TREES_PACK, dungeon_new_tiles.SEASON_PACK, BUSH_PACK, dungeon_new_tiles.ARCH_PACK, dungeon_new_tiles.BENCH_PACK) + dungeon_new_tiles.ZONE_ORDER:
             pack_path = os.path.join(args.out, pack + ".tpk")
             if not os.path.exists(pack_path):
                 raise SystemExit("no pack to draw: %s" % pack_path)
-            sheet_path = os.path.join(args.out, pack + ".png")
+            sheet_path = os.path.join(SHEETS, pack + ".png")
             size = write_sheet(pack_sprites(pack_path), sheet_path, pack)
             print("%s: %dx%d, %d bytes" % (os.path.relpath(sheet_path, ROOT), size[0], size[1],
                                            os.path.getsize(sheet_path)))
         return
     if args.atlas_png:
-        for pack in (CREATURES_PACK, ITEMS_PACK) + dungeon_new_tiles.ZONE_ORDER:
+        os.makedirs(SHEETS, exist_ok=True)
+        for pack in PARKED + (CREATURES_PACK, ITEMS_PACK, TREES_PACK, dungeon_new_tiles.SEASON_PACK, BUSH_PACK, dungeon_new_tiles.ARCH_PACK, dungeon_new_tiles.BENCH_PACK) + dungeon_new_tiles.ZONE_ORDER:
             pack_path = os.path.join(args.out, pack + ".tpk")
             if not os.path.exists(pack_path):
                 raise SystemExit("no pack to draw: %s" % pack_path)
-            sheet_path = os.path.join(args.out, pack + "-atlas.png")
+            sheet_path = os.path.join(SHEETS, pack + "-atlas.png")
             width, height, count = write_atlas_png(pack_path, sheet_path)
             print("%s: %d atlases, %dx%d, %d bytes" % (os.path.relpath(sheet_path, ROOT), count, width, height,
                                                        os.path.getsize(sheet_path)))
         return
-    dungeon_new_tiles.build(sys.modules[__name__], args.out)
+    only = [z for z in args.zone.split(",") if z] or None
+    dungeon_new_tiles.build(sys.modules[__name__], args.out, only)
 
 
 if __name__ == "__main__":

@@ -386,8 +386,8 @@ PC runs, the project Xvfb rule (`docs/85`).
 1. Done: `canvas:capture(..., 1)` and `canvas:blit(..., source_stride, source_x, source_y, 1)`
    support rectangle, stride and 1-bit rows. `SessionOps::direct()` gives a direct pointer for a
    linear PSRAM block; a banked block reads only the needed rows into a tight temporary.
-2. Done: the view cache is 1 bit per pixel (`map_bytes() = 39 600 B`, block `39 616 B` with the
-   16-byte header) with `DNG1B001` and `canvas_bitmap_1bit()`.
+2. Done: the view cache is 1 bit per pixel (`map_bytes() = 39 600 B`, block `39 620 B` with the
+   20-byte header: camera and the season of the oaks) with `DNG1B001` and `canvas_bitmap_1bit()`.
 3. Done: `cache.limit = 6` with LRU eviction bounds live and persisted views to about 238 KB.
 4. Done: early clipping before reading the file, decoded-image LRU (64 entries, 1 MB, 64 KB per
    picture, 192 KB reserve), 2-bit RLE2 entries, stat-free app hits, the preloaded tile pack and the
