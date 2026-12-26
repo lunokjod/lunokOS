@@ -88,6 +88,9 @@ The controls it makes are the system's:
   action keys carry a mark of the app (`res/icons.ttf`: apple, drop, ball, heart, bath, broom,
   toilet, pills, cap, gamepad, moon, sun and egg) instead of a word; the gear and the back use
   the system `settings` and `back` marks. Without the face the egg buttons fall back to words.
+  **The eleven action keys have no frame** (`framed = false`, 26/12/2026): the paper of the page
+  is their face and only the mark is seen, and the box goes to the ink with the finger or the
+  focus on it, which is how a key without edges sinks. The New egg keys keep their frame.
 - `ui.slider` — the `Time speed` slider of the Settings page.
 
 The pet is drawn from `res/tiles/<variant>.tpk`, a `TPK2` pack with the 73 `RLE4` frames of

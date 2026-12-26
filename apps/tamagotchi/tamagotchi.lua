@@ -1027,6 +1027,10 @@ end
 local function make_action_button(i)
   local b = with_mark(ui.button(btnW, BtnH), Actions[i].icon, Actions[i].title)
   if b == nil then return nil end
+  -- **The key of an action is its mark and nothing else** (26/12/2026, the owner: *«the action palette is made of buttons; make
+  -- the button not show, only the icon»*): the paper of the page is the face of the eleven keys, and the box only goes to the
+  -- ink with the finger on it or the focus (docs/30, `button.framed`).
+  b.framed = false
   b.on_click = function() wanted_action = Actions[i].id end
   b.on_focus = function(self, on)
     if on then

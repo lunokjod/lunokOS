@@ -2150,10 +2150,36 @@ void test_the_tamagotchi_draws_its_tiles_from_the_card(void) {
                                     "/data/tamagotchi/brotet.tpk"));
   TEST_ASSERT_TRUE(kernel::cfg::set_unit("littlefs"));
   storage->remove("/session/tamagotchi/state");
-  pump_captured(400, g_out, sizeof(g_out), "run tamagotchi");
+  pump_captured(400, g_out, sizeof(g_out), "run tamagotchi keys");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[tamagotchi] variant=brotet"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "could not draw the tile"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+
+  // **The keys of the palette are their mark and nothing else** (26/12/2026, the owner: *«the action palette is made of
+  // buttons; make the button not show, only the icon»*): the first action key of the page has paper where its frame used
+  // to be, and the mark is drawn inside it. The app says where that key is with the `keys` word of its start.
+  int bx = 0, by = 0, bw = 0, bh = 0;
+  const char* said = strstr(g_out, "[tamagotchi] button ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(said, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(said, "[tamagotchi] button %d,%d %dx%d", &bx, &by, &bw, &bh), said);
+  TEST_ASSERT_TRUE_MESSAGE(bw > 0 && bh > 0, said);
+  const kernel::ui::Canvas& page = kernel::ui::canvas();
+  TEST_ASSERT_NOT_NULL(page.bits);
+  const auto level_of = [&page](int x, int y) {
+    const uint8_t byte = page.bits[static_cast<size_t>(y) * page.stride + static_cast<size_t>(x) / 2];
+    return static_cast<uint8_t>(((x & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+  };
+  // The left edge of the key, at its middle: a key of the system with its frame is a pixel of ink there.
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, level_of(bx, by + bh / 2),
+                                  "the key of an action still draws a frame of ink");
+  int ink = 0;
+  for (int y = by; y < by + bh; ++y) {
+    for (int x = bx; x < bx + bw; ++x) {
+      if (level_of(x, y) < 14) ++ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(20, ink, "the mark of the action must be drawn on the paper");
+
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 }
