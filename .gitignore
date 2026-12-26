@@ -64,3 +64,8 @@ data/weather/
 apps/card_kingdom/res/decks/*/prompt/
 apps/card_kingdom/res/decks/*/prompts.md
 apps/card_kingdom/res/decks/*/image-prompt.md
+
+# **The scratch the tools leave** (26/12/2026): the pictures a check draws to look at a room and the compiled
+# cache of Python are working files and not source, so a `git add -A` does not put them in the repository.
+/tmp/
+__pycache__/
