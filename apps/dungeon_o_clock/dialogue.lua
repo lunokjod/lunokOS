@@ -39,7 +39,7 @@ local function parse_option(rest)
 end
 
 local function new_speaker(id)
-  return { kind = 'speaker', id = id, entries = {}, nodes = {}, tree = {} }
+  return { kind = 'speaker', id = id, entries = {}, nodes = {}, tree = {}, says = {} }
 end
 
 local function merge_speaker(into, from)
@@ -47,6 +47,7 @@ local function merge_speaker(into, from)
   for name, node in pairs(from.nodes) do into.nodes[name] = node end
   if into.title == nil then into.title = from.title end
   if into.say == nil then into.say = from.say end
+  for i = 1, #(from.says or {}) do into.says[#into.says + 1] = from.says[i] end
 end
 
 local function parse(text)
@@ -83,9 +84,10 @@ local function parse(text)
         stack[#stack + 1] = new_speaker(rest:match('^(%S+)') or '')
       elseif key == 'entry' and block ~= nil and block.kind == 'speaker' then
         stack[#stack + 1] = { kind = 'entry', id = (rest:match('^(%S+)') or ''),
-                              hours = nil, themes = nil, place = nil, text = nil, options = {} }
+                              hours = nil, themes = nil, place = nil, text = nil, texts = {}, options = {} }
       elseif key == 'node' and block ~= nil and block.kind == 'speaker' then
-        stack[#stack + 1] = { kind = 'node', id = (rest:match('^(%S+)') or ''), text = nil, options = {} }
+        stack[#stack + 1] = { kind = 'node', id = (rest:match('^(%S+)') or ''), text = nil, texts = {},
+                              options = {} }
       elseif key == 'end' then
         close_block()
       elseif block ~= nil and block.kind == 'place' then
@@ -95,7 +97,12 @@ local function parse(text)
         elseif key == 'area' then block.area = rest:match('^(%S+)') end
       elseif block ~= nil and block.kind == 'speaker' then
         if key == 'title' then block.title = rest
-        elseif key == 'say' then block.say = rest end
+        elseif key == 'say' then
+          -- **A speaker may have many `say` lines**: they are the ways he has of saying who he is, and the person
+          -- picks one by his own number (`M.voice`). The first is what he says when nobody asks for one.
+          block.says[#block.says + 1] = rest
+          block.say = block.say or rest
+        end
       elseif block ~= nil and (block.kind == 'entry' or block.kind == 'node') then
         if key == 'hours' then
           block.hours = {}
@@ -105,7 +112,11 @@ local function parse(text)
         elseif key == 'place' then
           block.place = rest:match('^(%S+)')
         elseif key == 'text' then
-          block.text = append_text(block.text, rest)
+          -- **And many `text` lines of a block are his ways of saying the same thing** (26/12/2026, the owner: *«the
+          -- phrases of the NPCs are very repetitive, everybody speaks the same way»*): the first is the text of the
+          -- entry when no number is asked for, and the person's own number chooses among them all.
+          block.texts[#block.texts + 1] = rest
+          block.text = block.text or rest
         elseif key == 'option' then
           local opt = parse_option(rest)
           if opt ~= nil then block.options[#block.options + 1] = opt end
@@ -119,7 +130,7 @@ local function parse(text)
     if resolved[name] ~= nil then return resolved[name] end
     local raw = sp.nodes[name]
     if raw == nil then return nil end
-    local node = { text = raw.text or '', options = {} }
+    local node = { text = raw.text or '', texts = raw.texts, options = {} }
     resolved[name] = node
     for i = 1, #raw.options do
       local opt = raw.options[i]
@@ -133,7 +144,7 @@ local function parse(text)
     sp.tree = {}
     for i = 1, #sp.entries do
       local entry = sp.entries[i]
-      local node = { text = entry.text or sp.say or '', options = {} }
+      local node = { text = entry.text or sp.say or '', texts = entry.texts, options = {} }
       for j = 1, #entry.options do
         local opt = entry.options[j]
         node.options[#node.options + 1] = { label = opt.label, next = build(sp, resolved, opt.target) }
@@ -193,9 +204,26 @@ function M.title(kind)
   return (sp ~= nil) and sp.title or nil
 end
 
-function M.say(kind)
+-- **The number of a person**, drawn from his name and his seat: the same person says the same words every time he is
+-- spoken to, and two people of the same trade do not say the same thing. It is not the dice of the machine.
+function M.voice(name, uid)
+  local text = tostring(name or '') .. '|' .. tostring(uid or '')
+  local h = 7
+  for i = 1, #text do h = (h * 131 + text:byte(i)) % 2147483647 end
+  return h
+end
+
+local function one_of(list, pick)
+  if list == nil or #list == 0 then return nil end
+  local n = tonumber(pick) or 1
+  if n < 1 then n = 1 end
+  return list[((n - 1) % #list) + 1]
+end
+
+function M.say(kind, pick)
   local sp = speakers[alias(kind)]
-  return (sp ~= nil) and sp.say or nil
+  if sp == nil then return nil end
+  return one_of(sp.says, pick) or sp.say or nil
 end
 
 function M.talks_at(kind, hour, ctx)
@@ -207,18 +235,23 @@ function M.talks_at(kind, hour, ctx)
   return false
 end
 
-function M.root(kind, ctx)
+function M.root(kind, ctx, pick)
   local sp = speakers[alias(kind)]
   if sp == nil then return nil end
   local hour = (ctx ~= nil) and ctx.hour or nil
+  local function said(node)
+    if node == nil then return nil end
+    return { text = one_of(node.texts, pick) or node.text, options = node.options }
+  end
   if #sp.tree > 0 then
-    if ctx == nil then return sp.tree[1].node end
+    if ctx == nil then return said(sp.tree[1].node) end
     for i = 1, #sp.tree do
-      if matches(sp.tree[i].spec, hour, ctx) then return sp.tree[i].node end
+      if matches(sp.tree[i].spec, hour, ctx) then return said(sp.tree[i].node) end
     end
   end
-  if sp.say ~= nil and sp.say ~= '' then
-    return { text = sp.say, options = { { label = 'Farewell' } } }
+  local line = one_of(sp.says, pick) or sp.say
+  if line ~= nil and line ~= '' then
+    return { text = line, options = { { label = 'Farewell' } } }
   end
   return nil
 end
@@ -332,6 +365,60 @@ function M.place_room(E)
       used[E.index_of(best.r, best.c)] = true
     end
   end
+end
+
+-- **The many ways of saying who one is** (26/12/2026, the owner: *«more phrases, especially of presentation, which
+-- seems to be only one ... I want unique conversations and many patterns so as not to fall into repetition»*): the
+-- first time the knight speaks with a named person he hears the name, and there is not one sentence for that. The
+-- number of the person (`M.voice`) chooses the pattern, so he always introduces himself the same way.
+local kPresent = {
+  'I am {name}, the {kind}.',
+  'They call me {name}. I am the {kind} here.',
+  '{name} is my name, and I am the {kind} of this house.',
+  'Well met, sir knight. {name}, the {kind}.',
+  'You have found {name}, the {kind} of this place.',
+  '{name} they call me. A {kind}, as you see.',
+  'My name is {name}. I keep to the work of a {kind} here.',
+  'God keep you. I am {name}, the {kind}.',
+  '{name}, the {kind}, at your service.',
+  'I am known as {name}, the {kind} of this hall.',
+  'Peace on you. {name} is my name, the {kind} of these parts.',
+  'And who are you? {name}, the {kind} — that is my answer.',
+}
+
+-- **And the ways of a plain good day**: a person with no line of the hour still greets the knight.
+local kHello = {
+  'A good day to you, sir knight.',
+  'Peace be on you, traveller.',
+  'God keep you on the road.',
+  'Well met, sir knight.',
+  'Good morrow to you.',
+  'You are welcome here, if you come in peace.',
+  'The hour is quiet, sir knight.',
+  'Come nearer, and no ill will.',
+  'A traveller, is it? Rest a moment.',
+  'The bells keep us all, friend.',
+  'God give you a good hour.',
+  'Say your errand and go gently.',
+}
+
+local function a_pattern(list, name, kind, pick)
+  local line = one_of(list, pick)
+  if line == nil then return nil end
+  local out = line
+  if name ~= nil then out = out:gsub('{name}', function() return tostring(name) end) end
+  if kind ~= nil then out = out:gsub('{kind}', function() return tostring(kind) end) end
+  return out
+end
+
+-- **The presentation of a person**, said once when the name is learned.
+function M.present(name, kind, pick)
+  return a_pattern(kPresent, name, kind, pick)
+end
+
+-- **A good day**, for a person with nothing of the hour to say.
+function M.hello(pick)
+  return a_pattern(kHello, nil, nil, pick) or kHello[1]
 end
 
 return M

@@ -1612,17 +1612,23 @@ do
     if obj ~= nil and obj.variant ~= nil and M.is_animal(obj.variant) then return end
     local title, text = social.look(obj)
     if title == nil then return end
+    -- **The voice of a person** (26/12/2026, the owner: *«the phrases of the NPCs of the Dungeon o'Clock are very
+    -- repetitive, everybody speaks the same way»*): his name and his seat give a number of his own, and the number
+    -- chooses the way he introduces himself, the words of the hour and the sentence of his bond. The same person
+    -- says the same thing every time, and two people of the same trade do not.
+    local voice = (obj ~= nil and obj.name ~= nil and obj.name ~= '') and kDialogue.voice(obj.name, obj.uid) or nil
     -- **The person presents himself the first time** (26/12/2026): the name is learned with the words, the diary
     -- writes who was met, and from then on the name is read over his head when the knight comes near.
     local met = kDiary.learn(obj)
     if met and obj ~= nil and obj.name ~= nil then
       local words = tostring(obj.variant or ''):match('^npc_(.+)$') or 'stranger'
       words = words:gsub('_', ' ')
-      text = 'I am ' .. tostring(obj.name) .. ', the ' .. words .. '. ' .. tostring(text or '')
+      local said = kDialogue.present(obj.name, words, voice)
+      text = tostring(said or ('I am ' .. tostring(obj.name) .. ', the ' .. words .. '.')) .. ' ' .. tostring(text or '')
       kDiary.note('You met ' .. tostring(obj.name) .. ' the ' .. words .. '.', 'met:' .. tostring(obj.uid))
     end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
-    local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx) or nil
+    local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx, voice) or nil
     local mission_opt = kind ~= nil and kMissions.option(kind, M.hour_ctx, obj) or nil
     local shop = kind ~= nil and kItems.shop(kind) ~= nil
     shop_kind = nil
@@ -1649,19 +1655,28 @@ do
         shop_kind = kind
       end
       if farewell ~= nil then options[#options + 1] = farewell end
-      node = { text = (base ~= nil and base.text) or kDialogue.say(kind) or text, options = options }
+      node = { text = (base ~= nil and base.text) or kDialogue.say(kind, voice) or text, options = options }
     end
     -- **A named person without an entry of the hour** still opens the conversation: the greeting of his trade (or a
     -- plain good day) and the way out, so nobody stays without a word for want of a dialogue line.
     if node == nil and obj ~= nil and obj.name ~= nil then
-      node = { text = (kind ~= nil and kDialogue.say(kind)) or 'A good day to you, sir knight.',
+      node = { text = (kind ~= nil and kDialogue.say(kind, voice)) or kDialogue.hello(voice),
                options = { { label = 'Farewell' } } }
     end
     if node ~= nil then text = node.text or text end
     -- **The words of the person**: the variables of the text (`{name}`, `{kind}`, `{bond}`) and the sentence of his
     -- bond, which is what a knight hears of the web of the room (26/12/2026).
     text = kKin.fill(text, obj)
-    local kinline = (obj ~= nil and obj.kin ~= nil) and kKin.sentence(obj.kin[1]) or nil
+    -- **The bond he speaks of**: he may carry two (his dog and his family) and not every conversation is about them —
+    -- the hour of the day decides, so a person is not a man who only talks of his brother.
+    local kinline = nil
+    if obj ~= nil and obj.kin ~= nil and #obj.kin > 0 then
+      local hour = (M.hour_ctx ~= nil and M.hour_ctx.hour) or 0
+      local pick = (voice or 1) + hour * 131
+      if (pick % 3) ~= 0 then
+        kinline = kKin.sentence(obj.kin[(pick % #obj.kin) + 1], pick)
+      end
+    end
     if kinline ~= nil and text ~= nil and node ~= nil then
       node.text = text .. ' ' .. kinline
       text = node.text

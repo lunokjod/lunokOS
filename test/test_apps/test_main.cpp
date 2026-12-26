@@ -3148,8 +3148,25 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", diary_game, sizeof(diary_game)),
                            "the run must be saved");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(diary_game, "diary=1|The journey begins in the "), diary_game);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "friends=- enemies=-"),
-                               "a neutral forest person must carry two empty relation lists");
+  // **A bond is written on the two of them or on neither** (26/12/2026, the owner: *«does the other NPC know who his
+  // family is? both of the NPCs must know this»*): the farmer of the forest carries the seat of his dog in his friends
+  // and the dog carries the seat of his master, so the one who says «my dog» is a man whose dog knows him. A person
+  // with no name and no bond keeps his two lists empty.
+  const char* farmer_line = strstr(g_out, "] npc npc_farmer ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(farmer_line, g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(farmer_line, " friends=@r"),
+                               "the person of the forest must carry the bond of his dog");
+  bool a_dog_knows_his_master = false;
+  for (const char* at = g_out; (at = strstr(at, "] npc npc_dog ")) != nullptr; at += 5) {
+    const char* eol = strchr(at, '\n');
+    const size_t len = (eol != nullptr) ? static_cast<size_t>(eol - at) : strlen(at);
+    char line[512];
+    if (len >= sizeof(line)) continue;
+    memcpy(line, at, len);
+    line[len] = 0;
+    if (strstr(line, " friends=@r") != nullptr) a_dog_knows_his_master = true;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(a_dog_knows_his_master, "the dog of the forest must know his master");
   DungeonView dv;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(64, dv.stepx, g_out);
@@ -6919,7 +6936,19 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
   // the picture of the kind of person when the app carries one.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social card "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social say "), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "The market opens at Terce."), g_out);
+  // **The words of the hour are the voice of that person** (26/12/2026): a named farmer has four ways of saying it
+  // and the number of his own name and seat chooses one, so a room is not a copy of the room before.
+  static const char* const kMarket[] = {
+    "The market opens at Terce.",
+    "The stalls are not laid out yet, but the carts are coming.",
+    "Terce, and not before: the farmers are still in the fields.",
+    "You will hear the market before you see it.",
+  };
+  bool said_market = false;
+  for (size_t i = 0; i < sizeof(kMarket) / sizeof(kMarket[0]); ++i) {
+    if (strstr(g_out, kMarket[i]) != nullptr) said_market = true;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(said_market, g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social options 3"), g_out);
   // **A dialogue is a menu of answers**: the first key of the farmer leads to his reply, and the farewell key closes it.
   const int kChoiceMargin = 16;
@@ -20807,6 +20836,10 @@ void test_the_dungeon_o_clock_the_bonds_of_a_room_outlive_the_room(void) {
                            "local said = kin.sentence(hawise.kin[1]) or kin.sentence(agnes.kin[1])\n"
                            "print('pet ' .. tostring(said ~= nil and said:find('Bran', 1, true) ~= nil) .. ' ' ..\n"
                            "  tostring(hawise.kin[1] ~= nil and hawise.kin[1].bond == 'dog'))\n"
+                           "print('ways ' .. tostring(kin.sentence(hawise.kin[1], 1)) .. ' | ' ..\n"
+                           "  tostring(kin.sentence(hawise.kin[1], 2)))\n"
+                           "print('both ' .. tostring(agnes.kin[1] ~= nil) .. ' ' ..\n"
+                           "  tostring(agnes.kin[1] ~= nil and agnes.kin[1].name == 'Hawise'))\n"
                            "local before = #hawise.friends\n"
                            "kin.apply(E)\n"
                            "local twice = 0\n"
@@ -20846,6 +20879,10 @@ void test_the_dungeon_o_clock_the_bonds_of_a_room_outlive_the_room(void) {
   pump_captured(160, g_out, sizeof(g_out), "run bondprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pet true true"), g_out);
+  // **And the bond is said in more than one way, and both of them know it** (26/12/2026): the master of the dog has
+  // his ways of saying it, and the brother of the room knows who his family is as well as the other one does.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ways Bran is my dog. | My dog Bran follows me everywhere."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "both true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again true 1 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sisters 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pools 0 0"), g_out);
@@ -21043,6 +21080,14 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
                            "local root = dialogue.root('farmer', nil)\n"
                            "print('farmroot ' .. root.text .. ' ' .. #root.options .. ' ' ..\n"
                            "  root.options[1].label .. ' ' .. root.options[2].label)\n"
+                           "local two = dialogue.root('farmer', nil, 2)\n"
+                           "local three = dialogue.root('farmer', nil, 3)\n"
+                           "print('voices ' .. tostring(two.text ~= root.text) .. ' ' .. tostring(three.text ~= root.text) ..\n"
+                           "  ' ' .. two.text)\n"
+                           "print('present ' .. dialogue.present('Aldric', 'farmer', 1) .. ' | ' ..\n"
+                           "  dialogue.present('Aldric', 'farmer', 2))\n"
+                           "print('hello ' .. dialogue.hello(1) .. ' | ' .. dialogue.hello(5))\n"
+                           "print('voice ' .. tostring(dialogue.voice('Aldric', 'r1i1') ~= dialogue.voice('Osric', 'r1i1')))\n"
                            "local crops = root.options[1].next\n"
                            "print('crops ' .. crops.text .. ' ' .. #crops.options .. ' ' .. crops.options[1].label)\n"
                            "local farm = { hour = 2, theme = 'farm',\n"
@@ -21092,6 +21137,16 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "titles Farmer Merchant nil"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmroot The market opens at Terce. 3 Ask crops Ask road"), g_out);
+  // **Many patterns for the same person** (26/12/2026, the owner: *«more phrases, especially of presentation, which
+  // seems to be only one ... I want unique conversations and many patterns so as not to fall into repetition»*): the
+  // number of a person chooses among the texts of his trade, the ways he introduces himself and the ways of a good
+  // day, and the first of each is what the texts have always said.
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "voices true true The stalls are not laid out yet, but the carts are coming."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "present I am Aldric, the farmer. | They call me Aldric. I am the farmer here."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hello A good day to you, sir knight. | Good morrow to you."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "voice true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "crops Wheat and apples, if the weather holds. 1 Farewell"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmstory The furrows were disturbed before dawn. 3 Follow tracks"),
                                g_out);

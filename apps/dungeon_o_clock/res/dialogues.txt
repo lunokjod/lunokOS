@@ -115,10 +115,16 @@ end
 speaker farmer
     title Farmer
     say   The market opens at Terce.
+    say   Terce is when the stalls fill - you are early.
+    say   Fetch your bread before the bell, or pay the merchant his price.
+    say   The road to the market is mud from here to the ford.
     entry market
         hours 4 6
         theme forest forest_deep village farm
         text  The market opens at Terce.
+        text  The stalls are not laid out yet, but the carts are coming.
+        text  Terce, and not before: the farmers are still in the fields.
+        text  You will hear the market before you see it.
         option Ask crops -> crops
         option Ask road -> road
         option Farewell -> end
@@ -128,6 +134,9 @@ speaker farmer
         theme farm garden abbey_garden castle_garden
         place field
         text  The furrows were disturbed before dawn.
+        text  Someone walked the field in the night, row by row.
+        text  Look at the earth here - it was turned while we slept.
+        text  The plough went true, and then something else went over it.
         option Follow tracks -> tracks
         option Ask the seed -> seed
         option Farewell -> end
@@ -137,6 +146,9 @@ speaker farmer
         theme farm garden abbey_garden
         place field
         text  Something is eating the wheat at night.
+        text  The wheat is going down a little every night.
+        text  I have lost half a row, and I did not lose it to birds.
+        text  There is a blight on the field, and it is not the weather.
         option Set a trap -> trap
         option Ask the well -> well
         option Farewell -> end
@@ -196,9 +208,15 @@ end
 speaker farmwoman
     title Farmwife
     say   The harvest is coming in.
+    say   The barley is cut and the oats are nearly ready.
+    say   A good year for the wheat, if the rain keeps off the sheaves.
+    say   We are all in the field while the light lasts.
     entry harvest
         hours 2 5
         text  The harvest is coming in.
+        text  The sheaves are stacked and the barn will hold them.
+        text  We cut until Vespers and stack after.
+        text  It has been a good year for the wheat.
         option Ask harvest -> harvest_reply
         option Ask family -> family_reply
         option Farewell -> end
@@ -208,6 +226,9 @@ speaker farmwoman
         theme garden farm abbey_garden castle_garden
         place field
         text  The beds are heavy with herbs this year.
+        text  The herbs have done well in the wet spring.
+        text  Every bed by the wall is full of green.
+        text  I have more thyme than the house can dry.
         option Ask the beds -> beds_reply
         option Ask the sheep -> sheep_reply
         option Farewell -> end
@@ -246,9 +267,15 @@ end
 speaker blacksmith
     title Smith
     say   The forge is still hot.
+    say   The coals are drawing well this hour.
+    say   Bring your iron while the fire is up.
+    say   The anvil is warm and the hammer is ready.
     entry forge_old
         hours 3 6
         text  The forge is still hot.
+        text  The fire has not gone out since the morning bell.
+        text  I keep the coals alive for the work of the guard.
+        text  The bellows are working and the iron is red.
         option Ask forge -> forge_reply
         option Ask weapons -> weapons_reply
         option Farewell -> end
@@ -258,6 +285,9 @@ speaker blacksmith
         theme village forge workshop armory
         place forge
         text  The coals are low and the anvil is cold.
+        text  The forge has been cold since the office began.
+        text  No fire is drawn here until the bell tells us the hour.
+        text  The anvil is quiet, and so am I.
         option Ask the blade -> blade_reply
         option Ask bellows -> bellows_reply
         option Farewell -> end
@@ -293,9 +323,15 @@ end
 speaker merchant
     title Merchant
     say   Goods come up the road.
+    say   Cloth from the fair and salt from the ships.
+    say   The carts come in while the road is dry.
+    say   A merchant lives by the road and by the weather.
     entry wares_old
         hours 3 5
         text  Goods come up the road.
+        text  The cart came in before the rain.
+        text  There is cloth, salt, and a little news.
+        text  Everything on the stall came by the north road.
         option Ask wares -> wares_reply
         option Ask news -> news_reply
         option Farewell -> end
@@ -305,6 +341,9 @@ speaker merchant
         theme village castle_treasury
         place market
         text  The stalls are quiet before the bells.
+        text  The market wakes slowly at this hour.
+        text  No one buys until the bell has rung.
+        text  The awnings are up, and the buyers are not.
         option Ask caravan -> caravan_reply
         option Ask the road -> road_reply
         option Farewell -> end
@@ -340,9 +379,15 @@ end
 speaker carpenter
     title Carpenter
     say   The fence needs a post.
+    say   The timber is cut and waiting to be set.
+    say   A fence is only as good as its weakest post.
+    say   Bring me oak and you shall have a gate.
     entry fence_old
         hours 2 5
         text  The fence needs a post.
+        text  The fence is down at the far end of the field.
+        text  The sheep will be out again if the fence waits.
+        text  Not a day passes without a post to be set.
         option Ask fence -> fence_reply
         option Ask the road -> road_reply
         option Farewell -> end
@@ -352,6 +397,9 @@ speaker carpenter
         theme village workshop farm
         place workshop
         text  The workbench is covered in shavings.
+        text  There is more work here than one man can cut.
+        text  The plane has been busy since Lauds.
+        text  Shavings to the ankles, and still more to cut.
         option Ask the beam -> beam_reply
         option Ask the hinge -> hinge_reply
         option Farewell -> end
@@ -387,9 +435,15 @@ end
 speaker tavern_keeper
     title Keeper
     say   The tavern is open at Vespers.
+    say   The stew is on and the ale is drawn.
+    say   Come in when the bell rings and the pot is hot.
+    say   The fire is lit for whoever comes in.
     entry meal_old
         hours 3 6
         text  The tavern is open at Vespers.
+        text  There is bread and stew while it lasts.
+        text  The pot is on the fire, but the hour is early.
+        text  Sit, and the girl will bring you what there is.
         option Ask meal -> meal_reply
         option Ask room -> room_reply
         option Farewell -> end
@@ -399,6 +453,9 @@ speaker tavern_keeper
         theme village tavern kitchen abbey_refectory castle_feast
         place hearth
         text  The hearth is banked for the evening.
+        text  The fire is low and the room is quiet.
+        text  The hearth is warm and the benches are empty.
+        text  The fire has been kept for whoever comes in.
         option Ask the stew -> stew_reply
         option Ask the guest -> guest_reply
         option Farewell -> end
@@ -436,9 +493,15 @@ end
 speaker monk
     title Monk
     say   The office is kept at the abbey.
+    say   The bells call us and we go.
+    say   The hours are kept here, rain or fine.
+    say   The office waits for no man, and not for me.
     entry abbey_old
         hours 3 6
         text  The office is kept at the abbey.
+        text  The hours are sung whether anyone hears them or not.
+        text  We keep the office, and the office keeps us.
+        text  The bell has rung and the choir is waiting.
         option Ask the abbey -> abbey_reply
         option Ask prayers -> prayers_reply
         option Farewell -> end
@@ -448,6 +511,9 @@ speaker monk
         theme abbey_scriptorium abbey_dorm
         place shelf
         text  The ink is drying on the last page.
+        text  The chronicle is nearly copied.
+        text  This page was begun at Prime and is nearly finished.
+        text  The ink is wet, so mind your sleeve.
         option Ask the book -> book_reply
         option Ask the bell -> bell_reply
         option Farewell -> end
@@ -457,6 +523,9 @@ speaker monk
         theme abbey_church abbey_scriptorium abbey_refectory abbey_kitchen abbey_dorm abbey_garden castle_chapel castle_chamber
         place altar
         text  The bells have marked another hour.
+        text  The hour has turned and the candles are lit.
+        text  Another hour, and another office to keep.
+        text  The bell has spoken; the rest is ours.
         option Ask the bell -> bell_reply
         option Ask the crypt -> crypt_reply
         option Farewell -> end
@@ -501,9 +570,15 @@ end
 speaker nobleman
     title Noble
     say   The castle keeps its doors.
+    say   The gate is kept and the keys are counted.
+    say   Few are invited and fewer are welcome.
+    say   The hall is not open to every traveller.
     entry castle_old
         hours 3 5
         text  The castle keeps its doors.
+        text  The doors are barred and the watch is set.
+        text  No one enters the keep without leave.
+        text  The castle is kept, and it keeps its own.
         option Ask castle -> castle_reply
         option Ask treasure -> treasure_reply
         option Farewell -> end
@@ -513,6 +588,9 @@ speaker nobleman
         theme castle castle_feast castle_chamber castle_treasury castle_guard castle_chapel castle_garden
         place hall
         text  The hall waits for the king's return.
+        text  The hall is swept and empty.
+        text  The seat at the head of the hall is vacant.
+        text  We keep the hall ready for a return that has not come.
         option Ask the king -> king_reply
         option Ask the vault -> vault_reply
         option Farewell -> end
@@ -548,9 +626,15 @@ end
 speaker gardener
     title Gardener
     say   The beds want watering.
+    say   The garden is dry and the sun is high.
+    say   The water is drawn and the cans are filled.
+    say   Every bed here wants a bucket before Vespers.
     entry garden_old
         hours 2 5
         text  The beds want watering.
+        text  The beds are dry, and the herbs are wilting.
+        text  I have watered half of them and the sun has taken it.
+        text  Water, and the garden lives; without it, nothing.
         option Ask garden -> garden_reply
         option Ask the paths -> paths_reply
         option Farewell -> end
@@ -560,6 +644,9 @@ speaker gardener
         theme garden castle_garden abbey_garden farm village
         place well
         text  The well rope is wet before the rain.
+        text  The rope is damp and the sky is low.
+        text  The well says rain before the clouds do.
+        text  The bucket comes up colder than it was.
         option Ask the well -> well_reply
         option Ask the herbs -> herbs_reply
         option Farewell -> end
@@ -597,9 +684,15 @@ end
 speaker town_guard
     title Guard
     say   Keep to the paths, traveller.
+    say   The roads are watched, and so are you.
+    say   Walk the paths and you will come to no harm.
+    say   No trouble on my watch, if you please.
     entry guard_old
         hours 7
         text  Keep to the paths, traveller.
+        text  The hour is quiet, but keep to the road.
+        text  I watch here until the bell.
+        text  Nothing passes on the path that I do not see.
         option Ask the guard -> guard_reply
         option Ask monsters -> monsters_reply
         option Farewell -> end
@@ -609,6 +702,9 @@ speaker town_guard
         theme village castle_guard castle_chamber castle
         place gate
         text  The gate is barred at Compline.
+        text  The gate is shut and the bar is down.
+        text  When the bell sounds, this gate closes.
+        text  No one goes out after Compline, not even me.
         option Ask the watch -> watch_reply
         option Ask the road -> road_reply
         option Farewell -> end
@@ -644,9 +740,15 @@ end
 speaker castle_knight
     title Knight
     say   The hall is watched tonight.
+    say   The corridor is kept, hour by hour.
+    say   No one walks this hall unheard.
+    say   The watch is set, and I am it.
     entry knight_old
         hours 6 8
         text  The hall is watched tonight.
+        text  The hall is quiet, and it will stay so.
+        text  I keep the hall while the house sleeps.
+        text  Nothing moves in the hall on my watch.
         option Ask the hall -> hall_reply
         option Ask monsters -> monsters_reply
         option Farewell -> end
@@ -656,6 +758,9 @@ speaker castle_knight
         theme castle castle_chamber castle_treasury castle_guard castle_feast castle_chapel
         place hall
         text  The knight watches the empty corridor.
+        text  The corridor is empty, and I intend it to stay so.
+        text  I walk the hall and count the doors.
+        text  Another hour, another walk of the hall.
         option Ask the watch -> watch_reply
         option Ask the blade -> blade_reply
         option Farewell -> end
@@ -691,17 +796,26 @@ end
 speaker prisoner
     title Prisoner
     say   The dark vaults keep me still.
+    say   The cell is cold and the door is barred.
+    say   They took my name and left me the dark.
+    say   The vaults keep me, and I keep count of the hours.
     entry cell_story
         hours 2 5 6
         theme prison catacombs
         place cell
         text  The cell is cold and the straw is damp.
+        text  Cold stone, damp straw, and no way out.
+        text  The cell is small and the dark is large.
+        text  I have counted these stones more than once.
         option Ask the wall -> wall_reply
         option Ask the key -> key_reply
         option Farewell -> end
     end
     entry prisoner_old
         text  The dark vaults keep me still.
+        text  They took me in the dark, and here I am.
+        text  The vaults are deep and my sentence is deeper.
+        text  No light reaches this far down.
         option Ask vaults -> vaults_reply
         option Ask freedom -> freedom_reply
         option Farewell -> end

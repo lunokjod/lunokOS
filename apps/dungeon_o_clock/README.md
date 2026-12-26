@@ -417,6 +417,30 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   `game.txt`, read back by `diary.load_save`). From then on, **when the knight is two steps away** (`enemy_ai.draw_talk`)
   the name is painted over the head as a strip of paper at scale 3 —33 px, the secondary line of the interface,
   docs/93— between the head and the bubble, which stands 90 px over the ground; a name never heard is not written.
+  **And each person speaks with a voice of his own** (26/12/2026, the owner: *«the phrases of the NPCs of the Dungeon
+  o'Clock are very repetitive, everybody speaks the same way, everybody speaks of his dog or his family ... does the
+  other NPC know who his family is? both of the NPCs must know this ... more phrases, especially of presentation,
+  which seems to be only one ... I want unique conversations and many patterns so as not to fall into repetition»*):
+  - **The number of a person** (`dialogue.voice(name, uid)`) is a hash of his name and his seat. It is not the dice
+    of the machine: the same person says the same words every time he is spoken to, and two people of the same trade
+    in two rooms do not say the same thing.
+  - **The texts of `res/dialogues.txt` are many per block**: a `say` of a speaker and the `text` of an entry may be
+    written several times, and the number of the person chooses one. **The first of each is the text the file always
+    had**, which is what a call without a number gets (`dialogue.root(kind, ctx)`), so a probe or a story that asks
+    for the words of a trade hears the plain one.
+  - **The presentation is a pool** of twelve patterns (`dialogue.present`, «I am Aldric, the farmer.» to «{name} they
+    call me. A {kind}, as you see.») and the plain good day of a person with no line of the hour is another pool of
+    twelve (`dialogue.hello`).
+  - **The sentence of a bond is a pool per bond** (`kin.kSay`): four ways for a brother, a sister, a friend, an
+    enemy, an acquaintance, a dog and a cat, and the plain «Osric is my brother.» is the first of each.
+  - **A bond is written on the two of them or on neither**: `kKin.apply` gives the pet to a named person that has
+    none (**the dog is `kin[1]`, which is what `{bond}` and the probe read**) and then pairs the people two by two —
+    the one with the dog included, so the master of the dog has a family as well. A room of an odd number does not
+    leave the third without anyone: he is a friend, an enemy or a face known to the first of the pair. The word of a
+    mixed pair follows the sex of the two names: she is his sister and he is her brother. A room read again writes
+    the same web and adds no second bond.
+  - **Not every conversation is about his people**: `social.open` speaks of the bond in two of three hours (drawn by
+    the person's number and the hour), and of the two bonds he may carry it takes one by the same number.
 - **The days go by with the game closed.** The eight hours are a day of three hours of the wall clock by default
   (`day_hours=` in the settings, three, six or nine), so the day of
   the run is one turn of the same cycle the hour is read from (`minimap.day`): the save carries the clock of the
