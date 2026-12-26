@@ -20,8 +20,16 @@
 -- side are the words and their air.
 local M = { glass_y = 930, h = 9, steps = 4, n = 0, left = 16, stamp = 196 }
 
+-- **No splash, no bar** (26/12/2026, the owner: *«the load bar of the splash appears when coming back from an alarm; if
+-- there is no splash there is no progress bar»*): a quiet return is composed into the buffer and presents nothing, and
+-- the system paints no picture for it, so a bar raised there is left on the glass with no page to come over it.
+local function no_splash()
+  return app ~= nil and app.args ~= nil and app.args.restore == true and app.args.quiet == true
+end
+
 function M.start(tag)
   M.tag = tag or ''
+  if no_splash() then return end
   local caps = ui.caps()
   if caps == nil then return end
   local width = math.min(320, caps.width - M.left - 8 - M.stamp)

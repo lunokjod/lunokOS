@@ -1704,7 +1704,9 @@ being built painted the page over the splash (seen in a run of the emulator). Th
 band under the drawing (glass row 930, the rows of the screen and not of the view, `ui.caps().y`), the thinnest this
 system draws; the name of the stage goes to the log, `[dungeon_o_clock] loading <stage>`, and not to the page. It lives
 in `bootbar.lua` because the entry file is at the edge of the 96 KB a source may have. A New game from the settings
-clears no splash and draws no bar.
+clears no splash and draws no bar. **A quiet return from an alarm draws no bar either**: the page comes back composed and
+not presented and the system paints no picture for it, so a bar there stays on the glass — with no splash there is no
+progress bar.
 
 ## The state session and the game data
 

@@ -9206,6 +9206,11 @@ void test_the_dungeon_o_clock_returns_in_silence_with_its_page_in_the_buffer(voi
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page of dungeon_o_clock steps aside for the window"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] quiet return: the page is composed and not presented"),
                                g_out);
+  // **And it drew no bar**: a quiet return has no splash, and a bar raised over nothing stays on the glass because that
+  // return presents no page (26/12/2026, the owner: *«the load bar of the splash appears when coming back from an alarm;
+  // if there is no splash there is no progress bar»*).
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] loading the dungeon"),
+                           "a quiet return has no splash and must draw no bar of the start");
   TEST_ASSERT_EQUAL_STRING("dungeon_o_clock", kernel::shell::app_id());
 
   const kernel::ui::Canvas& page = kernel::ui::canvas();
