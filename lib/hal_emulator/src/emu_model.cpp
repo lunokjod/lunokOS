@@ -262,7 +262,12 @@ Model model_of(const char* name) {
     out.free_heap_bytes = 162728;
     out.extra_free_bytes = 8191u * 1024u;
     out.app_limit_kb = 8192;
-    out.disk_bytes = 0xBE0000;
+    // **The disk of the phone is not the twelve megabytes of a partition** (26/12/2026): the books, the apps with their pictures
+    // —the tiles of the dungeon, the sprites of the tamagotchi— are more than the littlefs of the T5S3, and a model that said
+    // `0xBE0000` answered **0 B free** to everything the kernel asked about the flash: the shelf of the reader could not write
+    // the cache of a single cover and drew the letter of the book instead. What the phone has is its own card, so the model
+    // says a disk of the size of a phone's and the free room is the phone's own, which `space()` takes from the system (docs/85).
+    out.disk_bytes = 512u * 1024u * 1024u;
     out.boot_image_bytes = 2510401;
     out.deep_sleep_is_a_power_off = false;
     out.sleeps_on_idle = true;

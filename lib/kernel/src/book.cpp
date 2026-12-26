@@ -492,6 +492,16 @@ bool packed_room(uint32_t bytes) {
   return true;
 }
 
+// **The room of a picture is the page of this glass and not a number of one board** (26/12/2026): the 259 200 B of a 540 x 960 page
+// are the Paper's, and the phone's view is 640 x 1354 —433 280 B at four bits a pixel—, so a cover that filled it was refused
+// with `is bigger than a page of the glass` and the page of the cover of every book came out paper. It is asked of the view that
+// is on the glass, and the number of the old page stays as the floor for a board whose page is smaller (docs/46, docs/50).
+uint32_t picture_room() {
+  const ui::Canvas& view = ui::canvas();
+  const uint32_t page = static_cast<uint32_t>(view.width / 2 + (view.width & 1)) * static_cast<uint32_t>(view.height);
+  return (page > kPicturePixels) ? page : kPicturePixels;
+}
+
 void picture_failed(const char* why) {
   size_t i = 0;
   for (; why[i] != '\0' && i + 1 < sizeof(g_picture_why); ++i) g_picture_why[i] = why[i];
@@ -611,7 +621,7 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, bool enl
     picture_failed("the picture came out with no size");
     return false;
   }
-  if (static_cast<uint32_t>((width + 1) / 2) * static_cast<uint32_t>(height) > kPicturePixels) {
+  if (static_cast<uint32_t>((width + 1) / 2) * static_cast<uint32_t>(height) > picture_room()) {
     snprintf(g_picture_why, sizeof(g_picture_why), "%ldx%ld is bigger than a page of the glass",
              static_cast<long>(width), static_cast<long>(height));
     return false;

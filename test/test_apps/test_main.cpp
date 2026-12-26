@@ -32965,6 +32965,116 @@ void test_the_cover_of_the_book_fills_the_page(void) {
   kernel::boot(hal::platform());
 }
 
+// **The cover of a book is a picture of the page that is on the glass and not of the Paper's** (26/12/2026): with a
+// margin of twelve on the 640 x 1354 view, the cover of this book —650 x 1000— is asked at 616 x 947, which is 291 676 B
+// and more than the 259 200 B of a 540 x 960 page, so `epub.picture` refused it with `is bigger than a page of the glass`
+// and the cover came out paper. The case is the one of the cover above, on the screen of the phone.
+void test_the_cover_of_a_book_fits_a_page_of_the_phone(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  // The panel's frame is the landscape one a board has it, and the kernel turns it a quarter (docs/85).
+  opts.glass_w = 1422;
+  opts.glass_h = 640;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_EQUAL_INT_MESSAGE(640, static_cast<int>(kernel::ui::canvas().width), "this is not the page of the phone");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::canvas().height > 960, "this page is not bigger than the Paper's");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/reader");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/reader.lua", "/apps/reader/reader.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/manifest.json", "/apps/reader/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/links.lua", "/apps/reader/links.lua"));
+  storage->mkdir("/epub");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/The Time Machine.epub", "/epub/The Time Machine.epub"));
+  TEST_ASSERT_TRUE(copy_a_face(storage, "dejavuserif-latin1.ttf"));
+  TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-latin1.ttf"));
+  storage->mkdir("/data");
+  storage->mkdir("/data/reader");
+  // **The margin of twelve** is the one that gives the cover the width of the phone: it is the smallest of the three the
+  // reader offers (docs/46, C21) and the one the phone of the owner has.
+  TEST_ASSERT_TRUE(write_text(storage, "/data/reader/layout.txt", "margin=12\nbody=4\ntitle=5\n"));
+  storage->remove("/data/reader/books/littlefs_epub_The Time Machine.epub");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/reader/reading.txt",
+                              "/littlefs/epub/The Time Machine.epub\tOEBPS/wrap0000.xhtml\t0\t1\n"));
+
+  kernel::log_echo(true);
+  pump_captured(800, g_out, sizeof(g_out), "run reader \"/littlefs/epub/The Time Machine.epub\"");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: The Time Machine, 20 chapter(s)"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: the cover cannot be read"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **The ink of the picture is the box of this page**: the bar of the system is forty-eight rows, the foot
+  // eighty-four and the margin of the page twelve on each side (docs/46, docs/93).
+  const int32_t box_w = static_cast<int32_t>(kernel::ui::canvas().width) - 24;
+  const int32_t box_h = static_cast<int32_t>(kernel::ui::canvas().height) - 84;
+  int32_t want_w = box_w;
+  int32_t want_h = 1000 * box_w / 650;
+  if (want_h > box_h) {
+    want_h = box_h;
+    want_w = 650 * box_h / 1000;
+  }
+
+  emu::MemorySurface* glass = emu::memory_surface();
+  TEST_ASSERT_NOT_NULL(glass);
+  uint16_t left = glass->width();
+  uint16_t right = 0;
+  uint16_t top = glass->height();
+  uint16_t bottom = 0;
+  const uint16_t first = 48;
+  const uint16_t last = static_cast<uint16_t>(first + box_h);
+  for (uint16_t y = first; y < last; ++y) {
+    for (uint16_t x = 0; x < glass->width(); ++x) {
+      if (glass->level_at(x, y) >= 14) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+  }
+  TEST_ASSERT_INT_WITHIN_MESSAGE(3, want_w, static_cast<int>(right) - static_cast<int>(left) + 1,
+                                 "the cover is not the width this page gives it");
+  TEST_ASSERT_INT_WITHIN_MESSAGE(3, want_h, static_cast<int>(bottom) - static_cast<int>(top) + 1,
+                                 "the cover is not the height this page gives it");
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+  kernel::log_echo(false);
+
+  storage->remove("/apps/reader/reader.lua");
+  storage->remove("/apps/reader/manifest.json");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/reader");
+  storage->remove("/apps/reader");
+  storage->remove("/epub/.The Time Machine.epub.cache.ics");
+  storage->remove("/epub/The Time Machine.epub");
+  storage->remove("/epub");
+  storage->remove("/data/reader/reading.txt");
+  storage->remove("/data/reader/layout.txt");
+  storage->remove("/data/reader");
+
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  opts.glass_w = 0;
+  opts.glass_h = 0;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **An app can be more than one file** (0.148.0, docs/46 D6): `require('part')` reads `part.lua` from the folder the
 // app was installed in —the flash, here—, runs it once and hands back what it returned; and a name that climbs out of
 // that folder is refused, so a module of another app is not something an app can reach by asking for it.
@@ -38093,6 +38203,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_reader_without_its_modules_says_which_ones_and_ends);
   RUN_TEST(test_the_reader_turns_its_page_with_a_finger_and_with_the_keys);
   RUN_TEST(test_the_cover_of_the_book_fills_the_page);
+  RUN_TEST(test_the_cover_of_a_book_fits_a_page_of_the_phone);
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
   RUN_TEST(test_the_three_taps_do_not_close_the_book);
   RUN_TEST(test_the_kakuro_takes_its_digit_from_the_pad);
