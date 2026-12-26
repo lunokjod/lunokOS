@@ -5698,8 +5698,12 @@ int l_button_info(lua_State* L) {
 // button.list(): every key, described as info does. This is what an app reads
 // once at the start to know what it has in its hands (docs/30).
 int l_button_list(lua_State* L) {
+  // **A board with no keys answers an empty list and not an error** (26/12/2026, docs/30): `count()` already says 0 there, and the
+  // promise of the table is that an app reads `ipairs(button.list())` once at the start — a phone has no key at all, and `life` and
+  // Moon Calendar died on `ipairs(nil)` the moment they opened.
   if (g_button_ops.count == nullptr || g_button_ops.info == nullptr) {
-    return push_nil_error(L, "E_UNSUPPORTED", "this board has no button");
+    lua_createtable(L, 0, 0);
+    return 1;
   }
   const uint32_t count = g_button_ops.count();
   lua_createtable(L, static_cast<int>(count), 0);
