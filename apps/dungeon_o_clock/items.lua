@@ -57,6 +57,19 @@ local dynamic = {}
 local function item_of(id)
   return kCatalog[id] or dynamic[id]
 end
+
+local anchors = nil
+
+-- **An item the room can draw**: the sprite of an item lives in the packs of the rooms that carry it, and the
+-- pack of the wood carries none of the tableware, so a pickup is only laid out when the pack of the room has its
+-- box. A board with no pack at all — the probe apps of the tests — has no coins either and asks nothing.
+local function drawable(id)
+  local one = item_of(id)
+  if one == nil then return false end
+  anchors = anchors or require('tile_anchors')
+  if anchors.box('coins') == nil then return true end
+  return anchors.box(one.sprite) ~= nil
+end
 local kShops = {
   merchant = { 'potion', 'scroll', 'hourglass', 'jewel' },
   blacksmith = { 'key', 'goblet' },
@@ -139,17 +152,23 @@ function M.populate(E, forced)
         record = { kind = 'coins', amount = 2 + (hash(seed + 7, cell.r, cell.c) % 5), key = key }
         E.cell_obj[cell.idx] = 'coins'
       else
-        local id
-        if forced ~= nil and item_of(forced) ~= nil then
-          id = forced
-        else
-          id = kOrder[(hash(seed + 13, cell.r, cell.c) % #kOrder) + 1]
+        local id = (forced ~= nil and item_of(forced) ~= nil) and forced or nil
+        if id == nil then
+          local at = hash(seed + 13, cell.r, cell.c) % #kOrder
+          for k = 0, #kOrder - 1 do
+            local one = kOrder[((at + k) % #kOrder) + 1]
+            if drawable(one) then id = one; break end
+          end
         end
-        record = { kind = 'item', id = id, key = key }
-        E.cell_obj[cell.idx] = item_of(id).sprite
+        if id ~= nil then
+          record = { kind = 'item', id = id, key = key }
+          E.cell_obj[cell.idx] = item_of(id).sprite
+        end
       end
-      if item_at ~= nil then item_at[cell.idx] = true end
-      here[cell.idx] = record
+      if record ~= nil then
+        if item_at ~= nil then item_at[cell.idx] = true end
+        here[cell.idx] = record
+      end
     end
   end
   state.active[seed] = here

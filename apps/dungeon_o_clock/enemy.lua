@@ -48,8 +48,8 @@ function M.set_visible(ctx, e, shown)
   end
 end
 
--- **Whether the person has something to say**: the sign over his head, which the hour of the office turns on and off
--- (`script.hour`) and which the tap walks the knight to.
+-- **Whether the person has something to say**: the bubble over his head, which the hour of the office turns on and
+-- off (`script.hour`) and which the tap walks the knight to.
 function M.want_talk(e)
   return e.want_talk == true and (e.action == nil or e.action == 'idle') and not script.is_animal(e.variant)
 end
@@ -58,8 +58,8 @@ function M.set_want_talk(e, on)
   e.want_talk = on and true or false
 end
 
--- **The symbol inside the bubble**: a shopkeeper shows `$` so the trade is known without opening him, while a
--- signpost shows `i`, respect shows `:-(`, and an ordinary talker leaves the `!` of the sprite.
+-- **The symbol inside the bubble**: a shopkeeper shows `$` so the trade is known without opening him, respect shows
+-- `:-(`, and an ordinary talker leaves the `!` of the sprite.
 function M.bubble_symbol(e)
   if e == nil or not M.want_talk(e) then return nil end
   if e.bubble_text ~= nil and e.bubble_text ~= '' then return e.bubble_text end
@@ -67,7 +67,7 @@ function M.bubble_symbol(e)
   return nil
 end
 
--- **The sign is 84 px, 9 mm of the paper**, standing 90 px over the ground point of the character: its box is what
+-- **The bubble is 84 px, 9 mm of the paper**, standing 90 px over the ground point of the character: its box is what
 -- the sprite covers and what the finger has to hit.
 local kTalk = { w = 84, h = 84, up = 90 }
 
@@ -80,16 +80,7 @@ local function signed(ctx, e)
   return M.want_talk(e) and M.shown(e) and ctx.room_at[ctx.index_of(e.r, e.c)] == ctx.view_room
 end
 
-function M.sign_box(s, cam_x, cam_y)
-  local cx, cy = s.wx - cam_x, s.wy - cam_y
-  return { cx - kTalk.w // 2, cy - kTalk.up - kTalk.h, kTalk.w, kTalk.h }
-end
-
-local function sign_here(ctx, s)
-  return s.want_talk ~= false and ctx.room_at[ctx.index_of(s.r, s.c)] == ctx.view_room
-end
-
--- **The person or sign whose bubble covers a point of the view**, if there is one.
+-- **The person whose bubble covers a point of the view**, if there is one.
 function M.talk_at(ctx, cam_x, cam_y, mx, my)
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
@@ -98,20 +89,10 @@ function M.talk_at(ctx, cam_x, cam_y, mx, my)
       if mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] then return e end
     end
   end
-  local signs = ctx.areas ~= nil and ctx.areas.signs or nil
-  if signs ~= nil then
-    for i = 1, #signs do
-      local s = signs[i]
-      if sign_here(ctx, s) then
-        local b = M.sign_box(s, cam_x, cam_y)
-        if mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] then return s end
-      end
-    end
-  end
 end
 
--- **A bubble may carry a text or an icon in its centre**: `i` for a signpost, `:-(` for respect, or nothing for
--- the exclamation mark already drawn in the sprite.
+-- **A bubble may carry a text or an icon in its centre**: `:-(` for respect, or nothing for the exclamation mark
+-- already drawn in the sprite.
 local function paint_bubble(canvas, sprite, b, text)
   sprite(canvas, b[1], b[2], 'npc_talk', b[3], b[4])
   if text == nil or text == '' then return end
@@ -133,23 +114,13 @@ local function in_view(box)
   return view == nil or view.in_view == nil or view.in_view(box)
 end
 
--- **The signs of the room**, painted over everything so that no wall hides what a finger can tap.
+-- **The bubbles of the room**, painted over everything so that no wall hides what a finger can tap.
 function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if signed(ctx, e) then
       local box = M.talk_box(e, cam_x, cam_y)
       if in_view(box) then paint_bubble(canvas, sprite, box, M.bubble_symbol(e)) end
-    end
-  end
-  local signs = ctx.areas ~= nil and ctx.areas.signs or nil
-  if signs ~= nil then
-    for i = 1, #signs do
-      local s = signs[i]
-      if sign_here(ctx, s) then
-        local box = M.sign_box(s, cam_x, cam_y)
-        if in_view(box) then paint_bubble(canvas, sprite, box, s.bubble_text or 'i') end
-      end
     end
   end
 end
@@ -506,14 +477,8 @@ end
 function M.bubble_box(obj)
   if obj == nil or obj.r == nil or obj.c == nil then return nil end
   if view.room_at()[view.index_of(obj.r, obj.c)] ~= view.view_room() then return nil end
-  local box = nil
-  if obj.variant ~= nil then
-    if not M.shown(obj) or not M.want_talk(obj) then return nil end
-    box = M.talk_box(obj, view.cam_x(), view.cam_y())
-  else
-    if obj.want_talk == false then return nil end
-    box = M.sign_box(obj, view.cam_x(), view.cam_y())
-  end
+  if obj.variant == nil or not M.shown(obj) or not M.want_talk(obj) then return nil end
+  local box = M.talk_box(obj, view.cam_x(), view.cam_y())
   if not in_view(box) then return nil end
   return box
 end

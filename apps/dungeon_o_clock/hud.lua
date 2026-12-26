@@ -86,13 +86,13 @@ function M.page(keep, mini, w, margin, l4, hearts_w, bottom)
       M.name.color, M.name.background = 0, 15
       M.name:place(margin, margin)
     end
-    M.counters = keep(ui.canvas(w - 2 * margin - mini.button_w - mini.gap, 2 * M.line))
+    M.counters = keep(ui.canvas(w - 2 * margin - (mini.gear or mini.button_w) - mini.gap, 2 * M.line))
     if M.counters ~= nil then
       M.counters:place(margin, margin + l4)
       M.counters.on_draw = draw_rows
     end
   else
-    M.words_label = keep(ui.label(w - 2 * margin - mini.button_w, 5 * l4))
+    M.words_label = keep(ui.label(w - 2 * margin - (mini.gear or mini.button_w), 5 * l4))
     if M.words_label ~= nil then
       M.words_label.scale = 4
       M.words_label.lines = 5
@@ -109,6 +109,12 @@ function M.page(keep, mini, w, margin, l4, hearts_w, bottom)
       M.purse.on_draw = draw_purse
     end
   end
+end
+
+-- **The sentence of the death card** (26/12/2026): what the run had done when the knight fell.
+function M.fallen(values)
+  return string.format('The knight has fallen and the run is over. Day %d, %d monsters slain, %d of %d rooms.',
+    values.day, values.kills, values.rooms, values.total)
 end
 
 function M.update(depth, values)

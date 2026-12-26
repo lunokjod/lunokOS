@@ -1,7 +1,6 @@
 local M = {}
 local castle = require('layouts_castle')
 local abbey = require('layouts_abbey')
-local script = require('script')
 local anchors = require('tile_anchors')
 local kTrestleLift = 49 -- top surface of the plain feast trestle
 
@@ -155,6 +154,42 @@ local function layout_farm(E)
   if E.areas ~= nil then
     E.areas.field = { y0 + 1, x0 + 1, y1 - 1, x1 - 1, 'floor_crops floor_plowed' }
     E.areas.home = { y0, x0, math.min(y1, y0 + 4), math.min(x1, x0 + 4) }
+  end
+end
+
+-- **The stable**: the cobbled aisle down the middle and the straw beds of the stalls on both sides, the stall
+-- boxes of the back wall with their troughs, the hay at hand, the cart and the pump on the far side and the
+-- bridles and the forks on the timber wall. The cattle sleep on the straw (`areas.home`).
+local function layout_stable(E)
+  local x0, y0, x1, y1 = E.x0, E.y0, E.x1, E.y1
+  local aisle = E.cx
+  for r = y0, y1 do
+    for c = x0, x1 do
+      paint(E, r, c, (c == aisle) and 'floor_cobble' or 'floor_grate')
+    end
+  end
+  for r = y0 + 1, y1 - 1 do E.rug(r, aisle, 'rug_straw') end
+  local boxes = 0
+  for c = x0 + 2, x1 - 1, 3 do
+    if boxes >= 3 then break end
+    if E.place(y0, c, 'stall') then
+      boxes = boxes + 1
+      E.place(y0, c + 1, 'trough')
+      E.place(y0 + 1, c, 'hay_bale')
+    end
+  end
+  E.place_any(E.near(y1 - 1, x0 + 1), 'cart')
+  E.place_any(E.near(y1 - 1, x1 - 1), 'well_open')
+  E.fill_side('left', { 'barrel', 'crate', 'sack' }, 2, 1, 3)
+  E.fill_side('top', { 'crate', 'basket' }, 4, 3, 2)
+  local ne_hang = E.wall_list('ne', { 'chains', 'weapon_rack', 'banner', 'shield' })
+  local ne_light = E.wall_list('ne', { 'torch', 'lantern', 'sconce' })
+  local nw_hang = E.wall_list('nw', { 'chains', 'weapon_rack', 'banner', 'shield' })
+  local nw_light = E.wall_list('nw', { 'torch', 'lantern', 'sconce' })
+  E.dress_wall('ne', nil, ne_hang, ne_light, 5, 2)
+  E.dress_wall('nw', nil, nw_hang, nw_light, 5, 1)
+  if E.areas ~= nil then
+    E.areas.home = { y0 + 1, x0 + 1, y0 + 2, x1 - 1 }
   end
 end
 
@@ -467,7 +502,7 @@ end
 
 -- **The wood grows in groves beside the path**: the forest room carries a path from the entrance to the crossroads
 -- and from there to every door, so the trees stand in clusters along its shoulders and in the bands behind them,
--- with the open ground left between the groves and the signposts or the dead tree in the middle. The path cells are
+-- with the open ground left between the groves and the piece of the plaza or the dead tree in the middle. The path cells are
 -- protected and never blocked, and `E.place` refuses any tree that would close the way out of a free cell.
 local function layout_forest(E, deep)
   local plants = E.plants
@@ -574,7 +609,6 @@ local function layout_forest(E, deep)
     E.place_any(spots, 'hay_bale')
     if E.areas ~= nil then E.areas.field = { q[1], q[2], q[3], q[4], 'floor_crops floor_plowed' } end
   end
-  if not deep then script.social.forest(E) end
   -- A tree on the down-screen side of a path tile hides it; keep the wood on the far side and off the path.
   local function hides_path(r, c, name)
     if name == nil or name:find('^tree_') == nil then return false end
@@ -747,6 +781,8 @@ M.forest = function(E) layout_forest(E, false) end
 M.forest_deep = function(E) layout_forest(E, true) end
 M.village = layout_village
 M.farm = layout_farm
+M.castle_stable = layout_stable
+M.forest_stable = layout_stable
 M.river = layout_river
 M.mountain = layout_mountain
 M.shrine = layout_shrine

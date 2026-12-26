@@ -80,11 +80,12 @@ function M.hour_page(keep, mini)
 end
 
 -- **The clock the office is read from**: the board's own when it knows the hour, and the one that never jumps when it
--- does not.
+-- does not. The second answer says which of the two it is: an uptime is not an hour of the day, and a board that
+-- boots without one must not open the game at night (docs/96).
 function M.now_ms()
   local t = time.now_ms()
-  if t == nil or t <= 0 then t = sys.time_ms() end
-  return t
+  if t == nil or t <= 0 then return sys.time_ms(), false end
+  return t, true
 end
 
 -- **The run's clock**: a fresh game sets `day_at` to `-1`, and the first Matins is put one hour before now so
@@ -100,10 +101,25 @@ local function cycle_at(mini, t)
 end
 
 -- The hour whose turn it is, and the sentence of the bell when it has turned since the last look.
+-- **A board that does not know the hour does not start the night** (25/12/2026, the owner: *«es Matins i es veu el
+-- color invertit però marxa en pocs segons»*): an uptime is not an hour of the day —a board counts it from its
+-- boot, the emulator from the machine that runs it—, so the first read is the anchor and the office starts at Lauds,
+-- the first daylight hour, as a new run does. The night —Matins— only ever comes from a real hour, and the hour the
+-- GPS gives a few seconds after the boot turns the office once, which is right.
+local function since_open(mini, t)
+  if mini.office_at == nil then mini.office_at = t end
+  return t - mini.office_at
+end
 function M.hour_tick(mini)
-  local t = M.now_ms()
-  local at = cycle_at(mini, t)
-  local elapsed = (at ~= nil and at ~= 0 and t >= at) and (t - at) or t
+  local t, known = M.now_ms()
+  local elapsed
+  if known then
+    mini.office_at = nil
+    local at = cycle_at(mini, t)
+    elapsed = (at ~= nil and at ~= 0 and t >= at) and (t - at) or t
+  else
+    elapsed = since_open(mini, t) + hour_ms()
+  end
   local cycle = cycle_ms()
   local index = ((elapsed % cycle) * 8 // cycle) + 1
   if index == mini.hour then return nil end
@@ -118,9 +134,12 @@ end
 -- with the game closed. `mini.day_at` is the clock the day count starts from, kept in the save, and the day is the
 -- cycle counted from there.
 function M.day(mini)
-  local t = M.now_ms()
-  local at = cycle_at(mini, t)
+  local t, known = M.now_ms()
   local cycle = cycle_ms()
+  -- **The day is not written down without an hour**: `day_at` is an epoch, and an uptime written into it would lose
+  -- the run's clock —the day and the season of the save— the moment the board is given one.
+  if not known then return 1 end
+  local at = cycle_at(mini, t)
   if at == nil or at == 0 or t < at then
     at = t - (t % cycle)
     mini.day_at = at

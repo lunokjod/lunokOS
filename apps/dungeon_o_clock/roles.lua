@@ -193,6 +193,27 @@ kRole.barracks = {
   wall_nw = { 'banner_nw', 'shield_nw', 'weapon_rack_nw', 'torch_nw', 'lantern_nw', 'skull_nw' },
 
 }
+-- **The stable**: the dirt and the straw bedding of the timber barn, the bridles on the hooks of the wall and the
+-- forks on the rack. The castle stable and the farm stable are the same room; the `stable` pack paints
+-- `floor_grate` as its straw floor and `chains` as its bridle hooks (`PAL` of `tools/dungeon_new_tiles.py`).
+kRole.castle_stable = {
+  floor = 'floor_dirt',
+  floors = { 'floor_dirt', 'floor_slab_c', 'floor_grate', 'floor_cobble' },
+  rugs = { 'rug_straw', 'rug_runner' },
+  wall_ne = { 'chains_ne', 'weapon_rack_ne', 'banner_ne', 'torch_ne', 'lantern_ne', 'sconce_ne' },
+  wall_nw = { 'chains_nw', 'weapon_rack_nw', 'banner_nw', 'torch_nw', 'lantern_nw', 'sconce_nw' },
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+
+}
+kRole.forest_stable = {
+  floor = 'floor_dirt',
+  floors = { 'floor_dirt', 'floor_slab_c', 'floor_grate', 'floor_cobble' },
+  rugs = { 'rug_straw', 'rug_runner' },
+  wall_ne = { 'chains_ne', 'weapon_rack_ne', 'banner_ne', 'torch_ne', 'lantern_ne', 'sconce_ne' },
+  wall_nw = { 'chains_nw', 'weapon_rack_nw', 'banner_nw', 'torch_nw', 'lantern_nw', 'sconce_nw' },
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+
+}
 kRole.prison = {
   floor = 'floor_brick',
   rugs = { 'rug_straw' },
@@ -346,6 +367,7 @@ kRole.names = {
   village = 'Village', farm = 'Farm', river = 'River', mountain = 'Mountain',
   shrine = 'Shrine', ruins = 'Ruins', traps = 'Traps', alchemist = 'Alchemist',
   workshop = 'Workshop', tavern = 'Tavern', study = 'Study', tower = 'Tower',
+  castle_stable = 'Stable', forest_stable = 'Stable',
 }
 kRole.themes = { 'corridor', 'dining', 'kitchen', 'bedroom', 'barracks', 'prison', 'chapel', 'library', 'armory', 'forge', 'village', 'farm', 'river', 'mountain', 'shrine', 'ruins', 'traps', 'alchemist', 'workshop', 'tavern', 'study', 'tower' }
 -- **The plants of the dungeon, by kind, and every one of them from the two shared packs**: `trees.tpk` carries the

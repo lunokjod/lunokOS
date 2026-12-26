@@ -6,7 +6,7 @@ local M = {}
 
 -- The first walkable kind of script.zones for each room that can hold a giver.
 local kGivers = {
-  forest = 'farmer', forest_deep = 'farmer', village = 'farmer', farm = 'farmer',
+  forest = 'farmer', forest_deep = 'farmer', village = 'farmer', farm = 'farmer', forest_stable = 'farmer',
   garden = 'gardener', castle_garden = 'gardener',
   abbey_garden = 'monk', abbey_scriptorium = 'monk', abbey_refectory = 'monk',
   abbey_kitchen = 'monk', abbey_dorm = 'monk', abbey_church = 'monk',

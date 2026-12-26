@@ -257,8 +257,12 @@ function M.main_button(keep, mini, w, margin, y, ready)
   M.grid = nil
   M.grid_rect = nil
   M.grid_cells = nil
-  local key = ui.button(mini.button_w, mini.button_h)
+  -- **The gear has no frame** (docs/92): the smallest key a finger finds is 7 mm (65 px, docs/93) and a key without
+  -- edges is its mark in ink on the paper of the page, with no box and no shadow around it.
+  local gear = mini.gear or mini.button_w
+  local key = ui.button(gear, gear)
   if key == nil then return end
+  key.framed = false
   key.background = 15
   key.border = 0
   key.color = 0
@@ -270,7 +274,7 @@ function M.main_button(keep, mini, w, margin, y, ready)
       mini.open_settings = true
     end
   end
-  key:place(w - margin - mini.button_w, y)
+  key:place(w - margin - gear, y)
   keep(key)
   local caps = ui.caps()
   local H = (caps ~= nil and caps.height) or 892
@@ -748,6 +752,41 @@ function M.confirm_new(mini, W, H, margin, fast, wait)
   mini.dialog = card
   ui.present(fast)
   wait()
+end
+
+-- **The end of the run** (26/12/2026): the knight has fallen and the run is over. The card says so and has one door
+-- across the whole card —a new run, with a new dungeon—; the card is the dialog of the page, so the game is paused
+-- while it is up, and a run that comes back with no heart left shows it again. It answers whether it took the
+-- dialog, so the app knows the words were shown.
+function M.death_card(mini, W, H, margin, fast, wait, words)
+  if mini.dialog ~= nil then return false end
+  local h = math.min(320, H - 2 * margin)
+  local card = ui.dialog(W - 2 * margin, h)
+  if card == nil then
+    console.print('[dungeon_o_clock] the death card was not made')
+    return false
+  end
+  card.title = 'You fell'
+  card.text = words or 'The knight has fallen and the run is over.'
+  card.accept = 'New game'
+  -- **An empty `cancel` is one door across the card** (docs/30, docs/90): what happened has nothing to cancel.
+  card.cancel = ''
+  card.emphasis = 2
+  card.choice = 2
+  card:place(margin, math.max(margin, (H - h) // 2))
+  card.on_accept = function(self)
+    self:release()
+    mini.dialog = nil
+    mini.start_new = true
+    mini.dialog_closed = true
+    mini.swallow = true
+  end
+  card.on_cancel = card.on_accept
+  ui.root():add(card)
+  mini.dialog = card
+  ui.present(fast)
+  wait()
+  return true
 end
 
 return M

@@ -10,7 +10,7 @@ local kStepX, kStepY = 64, 32
 local kBox = { left = -80, top = -140, right = 80, bottom = 130 }
 local kPaper, kInk = 15, 0
 local kMargin = 16
-local kMini = { size = 224, radius = 64, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), dirty = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, open_settings = false, close_settings = false, settings_view = false, start_new = false, dialog_closed = false, swallow = false, map_margin_x = 8, max_map_h = 600, hint_lines = 3 }
+local kMini = { size = 224, radius = 64, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, gear = 65, mark = string.char(1), dirty = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, open_settings = false, close_settings = false, settings_view = false, start_new = false, dialog_closed = false, swallow = false, death = nil, map_margin_x = 8, max_map_h = 600, hint_lines = 3 }
 local kFastMode = 'du'
 local kDefaultHint = 'Tap a tile to walk there.'
 -- A step is one paint per third (kWalk), each at the ink of a du.
@@ -718,6 +718,10 @@ local function clear_walk()
   walk.shown_box = nil
 end
 local function load_game()
+  local function refuse(why)
+    if kProbe then log(tag .. 'save refused ' .. why) end
+    return false
+  end
   local text = fs.read(fs.data(kFile.game))
   if type(text) ~= 'string' then return false end
   local lines = {}
@@ -751,16 +755,18 @@ local function load_game()
   if lay == 'under' then
     candidate = (uf == 0) and architect.make_old_library(wseed) or architect.make_catacombs(wseed)
   end
-  if candidate.rooms[room] == nil then return false end
+  if candidate.rooms[room] == nil then return refuse('room') end
   local pr_room = candidate.rooms[room]
   local rec = levels[tostring(wseed) .. ':' .. tostring(room)]
-  if not record_matches_plan(rec, pr_room, wseed, room) then return false end
+  if not record_matches_plan(rec, pr_room, wseed, room) then
+    return refuse(rec == nil and 'record' or 'stale')
+  end
   local doors = pr_room.doors or {}
   local cols_new = pr_room.w + ((doors.left ~= nil) and 1 or 0) + ((doors.right ~= nil) and 1 or 0)
   local rows_new = pr_room.h + ((doors.top ~= nil) and 1 or 0) + ((doors.bottom ~= nil) and 1 or 0)
-  if sc == nil or sr == nil then return false end
-  if sc ~= cols_new or sr ~= rows_new then return false end
-  if pr > rows_new or pc > cols_new then return false end
+  if sc == nil or sr == nil then return refuse('nosize') end
+  if sc ~= cols_new or sr ~= rows_new then return refuse('size') end
+  if pr > rows_new or pc > cols_new then return refuse('outside') end
   depth, steps, game_seed, cleared, kills = d, st, wseed, cl, kl
   dungeon_seed, layer, ufloor = sd, lay, uf
   kMini.day_at = tonumber(v.day_at) or 0
@@ -774,14 +780,18 @@ local function load_game()
   build_room(current_room)
   local pidx = index_of(pr, pc)
   if floor_at[pidx] == nil or blocked[pidx] or portal_at[pidx] ~= nil or combat.at[pidx] ~= nil then
-    return false
+    return refuse('cell')
   end
   player_r, player_c = pr, pc
   player_dir = 'se'
+  -- **A run with no heart left is over** (26/12/2026): the save keeps `hp=0` and the card of the death comes back,
+  -- because the only way on from a fallen knight is a new run.
   local hp = tonumber(v.hp)
-  if hp == nil or hp < 1 then hp = combat.max_hp end
+  if hp == nil then hp = combat.max_hp end
+  if hp < 0 then hp = 0 end
   if hp > combat.max_hp then hp = combat.max_hp end
   combat.hp = hp
+  if hp == 0 then kMini.death = combat.death_words() end
   local hurt = tonumber(v.hurt) or 0
   if hurt < 0 or hurt >= 2 then hurt = 0 end
   combat.hurt = hurt
@@ -850,6 +860,7 @@ local function fresh_game(start_seed)
   clear_walk()
   sync_draw_to_player()
   view_room = room_of_player()
+  kMini.death = nil
   hint = 'Follow the path to the crossroads.'
 end
 local function show_loading()
@@ -1391,9 +1402,10 @@ local function measure(width, height)
   if line3 == nil or line3 <= 0 then line3 = 33 end
   hud.line = line3
   -- **The header is as tall as its content and no more**: the name on the hearts line, the two rows of counters (five
-  -- lines of words when the face is not there) and the Settings key of 9 mm (84 px, docs/93) hanging from the hearts.
+  -- lines of words when the face is not there) and the gear of 7 mm (65 px, the least a finger finds, docs/93)
+  -- hanging from the hearts.
   local head_bottom = kMargin + l4 + hud.height(l4, line3)
-  local top = max(kMargin + l4 + kMini.gap + kMini.button_h, head_bottom) + kMini.gap
+  local top = max(kMargin + l4 + kMini.gap + kMini.gear, head_bottom) + kMini.gap
   kMini.x = W - kMargin - kMini.size
   kMini.y = H - kMargin - kMini.size
   local hint_top = H - kMargin - kMini.hint_lines * l4
@@ -1849,6 +1861,10 @@ local function tap_map(x, y)
     kMini.open_map = true
     return
   end
+  -- The bag is not the map either: a tap on the drawer grid, empty cell or not, walks nobody (a full cell takes
+  -- the tap itself and swallows it).
+  local bag = kMini.settings.grid_rect
+  if bag ~= nil and x >= bag.x and x < bag.x + bag.w and y >= bag.y and y < bag.y + bag.h then return end
   -- The header, hour sign and hint are not the map.
   if y < map_y or (x >= kMini.x and y >= kMini.y - minimap.hour_tall() - 4) or
      y >= H - kMargin - kMini.hint_lines * l4 then return end
@@ -2271,38 +2287,19 @@ combat.draw = function(canvas, clip)
   enemy_ai.draw_talk(npc_ctx(), cam_x, cam_y, canvas, sprites.draw)
 end
 combat.say = function() enemy_ai.report(combat, kProbe) end
-combat.restart_after_death = function()
-  combat.hp = combat.max_hp
+combat.death_words = function()
+  return hud.fallen(rooms.counter_values(cleared, kills, world, levels, game_seed, current_room,
+    minimap.day(kMini)))
+end
+-- **The knight has fallen and the run ends** (26/12/2026): the run is not played again in place. It stays saved as
+-- it fell —`hp=0`— so the card comes back at the next opening, and the loop shows it (`death_card`).
+combat.defeated = function()
+  combat.hp = 0
   combat.hurt = 0
-  combat.freeze_until = nil
-  steps = 0
-  local kept = {}
-  for key, rec in pairs(levels) do
-    local mine = rec.seed == dungeon_seed
-    for f = 1, architect.catacomb_floors do
-      if rec.seed == architect.under_seed(dungeon_seed, f) then mine = true end
-    end
-    if not mine then kept[key] = rec end
-  end
-  levels = kept
-  layer, ufloor = 'surface', 0
-  game_seed = dungeon_seed
-  world = make_world(game_seed)
-  current_room = world.start
-  build_room(current_room)
-  cache_reset()
-  player_r, player_c = entrance_r or room_list[1].cx, entrance_c or room_list[1].cy
-  player_dir = 'se'
-  clear_walk()
-  sync_draw_to_player()
-  view_room = room_of_player()
-  update_camera()
-  map_serial = map_serial + 1
-  hint = 'You fell. Try again.'
+  hint = 'The knight has fallen.'
+  kMini.death = combat.death_words()
   perf.call('save', save_game)
-  if not cache.hit_view() then show_loading() end
   update_texts()
-  show_map()
   say_state()
 end
 combat.hour_change = function()
@@ -2382,7 +2379,7 @@ combat.start_enemy_turn = function()
                 combat.strike(e, nil, true, function()
                   combat.clean_task(function()
                     combat.busy = false
-                    combat.restart_after_death()
+                    combat.defeated()
                   end)
                 end, old)
               end
@@ -2570,6 +2567,10 @@ function run()
     if kMini.ask_new then
       kMini.ask_new = false
       kMini.settings.confirm_new(kMini, W, H, kMargin, kFastMode, wait_for_ink)
+    end
+    if kMini.death ~= nil and
+       kMini.settings.death_card(kMini, W, H, kMargin, kFastMode, wait_for_ink, kMini.death) then
+      kMini.death = nil
     end
     if kMini.open_map then
       kMini.open_map = false

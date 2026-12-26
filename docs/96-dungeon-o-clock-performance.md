@@ -326,7 +326,7 @@ walk; it could block the main loop and wore the flash.
 
 - `ensure_ground()` runs once in `boot()`; `save_game()` no longer calls `fs.mkdir`.
 - Per-cell saves are gone. `save_game()` is called at the end of a path (`update_walk()` line 1686),
-  when going down the stairs (`update_walk()` line 1651), on death (`combat.restart_after_death()`
+  when going down the stairs (`update_walk()` line 1651), on death (`combat.defeated()`
   line 2024), at the end of a fresh-game boot (line 2135), and in `on_pause()`, `on_save()` and
   `on_close()` (lines 2162–2166). The format is now `dungeon_o_clock 4` with the counters
   `cleared` and `kills`; a `dungeon_o_clock 3` file is still read with zero counters.

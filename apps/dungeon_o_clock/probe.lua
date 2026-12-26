@@ -110,13 +110,6 @@ function M.layout(E)
       if at ~= nil then E.log(E.fmt(E.tag .. 'story %s %d,%d', id, at.r, at.c)) end
     end
   end
-  local signs = E.areas ~= nil and E.areas.signs or nil
-  if signs ~= nil then
-    for i = 1, #signs do
-      local s = signs[i]
-      E.log(E.fmt(E.tag .. 'sign %s %d,%d', s.title, s.r, s.c))
-    end
-  end
   local sr = E.world.rooms[E.world.start or 1]
   local er = E.world.rooms[E.world.exit or 1]
   if sr ~= nil and er ~= nil then

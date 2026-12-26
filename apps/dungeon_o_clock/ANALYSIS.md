@@ -5,9 +5,9 @@ memory journal and the emulator's session folder. No test and no build were run 
 
 ## 1. What the game is and how it is built
 
-An endless isometric dungeon made of single-room levels: a 5 x 5 base plan of 25 rooms plus 6 corridor
-levels (31 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with a separate
-three-floor underground labyrinth under the deepest catacombs. The fifteen tile packs live on the
+An endless isometric dungeon made of single-room levels: a 6 x 5 base plan of 30 rooms plus 2 to 4
+corridor levels (32 to 34 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with
+a separate three-floor underground labyrinth under the deepest catacombs. The fifteen tile packs live on the
 card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
 `dungeon_o_clock 15`) and `levels.txt` (format `dungeon_o_clock_levels 12`); the page shape is the
 `state` session `v14` with `page=game|map|settings`.
@@ -290,6 +290,37 @@ the characters; a character is still never stepped on by another (`script.step`)
 cell a tap on the character attacks it as before. Case of `test_apps`: the knight on one side of the dog, a tap on
 the free cell on the other side, two steps through the dog's own cell.
 
+### 4.12 (Fixed 25/12/2026) A board without an hour opened the game at night
+
+The owner, opening the game just after the board came up: *«es Matins i es veu el color invertit ... però marxa en
+pocs segons»*. The night of the game is one canonical hour, Matins, and the board had no hour yet: the RTC had not
+been told one, so `time.now_ms()` was 0 and `minimap.now_ms()` fell back to the uptime. The uptime of the first
+seconds is the first eighth of the cycle, which is Matins, so **every boot without an hour opened the game at
+night**; a few seconds later the GPS receiver got its fix and `gps::poll()` set the clock from the sky (the console
+line `[I][GPS] the clock is the sky's: ...`), the office jumped to the real hour, the bell rang and
+`combat.hour_change` repainted the whole map out of the night. **Fixed**: `minimap.now_ms()` answers whether the hour
+is the board's or the uptime (`M.now_ms()` returns `t, known`); read from the uptime the first read is the anchor
+(`mini.office_at`) and the office starts at Lauds —the first daylight hour, as a new run does— so the night only
+ever comes from a real hour (the emulator gave the case away: its `sys.time_ms()` is the uptime of the machine that
+runs it, not of a board just brought up, and the office landed on Prime). `minimap.day()` returns the first day and
+does not write `day_at` (an epoch) when the hour is unknown: an uptime in it lost the day of the save. Two cases of
+`test_apps`.
+
+### 4.13 (Changed 26/12/2026) The death ends the run instead of playing it again
+
+The knight's fall restarted the same dungeon in place (`combat.restart_after_death`): the level records of the run
+were dropped, the knight came back at the clearing of the same seed with all the hearts, and the save kept nothing
+of what had happened. The owner asked for the other thing: *«al morir el cavaller, la partida acaba. Mostra un
+modal explicant que ha mort i donar l'opció d'iniciar partida nova»*. **Now** `combat.defeated()` leaves the knight
+fallen where he stood with `hp=0`, saves the run like that and shows a card over the page (`settings.death_card`):
+`You fell`, the sentence of the run —the day, the monsters slain and the rooms walked, `hud.fallen`— and one door
+across its width that starts a new run with a new dungeon. The card is the dialog of the page, so the game is paused
+while it is up, and `load_game` keeps `hp=0` instead of healing it back to the full count (it used to turn any
+`hp < 1` into the whole of the hearts): a run that comes back with no heart left is still fallen and shows the card
+again. The case of `test_apps` that kills the knight (`combat_hurts_and_the_death_ends_the_run`) went to room 5, the
+deep catacomb: the Great Hall has been a peaceful room since the court of the king's knights holds it, and the case
+asked a monster of it.
+
 ## 5. The hour of the office and how the NPCs are told
 
 The observation "the NPCs are told 8 times per game day, every ~22 minutes" is the design of the
@@ -325,7 +356,7 @@ clock in `minimap.lua`:
     task is `sleep`;
   - sets `e.want_talk = (act ~= 'sleep') and (M.talks_at(variant, hour) or M.trades_at(variant, hour))`
     unless it is respecting a corpse, so an awake shopkeeper is available at every hour; an idle one draws
-    the `$` trade bubble, a talker the `!` of the sprite, a signpost `i` and respect `:-(`.
+    the `$` trade bubble, a talker the `!` of the sprite, and respect `:-(`.
 - Other rooms are not updated while the player is away. `script.hour` is also called at the end of
   `build_room()` (line 650) and when the page is rebuilt (`build_page`, line 1588), so a room
   applies the current hour when it is entered or the page is built again; the `levels.txt` record

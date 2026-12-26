@@ -5,7 +5,7 @@
 local kRoomGen = require('room_gen')
 
 local M = {}
-local COLS, ROWS = 5, 5
+local COLS, ROWS = 6, 5
 local PITCH_X, PITCH_Y = 24, 20
 
 local function next_seed(value)
@@ -39,46 +39,53 @@ end
 local kZones = {
   -- **The garden is the way to the king's hall**: the clearing opens onto the walled garden and the hall of the
   -- kings stands on the far end of the garden's long side, so the deep wood keeps the cell the hall leaves.
+  -- The second column carries the two stables — the farm one between the deep wood and the tavern, the castle one
+  -- between the dining hall and the guardroom — and the castle parterre between the great library and the clearing.
   forest = {
-    cells = { { 2, 3 }, { 3, 3 }, { 1, 2 }, { 2, 2 } },
+    cells = { { 3, 3 }, { 4, 3 }, { 1, 2 }, { 2, 2 }, { 3, 2 } },
     rooms = {
-      { gc = 2, gr = 3, tier = 'specific', role = 'forest', design = 'clearing', name = 'forest_clearing' },
-      { gc = 2, gr = 2, tier = 'secondary', role = 'tavern', design = 'tavern', name = 'tavern' },
-      { gc = 3, gr = 3, tier = 'secondary', role = 'garden', design = 'walled_garden', name = 'walled_garden' },
+      { gc = 3, gr = 3, tier = 'specific', role = 'forest', design = 'clearing', name = 'forest_clearing' },
+      { gc = 3, gr = 2, tier = 'secondary', role = 'tavern', design = 'tavern', name = 'tavern' },
+      { gc = 4, gr = 3, tier = 'secondary', role = 'garden', design = 'walled_garden', name = 'walled_garden' },
       { gc = 1, gr = 2, tier = 'secondary', role = 'forest_deep', design = 'deep_wood', name = 'deep_wood' },
+      { gc = 2, gr = 2, tier = 'secondary', role = 'forest_stable', design = 'stable', name = 'forest_stable' },
     },
   },
   castle = {
-    cells = { { 1, 3 }, { 1, 4 }, { 2, 4 }, { 3, 4 }, { 4, 4 }, { 4, 3 } },
+    cells = { { 1, 3 }, { 2, 3 }, { 1, 4 }, { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 5, 3 } },
     rooms = {
-      { gc = 4, gr = 3, tier = 'specific', role = 'castle', design = 'kings_hall', name = 'kings_hall' },
+      { gc = 5, gr = 3, tier = 'specific', role = 'castle', design = 'kings_hall', name = 'kings_hall' },
       { gc = 1, gr = 4, tier = 'specific', role = 'castle_feast', design = 'dining_hall', name = 'dining_hall' },
       { gc = 1, gr = 3, tier = 'specific', role = 'library', design = 'great_library', name = 'great_library' },
-      { gc = 2, gr = 4, tier = 'secondary', role = 'castle_guard', design = 'guardroom', name = 'guardroom' },
-      { gc = 3, gr = 4, tier = 'secondary', role = 'castle_chapel', design = 'royal_chapel', name = 'royal_chapel' },
-      { gc = 4, gr = 4, tier = 'secondary', role = 'castle_chamber', design = 'chamber', name = 'royal_chamber' },
+      { gc = 2, gr = 3, tier = 'secondary', role = 'castle_garden', design = 'parterre', name = 'castle_garden' },
+      { gc = 2, gr = 4, tier = 'secondary', role = 'castle_stable', design = 'stable', name = 'castle_stable' },
+      { gc = 3, gr = 4, tier = 'secondary', role = 'castle_guard', design = 'guardroom', name = 'guardroom' },
+      { gc = 4, gr = 4, tier = 'secondary', role = 'castle_chapel', design = 'royal_chapel', name = 'royal_chapel' },
+      { gc = 5, gr = 4, tier = 'secondary', role = 'castle_chamber', design = 'chamber', name = 'royal_chamber' },
     },
   },
+  -- **The abbey row keeps its inner chain** of scriptorium, cloister, refectory, kitchen and church, with the dorm
+  -- above the church; the west end of the row, against the castle dining hall, is a fill slot.
   abbey = {
-    cells = { { 1, 5 }, { 2, 5 }, { 3, 5 }, { 4, 5 }, { 5, 5 }, { 5, 4 } },
+    cells = { { 1, 5 }, { 2, 5 }, { 3, 5 }, { 4, 5 }, { 5, 5 }, { 6, 5 }, { 6, 4 } },
     rooms = {
-      { gc = 1, gr = 5, tier = 'specific', role = 'abbey_scriptorium', design = 'scriptorium',
+      { gc = 2, gr = 5, tier = 'specific', role = 'abbey_scriptorium', design = 'scriptorium',
         name = 'abbey_scriptorium' },
-      { gc = 2, gr = 5, tier = 'specific', role = 'abbey_garden', design = 'cloister', name = 'cloister_west' },
-      { gc = 3, gr = 5, tier = 'specific', role = 'abbey_refectory', design = 'refectory',
+      { gc = 3, gr = 5, tier = 'specific', role = 'abbey_garden', design = 'cloister', name = 'cloister_west' },
+      { gc = 4, gr = 5, tier = 'specific', role = 'abbey_refectory', design = 'refectory',
         name = 'abbey_refectory' },
-      { gc = 4, gr = 5, tier = 'specific', role = 'abbey_kitchen', design = 'abbey_kitchen',
+      { gc = 5, gr = 5, tier = 'specific', role = 'abbey_kitchen', design = 'abbey_kitchen',
         name = 'abbey_kitchen' },
-      { gc = 5, gr = 5, tier = 'specific', role = 'abbey_church', design = 'abbey_church', name = 'abbey_church' },
-      { gc = 5, gr = 4, tier = 'secondary', role = 'abbey_dorm', design = 'abbey_dorm', name = 'abbey_dorm' },
+      { gc = 6, gr = 5, tier = 'specific', role = 'abbey_church', design = 'abbey_church', name = 'abbey_church' },
+      { gc = 6, gr = 4, tier = 'secondary', role = 'abbey_dorm', design = 'abbey_dorm', name = 'abbey_dorm' },
     },
   },
   catacombs = {
-    cells = { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 4, 1 }, { 5, 1 }, { 3, 2 }, { 4, 2 }, { 5, 2 }, { 5, 3 } },
+    cells = { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 4, 1 }, { 5, 1 }, { 6, 1 }, { 4, 2 }, { 5, 2 }, { 6, 2 }, { 6, 3 } },
     rooms = {
-      { gc = 5, gr = 1, tier = 'specific', role = 'catacombs', design = 'deep_catacomb', name = 'deep_catacombs' },
-      { gc = 4, gr = 2, tier = 'secondary', role = 'armory', design = 'crypt_hall', name = 'crypt_armory' },
-      { gc = 5, gr = 2, tier = 'secondary', role = 'prison', design = 'cellblock', name = 'torture_prison' },
+      { gc = 6, gr = 1, tier = 'specific', role = 'catacombs', design = 'deep_catacomb', name = 'deep_catacombs' },
+      { gc = 5, gr = 2, tier = 'secondary', role = 'armory', design = 'crypt_hall', name = 'crypt_armory' },
+      { gc = 6, gr = 2, tier = 'secondary', role = 'prison', design = 'cellblock', name = 'torture_prison' },
     },
     corridors = true,
   },

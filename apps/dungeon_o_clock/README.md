@@ -2,13 +2,16 @@
 
 An endless open isometric castle where every map is a single room. Every dungeon starts with the same three elements:
 a forest exterior on one side of a large walled castle and on the other side the ruined catacombs, with a forest walk
-joining the castle gate to the catacombs entrance. The 5 x 5 base plan has twenty-five rooms — the castle throne
-hall, its four-room castle wing (Great Hall, Guardroom, Royal Chapel and Royal Chamber), the six-room abbey quarter
-(Scriptorium, Cloister, Refectory, Kitchen, Church and Dormitory), forest, garden, deep forest, the tavern beside
-the clearing, nine catacomb rooms — the armory, the torture prison, the deepest catacombs and six fill rooms drawn
+joining the castle gate to the catacombs entrance. The 6 x 5 base plan has thirty rooms — the castle throne
+hall, its six-room castle wing (Great Hall, Castle Parterre, Castle Stable, Guardroom, Royal Chapel and Royal
+Chamber), the great library, the six-room abbey quarter
+(Scriptorium, Cloister, Refectory, Kitchen, Church and Dormitory), forest, garden, deep forest, the farm stable,
+the tavern beside
+the clearing, ten catacomb rooms — the armory, the torture prison, the deepest catacombs and seven fill rooms drawn
 from the remaining themes of the shuffled pool of twenty-two (corridor, dining, kitchen, bedroom, barracks, chapel,
-forge, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study and tower) — plus
-two to four corridor levels in the catacomb links, for twenty-seven to twenty-nine room levels in all. The tavern is
+forge, village, farm, river, mountain, shrine, ruins, traps, alchemist, workshop, tavern, study and tower) — and
+one fill room at the west end of the abbey row, plus
+two to four corridor levels in the catacomb links, for thirty-two to thirty-four room levels in all. The tavern is
 a fixed secondary room directly above the forest clearing with a door from the start, and holds the tavern keeper,
 the merchant and the blacksmith. The main route runs forest start, walled garden, the catacombs beside it, the
 nine themed rooms and the deepest catacombs at the far end; the garden is the way into the king's hall, which
@@ -16,11 +19,11 @@ stands at the far end of its long side and opens the castle wing, and the wing o
 quarter. Every room is reachable and the exit always
 has a route from the entrance. Each room and corridor is generated and played as its own level. Crossing a door or
 stair opens the linked level; visited levels are saved in `/data/dungeon_o_clock/levels.txt` so walking back returns
-to the earlier rooms with their enemy, neutral townsperson and heart state. Every adjacent pair of the 5 x 5 grid is
+to the earlier rooms with their enemy, neutral townsperson and heart state. Every adjacent pair of the 6 x 5 grid is
 linked: the zone generator joins the rooms inside its zone and the game generator joins the rooms across the zone
 boundaries, so the king's hall opens the walled garden, the castle wing and the catacombs above and below it, the
-forest walk opens the catacombs, and the abbey quarter opens the castle wing. Most base rooms have more than two doors (twenty-one of the
-twenty-five): extra loops connect both catacomb rows, the castle wing, the abbey quarter and their cross passages. The throne hall carries the real up staircase and the catacombs
+forest walk opens the catacombs, and the abbey quarter opens the castle wing. Most base rooms have more than two doors (twenty-six of the
+thirty): extra loops connect both catacomb rows, the castle wing, the abbey quarter and their cross passages. The throne hall carries the real up staircase and the catacombs
 the real down staircase. A tap resolves the shortest path to a tile, or to any living character to attack it when
 adjacent; an attacked unarmed NPC flees and an armed one or a monster answers; the knight walks smoothly with the walk animation. Hearts lie on the floor of every area and restore one lost life when the
 knight walks over them. The tiles are drawn at the normal display size; when a room is wider than the paper the knight
@@ -59,8 +62,9 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   the cell the knight reaches in the fewest steps, because the breadth-first queue visits the shallowest cells
   first. **A tap outside the map canvas** extends the same point on the plane and follows the same rule: it walks
   to the nearest free cell in that direction. The header, the hour sign, the war map and the hint never take a tap
-  of the map: a tap on the war map opens the full map, the settings key is its own, and the rest of those bands is
-  ignored. A tap on the knight's own cell, or on any point whose nearest free cell is his own, does nothing, and
+  of the map: a tap on the war map opens the full map, the settings key is its own, **the bag's drawer grid walks
+  nobody** (an empty cell is not a door to the map under it; a full cell takes the tap itself), and the rest of those
+  bands is ignored. A tap on the knight's own cell, or on any point whose nearest free cell is his own, does nothing, and
   taps while the knight is walking are ignored.
 - **One room is one map.** The map window shows only the current single-room level: the room floor, its back walls,
   wall props, furniture and surface props, and the threshold cells of the doors in front. If the room fits the map
@@ -149,19 +153,24 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   The entrance cell in the forest is only the marker where the knight starts.
 - **Forest, castle and catacombs.** The forest start room is an outdoor area with grass, dirt, flowers, trees and
   ruins. **The surface has no castle gatehouse**: a dirt path crosses the trees from the top entrance to a crossroads
-  with five signposts (`Village`, `Abbey`, `Castle`, `Dungeons`, `Forest`) and branches to the castle gate, the
-  garden fence and the Guardroom; the garden and deep-forest walk continue through fence gates and the stone arch
+  and branches to the castle gate, the garden fence and the Guardroom; the garden and deep-forest walk continue
+  through fence gates and the stone arch
   into the ruined catacombs. The dungeon entrance carries only ruins around the down staircase. The castle throne hall is a larger 14..16 by 12..14 room,
   laid out around the Gothic throne, paired columns, braziers, royal statues, banners, fireplaces and tapestries, with
   its friendly court of the merchant before the throne and the king's knights, and it holds the real up staircase.
-  A door at its front opens the four-room castle wing, each room with its own
-  aesthetic: the Great Hall (heraldic banquet tables, high-back chairs and a fleur-de-lis runner), the Guardroom
-  (heraldic weapon racks, armour stands, dummies, shields and a map table), the Royal Chapel (stained-glass and fresco
+  A door at its front opens the six-room castle wing, each room with its own
+  aesthetic: the Great Hall (heraldic banquet tables, high-back chairs and a fleur-de-lis runner), the Castle
+  Parterre (a walled interior garden of stone ambulatory and cobble cross paths around a lawn and flower parterre),
+  the Castle Stable (a timber barn of stalls, straw beds, hay, cart and water pump, with a horse, a dog and a cat),
+  the Guardroom (heraldic weapon racks, armour stands, dummies, shields and a map table), the Royal Chapel
+  (stained-glass and fresco
   walls, mosaic floor, columned nave, kneelers and candle altar) and the Royal Chamber (wood floor, twin four-poster
-  beds, royal rug, fireplace, wardrobes and perfumed side tables). The abbey quarter fills the bottom row and the
+  beds, royal rug, fireplace, wardrobes and perfumed side tables). The forest holds the farm stable in the west
+  column, between the deep wood and the tavern, with the farmer, the farmwoman and the animals. The abbey quarter
+  fills the bottom row and the
   cell above its right end: the Scriptorium, Cloister, Refectory, Kitchen, Church and Dormitory, each staffed by
-  monks. The catacombs are a ruined,
-  mixed-decoration zone of nine rooms — the armory, the prison, the deepest catacombs and six fill rooms drawn
+  monks, with one fill room at the west end of the row. The catacombs are a ruined,
+  mixed-decoration zone of ten rooms — the armory, the prison, the deepest catacombs and seven fill rooms drawn
   from the remaining themes of the pool of twenty-two — and two to four corridor levels ending in the
   deepest catacombs with the real down staircase. **The down staircase of the deepest catacombs is the door into the
   underground labyrinth**: it does not clear the dungeon. Three floors of catacombs are generated apart from the
@@ -178,8 +187,8 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   back to the previous dungeon using the inverse seed step, the cleared-dungeon counter does not change, the steps
   restart at zero, and the knight arrives at the down staircase's foot of its deepest catacombs room. Dungeons extend
   upward and downward without a last one; the knight keeps his health across the stairs, and the
-  killed-monster counter belongs to the current dungeon, starts at zero when changing dungeon, and is kept across a
-  death (including a death on a catacombs floor, which drops that dungeon's surface and underground room records).
+  killed-monster counter belongs to the current dungeon and starts at zero when changing dungeon; the run that
+  ends with the knight's death keeps its counters on the death card, and the new run starts them at zero.
 - **Zone monster NPCs and combat.** Each pack has its own generated 240 x 180 1-bit monster frames, cut from one
   sheet and scaled once with the height of the sheet's idle frame, so a pose keeps its own proportions and the
   corpse of a fallen monster is the size of the live one. Every monster is an NPC with `monster = true` in
@@ -199,7 +208,8 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   3 hearts and every hit deals one damage point; every monster NPC's `hp` and `attack` live in the same
   `script.npcs` record as the townsfolk's. Every hostile interior room and
   castle-wing room holds two or three monsters, corridors hold one or two, and the deepest catacombs adds one more
-  up to three; the outdoor zones, the village, the farm, the abbey quarter, the throne hall and the Royal Chapel
+  up to three; the outdoor zones, the forest stable, the village, the farm, the castle stable, the abbey quarter,
+  the throne hall and the Royal Chapel
   and Royal Chamber hold none. Monsters in corridors and large rooms (fifty-six cells or more)
   patrol a deterministic closed route of two to five free cells of the room: on each enemy turn before they are
   alerted they step one walk-animated cell along the shortest path towards the current waypoint, and the path always
@@ -221,9 +231,12 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   wind-up frame, a lunge, an idle and then the answer's two frames is four paints cheaper per strike. Each knight
   hit takes one HP from the monster, plays its hit animation and removes it (as a death-frame corpse) at zero. The knight has
   6 HP shown by the six hearts at the top; each monster hit deals one damage point and the knight loses one heart
-  every two points, so two hits are needed to lose a heart. A hit plays the knight's hit animation and reaching zero
-  plays the death animation and restarts the current dungeon at its forest start room with full health, clearing the
-  saved rooms of that dungeon. **The generators place no hearts**: the food the knight picks up (the `heal` items of
+  every two points, so two hits are needed to lose a heart. A hit plays the knight's hit animation, and reaching zero
+  plays the death animation and **ends the run** (26/12/2026): the knight stays where he fell with no heart left
+  and the saved run keeps `hp=0`, so a run that comes back is still fallen; a card over the page says what happened
+  —the day, the monsters slain and the rooms walked of the run— with one door across its width, `New game`, which
+  starts a new dungeon with all the hearts and nothing of the fallen one. While that card is up the game is paused,
+  like any dialog of the page. **The generators place no hearts**: the food the knight picks up (the `heal` items of
   the drawer) already restores health, so the rooms are left without them; a heart lying on the floor is only read
   back from a saved room that carried one, absorbed as soon as the knight ends a step within two grid steps of it
   (Manhattan distance, the nearest heart first, one per step), restoring one lost HP and clearing any partial
@@ -401,7 +414,11 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   paints ink on paper and paper on ink over the map canvas only, with the labels, the minimap and the hour sign
   left positive (`canvas:invert` at the end of the map draw, which the kernel clips to the rectangle it is
   repainting, so a night step costs no more than a day one), and the bell repaints the whole view so the colours
-  turn and turn back in one paint.
+  turn and turn back in one paint. **A board that does not know the hour does not open at night**: an uptime is not
+  an hour of the day, so the first read is the anchor (`mini.office_at`) and the office starts at Lauds, the first
+  daylight hour, as a new run does (`minimap.hour_tick`); the night only ever comes from a real hour. And while the
+  board has no hour the day is 1 and `day_at` is not written: it is an epoch, and an uptime in it would lose the day
+  of the save the moment the board is told one.
 - **No top bar; circular war map.** The page has no title and no back button. The head is three things and no more:
   the **role of the room** at the top left (`Forest`, `GreatHall`, `Kitchen`) at scale 4, vertically centred on the
   line of the hearts — one heart per remaining hit, a full heart for each HP left and an empty outline for each lost
@@ -410,8 +427,9 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   for the day of the run, `flag-checkered` for the dungeons cleared; `skull` for the monsters killed against the
   total monsters of the dungeon plan, `map-marked-alt` for the discovered rooms against the total rooms of the plan
   and `scroll` for the completed missions against the possible missions of the dungeon seed (`missions.counts`).
-  That is 44 px of name and 66 px of counters, and the map canvas starts at 160 px instead of 296: the head takes
-  the height of the Settings key that hangs from the hearts and not a block of a fixed size. The marks are Font
+  That is 44 px of name, 66 px of counters and the gear of 7 mm (65 px) that hangs from the hearts, and the map
+  canvas starts at 125 px (13.6 mm) instead of 296: the head takes the height of its content and not a block of a
+  fixed size. The marks are Font
   Awesome Free 5.15.4 (`tools/make_keys.py --drop 57`), the same clipart as the keys of the system, and **without
   `res/marks.ttf` the page says the counters in words**, as it did (`Day D Cleared N`, `Kills M/T`, `Rooms X/Y` with
   the role at the end, `Missions A/P`, `Coins C`), with the five lines of scale 4 and the map starting under them.
@@ -423,7 +441,7 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   `res/source/Ornate Grayscale Celtic Medallion Frame.png` cut to its ink and reduced, and its inner circle is the
   clip of the plan (radius 64 of the 112), so the drawing of the map is what the medallion lets through. The visited rooms form one contiguous proportional floorplan: every grid row
   is a strip whose rooms keep their actual relative widths and whose height follows the rooms, so adjacent rooms share
-  their walls with no gaps and the whole 5 x 5 plan reads as a single building while long rooms still look long and
+  their walls with no gaps and the whole 6 x 5 plan reads as a single building while long rooms still look long and
   narrow ones narrow; row offsets and slight row-width factors keep every vertical link aligned. Every door is an
   opening in the wall at the real row or column of the room, with an outward arrow only while the room beyond is still
   unknown; each visited room is drawn from its own carved cell mask saved in the level record, so an irregular
@@ -465,8 +483,10 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   `cache.season` against the season drawn drops the view and the base carries the season byte in its head, so a
   block saved under another season is a miss, as `cache.night` does for Compline; the day that turns it is the
   Matins the counters are repainted at anyway. A board without `seasons.tpk` draws `tree_oak`.
-- **Settings button and settings view.** A framed 84 x 84 px (9 mm, docs/93) button sits at the top right, directly
-  below the hearts; it carries only the system `settings` gear icon, with no word. A 2 x 2 grid of four square item slots sits at the bottom left, above the hint and to the left
+- **Settings button and settings view.** A gear of 65 x 65 px (7 mm, the least a finger finds, docs/93) sits at the
+  top right, directly below the hearts; it carries only the system `settings` gear icon, with no word, and **it has
+  no frame**: no box and no shadow, the ink of the mark on the paper of the page, and on a press the face turns over
+  (a framed key of 84 px, 9 mm, was a black square that took the eye off the game). A 2 x 2 grid of four square item slots sits at the bottom left, above the hint and to the left
   of the war map: each cell is 9 mm (83 px, docs/93) when the space allows and never under 7 mm (65 px), drawn as a
   two-pixel ink frame on paper with the item sprite of the drawer slot fitted inside and empty cells left empty. Each
   slot is its own focusable `ui.canvas` segment that invalidates itself when `items.lua` reports a change. A tap on a
@@ -563,11 +583,7 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   done; the chest open line adds the story's `open` sentence. A chest whose item reward cannot fit in the drawer
   stays closed until space is free. Mission state and chest cell are saved in `game.txt` as the optional
   `missions=seed:state,r,c;...` line; old saves without it generate a fresh mission when their room is built.
-- **The social panel and the signposts.** Each signpost of the forest crossroads carries the same 84 px speech
-  bubble as a person who wants to talk, but with an information `i`. Tapping a signpost opens the social panel in
-  the lower-left area, to the left of the minimap and the hour sign: a 6-line bordered canvas with the title and the
-  wrapped text of the sign (`social.open` recovers the text from `social.look`). **Tapping a person's bubble opens a
-  dialogue with a menu of answers**: a full-width bottom sheet with the title, the NPC's line wrapped in up to three
+- **The social panel.** **Tapping a person's bubble opens a dialogue with a menu of answers**: a full-width bottom sheet with the title, the NPC's line wrapped in up to three
   lines and one `ui.button` of 83 px (9 mm, docs/93) per reply from the dialogue files of `res/dialogues.txt`
   (`dialogue.lua`). A reply with a next node replaces the line and its keys with the NPC's answer, and a reply
   without a next node closes the dialogue (the `Farewell` key). The entries of a speaker are chosen by hour, room
@@ -578,11 +594,11 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   the ordinary talk bubble while its mission is active and awake, and its root gains the mission option described
   under *Missions and the map*; the mission reply is followed by `Farewell`, and a shopkeeper keeps `Buy` and
   `Sell` beside it. Ordinary talkers keep the
-  `!` of the bubble sprite, signposts show `i` and respect shows `:-(`; a walking or sleeping shopkeeper shows no
+  `!` of the bubble sprite and respect shows `:-(`; a walking or sleeping shopkeeper shows no
   bubble. The panel and its keys are released and the page repainted when the
   interaction ends, on the next tap outside the interaction and when the page is released; **closing the panel hides
-  the bubble it was opened from**: an ordinary NPC's `want_talk` is cleared (and its `bubble_text` with it) and a
-  signpost's `want_talk` is set false, while a shopkeeper keeps `want_talk` true so his `$` trade bubble remains
+  the bubble it was opened from**: an ordinary NPC's `want_talk` is cleared (and its `bubble_text` with it), while a
+  shopkeeper keeps `want_talk` true so his `$` trade bubble remains
   until the hour or the room changes; only the box of that bubble is invalidated to clear the old bubble pixels or
   repaint the new symbol (`social.bubble_box` and `social.repaint` are the app's hooks into `enemy_ai.bubble_box`
   and `enemy_ai.repaint_bubble`). The panel is a `ui.control` kept while the page lives and hidden off the view
@@ -597,7 +613,7 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   combat turn, auto attack or hour tick runs until the panel closes.
 - **Full map view.** A tap on the circular war map of the corner opens it — there is no map key and no map face, and
   a tap on the war map never walks the knight either: the whole 224 px square of the canvas takes it. The tap opens
-  a new full-page view of the whole 5 x 5 plan below a header band: the same visited room footprints,
+  a new full-page view of the whole 6 x 5 plan below a header band: the same visited room footprints,
   internal walls, door openings, staircase marks and current-room enemies as the circular minimap, scaled to fit the
   page and clipped to the map area. The knight is drawn at his actual cell inside the current room as a large target
   mark (paper halo, double ink ring, centre disc and four clipped arms), so his position is unmistakable. The
@@ -628,7 +644,7 @@ Three files, one per step:
   the story (the item the giver asks for, the key and its reward). It shuffles the theme pool, calls
   `zone_gen.generate(zone_id, params)` for the forest, castle, abbey and catacombs zones telling each one the fill
   themes it owns and the requirements addressed to it, joins the zones with direct doors at their shared boundaries
-  and checks the plan: every room reachable from the start (room 12), two independent ways to the exit (room 5),
+  and checks the plan: every room reachable from the start (room 15), two independent ways to the exit (room 6),
   the king's hall always opened from the royal garden (`garden_before_hall` in `zone_gen.lua`) and the cells of
   every zone joined side to side (`zones_contiguous`).
 - `zone_gen.lua` (**the zone generators**): one generator per zone — `forest`, `castle`, `abbey`, `catacombs` and the
@@ -646,12 +662,14 @@ Three files, one per step:
 
 The fixed rooms of the four zones, with a shape rule and a dimension range:
 
-- **Forest:** the `forest_clearing` specific room (`forest`, 13..15 by 11..13) and its three secondary rooms:
+- **Forest:** the `forest_clearing` specific room (`forest`, 13..15 by 11..13) and its four secondary rooms:
   the `tavern` (10..12 by 8..10) directly above the clearing, `walled_garden` (`garden`, 19..21 by 12..13, the long
-  garden of the forest, turned to 12..13 by 19..21 when the clearing lies above or below it) and `deep_wood`
-  (`forest_deep`, 20..22 by 14..16 — the deepest room of the dungeon).
+  garden of the forest, turned to 12..13 by 19..21 when the clearing lies above or below it), `deep_wood`
+  (`forest_deep`, 20..22 by 14..16 — the deepest room of the dungeon) and the farm stable (`forest_stable`, the
+  `stable` design, 10..12 by 8..10, between the deep wood and the tavern).
 - **Castle:** the `kings_hall` (`castle`, 14..16 by 12..14), the `dining_hall` (`castle_feast`, 11..13 by 8..10),
   the `great_library` (`library`, 19..21 by 13..15, the great hall above the dining hall), and the secondary
+  `castle_garden` (`parterre`, 11..14 by 10..12), `castle_stable` (the `stable` design, 10..12 by 8..10),
   `guardroom` (`castle_guard`), `royal_chapel` (`castle_chapel`, a design of its own, 9..11 by 8..10) and
   `royal_chamber` (`castle_chamber`).
 - **Abbey:** the six abbey rooms: the `scriptorium` (11..13 by 8..10), the `cloister` (`abbey_garden`, 10..13 by
@@ -670,26 +688,32 @@ as `architect` and `arch room` lines. The tests
 `test_the_dungeon_o_clock_architect_fills_remaining_rooms` check the zone layout, the specific and secondary rooms,
 their shapes and the fill-only slots.
 
-1. **A 5 x 5 room plan with forest zones, castle wing, abbey quarter, catacombs and corridor levels.** The plan is
+1. **A 6 x 5 room plan with forest zones, castle wing, abbey quarter, catacombs and corridor levels.** The plan is
    fixed around the starting elements: `forest` (13..15 by 11..13) at the left of row three as the start room, the
    `tavern` (10..12 by 8..10) directly above the clearing with a door from the start, the long `walled_garden`
-   (19..21 by 12..13) to its right and `forest_deep` (20..22 by 14..16) above the tavern, the `kings_hall`
+   (19..21 by 12..13) to its right and `forest_deep` (20..22 by 14..16) left of the tavern, the `kings_hall`
    (14..16 by 12..14) on the far end of the garden's long side with `library` (19..21 by 13..15) above the dining
-   hall as the great library, six fill slots in rows one and two and the rightmost cell of row three, and
-   `catacombs` (10..12 by 9..11) at the top-right as the exit with the down staircase. **The cells of a zone stand
+   hall as the great library, six fill slots in row one and (4, 2) in row two plus the rightmost cell of row three,
+   and `catacombs` (10..12 by 9..11) at the top-right as the exit with the down staircase. The second column holds
+   the two stables — the farm stable (`forest_stable`, 10..12 by 8..10) between the deep wood and the tavern, and
+   the castle stable (`castle_stable`, 10..12 by 8..10) between the dining hall and the guardroom — and the castle
+   parterre (`castle_garden`, `parterre`, 11..14 by 10..12) between the great library and the clearing.
+   **The cells of a zone stand
    together**: the four zones are four pieces of the plan joined side to side — the forest left of the middle, the
    castle above the abbey and beside the wood, the abbey along row five and the catacombs the top row and the
    right end — and no room of one zone sits between the rooms of another (`zones_contiguous` in `zone_gen.lua`,
-   asked by `check_plan`). Row four holds the four-room castle wing
-   `castle_feast` (11..13 by 8..10), `castle_guard` (8..10 by 6..8), `castle_chapel` (9..11 by 8..10) and
+   asked by `check_plan`). Row four holds the castle wing
+   `castle_feast` (11..13 by 8..10), `castle_stable` (10..12 by 8..10), `castle_guard` (8..10 by 6..8),
+   `castle_chapel` (9..11 by 8..10) and
    `castle_chamber` (9..11 by 8..10), chained to the right with the chamber under the king's hall, and the abbey
-   dormitory `abbey_dorm` (10..12 by 8..10) in its rightmost cell. Row five is the abbey quarter:
-   `abbey_scriptorium` (11..13 by 8..10), `abbey_garden` (10..13 by 9..11), `abbey_refectory` (11..13 by 8..10),
-   `abbey_kitchen` (9..11 by 8..10) and `abbey_church` (10..13 by 9..11), each linked up to the row-four room above
-   it. Both catacomb rows form a
-   full 2 x 5 loop grid and join the rightmost third-row room; extra direct passages connect the deep wood to the
-   catacombs above it, the clearing to the great library and the Guardroom, the garden arch to the Royal Chapel and
-   the rightmost catacombs room to the abbey dormitory. Ten catacomb links join its rooms inside the zone and two to four of
+   dormitory `abbey_dorm` (10..12 by 8..10) in its rightmost cell. Row five is the abbey quarter, from the fill
+   slot at its west end: `abbey_scriptorium` (11..13 by 8..10), `abbey_garden` (10..13 by 9..11),
+   `abbey_refectory` (11..13 by 8..10), `abbey_kitchen` (9..11 by 8..10) and `abbey_church` (10..13 by 9..11), each
+   linked up to the row-four room above
+   it. The catacombs own the first row, the three mid cells under its right end and the rightmost cell of the third
+   row; the adjacent pairs across the zone boundaries join the forest, the castle, the abbey and the catacombs —
+   the clearing to the castle parterre and the guardroom, the garden to the royal chapel, the guardroom to the
+   cloister and the chamber to the abbey dormitory and the kitchen. Eleven catacomb links join its rooms inside the zone and two to four of
    them become an extra corridor level (6..9 by 5..6 horizontal or 5..6 by 6..9 vertical — never square, so the long
    axis always says how the corridor runs, with a carpet lane and a colonnade on each side) with a door at each end
    on the same lane, in the catacombs zone. **Every door sits on the axis of the room it opens from**: `door_h` and
@@ -699,11 +723,11 @@ their shapes and the fill-only slots.
    `side_lane` steps the second one two cells aside (and the third two the other way), always one cell clear of the
    corners, so no two doors share a cell and each one keeps its own passage in. Every adjacent pair of the grid is linked: the
    zone generator opens the rooms inside its zone and the game generator opens the rooms across the zone
-   boundaries. The plan has 27 to 29 levels
-   (the 25 base rooms plus 2 to 4 corridor levels) and about 85 doorway entries, and 21 of the 25 base rooms have
-   three or four doors. The main route runs forest start, walled garden, the catacombs entry beside it, the six
-   fill rooms and the deepest catacombs; the tavern opens directly above the clearing, the deep wood above the
-   tavern, the clearing opens the great library and the guardroom, the garden opens the king's hall at the far end
+   boundaries. The plan has 32 to 34 levels
+   (the 30 base rooms plus 2 to 4 corridor levels) and about 104 doorway entries, and 26 of the 30 base rooms have
+   three or four doors. The main route runs forest start, walled garden, the catacombs entry beside it, the fill
+   rooms and the deepest catacombs; the tavern opens directly above the clearing, the deep wood above the
+   tavern, the clearing opens the castle parterre and the guardroom, the garden opens the king's hall at the far end
    of its long side and the royal chapel,
    the king's hall opens the castle wing in a chain to the right, and the wing opens down into the abbey quarter.
    **The garden is always the long garden and the king's hall always follows it**: `room_walled_garden.lua` reads
@@ -711,7 +735,7 @@ their shapes and the fill-only slots.
    the long axis runs, so the way in from the clearing is the long way through the garden and the king's hall
    closes the other end of it; the layout counts its rows and bays from that way (`longs`), so the garden reads the
    same in either orientation. The plan check refuses a plan whose hall has no door to the garden. Every room is
-   reachable from the start (room 12) and the exit (room 5) has a route from it. Each room
+   reachable from the start (room 15) and the exit (room 6) has a route from it. Each room
    has its own deterministic room seed derived from the dungeon seed and its id.
 2. **Doors become room portals.** Every link has a door on an interior row or column that fits both connected rooms,
    including the narrow corridor ends. Every door has an extra threshold tile on the far side of its wall: the top room
@@ -744,11 +768,9 @@ their shapes and the fill-only slots.
    and fallen logs in place of furniture, and it has open boundaries with wooden fence gates on the doors. The
    clearing is a via crucis: four straight dirt arms come from the middle of the four sides and meet at the
    crossroads; the four doors of the clearing stand in the middle of the sides, at the end of each arm and on the
-   edge of the room, the entrance is the middle of the north side, and five signposts stand beside the way each one
-   names (`Village` on the north arm, `Castle` on the west, `Abbey` on the south, and `Forest` and `Dungeons` along
-   the east) — **never on the landing of a door**: `social.forest` may write the post past the rules of `place`,
-   beside the arm, and it refuses the cells of `E.reserved` like the cloister, or five posts stood on the landings
-   of the clearing (`landing blocked=5`) and the doors could not be crossed. The path mask of every tile includes
+   edge of the room and the entrance is the middle of the north side. **The clearing carries no signpost**: the five
+   posts with their information bubbles were removed on 26/12/2026, and the arms, the plaza and the trough of the
+   garden are all that stand beside the ways. The path mask of every tile includes
    every neighboring path tile, so the arms meet at the
    crossroads; the crossroads is a cobbled plaza
    five cells square with a piece of its own in the middle drawn per room (a stone basin, an open or a roofed well, a
@@ -796,7 +818,7 @@ their shapes and the fill-only slots.
    sconces, mirrors, shields, halberds, skulls, chains and cages).
 6. **Entrance, castle and stairs are never missing.** The forest start room gets its entrance cell on the top row;
    it is only the marker where the knight starts. A breadth-first path from the entrance to the crossroads and from
-   there to every door is painted with `path_dirt_edges_*` tiles and protected from props and signposts; garden and deep
+   there to every door is painted with `path_dirt_edges_*` tiles and protected from props; garden and deep
    forest paint their own paths between the exterior doors. The castle's up staircase (`stairs_up_ne_rise_48`) and the
    deepest catacombs' recessed down staircase (`stairs_down_ne_recessed`) are placed in interior room cells with the
    walkable foot one cell inside, so the knight reaches the staircase and the `Loading` transition without stepping
@@ -1093,10 +1115,8 @@ their shapes and the fill-only slots.
      seven of the garden and `tree_dead`, plus **the four oaks of `seasons.tpk`**, which change their crown with the
      season of the run): **one tree of each kind is planted first**, on a cell of its own away from
      the ways, and the bands grow groves of mixed trees around them because the pick is made per cell — a clump of
-     one kind read as the same tree over and over (room 6 of the seed 7: 110 trees, all sixteen kinds, 5 % of the
-     neighbouring cells the same tree against the 22 % the stands of one kind gave) —, the bands keep
-     trees at every distance from the ways (22 % one cell off, and 10 to 12 % in every ring beyond it) instead of
-     thinning out, the undergrowth is the bushes, the stumps, the fallen logs and the young birches, boulders and
+     one kind read as the same tree over and over —, the bands keep trees at every distance from the ways instead
+     of thinning out, the undergrowth is the bushes, the stumps, the fallen logs and the young birches, boulders and
      rubble stand in the open ground, a boulder, rubble or a stump frames every door, and the dead tree of the
      feature stands away from the ways rather than at their crossing. There is no plaza and no hub in the deep wood:
      the ways branch and each branch ends at a door of the room. **The wood closes on itself**: the last step of the
@@ -1111,8 +1131,7 @@ their shapes and the fill-only slots.
      arms leave, drawn per room, is a vegetable garden: pairs of crop columns and ploughed beds in the pack's own
      crop and ploughed tiles, a trough and a hay bale at hand, the beds marked as taken like the paving, and the
      box handed to the room as `areas.field` so the farmer works it by day. The four arms of the via crucis,
-     the entrance and the crossroads are protected and stay clear, each signpost stands beside the arm of its way,
-     and every tree passes the connectivity test, so
+     the entrance and the crossroads are protected and stay clear, and every tree passes the connectivity test, so
      a grove never closes the way out of a free cell.
    - **Walled garden**, the royal garden before the castle: the long open garden east of the clearing, never
      carved (`shape_room` leaves the whole rectangle, so no cell is a hole), drawn with its own 68 tiles
@@ -1149,6 +1168,11 @@ their shapes and the fill-only slots.
      market stalls, carts, troughs, hay bales, woodpiles, lantern posts, signposts and a belt of trees.
    - **Farm:** mixed crop and ploughed fields crossed by dirt lanes, a barn and farmhouse, hay bales, troughs,
      carts, a roofed well, woodpiles and trees along the edge.
+   - **Stable:** the castle stable and the farm stable are the same room of the `stable` pack: a cobbled aisle
+     marked with a hay mat down the middle and the straw beds of the stalls on both sides, the stall boxes of the
+     back wall with their troughs and hay bales, the cart and the water pump on the far side, barrels, crates and
+     sacks along the left wall, and the bridles, the forks, the banner, the shield, the torches and the lanterns on
+     the timber wall. The cattle sleep on the straw (`areas.home`).
    - **River:** a winding river of `river_edges_*` tiles with sand banks, boulders, bushes and trees; the water is
      painted around protected paths and doors.
    - **Mountain:** mountain peaks along the boundary, a gravel and grass floor, cliff plateaus, boulders, rubble and
@@ -1194,7 +1218,8 @@ their shapes and the fill-only slots.
    tables, altars and workbenches, and prisons keep their barred walls and floor if a cell is rolled back.
 8. **Skeletons, hearts and saved rooms.** Every non-peaceful room holds two or three skeletons, corridors hold one or
    two, and the deepest catacombs add one more up to three; the peaceful rooms — forest, deep forest, garden, the
-   abbey quarter, village, farm, the library, the throne hall and the Royal Chapel and Royal Chamber — hold none.
+   forest stable, the abbey quarter, village, farm, the castle stable, the library, the throne hall and the Royal
+   Chapel and Royal Chamber — hold none.
    When a
    room level is created for the first time, its enemies are placed on free
    room cells away from entrance, stairs, portal cells, feet and floor props; each candidate is kept only if the
@@ -1542,7 +1567,11 @@ the panel: the ground is a light wash, the things on it are ink, the ink is blac
 the foot of the picture clears into the paper where the system writes its version. Everything that has a size of its
 own against a person is scaled to it —the cottage is 1.6 times the sprite of the pack, whose door is forty pixels,
 and the horse 1.3— and every figure carries a white silhouette of one pixel so it reads over the cobbles. The
-manifest names `res/splash.png` as the picture of the start.
+manifest names `res/splash.png` as the picture of the start. **The brief of a new cover is a file of its own**,
+`res/source/prompt_splash.md`: the prompt handed to a picture model together with the logo and the sheets of
+tiles, with what the device does to the picture (540 x 960 at 1:1, the two strips of the system over its top and
+its foot, the version stamped in the bottom right corner, the sixteen levels and the 4 x 4 dither, the page tone
+read from the outer ring) and the composition it asks for.
 
 ## The state session and the game data
 
@@ -1751,7 +1780,9 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
 ## Files
 
 - `dungeon_o_clock.lua`: the section camera, section-only drawing, finger handling, room building and persistence;
-  the room builder selects the current zone pack.
+  the room builder selects the current zone pack. In probe it logs `save refused <check>` when the loader will not
+  take the save it was given — `room`, `record`, `stale`, `nosize`, `size`, `outside` or `cell` — so a red case
+  says which check it did not pass.
 - **The generators, in cascade.** A room is made in three steps, and each one is a file:
   - `dungeon_gen.lua` — **the architect facade**: `make_world(seed)` and `make_catacombs(seed, difficulty)` with
     its derived floor seeds `under_seed(seed, floor)` and `catacomb_floors = 3`, both taking the difficulty
@@ -1765,8 +1796,8 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
     with the cells and the fixed rooms of its zone and the underground `catacombs_floor`; calls
     `room_gen.plan` for every room and `room_gen.accept` for its requirements, places the rooms, and joins them
     with doors and (in the catacombs) corridors; `check_plan` and the door helpers live here too.
-  - `room_<type>.lua` — **one room plan generator per room type**, forty modules: the twenty-one designs of the
-    specific and secondary rooms and the nineteen roles of the fill themes and the underground floors. Each one
+  - `room_<type>.lua` — **one room plan generator per room type**, forty-three modules: the designs of the
+    specific and secondary rooms and the roles of the fill themes and the underground floors. Each one
     sizes its room from the room's own random stream (the clearing 13..15 by 11..13, the king's hall 14..16 by
     12..14, the corridor 8..12 by 5..6, ...); `room_plan.lua` requires them all and keeps `plan` (which picks
     the module by the room's design or role, applies the difficulty delta and falls back to the general fill
@@ -1798,10 +1829,10 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
     farm, the river, the mountain and the shrine (`border_trees`, and `border_shrubs` for the second pass of
     bushes), the garth of the cloister and the alleys of the walled garden. **`tools/dungeon_room_tiles_check.py`
     reads every one of
-    the 42 roles** — its palette of `roles.lua` and every tile name of the layout it runs, following the layouts
+    the 44 roles** — its palette of `roles.lua` and every tile name of the layout it runs, following the layouts
     that call another layout and the `extra_layouts` — against the packs the room can see (its zone pack plus the
     shared `creatures`, `items`, `trees`, `bushes`, `arches` and `benches`), and exits 1 on a room that asks for a tile its
-    packs do not carry or for a name shaped like a tile that no pack has (a typo): `--table` prints the 42 rows. It also reads the catalogue of the vegetation (`kRole.plants`) and fails when one of
+    packs do not carry or for a name shaped like a tile that no pack has (a typo): `--table` prints the 44 rows. It also reads the catalogue of the vegetation (`kRole.plants`) and fails when one of
     its 21 names is in neither `trees.tpk` nor `bushes.tpk`, and it follows the layouts handed on by a function
     (`M.forest = function(E) layout_forest(E, false) end`), which used to leave the two wood rooms with no layout
     checked.
@@ -1818,9 +1849,9 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
     option in the social panel, and **the script of the eight hours of the office** — the schedule of every kind, the theme-aware
     monk hours (`monk_hours`), the task it gives (walk to the field, yard, altar, table, shelf, hearth, wash or
     bed, patrol, wander, sleep), the cell of a marked area it picks for each person, the sign of the one who has
-    something to say, and the step of each task; and **the social panel and the signposts** (`script.social`): the
-    five crossroads signs and their positions, the title and text of every sign and of the twelve speaking
-    neutral townsperson kinds (the prisoner included; the four animals never speak), the wrapped bordered panel
+    something to say, and the step of each task; and **the social panel** (`script.social`): the title and text of
+    the twelve speaking neutral townsperson kinds (the prisoner included; the four animals never speak), the
+    wrapped bordered panel
     drawn at the bottom left beside the minimap, and its open and close transitions (the next tap ends the interaction).
   - `missions.lua` — **the mission generator and state**: the deterministic surface mission read back from
     the run's requirements (giver room and kind, story id and title, `needs_item`, target chest room, key id, key
@@ -1833,23 +1864,22 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
     and entry modules.
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
-  bubbles over the people who want to talk and over the signposts of the crossroads, including the `$` symbol of an
-  idle shopkeeper, `i` of a signpost and `:-(` of respect.
+  bubbles over the people who want to talk, with the `$` symbol of an idle shopkeeper and `:-(` of respect.
 - `dialogue.lua`: **the dialogue file and the story places**: the parser of `res/dialogues.txt` (`place`, `speaker`,
   `entry` and `node` blocks, comments), the `title`, `say`, `talks_at` and `root` lookups that pick an entry by hour,
   room theme and generated place, and `place_room` that turns the theme's places into free floor cells of the room
   and records them in `room_areas.places`.
 - `res/dialogues.txt`: the text of every speaker, the talk hours, the story branches and the story place definitions;
   editable on the card or in the repository without touching a line of Lua.
-- `ROOMS.md`: the list of the possible rooms — the 19 fixed rooms of the four zones, the 18 fill themes and the
+- `ROOMS.md`: the list of the possible rooms — the 22 fixed rooms of the four zones, the 18 fill themes and the
   floor roles of the underground catacombs, with cell, size, layout, pack and cast of each one, and the index
-  of the 40 `room_<type>.lua` generator modules.
+  of the 43 `room_<type>.lua` generator modules.
 - `probe.lua`: the probe log of a level — the lines the tests read about the world, the view, the room, the
   portals, the cache and the grid — and the `perf` line of the probe mode (counts and milliseconds of the base
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
   the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) and the
   `mission` line of the active surface mission — loaded with `require('probe')` so the entry file keeps a margin
-  under `kSourceCap` (the entry file is 96 440 bytes, a 1 863-byte margin under the 98 304-byte ceiling), and
+  under `kSourceCap` (the entry file is 98 075 bytes, a 227-byte margin under the 98 304-byte ceiling), and
   `page.lua` (1,423 bytes) is the cover of the hole the social panel leaves.
 - `page.lua`: the cover of a hole an overlay leaves on the page — paints paper over the old box of the social
   panel and invalidates every widget that overlaps it (the map canvas through `mark_partial`), all in `du`.
@@ -1876,7 +1906,7 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   (`sprites.clip_touches`) used by characters, important objects, partial repaints and static culling.
 - `minimap.lua`: the two-colour circular minimap, the hour sign and the full-page map view, loaded with
   `require('minimap')`; builds
-  the contiguous proportional floorplan from the 5 x 5 room grid, draws the visited rooms from their saved irregular
+  the contiguous proportional floorplan from the 6 x 5 room grid, draws the visited rooms from their saved irregular
   cell shapes, corridor connectors, door openings, stair marks, current-room hostile monsters (solid discs), neutral
   townsfolk (empty rings) and the **x** of every monster the knight has killed,
   clips the minimap inside its
@@ -1884,7 +1914,8 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   back key and the full map page.
 - `settings.lua`: the gear key, the four slot canvases of the game-page drawer and their `Use`/`Drop` menu (a
   quest item with neither action opens no menu), the full-page settings view with its back
-  key and title, the New game button and its confirmation card, the entity-silhouette slider, the difficulty
+  key and title, the New game button and its confirmation card, the card of the death (`death_card`, one door that
+  starts a new run), the entity-silhouette slider, the difficulty
   selector with its system picker, and the Drawer trade page with the two coin entries, the two icon grids, the
   balancing status line, the Trade key and the back key — the thickness and difficulty live in
   `/cfg/dungeon_o_clock.txt`; loaded with `require('settings')` so the entry file keeps its margin under
@@ -1893,8 +1924,9 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   plan difficulty values, and the helpers used by the generators and the hearts of a room.
 - `items.lua`: the coin purse, the four-slot drawer, the typed item catalogue with prices and effects (`use` and
   `drop`), the dynamic registered items (`register`, `give`, `take`, `count`, `add_coins`, `space` and
-  `droppable` for the quest keys), the deterministic floor pickups and persisted dropped items,
-  the persisted `coins=`, `bag=`, `collected=`, `shops=` and `dropped=` lines, the change hook and sprite accessor, the
+  `droppable` for the quest keys), the deterministic floor pickups and persisted dropped items, the floor pickup
+  that only takes an item the pack of the room can draw (`tile_anchors.box`, because the pack of the wood carries
+  none of the tableware), the persisted `coins=`, `bag=`, `collected=`, `shops=` and `dropped=` lines, the change hook and sprite accessor, the
   `trade_quote` and `trade` two-sided exchanges with the shopkeeper purses, and the legacy Buy/Sell menu helpers of
   the three shopkeeper kinds (`merchant`, `blacksmith`, `tavern_keeper`); loaded with `require('items')` by the
   room, script, missions, settings and entry modules.
@@ -2171,7 +2203,7 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   (237 253), 313 in `courtyard.tpk` and 43 in `forest.tpk` (34 906, see above: the forest pack carries no
   furniture); `arches.tpk` is 16 228 bytes for its 13 bays.
 - `tools/dungeon_unused_tiles.py`: **the tiles the game carries and never draws**. It reads the same list the
-  fault check does — the palette and the layout of the 42 rooms, the catalogue of the plants (`kRole.plants`) and
+  fault check does — the palette and the layout of the 44 rooms, the catalogue of the plants (`kRole.plants`) and
   the names the engine writes itself (`ENGINE_NAMES`: the sixteen `path_*` masks of `grid.paint_path` and
   `grid.paint_fork`, the door frames `arch_`/`wood_gate_`/`door_open_`/`door_barred_`, the walls of `kRole.wall`,
   the two stairs, the four sprites of the interface, the `chest` of a mission and the `coins`) — against the tiles

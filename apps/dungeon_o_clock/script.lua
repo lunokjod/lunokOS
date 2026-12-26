@@ -5,8 +5,8 @@ local kDialogue = require('dialogue')
 local kMissions = require('missions')
 
 M.peaceful = {
-  forest = true, forest_deep = true, garden = true,
-  castle_garden = true, abbey_garden = true,
+  forest = true, forest_deep = true, garden = true, forest_stable = true,
+  castle_garden = true, castle_stable = true, abbey_garden = true,
   abbey_scriptorium = true, abbey_refectory = true, abbey_kitchen = true,
   abbey_dorm = true, abbey_church = true,
   village = true, farm = true, tavern = true, library = true,
@@ -153,6 +153,8 @@ M.zones = {
   tavern = { 'tavern_keeper', 'merchant', 'blacksmith', 'merchant', 'farmer', 'farmwoman',
              'carpenter', 'town_guard', 'monk', 'nobleman', 'dog', 'cat' },
   farm = { 'farmer', 'farmwoman', 'horse', 'sheep', 'dog', 'cat' },
+  forest_stable = { 'farmer', 'farmwoman', 'horse', 'sheep', 'dog', 'cat' },
+  castle_stable = { 'horse', 'dog', 'cat' },
   castle_chapel = { 'monk', 'nobleman' },
   library = { 'monk', 'monk_fat', 'monk_old', 'monk' },
   castle_chamber = { 'nobleman', 'town_guard' },
@@ -1153,6 +1155,7 @@ local packs = {
   kitchen = 'kitchen', forge = 'kitchen',
   castle_guard = 'barracks', barracks = 'barracks', armory = 'barracks', workshop = 'barracks',
   tower = 'barracks',
+  castle_stable = 'stable', forest_stable = 'stable',
   castle_chamber = 'dorm', bedroom = 'dorm',
   alchemist = 'alchemy', study = 'alchemy', library = 'alchemy',
   -- The old library is the abbey's ruin of a scriptorium, and it keeps the fallen monks and wraiths of that pack.
@@ -1389,8 +1392,8 @@ function M.spawn_npcs(E)
   kMissions.place_chest(E)
 end
 
--- **The social panel and the signposts of the forest crossroads**: kept here, with the rest of the cast, so the
--- app needs no extra Lua file added after it was installed.
+-- **The social panel**: kept here, with the rest of the cast, so the app needs no extra Lua file added after it was
+-- installed. The signposts of the clearing and their information bubbles are gone (26/12/2026).
 M.social = {}
 do
   local social = M.social
@@ -1401,81 +1404,8 @@ do
   local function note(line)
     if probe then console.print('[dungeon_o_clock] ' .. line) end
   end
-  social.signs = {
-    { title = 'Village', text = 'The road to the village.', way = { -1, 0 } },
-    { title = 'Abbey', text = 'The abbey of the monks.', way = { 1, 0 } },
-    { title = 'Castle', text = 'The gate of the castle.', way = { 0, -1 } },
-    { title = 'Dungeons', text = 'Stairs down in the ruins.', way = { 0, 1 } },
-    { title = 'Forest', text = 'Garden and deep wood.', way = { 0, 1 } },
-  }
-  -- **Each signpost stands beside the way it names**: the arm of the crossroads leaves the plaza towards its side
-  -- and the post goes on the first free cell at its side, walking from the edge of the room in.
-  function social.forest(E)
-    if E.areas == nil then return end
-    local road = E.areas.crossroads
-    if road == nil then return end
-    local r0, c0 = road[1], road[2]
-    local signs = {}
-    E.areas.signs = signs
-    local function stand(def, r, c)
-      signs[#signs + 1] = { r = r, c = c, wx = (c - r) * 64, wy = (c + r - 2) * 32,
-                            title = def.title, text = def.text, bubble_text = 'i', want_talk = true }
-    end
-    local function put(def, r, c, landing)
-      if E.place(r, c, 'signpost') then stand(def, r, c); return true end
-      if not landing then return false end
-      -- **The landing of a door is kept clear of the furniture of the room**: a post beside the arm of the way is
-      -- not in the way of the door, so it may stand there — but the approach of a portal is no post's place either
-      -- (`E.reserved` is the whole landing, wider than the cells `E.place` refuses).
-      local idx = E.index_of(r, c)
-      if not E.inside(r, c) or E.floor_at[idx] == nil or E.blocked[idx] or E.protected_cells[idx] or
-         E.portal_at[idx] ~= nil or E.cell_obj[idx] ~= nil then return false end
-      if E.reserved ~= nil and E.reserved[idx] then return false end
-      E.cell_obj[idx], E.blocked[idx] = 'signpost', true
-      if E.path_exists ~= nil and not E.path_exists() then
-        E.cell_obj[idx], E.blocked[idx] = nil, false
-        return false
-      end
-      stand(def, r, c)
-      return true
-    end
-    local function beside(def)
-      local dr, dc = def.way[1], def.way[2]
-      local cells = {}
-      local r, c = r0 + dr * 3, c0 + dc * 3
-      while E.inside(r, c) do
-        cells[#cells + 1] = { r = r, c = c }
-        r, c = r + dr, c + dc
-      end
-      local flank = (dr ~= 0) and { { 0, 1 }, { 0, -1 } } or { { 1, 0 }, { -1, 0 } }
-      -- The middle of the arm first and then one cell out each way: the landing of the door at the end is kept clear.
-      local n, mid = #cells, (#cells + 1) // 2
-      for k = 0, n - 1 do
-        local order = {}
-        if mid - k >= 1 then order[#order + 1] = mid - k end
-        if k > 0 and mid + k <= n then order[#order + 1] = mid + k end
-        for o = 1, #order do
-          local cell = cells[order[o]]
-          for j = 1, #flank do
-            local rr, cc = cell.r + flank[j][1], cell.c + flank[j][2]
-            if E.inside(rr, cc) and put(def, rr, cc, true) then return true end
-          end
-        end
-      end
-      return false
-    end
-    for i = 1, #social.signs do
-      local def = social.signs[i]
-      if not beside(def) then
-        for _, cell in ipairs(E.near(r0, c0)) do
-          if put(def, cell.r, cell.c) then break end
-        end
-      end
-    end
-  end
   function social.look(obj)
     if obj == nil then return nil, nil end
-    if obj.title ~= nil then return obj.title, obj.text or '' end
     local name = tostring(obj.variant or ''):match('^npc_(.+)$') or tostring(obj.variant or '?')
     local title = kDialogue.title(name)
     if title ~= nil then return title, kDialogue.say(name) or '' end

@@ -8,9 +8,9 @@ local kMissions = require('missions')
 local kZoneGen = require('zone_gen')
 
 local M = {}
-local COLS, ROWS = 5, 5
+local COLS, ROWS = 6, 5
 local PLAN_ATTEMPTS = 32
-local START_ROOM, EXIT_ROOM = 12, 5
+local START_ROOM, EXIT_ROOM = 15, 6
 M.catacomb_floors = 3
 
 local next_seed = kZoneGen.next_seed

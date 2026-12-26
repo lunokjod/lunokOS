@@ -13,7 +13,7 @@ local kTypes = {
   'crypt_hall', 'cellblock', 'tavern', 'prison', 'ruins', 'traps',
   'catacombs', 'corridor', 'village', 'farm', 'river', 'mountain',
   'shrine', 'alchemist', 'workshop', 'study', 'tower', 'dining',
-  'kitchen', 'bedroom', 'barracks', 'forge',
+  'kitchen', 'bedroom', 'barracks', 'forge', 'stable',
 }
 
 local kPlan = {}
