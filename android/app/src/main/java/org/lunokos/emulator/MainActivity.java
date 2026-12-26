@@ -1,11 +1,13 @@
 package org.lunokos.emulator;
 
+import android.Manifest;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
 import android.os.Bundle;
+import android.system.Os;
 import android.util.DisplayMetrics;
 import android.util.Log;
 
@@ -26,6 +28,7 @@ import org.libsdl.app.SDLActivity;
 // phone, read by `BatteryManager` and handed to the emulator through `nativeBattery`.
 public class MainActivity extends SDLActivity {
     private static final String BOARD = "android-device";
+    private static final int REQUEST_LOCATION = 1;
     // The pixels per millimetre of the system's page (docs/93): 540 x 960 px is the 4.7 inches of
     // the e-ink glass. A board's page is measured with this ruler and the phone gives its own
     // millimetres, so an app drawn for the sheet keeps its physical size on the screen.
@@ -42,6 +45,24 @@ public class MainActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         prepare();
+        // **`/tmp` does not exist on a phone**: the emulator writes the page it is fetching into a
+        // temporary file and reads `TMPDIR` for the place, so the cache of the app is given to it
+        // before the first request (docs/85).
+        try {
+            Os.setenv("TMPDIR", getCacheDir().getAbsolutePath(), false);
+        } catch (Exception e) {
+            Log.e("lunokOS", "cannot set TMPDIR: " + e);
+        }
+        // The class and the JVM of the HTTP client and of the GPS, taken here: the thread of the kernel
+        // is not a thread of Java and a class it looked up itself is not this app's (docs/85).
+        nativeHttpInit();
+        nativeGpsInit();
+        // **The GNSS of the phone needs the location permission**: Android asks the person once and,
+        // without the answer, neither the position nor the NMEA sentences are given (docs/85).
+        if (!HostGps.hasPermission()) {
+            requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION},
+                    REQUEST_LOCATION);
+        }
         super.onCreate(savedInstanceState);
         registerReceiver(battery, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
     }
@@ -53,9 +74,13 @@ public class MainActivity extends SDLActivity {
     }
 
     private native void nativeBattery(int percent, boolean charging, boolean full, boolean onCable,
-                                      int mv, int ma, int tempC10);
+                                      int mv, int ma, int tempC10, int plugged);
 
     private native void nativeBack();
+
+    private native void nativeHttpInit();
+
+    private native void nativeGpsInit();
 
     // **The back of the system is the key under the glass** (docs/85): the gesture of Android does not
     // close the app, it goes back one page of the app and leaves it —the launcher, which is not left—
@@ -77,10 +102,14 @@ public class MainActivity extends SDLActivity {
             final int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             final boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING;
             final boolean full = status == BatteryManager.BATTERY_STATUS_FULL;
-            final boolean onCable = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            // The kind of supply the phone is on: 1 is AC, 2 is USB, 4 wireless and 8 a dock.
+            final int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+            final boolean onCable = plugged != 0;
             final int mv = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
             final int tempC10 = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
-            int ma = 0;
+            // Integer.MIN_VALUE is the API's «unsupported» and it travels as one: a zero here would
+            // be a measurement this phone never made (docs/85).
+            int ma = Integer.MIN_VALUE;
             final BatteryManager manager = (BatteryManager) getSystemService(BATTERY_SERVICE);
             if (manager != null) {
                 final int ua = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
@@ -88,7 +117,7 @@ public class MainActivity extends SDLActivity {
                 // The gauge of this system counts the current negative while the cell feeds the board.
                 if (!charging && !full && ma > 0) ma = -ma;
             }
-            nativeBattery(percent, charging, full, onCable, mv, ma, tempC10);
+            nativeBattery(percent, charging, full, onCable, mv, ma, tempC10, plugged);
         }
     };
 

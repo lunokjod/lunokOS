@@ -1479,6 +1479,19 @@ it is charging) and hands it to `emu::set_device_battery` through `nativeBattery
 values. No manifest names `android-device`, so the model answers to the names of the six boards and of
 the bare ESP32 (`EmulatorPlatform::board_count/board_name`) and the apps arrive as on the PC.
 
+**And what Android does not say is not invented** (26/12/2026): `EXTRA_PLUGGED` gives the kind of
+supply (AC, USB, wireless or a dock) and `EXTRA_STATUS` the state of the charge, so the charger of
+this board answers `adapter`, `USB host`, `wireless`, `dock` and `fast`/`done`/`not charging` with
+nothing invented beside them: **the capacity of the cell in mAh, the health, the cycles, the volts of
+the cable (`VBUS`), the rail of the system (`VSYS`) and the current the charger puts into the cell are
+left unknown** and the pages of Energy show no row for them — a real phone's public API has none of
+them, its own files answer `Permission denied` to an app and the charge counter of the phone of the
+tests disagrees with its own percentage (4 972 with the cell at 100 %). A `CURRENT_NOW` that the device
+does not answer travels as `Integer.MIN_VALUE` so that a zero is never printed as a measurement.
+**The speed of the processor is the phone's**: `cpu_mhz()` of this board reads
+`/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq` (500 MHz on the phone of the tests) instead of
+the model's gear, because the governor of Android is the one that rules.
+
 **The back of the system is the gesture of Android** (26/12/2026): the board has no case and no key
 under its glass either, so `MainActivity.onBackPressed` hands the gesture over with `nativeBack` and
 `emu::ask_the_back` (`lib/hal_emulator/include/emu/hostback.h`), and the host turn asks the kernel for
@@ -1541,9 +1554,46 @@ with no error in the log. Until the page became the phone the 540×960 sheet lan
 the 4.7 inches of the panel) with black bands above and below; since `--glass` the page is 640×1422
 and fills the screen.
 
-**What the phone does not have yet.** `http` in the real page is `curl` executed by the emulator, and
-an APK has no `curl`: it answers `E_HTTP` until a real client is written for `INet` (`--http-fake`
-still answers the canned one). The console is stdin/stdout and Android has no tty: the shell is the
+**`http` on the phone is the phone's own client** (26/12/2026): an APK has no `curl` to run, so the
+request goes to `HttpURLConnection` through JNI (`org.lunokos.emulator.HostHttp`, called from
+`android_http.cpp` on a thread of its own while the kernel keeps turning) and the body lands in the
+same temporary file `curl -o` writes —`TMPDIR` is the cache of the app, because `/tmp` does not exist
+on a phone—, so the rest of the path (the bytes to memory, to a volume, the causes `kTls`, `kTooBig`,
+`kStorage`) is the one of the PC. The client speaks https with the trust store of the system, `-k`
+what `insecure` asks, the pin of `cert_pem`, ten redirects, GET and the POST without a body, and the
+`usesCleartextTraffic` of the manifest is what lets a page in the clear through. **The Wi-Fi key of the
+panel is the same firewall it is on every board**: on a fresh state it is off and no app reaches the
+network —`E_NORADIO`—, and the switch is in the card of the bar, where the board's radios are
+switched on. **On the phone the key comes on** (26/12/2026): the radio of `android-device` is the
+network of the phone and there is nothing to switch on for it, so the emulator writes `cfg/wifi = on`
+in the store of the board when it has no word there —once, so a person who turns the key off in the
+panel keeps it off—. **The radio of
+`android-device` is the network of the phone**: `wifi_state()` asks `ConnectivityManager` (a second
+of cache) and answers `kUp` while the phone is on a network and `kFailed` when it is not, because the
+board has no antenna of its own to be configured with (`--no-wifi` and `--wifi-fail` still take it
+away). **And it is the network the phone is on, whatever it is**: `getActiveNetwork()` with
+`NET_CAPABILITY_INTERNET` is true for the Wi-Fi, for the mobile data, for a cable and for a VPN, and
+the board does not tell them apart — its `wifi` is the word the ESP32 gives the radio, and what it
+answers is what the phone has. A Wi-Fi with no way out (a captive portal) claims the capability all
+the same; the request fails with `E_HTTP` and `NET_CAPABILITY_VALIDATED` is what would tell them
+apart the day that matters. Tried on the phone: the Map downloads its eighteen tiles of Barcelona from
+`tile.openstreetmap.org` and draws the city.
+
+**The GPS of the phone is the receiver of the board** (26/12/2026): the GPS model of `android-device`
+answers from the phone's GNSS instead of the invented sky. `LocationManager.addNmeaListener` delivers
+the NMEA 0183 sentences of the phone's receiver —the same GGA, RMC, GSA, GSV and VTG that the MIA-M10Q
+of the T5S3 says—, `android_gps.cpp` passes them through JNI to a buffer, and `poll()` of the model
+feeds them to `hal::nmea`, which is the parser the board's own driver feeds; the fix, the satellites,
+the time of the sky and the health counters are therefore the same code and mean the same thing
+(`android/app/src/main/java/org/lunokos/emulator/HostGps.java`). **It needs `ACCESS_FINE_LOCATION`**:
+the app asks for it the first time it runs and Android refuses the position and the sentences without
+it, and the location switch of the phone has to be on — `gps on` answers no and says which of the two
+is missing. The chip name is `the phone's GNSS`, because Android does not name the hardware it has,
+and the baud is zero because there is no wire. `gps on` and `gps off` subscribe to and unsubscribe from
+the phone's receiver, which is what its GNSS spends battery on.
+
+**What the phone does not have yet.** The console is stdin/stdout and Android has no tty: the shell is the
 `shell` app on the glass. Only the first finger arrives (SDL's synthetic mouse); the GT911 of the
 model counts two. The web server of the model, the mDNS, the Bluetooth, the LoRa and the sky are the
-emulator's own fakes. The system's own battery, light and storage are not read: the model's are.
+emulator's own fakes. The light and the storage of the phone are not read: the model's are (the cell,
+the charger and the speed of the processor are the phone's, above).

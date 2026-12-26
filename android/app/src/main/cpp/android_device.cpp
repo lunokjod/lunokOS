@@ -3,13 +3,14 @@
 // `android-device` model, and the back gesture of the system, which is the key under the glass
 // (docs/85).
 #include <jni.h>
+#include <stdint.h>
 
 #include "emu/hostback.h"
 #include "emu/hostbattery.h"
 
 extern "C" JNIEXPORT void JNICALL Java_org_lunokos_emulator_MainActivity_nativeBattery(
     JNIEnv* env, jobject thiz, jint percent, jboolean charging, jboolean full, jboolean on_cable, jint mv,
-    jint ma, jint temp_c10) {
+    jint ma, jint temp_c10, jint plugged) {
   (void)env;
   (void)thiz;
   emu::DeviceBattery battery;
@@ -18,8 +19,13 @@ extern "C" JNIEXPORT void JNICALL Java_org_lunokos_emulator_MainActivity_nativeB
   battery.charging = (charging == JNI_TRUE);
   battery.full = (full == JNI_TRUE);
   battery.on_cable = (on_cable == JNI_TRUE);
+  battery.plugged = static_cast<int>(plugged);
   battery.mv = static_cast<int>(mv);
-  battery.ma = static_cast<int>(ma);
+  // **`Integer.MIN_VALUE` is «the device did not answer the current»**: a zero is a measurement and
+  // an absence is not, and the page must not print 0 mA for a property this phone does not have
+  // (docs/85).
+  battery.current_known = (static_cast<int>(ma) != INT32_MIN);
+  battery.ma = battery.current_known ? static_cast<int>(ma) : 0;
   battery.temp_c10 = static_cast<int>(temp_c10);
   emu::set_device_battery(battery);
 }

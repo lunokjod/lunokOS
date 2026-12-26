@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "hal/battery.h"
+#include "pal/pal.h"
 
 namespace emu {
 namespace {
@@ -69,6 +70,31 @@ HostBattery host_battery_in(const char* dir) {
     out.on_cable = (strcmp(status, "Charging") == 0) || (strcmp(status, "Full") == 0);
   }
   return out;
+}
+
+int device_cpu_mhz() {
+#if defined(__ANDROID__)
+  // **The frequency of the first core**, which is what the phone's governor is at this moment: the
+  // file is in kilohertz and it is asked again at most twice a second, because a page asking for its
+  // own speed is not a reason to read a file on every call (docs/85).
+  const uint32_t kAskEveryMs = 500;
+  static uint32_t asked_at = 0;
+  static int mhz = 0;
+  const uint32_t now = static_cast<uint32_t>(pal::system().millis());
+  if (mhz == 0 || now - asked_at >= kAskEveryMs) {
+    asked_at = now;
+    FILE* file = fopen("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "r");
+    if (file != nullptr) {
+      long khz = 0;
+      if (fscanf(file, "%ld", &khz) == 1 && khz > 0) mhz = static_cast<int>((khz + 500) / 1000);
+      fclose(file);
+    }
+  }
+  return mhz;
+#else
+  // The PC's processor speed is not a thing this emulator models, and the model's gear answers for it.
+  return 0;
+#endif
 }
 
 void set_device_battery(const DeviceBattery& battery) {

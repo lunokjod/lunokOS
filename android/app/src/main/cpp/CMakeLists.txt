@@ -40,8 +40,12 @@ foreach(lib ${LUNOK_LIBS})
   list(APPEND LUNOK_SOURCES ${lib_sources})
 endforeach()
 
-# The bridge of the app: the battery of the phone, from Java to the `android-device` model (docs/85).
-list(APPEND LUNOK_SOURCES ${CMAKE_CURRENT_LIST_DIR}/android_device.cpp)
+# The bridge of the app: the battery of the phone, from Java to the `android-device` model, the HTTP
+# client of the phone for the pages the apps ask for and its GNSS for the sky (docs/85).
+list(APPEND LUNOK_SOURCES
+  ${CMAKE_CURRENT_LIST_DIR}/android_device.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_gps.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_http.cpp)
 
 add_library(main SHARED ${LUNOK_SOURCES})
 

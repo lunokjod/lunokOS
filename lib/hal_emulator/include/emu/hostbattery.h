@@ -25,11 +25,21 @@ struct DeviceBattery {
   bool charging = false;  // filling right now
   bool full = false;      // the charger stopped at the top
   bool on_cable = false;  // there is something plugged in
+  // **What kind of supply it is**: the value of `BatteryManager.EXTRA_PLUGGED` —1 is AC, 2 is USB,
+  // 4 is a wireless charger and 8 a dock—, so the board can say which cable it has instead of
+  // guessing one (26/12/2026, docs/85).
+  int plugged = 0;
   int percent = 0;        // what is left, 0 to 100
   int mv = 0;             // the voltage the device says, 0 when it does not
   int ma = 0;             // the current, negative while the cell feeds the device
+  bool current_known = false;  // the device answered the current and it is not a zero by default
   int temp_c10 = 0;       // tenths of a degree Celsius, 0 when unknown
 };
+
+// **The speed the phone's processor is really at** (26/12/2026), in MHz, read from the first core's
+// own file and answered instead of the gear of the model: Android's governor is the one that rules
+// and a board cannot ask it for another. Zero when it cannot be read.
+int device_cpu_mhz();
 
 // The last reading the device gave (the Java side writes it on every change of the battery) and
 // the one the HAL reads when the model asks for its cell.

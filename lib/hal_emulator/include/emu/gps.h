@@ -10,6 +10,7 @@
 #define LUNOK_EMU_GPS_H
 
 #include "hal/hal.h"
+#include "hal/nmea.h"
 
 namespace emu {
 
@@ -37,6 +38,9 @@ class FakeGps : public hal::IGps {
   hal::GpsSatellite sky_[12];
   uint8_t sky_count_ = 0;
   const char* error_ = "";
+  // **The receiver of the phone** (26/12/2026): the sentences of its GNSS are understood by the same
+  // parser that reads the cable of the MIA-M10Q, so this is where its fix and its sky live (docs/85).
+  hal::nmea::State nmea_;
 };
 
 // The one of this run, or nullptr when the model does not carry the receiver (docs/50).

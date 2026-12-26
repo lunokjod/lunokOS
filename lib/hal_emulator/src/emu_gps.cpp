@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include "emu/model.h"
 #include "pal/pal.h"
+#include "hal/nmea.h"
+#if defined(__ANDROID__)
+#include "emu/hostgps.h"
+#endif
 
 namespace emu {
 namespace {
@@ -48,7 +52,14 @@ hal::GpsCaps FakeGps::caps() const {
   hal::GpsCaps out;
   out.present = powered_;
   // **The name of the real module**, which is the one the board carries (docs/pinmap.md): a page that says which chip it is gives a
-  // hint of why it talks at 38 400 bauds (docs/50).
+  // hint of why it talks at 38 400 bauds (docs/50). **On the phone the receiver is the phone's** (26/12/2026): Android does
+  // not name the GNSS hardware it has, and there is no baud on an internal receiver (docs/85).
+  if (emu::model_is("android-device")) {
+    out.chip = powered_ ? "the phone's GNSS" : "unknown";
+    out.baud = 0;
+    out.powered = powered_;
+    return out;
+  }
   out.chip = powered_ ? "MIA-M10Q" : "unknown";
   out.baud = 38400;
   out.powered = powered_;
@@ -57,6 +68,21 @@ hal::GpsCaps FakeGps::caps() const {
 
 bool FakeGps::on() {
   if (powered_) return true;
+#if defined(__ANDROID__)
+  // **The receiver of the phone is asked for its sentences** (26/12/2026): without the location
+  // permission, or with the location switch of the phone off, there is no receiver to switch on, and
+  // the page says that instead of showing an empty sky forever (docs/85).
+  if (emu::model_is("android-device")) {
+    if (!emu::gps_start()) {
+      error_ = "the phone did not give its receiver: the location permission or the switch is off";
+      return false;
+    }
+    powered_ = true;
+    error_ = "";
+    hal::nmea::reset(nmea_);
+    return true;
+  }
+#endif
   powered_ = true;
   on_ms_ = pal::system().millis();
   spoken_ = 0;
@@ -68,6 +94,14 @@ bool FakeGps::on() {
 }
 
 bool FakeGps::off() {
+#if defined(__ANDROID__)
+  if (emu::model_is("android-device")) {
+    emu::gps_stop();
+    powered_ = false;
+    error_ = "";
+    return true;
+  }
+#endif
   powered_ = false;
   spoken_ = 0;
   return true;
@@ -144,6 +178,21 @@ bool FakeGps::poll(hal::GpsFix& out) {
     error_ = "the receiver is off";
     return false;
   }
+#if defined(__ANDROID__)
+  // **The sentences of the phone, into the parser of the kernel** (26/12/2026): the same `hal::nmea`
+  // that reads the cable of the MIA-M10Q, so the fix, the sky and the time of the sky come out of the
+  // same code and mean the same thing (docs/85).
+  if (emu::model_is("android-device")) {
+    char bytes[256];
+    for (;;) {
+      const size_t got = emu::gps_take(bytes, sizeof(bytes));
+      if (got == 0) break;
+      for (size_t i = 0; i < got; ++i) (void)hal::nmea::feed(nmea_, bytes[i]);
+    }
+    out = nmea_.fix;
+    return true;
+  }
+#endif
   wake_up_if_needed();
   const uint32_t ms = pal::system().millis();
   // **One sentence and that is it at every turn**: what the real driver does is read whatever the UART has; here what is counted are the
@@ -156,6 +205,12 @@ bool FakeGps::poll(hal::GpsFix& out) {
 }
 
 const hal::GpsSatellite* FakeGps::satellites(uint8_t& count) const {
+#if defined(__ANDROID__)
+  if (emu::model_is("android-device")) {
+    count = nmea_.sky_count;
+    return (nmea_.sky_count > 0) ? nmea_.sky : nullptr;
+  }
+#endif
   count = sky_count_;
   return (sky_count_ > 0) ? sky_ : nullptr;
 }

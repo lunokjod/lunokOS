@@ -21,6 +21,9 @@
 #include "emu/gps.h"
 #include "emu/hostbattery.h"
 #include "emu/hosttime.h"
+#if defined(__ANDROID__)
+#include "emu/hosthttp.h"
+#endif
 #include "emu/lora.h"
 #include "emu/gui.h"
 #include "emu/memories.h"
@@ -251,6 +254,15 @@ bool remember_host_zone(hal::IKeyValue* store) {
   // **The hour of summer of the board goes off**: the offset of this PC is the one of the clock a person reads, so a
   // second hour added to it would be a zone nobody lives in (docs/60).
   return store->set("cfg", "tz", tz, strlen(tz)) && store->set("cfg", "dst", "off", 3);
+}
+
+bool the_phone_radio_is_on(hal::IKeyValue* store) {
+  if (store == nullptr) return false;
+  char word[8] = {0};
+  size_t len = 0;
+  // **A store that has the key is a person's decision** and it is not written over (docs/30, docs/85).
+  if (store->get("cfg", "wifi", word, sizeof(word) - 1, len) && len > 0) return true;
+  return store->set("cfg", "wifi", "on", 2);
 }
 
 }  // namespace emu
@@ -700,6 +712,26 @@ class FakeInput : public IInput {
 const uint32_t kAdcConversionUs = 100;
 const uint32_t kAdcSetupUs = 1000;
 
+// **The word of the supply of the phone** (26/12/2026): the vocabulary of the charger of this system
+// —`no input`, `USB host`, `adapter`, `OTG`— and the two kinds Android has that it does not, a
+// wireless charger and a dock (docs/85).
+const char* plugged_word(int plugged) {
+  switch (plugged) {
+    case 1:
+      return "adapter";
+    case 2:
+      return "USB host";
+    case 4:
+      return "wireless";
+    case 8:
+      return "dock";
+    case 0:
+      return "no input";
+    default:
+      return "adapter";
+  }
+}
+
 class FakePower : public IPower {
  public:
   bool battery(int& mv, int& pct, bool& charging) override {
@@ -766,10 +798,13 @@ class FakePower : public IPower {
     if (emu::model_is("android-device")) {
       const emu::DeviceBattery device = emu::device_battery();
       if (!device.present) return false;
-      out.current_ma = device.ma;
-      out.full_mah = static_cast<int>(emu::model().cell_mah);
-      out.design_mah = out.full_mah;
-      out.left_mah = (out.full_mah * device.percent) / 100;
+      // **The mAh are not said because Android does not say them** (26/12/2026): the capacity of a
+      // cell is not in its public API, its own files answer `Permission denied` to an app and the
+      // charge counter of this phone disagrees with its own percentage. The health and the cycles are
+      // the same: the system gives a word for the state of the cell and nothing of a count. What is
+      // unknown stays unknown and the page leaves the row out instead of printing the 3000 mAh of the
+      // model (docs/85).
+      if (device.current_known) out.current_ma = device.ma;
       if (device.temp_c10 > 0) out.temp_c10 = device.temp_c10;
       out.declared_full = device.full;
       return true;
@@ -800,10 +835,12 @@ class FakePower : public IPower {
     if (emu::model_is("android-device")) {
       const emu::DeviceBattery device = emu::device_battery();
       if (!device.present) return false;
-      out.ichgr_ma = (device.charging && !device.full) ? device.ma : 0;
-      out.vsys_mv = (device.mv > 0) ? device.mv : kUnknown;
-      out.vbus_mv = device.on_cable ? out.vsys_mv : 0;
-      out.input = device.on_cable ? "USB host" : "no input";
+      // **What the phone says of its input, and nothing it cannot** (26/12/2026): the kind of supply
+      // is `EXTRA_PLUGGED` and the state of the charge is `EXTRA_STATUS`. The volts of the cable, the
+      // rail of the system and the current the charger puts into the cell are registers of the
+      // BQ25896 and Android publishes none of them, so they stay unknown and the page says nothing
+      // —the cell's own current is the closest thing and it is already the row of the cell— (docs/85).
+      out.input = plugged_word(device.plugged);
       out.charge = device.full ? "done" : (device.charging ? "fast" : "not charging");
       out.power_good = device.on_cable;
       return true;
@@ -1038,7 +1075,18 @@ class FakePower : public IPower {
   // The PC does not change its speed, and this band says so instead of pretending:
   // the value is remembered so the call and its refusals can be used and tested,
   // and it starts at the 160 MHz a board boots with (docs/85).
-  uint32_t cpu_mhz() override { return cpu_mhz_; }
+  // **The speed of the phone is the phone's** (26/12/2026): its governor rules and the board cannot ask
+  // it for another step, so what this answers on the Android board is the frequency the first core is
+  // really at. The gears of the model stay where they are for the rest of the emulator (docs/85).
+  uint32_t cpu_mhz() override {
+#if defined(__ANDROID__)
+    if (emu::model_is("android-device")) {
+      const int mhz = emu::device_cpu_mhz();
+      if (mhz > 0) return static_cast<uint32_t>(mhz);
+    }
+#endif
+    return cpu_mhz_;
+  }
   bool set_cpu_mhz(uint32_t mhz) override {
     if (mhz != 80 && mhz != 160 && mhz != 240) return false;
     cpu_mhz_ = mhz;
@@ -1102,6 +1150,18 @@ class HostNet : public INet {
   }
 
   NetState wifi_state() override {
+#if defined(__ANDROID__)
+    // **The network of the board is the network of the phone** (26/12/2026): the phone has no second
+    // antenna to be configured with, so the radio of `android-device` answers that it is up while the
+    // phone itself is on a network —which is the one the requests of the apps really go out on— and
+    // that it has failed when the phone has none. `--no-wifi` and `--wifi-fail` still take it away
+    // (docs/85).
+    if (emu::model_is("android-device")) {
+      if (emu::options().wifi_absent) return NetState::kOff;
+      if (emu::options().wifi_fail) return NetState::kFailed;
+      return emu::device_online() ? NetState::kUp : NetState::kFailed;
+    }
+#endif
     if (state_ != NetState::kConnecting) return state_;
     const int64_t wait = emu::options().wifi_ms;
     if (mono_ms() - started_ms_ < wait) return state_;
@@ -1439,6 +1499,10 @@ class HostNet : public INet {
         http_pid_ = -1;
       }
     }
+#if defined(__ANDROID__)
+    if (http_android_) emu::http_release();
+    http_android_ = false;
+#endif
     if (http_body_path_[0] != '\0') unlink(http_body_path_);
     if (http_cert_path_[0] != '\0') {
       unlink(http_cert_path_);
@@ -1464,7 +1528,9 @@ class HostNet : public INet {
   static const unsigned kRealBodyCeiling = 4u << 20;
   static const unsigned long long kRealFileCeiling = 1ull << 30;
   // What `curl` exits with when it is not on this machine at all.
+#if !defined(__ANDROID__)
   static const int kCurlMissing = 127;
+#endif
 
   // **What was missing on the last attempt** (0.200.70): the wi-fi radio of a board that does not fit, said once so the system can start again
   // and try again, exactly like the Bluetooth model (docs/50, docs/85).
@@ -1518,13 +1584,6 @@ class HostNet : public INet {
       }
       return false;
     }
-    if (!make_temp(http_meta_path_, sizeof(http_meta_path_))) {
-      unlink(http_body_path_);
-      http_body_path_[0] = '\0';
-      return false;
-    }
-    char seconds[16];
-    snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((opts.timeout_ms + 999) / 1000));
     unsigned long long limit = kRealBodyCeiling;
     if (opts.sink != nullptr) {
       uint64_t total = 0;
@@ -1532,6 +1591,31 @@ class HostNet : public INet {
       limit = (opts.sink->space(total, free_bytes) && free_bytes > 0) ? free_bytes : kRealFileCeiling;
       if (limit > kRealFileCeiling) limit = kRealFileCeiling;
     }
+#if defined(__ANDROID__)
+    // **The phone has no `curl` to run** (26/12/2026): the request goes to its own client on a thread
+    // of its own, the body lands in the same file `curl -o` writes and the poll is a look at that
+    // thread instead of a `waitpid` (docs/85).
+    if (!emu::http_start(url, kWhoAsks, opts.post, opts.insecure, http_cert_path_,
+                         static_cast<int>(opts.timeout_ms), static_cast<long long>(limit),
+                         http_body_path_)) {
+      unlink(http_body_path_);
+      http_body_path_[0] = '\0';
+      if (http_cert_path_[0] != '\0') {
+        unlink(http_cert_path_);
+        http_cert_path_[0] = '\0';
+      }
+      return false;
+    }
+    http_android_ = true;
+    return true;
+#else
+    if (!make_temp(http_meta_path_, sizeof(http_meta_path_))) {
+      unlink(http_body_path_);
+      http_body_path_[0] = '\0';
+      return false;
+    }
+    char seconds[16];
+    snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((opts.timeout_ms + 999) / 1000));
     char ceiling[24];
     snprintf(ceiling, sizeof(ceiling), "%llu", limit);
     const int meta_fd = open(http_meta_path_, O_WRONLY | O_TRUNC);
@@ -1610,6 +1694,7 @@ class HostNet : public INet {
     close(null_fd);
     http_pid_ = pid;
     return true;
+#endif
   }
 
   // The cause, said as the board says it and not as `curl` says it (docs/30): a certificate that is
@@ -1646,37 +1731,10 @@ class HostNet : public INet {
     return strncmp(url, "http://", 7) == 0 || strncmp(url, "https://", 8) == 0;
   }
 
-  bool real_poll(bool& done, HttpResult& out) {
-    if (http_bad_scheme_) {
-      http_bad_scheme_ = false;
-      done = true;
-      out.error = HttpError::kConnect;
-      return true;
-    }
-    int status = 0;
-    pid_t got = 0;
-    do {
-      got = waitpid(http_pid_, &status, WNOHANG);
-    } while (got < 0 && errno == EINTR);
-    if (got == 0) return true;  // still on the wire
-    http_pid_ = -1;
-    done = true;
-    if (got < 0) {
-      out.error = HttpError::kConnect;
-      return true;
-    }
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-      out.error = curl_cause(status, http_sink_ != nullptr);
-      if (out.error == HttpError::kTooBig) {
-        // The page went past the ceiling, so there is no first part to give: the bytes above the
-        // ceiling were never written anywhere (docs/85).
-        out.status = read_code(http_meta_path_);
-      } else if (WIFEXITED(status) && WEXITSTATUS(status) == kCurlMissing) {
-        warn_missing_curl();
-      }
-      return true;
-    }
-    const int code = read_code(http_meta_path_);
+  // **The page that is already in its file**: the bytes the client wrote are read here, the same way for
+  // the `curl` of the PC and for the phone's client, because both of them leave the body in
+  // `http_body_path_` (docs/85).
+  bool the_page_in_its_file(int code, HttpResult& out) {
     if (code < 100) {
       out.error = HttpError::kConnect;
       return true;
@@ -1721,6 +1779,71 @@ class HostNet : public INet {
     out.body_len = static_cast<uint32_t>(read);
     if (too_big) out.error = HttpError::kTooBig;
     return true;
+  }
+
+  bool real_poll(bool& done, HttpResult& out) {
+    if (http_bad_scheme_) {
+      http_bad_scheme_ = false;
+      done = true;
+      out.error = HttpError::kConnect;
+      return true;
+    }
+#if defined(__ANDROID__)
+    // **The answer of the phone** (26/12/2026): the thread that carries the request says when it has
+    // come, and its number is the status of the page or one of its causes (docs/85).
+    if (http_android_) {
+      if (emu::http_state() < 2) return true;
+      const int answer = emu::http_answer();
+      emu::http_release();
+      http_android_ = false;
+      done = true;
+      if (answer < 0) {
+        const bool to_file = http_sink_ != nullptr;
+        if (answer == emu::kHttpTlsFailed) {
+          out.error = HttpError::kTls;
+        } else if (answer == emu::kHttpTooBig) {
+          out.error = to_file ? HttpError::kStorage : HttpError::kTooBig;
+        } else if (answer == emu::kHttpFileFailed) {
+          out.error = HttpError::kStorage;
+        } else {
+          out.error = HttpError::kConnect;
+        }
+        return true;
+      }
+      return the_page_in_its_file(answer, out);
+    }
+#endif
+#if defined(__ANDROID__)
+    // No thread of the phone was asked for this page, so there is no page coming (docs/85).
+    done = true;
+    out.error = HttpError::kConnect;
+    return true;
+#else
+    int status = 0;
+    pid_t got = 0;
+    do {
+      got = waitpid(http_pid_, &status, WNOHANG);
+    } while (got < 0 && errno == EINTR);
+    if (got == 0) return true;  // still on the wire
+    http_pid_ = -1;
+    done = true;
+    if (got < 0) {
+      out.error = HttpError::kConnect;
+      return true;
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+      out.error = curl_cause(status, http_sink_ != nullptr);
+      if (out.error == HttpError::kTooBig) {
+        // The page went past the ceiling, so there is no first part to give: the bytes above the
+        // ceiling were never written anywhere (docs/85).
+        out.status = read_code(http_meta_path_);
+      } else if (WIFEXITED(status) && WEXITSTATUS(status) == kCurlMissing) {
+        warn_missing_curl();
+      }
+      return true;
+    }
+    return the_page_in_its_file(read_code(http_meta_path_), out);
+#endif
   }
 
   // **The page goes whole into the volume the kernel resolved**: one open, chunks of four kilobytes —
@@ -1853,6 +1976,9 @@ class HostNet : public INet {
   char http_sink_path_[160] = {0};
   char http_chunk_[4096] = {0};
   pid_t http_pid_ = -1;
+  // **The page that the phone's client is carrying** (26/12/2026): true while the thread of the
+  // request is the one that will answer, so the poll does not wait on a child there is none of.
+  bool http_android_ = false;
   char http_body_path_[256] = {0};
   char http_meta_path_[256] = {0};
   // **The certificate expected, in a file so that `curl` can read it** (1.1.7, docs/47): the board gives it to the client

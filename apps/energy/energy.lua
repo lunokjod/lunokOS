@@ -249,6 +249,11 @@ local function body_lines()
           at[place] = at[place] or { where = place }
           at[place][one.kind] = value
           at[place].unit = one.unit
+          -- **The volts of a sensor come in volts**: the power behind the two figures is
+          -- `milliwatts(mV, mA)` and a cell of 4.37 V times -102 mA is 0 mW unless the volts are
+          -- brought to millivolts first (found on the phone, 26/12/2026). Only the sensor of volts
+          -- says this: the one of amperes after it writes the same place and would clear it.
+          if one.kind == 'voltage' then at[place].volts = (one.unit == 'V') end
         end
       end
     end
@@ -257,7 +262,8 @@ local function body_lines()
     for _, place in ipairs({ 'cell', 'input', 'system' }) do
       local one = at[place]
       if one ~= nil and one.voltage ~= nil and one.current ~= nil then
-        local mw = milliwatts(one.voltage, one.current)
+        local mv = one.volts and (one.voltage * 1000) or one.voltage
+        local mw = milliwatts(mv, one.current)
         if mw ~= nil then
           row(sensor_name({ kind = 'power', where = place }, 'power'), string.format('%d mW', math.floor(mw + 0.5)))
         end
