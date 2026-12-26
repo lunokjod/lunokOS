@@ -783,11 +783,15 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // would pass an app the glass would refuse (docs/75, docs/85). The PSRAM counts: the Paper has 8 MB
   // of it and that is where an app's big blocks go.
   const emu::Model memory = emu::model_of(opts.board);
-  // **The Android device is never unplugged and its ink leaves nothing behind** (docs/85): on this model
-  // `--persist` and `--ink-clean` are not options a run chooses, they are what the board is.
-  if (strcmp(opts.board, "android-device") == 0) {
+  // **The Android device is never unplugged and the phone that runs it has the power of a phone**
+  // (docs/85): `--persist`, no times of the hardware (`--no-delay`) and no ink (`--no-ink`) are not
+  // options a run chooses on this model, they are what the board is. The phone pays no bus, no boot,
+  // no turn and no blink: the page is the one that was painted, at the speed of the device.
+  const bool android_device = (strcmp(opts.board, "android-device") == 0);
+  if (android_device) {
     opts.persist = true;
-    opts.ink_clean = true;
+    no_delay = true;
+    opts.ink = -1;
   }
   const uint32_t most_kb = (memory.heap_kb > memory.psram_kb) ? memory.heap_kb : memory.psram_kb;
   if (opts.mem_cap_kb > static_cast<int32_t>(most_kb)) {
@@ -895,7 +899,10 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // **What cannot be a window goes, in the order a run asked for it**: a run that says `--no-delay` and not `--gui`
   // is a measure of the model and keeps its console; a run that says `--gui` and `--no-delay` is a contradiction and
   // is told so (docs/85).
-  if (opts.gui && no_delay) {
+  // **A window is for watching what a board costs, except on the phone** (docs/85): the phone *is* the
+  // window and it is the board of `android-device`, where the times and the ink are not paid and the
+  // window is the only thing a person has.
+  if (opts.gui && no_delay && !android_device) {
     if (gui_asked) {
       fprintf(stderr, "--gui needs the times of the hardware: a window is for watching what a board costs\n");
       return false;
@@ -903,7 +910,7 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
     fprintf(stderr, "gui: no window, --no-delay is an emulator without the times of the hardware\n");
     opts.gui = false;
   }
-  if (opts.gui && opts.ink < 0 && opts.display) {
+  if (opts.gui && opts.ink < 0 && opts.display && !android_device) {
     if (gui_asked) {
       fprintf(stderr, "--gui needs the ink of the glass: --no-ink paints a page no panel has\n");
       return false;
@@ -1141,8 +1148,9 @@ int main(int argc, char** argv) {
             static_cast<int>(kTurnOverheadUs), static_cast<unsigned>(boot_us(hw) / 1000));
   } else {
     fprintf(stderr,
-            "emulator: the times of the hardware are NOT paid (--no-delay): the console answers at once, "
-            "no bus, instant ink\n");
+            "emulator: the times of the hardware are NOT paid (%s): the console answers at once, "
+            "no bus, instant ink\n",
+            emu::model_is("android-device") ? "android-device" : "--no-delay");
   }
   // **The page of this emulator is the one the address answers, and that is said once**: a person who does
   // not expect a request to leave the machine has to know it, and `--http-fake` is the way back (docs/85).

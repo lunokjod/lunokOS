@@ -934,8 +934,8 @@ pays half of it measures nothing:
 | How it is started | The times | What for |
 |---|---|---|
 | **the binary, by default** | **they are paid** | looking at what a board costs: a whole page says **around 2 840 ms** of paint (3/11, 48-row bar) |
-| **`--gui`** | **they are paid, and it is mandatory** | a window is for seeing what a board costs; `--gui --no-delay` is always refused and `--gui --no-ink` when there is glass, with a line that says why |
-| **`--no-delay`** | **no wait** | a script or a measurement that is not about time: the same whole page gives **11 ms**, which is the 10 ms polling of the app and nothing of the hardware |
+| **`--gui`** | **they are paid, and it is mandatory** | a window is for seeing what a board costs; `--gui --no-delay` is always refused and `--gui --no-ink` when there is glass, with a line that says why. **Except `android-device`**, which is the phone: there the window is the only thing a person has and the times and the ink are not paid (docs/85) |
+| **`--no-delay`** | **no wait** | a script or a measurement that is not about time: the same whole page gives **11 ms**, which is the 10 ms polling of the app and nothing of the hardware. **`android-device` forces it** (docs/85) |
 | **the tests** | **no wait** (the field is born false) | no suite pays the clock; the one that measures time (`test_ui`, `test_touch`) sets it to true |
 
 **The model does not change with the switch**: the ghost of a `du`, the dirt, the size of the contact and the
