@@ -327,12 +327,22 @@ void set_random_seed(uint32_t seed);
 struct MemoryLeft {
   size_t free_bytes;
   size_t lowest_free_bytes;  // the least that was left since the ceilings were set
-  size_t largest_free_bytes; // the biggest block the home could hand out now
+  size_t largest_free_bytes; // the biggest block the home could hand out now, where the PAL can say it without walking
   bool counted;
 };
-// **`with_largest` false skips `largest_free_bytes`**, which on the board walks the whole TLSF pool: the fast path
-// of the drawing caches reads only the constant-time free counter (docs/75).
+// **`largest_free_bytes` is only filled where the PAL can answer it cheaply** (1.2.17, the owner's board): the board's
+// figure is a walk of the whole TLSF pool holding the heap's lock with the interrupts masked, and on the eight megabytes
+// of the T5S3 Pro that walk outlived the interrupt watchdog and panicked the board, so a board leaves it at zero and the
+// emulator, whose heap is its own list, fills it. `with_largest` is still said by the caller because the answer is a
+// question of the PAL and not of the caller (docs/75, docs/95).
 MemoryLeft memory_left(bool extra, bool with_largest = true);
+
+// **Whether a home can hand out one block of `bytes`** (1.2.17, docs/75): the bytes free are not the room —a pool
+// fragmented in pieces of thirty kilobytes has megabytes free and no pack of six hundred— and on a board the biggest
+// piece cannot be walked, so the board **asks the allocator by asking**: a reservation of that size, given back at
+// once. It is exact, it costs a few milliseconds on the path of a failed ask, and it never holds the heap's lock
+// with the interrupts masked.
+bool memory_can_give(bool extra, size_t bytes);
 
 // **The ceilings of the two homes, in bytes**: the board's own RAM and its extra memory, as the board
 // really has them (docs/75). The blocks of `extra_memory()` are what is counted against them, which is

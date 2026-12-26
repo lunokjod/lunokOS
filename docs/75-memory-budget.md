@@ -29,7 +29,7 @@ fragments memory lasts three hours and then dies, and that cannot be debugged.
 | **Code ceiling of an app** | `kSourceCap` in `lib/kernel/src/shell.cpp` and `kModuleCap` in `lib/luabind/src/luabind.cpp` | **98 304 B** since 0.149.0, and it was **65 536 B** since 0.143.0. It is the ceiling of **one file**, entry or module: an app can be more than one with `require` (0.148.0), each module asks for the block of its own size since 1.2.11, and `kModuleCap` caught up with `kSourceCap` then (it was 65 536 B) |
 | **Interpreter floor** | Measured on the emulator's ATOM, 4/11, with `sys.heap()` when an app starts | **29 842 B** before the app runs a line: 13 021 of Lua and its libraries, 13 200 of the UI library (canvas, keyboard, faces) and 3 600 of the other globals. It is what an app **cannot** use of its ceiling |
 | **Extra memory (PSRAM)** | `IPlatform::extra_memory()` (returns `{chip_bytes, total_bytes, free_bytes}`) and `pal::IExtraMemory` | **4 096 KB on the Paper** (the chip has 8 MB and the ESP32 maps half of it) and nothing on the ATOMs. It is the ceiling of an app on this board (docs/50) |
-| Where the interpreter blocks live | `IExtraMemory::allocate_in_the_extra` in `lib/pal` and `counting_alloc` in `lib/luabind/src/luabind.cpp` | **All in the extra memory** since 0.192.94 (the owner: *"from now on all memory Lua asks for must be PSRAM exclusively"*); before it was a size —4 096 B, `kExtraThreshold`— and below that they went to the chip's RAM. On a board without PSRAM, the chip's RAM and that is it (docs/20) |
+| Where the interpreter blocks live | `counting_alloc` in `lib/luabind/src/luabind.cpp`, the arena of `lib/luabind/src/arena.cpp` and `IExtraMemory::allocate_in_the_extra` in `lib/pal` | **Inside the arena of the interpreter** since 1.2.15: the PAL gives a few big segments (the first is `limit/8`, clamped to **16–128 KB**) and every Lua value is carved out of them, so the books of the memory see **one row per segment** and not the 2 432 small blocks of the launcher (docs/20). **All in the extra memory** since 0.192.94 (the owner: *"from now on all memory Lua asks for must be PSRAM exclusively"*); before it was a size —4 096 B, `kExtraThreshold`— and below that they went to the chip's RAM. On a board without PSRAM, the chip's RAM and that is it (docs/20) |
 | Instruction budget | **20 000 per turn** by default since 0.174.7 (they were 100 000, 0.90.0) and **adjustable** with `cfg turn <n>`, from 2 000 to 200 000 | When it runs out, the app does `lua_yield` and the kernel recovers the turn; **it is not killed**. It is the latency of the system, not its throughput: a shorter turn is a finger that waits less (docs/20, docs/30) |
 | Ceiling seen on the **Paper** | **Measured on the board, 31/10**, with a hundred promises in a row and `mem` | `heap used 37 883 B, peak 37 883 B`: the measurement is from before 0.7.0, when the board still answered the default ceiling. **Today** `IPlatform::heap_limit_kb()` says **4 096 KB** there (the mapped PSRAM) and the same measurement gives `limit 4 194 304 B` |
 
@@ -560,13 +560,17 @@ the linker (`pio run -e m5-atom -t size`), and the number and the day are noted 
 
 ## The Lua allocator
 
-It is a wrapper of `malloc`/`free` that:
+It wraps `malloc`/`free` over the **arena of the interpreter** (`lib/luabind/src/arena.cpp`, since 1.2.15) and:
 
 - Keeps count of what it has given and what has been returned.
-- Compares with the app's ceiling **before** giving memory: if what is asked does not fit, it fails.
+- Compares with the app's ceiling **before** giving memory: if what is asked does not fit, it fails. The ceiling is
+  the live bytes of Lua, not the reservation of the arena.
 - Keeps the **peak** (the maximum that has been used) to be able to say "this app reaches X KB".
-- Does not deliberately fragment: there are no pools per size or anything of the sort. If an app's peak is too
-  close to the ceiling, the ceiling is lowered and one sees where it crashes.
+- Does not ask the PAL for one block per value: the arena takes **a few big segments** —the first `limit/8`, clamped
+  to 16–128 KB, and another each time a request does not fit— and carves every string, table and coroutine out of
+  them, with free lists by size class and coalescing. That keeps the fragmentation inside its segments and leaves
+  the books of the memory with one row per segment (docs/20). If an app's peak is too close to the ceiling, the
+  ceiling is lowered and one sees where it crashes.
 
 `sys.heap()` gives `{free, used, limit, peak, extra_total, extra_free}` and, since 0.200.68, also **the half of the board that is not
 a heap**: `extra_chip` (the size of the PSRAM chip), `himem_total`/`himem_free` (the bank behind the switch) and
@@ -666,8 +670,8 @@ anyone would do: **big blocks go there and small ones stay in the chip's RAM**.
   being read is mapped in the window, copied and unmapped (32 KB at a time, with the region's own window of one block). The
   API of the app does not change, because it was already by offset: `block:read(at, n)` and `block:write(at, text)` are the
   same calls, and `cv:capture`/`cv:blit` —which do need a pointer— bring the piece to the extra memory, use it and give it
-  back. The park to the disk also goes in pieces (`restore_block`, a 4 KB chunk at a time), so a two-megabyte cache never
-  needs two megabytes of the board's own RAM. What changes is what the PSRAM keeps for: **the faces, the fonts and the
+  back. The park to the disk also goes in pieces (`write_block`/`restore_block`, a 4 KB chunk at a time, compressed with LZ4
+  since 1.2.16), so a two-megabyte cache never needs two megabytes of the board's own RAM. What changes is what the PSRAM keeps for: **the faces, the fonts and the
   pictures**, which is what it was put there for (docs/30, docs/50).
   **One region at a time**, because the chip has one window and not two: the second big block asked for stays in the PSRAM (**it does
   not** fail, and the page does not notice), and the first one to leave it gives it back. And blocks under 32 KB are still pointers, which
@@ -876,7 +880,7 @@ three doors and all three say the same, block by block:
 
 | When | Who calls it | What the log says |
 |---|---|---|
-| `poweroff` | `shell::power_off` | `lua parks 'one': 1024 B to /session/lua/one in 13 ms (the board is going off)` |
+| `poweroff` | `shell::power_off` | `lua parks 'one': 1024 B to /session/lua/one in 13 ms, 120 B on the disk, 904 B saved (88%) (the board is going off)` |
 | `reboot` | `shell::reboot` | `… (the board is restarting)` |
 | `logout` of a virtual terminal | `shell::close_console_session` | `… (the session of the console was closed)` |
 
@@ -893,7 +897,8 @@ is no need to write it, we will only wear out the flash sooner"*.
 
 **The question is answered by the content and not by a signal**: each block carries a **32-bit FNV-1a fingerprint** of the bytes
 the disk has of it (`seen`), put in when the block is born —the one that has been restored, or the zeros when there was no file— and after
-every write. A park that finds the same fingerprint **and the file with the block's size** (`stat`) writes nothing:
+every write. A park that finds the same fingerprint **and the file with the block's plain size and compressed** (`stat` and
+the header of 1.2.16) writes nothing:
 
 ```
 [I][MEMORY] home_eink does not park 'apps': the 32768 B on the disk are the ones it has (the app has ended)
@@ -915,6 +920,28 @@ every write. A park that finds the same fingerprint **and the file with the bloc
 
 And the two numbers go separate on the line (`Parked{written, unchanged}`) because **"I have written nothing" and "there was nothing to
 write" read differently in a log**, and a `0 of 3` would read as a failure.
+
+### The session files are compressed with LZ4 (1.2.16)
+
+The owner: *«the session memory blocks must be compressed when saved to disk and decompressed when the data is claimed, use
+LZ4 for the compression. Put the disk saving in the log»*. The card, and above all the flash, is where the caches of the apps
+live, and a page's `state` or the launcher's `apps` is text that repeats itself: it takes a fraction of its bytes there.
+
+- **The file**: a header of twelve bytes —the magic **`LZ4S`**, the plain size of the block and the chunk of 4096— and, for each
+  chunk, a two-byte length whose high bit says the bytes went plain (when LZ4 does not make them smaller) and the bytes
+  themselves. `lib/lz4` has the compressor since 1.2.16 (`lz4::compress`, greedy with a table of 512 positions the caller
+  lends, so the library keeps no static bytes and allocates nothing) next to the decompressor that the packs already used.
+- **The buffers**: the compressor and the unpacker borrow one block of ten kilobytes with **`try_allocate`**, without the
+  relief of the allocator, because a session that is being written or restored must not give another block back in the middle.
+  A board with no room for it writes the file plain, exactly as before, and reads it the same.
+- **The log says the saving**: `[I][MEMORY] home_eink parks 'apps': 32768 B to /session/home_eink/apps in 106 ms, 5120 B on
+  the disk, 27648 B saved (84%) (the app has ended)`. A file that does not lose bytes says `0 B saved`, and a park that does
+  not need writing says it as it always did.
+- **A file of the versions before is still a session**: no header means the bytes are the block. The first park whose bytes
+  have moved (or that finds an old file) writes it compressed. `disk_shape` is the one door that tells the three apart:
+  whether the file is there, whether it is compressed, the plain size its header says and the bytes it takes.
+- **The books of the memory**: the scratch block appears and goes in `mem blocks` with the `session` owner; it lasts one
+  write or one restore.
 
 **And the relief has two steps**, which is what the owner asked for: the caches of the apps that are **not** on the screen first, and the
 one of the app that is there only if the first pass does not cover the request. Measured: with a block of 1 024 B of the app in front and
@@ -951,8 +978,8 @@ steps and they all come out in the log**:
 | 0 | **the app that is on the screen closes with its farewells** (`on_pause`, `on_save`, `on_close`) and its caches go to the disk | `app closed` |
 | 1 | the picture of the moment and **the console flushed** (`console->flush()`), which is the serial port's buffer | `[I][SPLASH] /res/splash/poweroff.png, …` |
 | 2 | the ink is waited for (`splash::wait`), so that what a person reads and the screen say the same | — |
-| 3 | **`session::park_all`**, one file per block | `home_eink parks 'apps': 32768 B to /session/home_eink/apps in 106 ms` |
-| 4 | **`session::check_parked`**, which is what answers the question: a `stat` is made of each file and **its size is compared with the block's** | `2 of 2 session file(s) are on the disk` (and with `[W]` if not) |
+| 3 | **`session::park_all`**, one file per block | `home_eink parks 'apps': 32768 B to /session/home_eink/apps in 106 ms, 5120 B on the disk, 27648 B saved (84%)` |
+| 4 | **`session::check_parked`**, which is what answers the question: a `stat` is made of each file and **the plain size of its header is compared with the block's** | `2 of 2 session file(s) are on the disk` (and with `[W]` if not) |
 | 5 | **`power::settle_before_leaving`**: console, **each volume once** even if five doors point at it (`/apps`, `/cfg`, `/fonts`, `/session`, `/nvs`), the key store, and **the settle** | `…: the console, 2 of 2 volume(s) and the store are written` and `a margin of 2000 ms before the current goes (a card finishes writing after the last sector)` |
 
 - **The settle is what no call can do for the card**: a card's controller copies its own buffer to the flash memory a few
@@ -1424,7 +1451,8 @@ The three rows in front are the launcher's whole page: **the canvas of 540×892 
 **The price, measured before writing it** (emulator, `--run about`, twelve seconds): **24 070 requests of less than 256 B, 478 of
 256 B to 4 KB and 28 of 4 KB or more**. That is, what matters are hundreds of blocks and not tens of thousands, and the search for a row
 per request is not noticed. What is noticed is what the table **cannot** hold: Lua's small blocks are thousands and the table
-keeps what fits —and it says so.
+keeps what fits —and it says so. **Since 1.2.15 the interpreter asks the PAL for its arena's segments instead of one block per value**,
+so those thousands of small blocks no longer reach the table: what is lost are the blocks of the rest of the system, if any.
 
 **A block that moves does not change owner**: a `resize` updates the pointer and the bytes of its row and leaves the name as it was, because
 a `resize` is not a new request but the same block that has changed size. **And a `resize` of a block that was not there is a new
@@ -1638,8 +1666,9 @@ carved out of that arena by first fit over the pieces of the live slots (`pack_a
 of the biggest size fits while the arena is there. The relief gives the arena back whole when no draw is reading a
 pack (`pack_arena_close`). A board with no extra memory asks the same arena of its own RAM, where half a megabyte
 usually does not fit and it asks pack by pack as before. A preload that fails
-writes the largest piece the extra memory has in the log, and `mem` prints it in a row of its own
-(`extra largest`), because the bytes free are not the room. The entity silhouette does not allocate a full mask
+writes the bytes free and the size it asked for in the log —the largest piece was there once and left (1.2.17,
+docs/95): it is a walk of the whole TLSF pool holding the heap's lock with the interrupts masked, and on the eight
+megabytes of the T5S3 Pro it outlived the interrupt watchdog—. The entity silhouette does not allocate a full mask
 or a full dilated copy: it streams opacity rows through a ring of `2 * radius + 1` rows (for a 240×180 sprite with
 radius 5 about 714 bytes, and about 11.8 KB at the maximum 4096-pixel width, independent of height), taken with the
 no-relief allocation door. If that small block cannot be allocated, a cached picture falls back to the direct ring
@@ -1655,12 +1684,15 @@ point into that pack, so the image cache evicts only old pictures and draws with
 not make room. **Both caches are under the allocator's relief**: when an ask fails, the kernel gives back the decoded
 pictures and the preloaded packs —never the pack a draw is reading— before the session memories, and does not
 touch the sessions when the freed bytes already cover the ask (docs/75) — **both numbers**, the free bytes and the
-largest piece (`there_is_room_for` in `kernel.cpp`, which walks the largest piece only on this path of a failed
-ask): with megabytes free and no piece of the size asked, the relief used to stop as if there were room and the ask
-failed again. **The drawing path reads only the free
-bytes** (`pal::memory_left(extra, false)`): `largest_free_bytes` is a walk of the whole TLSF pool under the heap
-lock, and on a fragmented PSRAM it was long enough to trip the interrupt watchdog; `mem` and the diagnostics keep
-that figure, the caches do not ask for it (docs/75). A sprite cache miss reads its
+room for a piece of the size asked (`there_is_room_for` in `kernel.cpp`, and `pal::memory_can_give` asks the allocator
+instead of walking: a reservation of that size given back at once, which is the only answer a board can give):
+with megabytes free and no piece of the size asked, the relief used to stop as if there were room and the ask failed
+again. **Nobody walks the pool on a board** (1.2.17, measured on the owner's T5S3 Pro): `largest_free_bytes` is a
+walk of the whole TLSF pool under the heap's lock —a portmux critical section, interrupts masked— and the interrupt
+watchdog is three hundred milliseconds; a `mem` with ninety blocks in the PSRAM spent them there and the board
+panicked in `multi_heap_get_info_tlsf`, so `pal::memory_left` no longer fills that figure on a board —the emulator,
+whose heap is a list of its own, still does—, `mem` no longer prints the `extra largest` row it had, and the caches
+have never asked for it (docs/75, docs/95). A sprite cache miss reads its
 frame from RAM instead of opening the pack and seeking in flash; if the allocation fails the old flash path stays
 (docs/30, docs/75). **A sprite cut out of an `RLE2` atlas** (`CRP2`, docs/30) is decoded through the same four
 rows of the scratch block: the rows of the atlas up to the sprite are walked for their tokens and only the

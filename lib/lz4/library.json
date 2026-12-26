@@ -1,7 +1,7 @@
 {
   "name": "lz4",
-  "version": "0.1.0",
-  "description": "The LZ4 block format read back, with no allocation of its own: the compressed atlases of the tile packs.",
+  "version": "0.2.0",
+  "description": "The LZ4 block format both ways, with no allocation of its own: the decompressor of the tile packs and the compressor that writes the sessions.",
   "build": {
     "srcDir": "src",
     "includeDir": "include"

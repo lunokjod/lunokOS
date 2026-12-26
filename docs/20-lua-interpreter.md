@@ -128,40 +128,59 @@ the **turn** and not the execution: an app can live for hours. The yield is only
 `E_BUDGET` after two warnings, nor a budget of its own for the alarm window, nor for the `lua` prompt, nor
 for the coroutines the app creates, nor for the hooks the kernel calls with `lua_pcall` (docs/75, docs/90).
 
-## Where the memory of the interpreter comes from, and in which house it lives (0.192.93)
+## Where the memory of the interpreter comes from, and in which house it lives (0.192.93, arena 1.2.15)
 
 The owner, in front of `mem lua` with an `asked for 384.1 KB`: *"What kind of memory is it talking about? 384.1Kb is a lot... where does it take it from?
 which part is DRAM, which is PSRAM, which are other kinds? And what does 'in the collector' mean?"*.
 
-**One PAL block for every Lua value.** The allocator of the interpreter is `counting_alloc`
-(`lib/luabind/src/luabind.cpp`) and it has no pool of its own: every request of Lua —a string, a table, a
-closure, a coroutine stack, the state itself— goes through `pal::extra_memory()`. So what `mem lua` calls
-"asked for" is **the sum of the bytes of every live value**: it is not a reservation, it is not a cache and
-it is not the ceiling; it is what is inside the machine at that instant.
+**One arena of segments, and inside it every Lua value** (1.2.15). The allocator of the interpreter is
+`counting_alloc` (`lib/luabind/src/luabind.cpp`), and it does not ask the PAL for one block per value: it asks
+**`lib/luabind/src/arena.cpp`**, which takes a few big segments from `pal::extra_memory()` and carves every Lua
+value out of them —a string, a table, a closure, a coroutine stack, the state itself—. So what `mem lua` calls
+"asked for" is **the sum of the bytes of every live value**: it is not a reservation, it is not a cache and it
+is not the ceiling; it is what is inside the machine at that instant.
+
+**Why an arena** (1.2.15): a Lua machine keeps two thousand four hundred small blocks open (the launcher on the
+emulator, `mem lua` before the arena: 210.3 KB in 2 432 blocks) and the books of the memory
+(`kMemoryBookBytes`, 8 KB, about 254 rows on the emulator) could not write them all down: nine of every ten
+requests only raised `ask(s) did not fit`, and each request also walked the table. With the arena the books see
+**one block per segment** —the one of a small app, a handful for the launcher— and the fragmentation of the
+extra memory that the small blocks of Lua caused is contained in its segments (docs/75, the pack arena).
+
+The arena is a `malloc`/`realloc`/`free` of its own over those segments: a chunk header with its size and
+whether it is free, alignment of 8 bytes on the board and 16 on the emulator, free lists by size class and
+coalescing of neighbours; `realloc` grows in place when the next chunk is free and otherwise copies and frees.
+A request that does not fit in any segment asks for another one: the first is `limit/8` clamped to **16–128 KB**,
+and a bigger request gets a segment of its own size (rounded to 4 KB). The state of the arena lives in its
+first segment, so it costs no byte of the board's RAM, and all the segments are given back when the interpreter
+stops. **The ceiling does not change**: `limit` is still compared with the live bytes the interpreter has asked
+for, not with the reservation; if the arena cannot grow, the request fails the same way.
 
 **And the house is chosen by whoever asks, with a rule that has no size** (0.192.94, the owner: *"Let us change this policy completely... from
 now on all the memory Lua asks for must be PSRAM exclusively"*):
 
 | Who asks | Where it goes |
 |---|---|
-| **The Lua interpreter** | **only to the extra memory**, however small the block; and on a board that has none, to the RAM of the chip, because an app has to run all the same |
+| **The arena of the interpreter** | **only to the extra memory** (`allocate_in_the_extra`), every segment; and on a board that has none, to the RAM of the chip, because an app has to run all the same |
 | **The rest of the system** | the usual rule: the small one to the RAM of the chip while more than **64 KB** remain (`pal::kHomeReserveBytes`) and the big one (≥ 4 KB) to the extra memory |
 
 Until 0.192.93 the interpreter followed the rule of the second row: a block of four kilobytes or more went to
-the PSRAM and the small ones stayed in the RAM while there was room. What there is now is what the owner asked
-for —**a Lua machine is the biggest thing this system asks for and the internal RAM is what the drivers, the
-stack and the file system argue over**—: every request of the interpreter comes out of the big house or fails,
-and the door is called `IExtraMemory::allocate_in_the_extra` (0.192.94). The price is the usual one and has to
-be said: the PSRAM is slower than the RAM of the chip, and a table, big or small, that lives there is read with
-more cycles.
+the PSRAM and the small ones stayed in the RAM while there was room. Since 0.192.94 every request of the
+interpreter comes out of the big house or fails, and the door is called `IExtraMemory::allocate_in_the_extra`.
+The price is the usual one and has to be said: the PSRAM is slower than the RAM of the chip, and a table, big
+or small, that lives there is read with more cycles.
 
-**Measured on the emulator** (T5S3, the launcher in front, `mem lua`):
+**Measured on the emulator before the arena** (0.192.93, T5S3, the launcher in front, `mem lua`):
 
 ```
 asked for           210.3 KB
 in the board's RAM   0 B in 0 block(s)
 in the PSRAM        210.3 KB in 2432 block(s)
 ```
+
+Since 1.2.15 those two last rows are the arena: `arena`, `arena in RAM` and `arena in PSRAM`, with the bytes
+and the segments of each house, because the live bytes all live inside it. `mem blocks` no longer loses rows
+for Lua.
 
 **And the RAM of the chip is left almost untouched**: `mem` says `ram in use 352 B of 158.9 KB` with the launcher
 and its page running, where it used to say 96.0 KB. The two thousand four hundred requests are, almost all of
@@ -192,7 +211,8 @@ look at is `ram in use` from `mem`, which is another thing.
 
 1. `run <app>` (or the `lua` of the prompt, or an alarm window) → `luabind::start(Boot, limit)`.
 2. `lua_newstate(&counting_alloc, &g_alloc)`: **Lua asks for its own state** around two kilobytes, and from then
-   on everything goes through the same allocator. If it does not fit, `start` returns `false` and nothing is left.
+   on everything goes through the same allocator; the first request opens the first segment of the arena. If it
+   does not fit, `start` returns `false`, the arena closes and nothing is left.
 3. `open_everything` inside a `lua_pcall`: the libraries (base, string, table, math, coroutine, utf8), the
    promises, the shell session, the administrator package if the manifest asked for it, and **the globals are
    sealed** (`seal_globals`): after this an app cannot invent a global.
@@ -203,11 +223,11 @@ look at is `ram in use` from `mem`, which is another thing.
    ceiling here would kill the process instead of returning an error).
 6. Every turn of the kernel is **one `lua_resume`** of that coroutine: the app runs until it waits for a promise
    or until the counter takes the turn away (20 000 instructions by default).
-7. `stop()` → `lua_close`: every block returns to the PAL through the same door it came in, and the RAM and the
-   PSRAM stay as they were.
+7. `stop()` → `lua_close`: every block returns to the arena and `pool::close()` gives the segments back to the
+   PAL through the door they came in, and the RAM and the PSRAM stay as they were.
 
-**Nothing of the machine lives on the C stack**: the Lua stack, the tables and the coroutines are blocks of these
-two houses like any other, and that is why `mem` counts them in `lua` and `mem lua` spreads them out.
+**Nothing of the machine lives on the C stack**: the Lua stack, the tables and the coroutines are chunks of the
+arena like any other, and that is why `mem` counts them in `lua` and `mem lua` says the arena and its segments.
 
 ## The prompt as an interpreter (`lua`)
 

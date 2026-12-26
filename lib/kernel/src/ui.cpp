@@ -4501,11 +4501,10 @@ const uint8_t* pack_preload(const char* full, uint32_t& bytes, const hal::Stat* 
   }
   if (block == nullptr) {
     pack_cache_record_failure(hash);
-    const pal::MemoryLeft left = pal::memory_left(true, true);
+    const pal::MemoryLeft left = pal::memory_left(true, false);
     log_printf(pal::kLogWarn, "UI",
-               "pack %s: no contiguous %u B of the extra memory (its biggest piece is %u B), its sprites are "
-               "read from the card",
-               full, static_cast<unsigned>(info.size), static_cast<unsigned>(left.largest_free_bytes));
+               "pack %s: no contiguous %u B of the extra memory (%u B free), its sprites are read from the card",
+               full, static_cast<unsigned>(info.size), static_cast<unsigned>(left.free_bytes));
     return nullptr;
   }
   const bool carved = arena_at != kNotInArena;

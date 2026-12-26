@@ -770,7 +770,9 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     info.min_free_bytes =
         static_cast<uint32_t>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     // **What a page could still take**: the pieces do not add up, and the board has the number of the
-    // biggest one (docs/75).
+    // biggest one (docs/75). **This walk is the internal heap** —a quarter of a megabyte and a few hundred
+    // blocks— and it is paid; the same question over the eight megabytes of PSRAM is not answered this way
+    // (`memory_left` and `memory_can_give` below, docs/95).
     info.largest_free_bytes =
         static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     // **And what this home can give when it has nothing inside** (0.192.92): the total of the same capability the two numbers above
@@ -1575,10 +1577,27 @@ MemoryLeft memory_left(bool extra, bool with_largest) {
   out.counted = true;
   out.free_bytes = heap_caps_get_free_size(caps);
   out.lowest_free_bytes = heap_caps_get_minimum_free_size(caps);
-  // **The largest block walks the whole TLSF pool under the heap lock**, long enough to trip the
-  // interrupt watchdog on a fragmented PSRAM: the drawing caches ask for the free counter alone (docs/75).
-  if (with_largest) out.largest_free_bytes = heap_caps_get_largest_free_block(caps);
+  // **And the largest piece is not asked here** (1.2.17, measured on the owner's T5S3 Pro): `heap_caps_get_largest_free_block`
+  // walks the whole TLSF pool holding the heap's lock —a portmux critical section, with the interrupts masked— and the
+  // interrupt watchdog is three hundred milliseconds; a `mem` with ninety blocks in the PSRAM spent them there and
+  // panicked. `with_largest` stays in the signature because the question is the PAL's, and the answer of a board is
+  // that this is not a walk it can pay: `memory_can_give` asks the allocator instead (docs/75, docs/95).
+  (void)with_largest;
   return out;
+}
+
+// **The room asked to the allocator and not to a walk** (1.2.17, docs/75): a reservation of the size and its answer,
+// given back at once. A pool that has no piece that big answers null in one look; one that has it pays the fill of the
+// bytes and gives them back, which on the path of a failed ask is a few milliseconds.
+bool memory_can_give(bool extra, size_t bytes) {
+  if (bytes == 0) return true;
+  if (extra && heap_caps_get_total_size(kExtraCaps) == 0) return false;
+  const uint32_t caps = extra ? kExtraCaps : kHomeCaps;
+  if (bytes > heap_caps_get_free_size(caps)) return false;
+  void* probe = heap_caps_malloc(bytes, caps);
+  if (probe == nullptr) return false;
+  heap_caps_free(probe);
+  return true;
 }
 
 void set_memory_bytes(uint32_t home_bytes, uint32_t extra_bytes) {

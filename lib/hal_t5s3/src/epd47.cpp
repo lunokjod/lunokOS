@@ -236,7 +236,7 @@ void Epd47::dirty_glass(uint16_t& gx0, uint16_t& gy0, uint16_t& gx1, uint16_t& g
 void Epd47::clear(uint8_t level) {
   if (frame_ == nullptr) return;
   const uint8_t nibble = static_cast<uint8_t>(level & 0x0F);
-  memset(frame_, static_cast<int>((nibble << 4) | nibble), static_cast<size_t>(kGlassW) * kGlassStride);
+  memset(frame_, static_cast<int>((nibble << 4) | nibble), kGlassBytes);
   mark(0, 0, width(), height());
 }
 
@@ -314,7 +314,7 @@ bool Epd47::wash_the_glass() {
   // **The page and the idea of the screen, both of them on paper** (0.192.11): the caller's buffer is left white —that is what the screen is about to
   // be— and epdiy's own idea of the panel too, so the first page that comes does not carry a diff against a picture that is no longer there
   // (docs/50).
-  memset(frame_, 0xFF, static_cast<size_t>(kGlassW) * kGlassStride);
+  memset(frame_, 0xFF, kGlassBytes);
   epd_hl_set_all_white(&g_state);
   const uint32_t started = static_cast<uint32_t>(esp_timer_get_time());
   // **And the screen, with the cycle of its waveform**: `epd_clear()` pushes the whole screen through three rounds of dark and white —the

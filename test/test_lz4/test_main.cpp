@@ -30,6 +30,13 @@ const uint8_t kLiterals[] = {0xFF, 0x19, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x0
 
 uint8_t g_out[512];
 
+// **The compressor's harness** (1.2.16, docs/70): a table the caller lends and room for the biggest block it may
+// write, so a round trip can be tried over anything.
+uint16_t g_table[lz4::kTableWords];
+uint8_t g_plain[8192];
+uint8_t g_packed[8192 + 8192 / 255 + 32];
+uint8_t g_back[8192];
+
 }  // namespace
 
 // **The blocks come back as the bytes they were**: a sentence with matches, a run whose match overlaps its
@@ -78,11 +85,92 @@ static void test_a_block_that_is_not_one_is_refused(void) {
                         static_cast<int>(lz4::block(kHello, sizeof(kHello), nullptr, sizeof(g_out), written)));
 }
 
+// **A block compressed by this library comes back as what it was and takes fewer bytes** (1.2.16, docs/70, docs/75):
+// a text that repeats itself, a run of equal bytes whose match overlaps its own output, the short blocks that are all
+// literals, an empty block and a block that does not compress at all.
+static void test_a_block_compressed_comes_back_as_what_it_was(void) {
+  uint32_t written = 0;
+  for (uint32_t i = 0; i < 4000; ++i) {
+    const char text[] = "launcher app=list version=1.0 board=t5s3\n";
+    g_plain[i] = static_cast<uint8_t>(text[i % (sizeof(text) - 1)]);
+  }
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::compress(g_plain, 4000, g_packed, sizeof(g_packed), g_table, written)));
+  TEST_ASSERT_GREATER_THAN_UINT32(0, written);
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(4000, written, "a text that repeats itself did not compress");
+  uint32_t unpacked = 0;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::block(g_packed, written, g_back, sizeof(g_back), unpacked)));
+  TEST_ASSERT_EQUAL_UINT32(4000, unpacked);
+  TEST_ASSERT_EQUAL_MEMORY(g_plain, g_back, 4000);
+
+  // A run of one byte: the match overlaps the output it is copying.
+  for (uint32_t i = 0; i < 300; ++i) g_plain[i] = 'a';
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::compress(g_plain, 300, g_packed, sizeof(g_packed), g_table, written)));
+  TEST_ASSERT_LESS_THAN_UINT32(20, written);
+  unpacked = 0;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::block(g_packed, written, g_back, sizeof(g_back), unpacked)));
+  TEST_ASSERT_EQUAL_UINT32(300, unpacked);
+  for (uint32_t i = 0; i < 300; ++i) TEST_ASSERT_EQUAL_UINT8('a', g_back[i]);
+
+  // Every short block is literals, and the empty one is a single token.
+  for (uint32_t len = 1; len <= 20; ++len) {
+    for (uint32_t i = 0; i < len; ++i) g_plain[i] = static_cast<uint8_t>('A' + i);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                          static_cast<int>(lz4::compress(g_plain, len, g_packed, sizeof(g_packed), g_table, written)));
+    unpacked = 0;
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                          static_cast<int>(lz4::block(g_packed, written, g_back, sizeof(g_back), unpacked)));
+    TEST_ASSERT_EQUAL_UINT32(len, unpacked);
+    TEST_ASSERT_EQUAL_MEMORY(g_plain, g_back, len);
+  }
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::compress(g_plain, 0, g_packed, sizeof(g_packed), g_table, written)));
+  TEST_ASSERT_EQUAL_UINT32(1, written);
+  unpacked = 7;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::block(g_packed, written, g_back, sizeof(g_back), unpacked)));
+  TEST_ASSERT_EQUAL_UINT32(0, unpacked);
+
+  // Bytes that do not repeat: whatever comes out has to come back the same.
+  for (uint32_t i = 0; i < 1000; ++i) g_plain[i] = static_cast<uint8_t>((i * 37u + (i >> 3)) & 0xFFu);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::compress(g_plain, 1000, g_packed, sizeof(g_packed), g_table, written)));
+  unpacked = 0;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kOk),
+                        static_cast<int>(lz4::block(g_packed, written, g_back, sizeof(g_back), unpacked)));
+  TEST_ASSERT_EQUAL_UINT32(1000, unpacked);
+  TEST_ASSERT_EQUAL_MEMORY(g_plain, g_back, 1000);
+}
+
+// **What cannot be compressed is refused with its word** (1.2.16, docs/70): no room in the output, a null pointer
+// and an input over the sixteen bits of the positions.
+static void test_a_block_that_cannot_be_compressed_says_why(void) {
+  uint32_t written = 0;
+  for (uint32_t i = 0; i < 40; ++i) g_plain[i] = static_cast<uint8_t>('a' + (i % 26));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kNoRoom),
+                        static_cast<int>(lz4::compress(g_plain, 40, g_packed, 8, g_table, written)));
+  TEST_ASSERT_EQUAL_UINT32(0, written);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kBadData),
+                        static_cast<int>(lz4::compress(nullptr, 40, g_packed, sizeof(g_packed), g_table, written)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kBadData),
+                        static_cast<int>(lz4::compress(g_plain, 40, nullptr, sizeof(g_packed), g_table, written)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kBadData),
+                        static_cast<int>(lz4::compress(g_plain, 40, g_packed, sizeof(g_packed), nullptr, written)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(lz4::kBadData),
+                        static_cast<int>(lz4::compress(g_plain, lz4::kMaxPlain + 1, g_packed, sizeof(g_packed), g_table,
+                                                       written)));
+}
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
   UNITY_BEGIN();
   RUN_TEST(test_a_block_comes_back_as_what_it_was);
   RUN_TEST(test_a_block_that_is_not_one_is_refused);
+  RUN_TEST(test_a_block_compressed_comes_back_as_what_it_was);
+  RUN_TEST(test_a_block_that_cannot_be_compressed_says_why);
   return UNITY_END();
 }

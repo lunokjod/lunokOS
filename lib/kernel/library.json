@@ -7,7 +7,8 @@
     "epub": "*",
     "luabind": "*",
     "ttf": "*",
-    "img": "*"
+    "img": "*",
+    "lz4": "*"
   },
   "build": {
     "flags": [

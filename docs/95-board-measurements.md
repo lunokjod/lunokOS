@@ -1431,6 +1431,52 @@ is a `[POWER] cpu … from …` line in between. `wait_cpu("a paint")` lowers th
 and a paint that at 80 MHz takes three times what the *gather* costs is time in which the outside world can
 arrive late.
 
+## `mem` panicking on the T5S3 Pro: the walk of the largest piece (1.2.17, the owner's board)
+
+The owner's T5S3 Pro printed every row of `mem` and then panicked on the last one, the `extra largest` row
+that the pack arena had added (`bd4614c1`, 25/12):
+
+```
+  extra memory        5.8 MB of 8.0 MB usable
+Guru Meditation Error: Core  0 panic'ed (Interrupt wdt timeout on CPU0).
+```
+
+Read with the build's ELF, `0x421c2d72` is `multi_heap_get_info_tlsf`, called through `tlsf_walk_pool` ←
+`multi_heap_get_info` ← `heap_caps_get_info` ← `heap_caps_get_largest_free_block` ← `pal::memory_left` ←
+`kernel::shell::print_mem`. `EXCCAUSE 0x5` is IDF's pseudo reason `PANIC_RSN_INTWDT_CPU0`: the interrupt
+watchdog is three hundred milliseconds (`CONFIG_ESP_INT_WDT_TIMEOUT_MS=300`) and is fed by the tick of CPU0,
+which cannot run inside a portmux critical section —and `MULTI_HEAP_LOCK` is one, the whole walk is done with
+the interrupts masked—.
+
+**The numbers on the board make that walk impossible with a healthy pool**: `mem blocks` says 84 blocks
+booked, `mem lua` 4 arena segments, and the rows account for the 2.2 MB the PSRAM shows as used (the view
+canvas of 540×892 at four bits is 240 840 B, the table of canvases 45 056 B, the image cache 66 entries, the
+arena 512 KB, the session 128 KB, and epdiy's three framebuffers ~1 MB which are not in the books). Ninety
+blocks of a healthy pool are a walk of microseconds; the internal heap's walk —`largest block`, a quarter of a
+megabyte with more blocks than that— answers in this same command. **What the walk proves is that it did not
+end, and the rule is the one measured on the Paper**: the place of an `Interrupt wdt timeout` is the code
+that was running, not the code that is to blame.
+
+**And the writer was found with the same board and `mem check`** (1.2.18). With `LUNOK_MEMORY_GUARDS=1`
+flashed, `mem check` walked the two heaps and said, word by word, where the heap was not what it should be:
+
+```
+CORRUPT HEAP: Invalid data at 0x3c2ef72c. Expected 0xfefefefe got 0xffffffff
+```
+
+`0xFE` is the fill of a **free** region of the pool (comprehensive poisoning, `FREE_FILL_PATTERN`), and
+`0xFF` is paper. `Epd47::clear` and `Epd47::wash_the_glass` filled **`kGlassW * kGlassStride`** bytes of
+epdiy's framebuffer —960 × 480 = **460 800**— where the buffer is `epd_width() / 2 * epd_height()`, the rows
+times the stride, 540 × 480 = **259 200**: 201 600 bytes of white past the end of `front_fb`, into the free
+PSRAM of the heap, and the first walk that came after the first white page (`mem`'s `extra largest`) found the
+block's size word under paper and never came out. The file is `lib/hal_t5s3` —only this board builds it—,
+which is why the Paper never saw it. Now the frame is `kGlassBytes`, one number in the header, and the trap is
+written down there.
+
+**And the rule that stays**: the biggest piece of the extra memory is not answered by walking it. `pal::memory_left`
+leaves `largest_free_bytes` at zero on a board, `mem` no longer prints that row, and the relief asks
+`pal::memory_can_give` —a reservation of the size, given back at once— (docs/75).
+
 ## What **does not** need measuring yet
 
 - **The touch sample rate**: counting frames with the finger (E-6). The frame is already measured.

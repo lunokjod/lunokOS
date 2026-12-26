@@ -2260,18 +2260,19 @@ size_t used_bytes();
 size_t peak_bytes();
 size_t limit_bytes();
 
-// **Where the interpreter lives** (0.192.93, the owner: *«What kind of memory is it talking about? 384.1Kb is a lot... where does it get it? which part is dram which
-// psram which other types?»*): `used_bytes` is a sum and does not say in which of the two houses of the board the bytes are. The interpreter
-// asks the PAL for **one block per Lua object**, and the PAL gives them from the chip's RAM for the small ones and from the PSRAM for the big ones —and for the small
-// ones too, when the RAM is about to fall below its floor—, which means the split cannot be deduced from the size: it is counted on every
-// request (docs/20, docs/75).
-struct Homes {
-  size_t ram_bytes = 0;      // what lives in the RAM of the chip
-  uint32_t ram_blocks = 0;   // and in how many pieces, which is what the fragmentation says
-  size_t extra_bytes = 0;    // what lives in the extra memory (the PSRAM)
-  uint32_t extra_blocks = 0;
+// **The arena of the interpreter** (1.2.15, docs/20, docs/75): the PAL gives the interpreter a few big blocks —segments— and every
+// Lua value lives inside them, so the books of the memory see one block per segment and not the thousands of small blocks a machine
+// has open. `used_bytes` is what the interpreter has asked for and is alive; `arena` is what the PAL has given for all of it, and in
+// which house. `mem lua` says the two apart (docs/20, docs/75).
+struct ArenaStats {
+  size_t reserved_bytes = 0;      // the bytes the PAL has given in segments
+  size_t reserved_in_ram = 0;     // of those, in the RAM of the chip
+  size_t reserved_in_extra = 0;   // of those, in the extra memory (the PSRAM)
+  uint32_t segments = 0;
+  uint32_t segments_in_ram = 0;
+  uint32_t segments_in_extra = 0;
 };
-Homes homes();
+ArenaStats arena();
 
 // **The turn budget: how much of the app's own code a turn is worth before the kernel takes it back** (0.90.0, a
 // setting since 0.174.7). The count hook of the interpreter counts in blocks of two thousand instructions and, when a

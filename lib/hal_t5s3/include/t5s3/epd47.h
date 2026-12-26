@@ -142,6 +142,10 @@ class Epd47 : public ISurface {
   static const uint16_t kGlassW = 960;
   static const uint16_t kGlassH = 540;
   static const uint16_t kGlassStride = kGlassW / 2;
+  // **The whole frame is the rows times the stride** and not the width times the stride: epdiy's buffer is
+  // `epd_width() / 2 * epd_height()`, 259 200 bytes, and the product of the width was 460 800 —201 600 bytes of
+  // paper past the end, into the free PSRAM of the heap (1.2.18, the owner's board, docs/95).
+  static const uint32_t kGlassBytes = static_cast<uint32_t>(kGlassH) * kGlassStride;
   static const uint16_t kPageW = 540;
   static const uint16_t kPageH = 960;
 

@@ -969,6 +969,15 @@ MemoryLeft memory_left(bool extra, bool with_largest) {
   return out;
 }
 
+// **The room, from the spans of the home**: the emulator's heap is a list of its own and walking it is what the PC
+// does for a living, which is why this PAL still answers `largest_free_bytes` and a board does not (docs/75, docs/85).
+bool memory_can_give(bool extra, size_t bytes) {
+  if (bytes == 0) return true;
+  const uint8_t home = extra ? kExtra : kHome;
+  if (g_home[home].base == nullptr) return false;
+  return home_largest(home) >= round_up(bytes);
+}
+
 // **The region of a home, cut into one free chunk**: the run says how big the board's two homes are and
 // this is where they become a heap. Calling it again starts the books over —the old regions are given
 // back— so it only makes sense before the system takes its first block (docs/85).

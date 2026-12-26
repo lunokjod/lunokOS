@@ -85,7 +85,9 @@ size_t bytes_held();
 // **And the cache also lives on the disk** (0.189.7): the block of a session is written to `/session/<app>/<key>` —the card's
 // folder when there is a card and the flash's when there is not— and read back the next time the app asks for it. That is
 // what makes a cache outlive the board: the launcher of this system is the app that pays for a cold start, and a board
-// that is switched off once a day started cold every morning (docs/30, docs/75).
+// that is switched off once a day started cold every morning. **Since 1.2.16 the file is compressed with LZ4 and unpacked
+// when the bytes are claimed**; the park line in the log says the bytes left on the disk and the saving (docs/30, docs/70,
+// docs/75).
 //
 // **The memory is given back only when it is short**: the block of the app that has just ended stays where it is —the next
 // run of that app finds it without touching the card— and the allocator takes it when something else does not fit, writing
@@ -150,9 +152,10 @@ Parked flush(const char* app);
 Parked park_all(const char* why);
 
 // **What has been written, counted on the disk** (0.189.18, the owner: *«Will it have given time to write it all to the SD?? everything shut down
-// very fast»*): every block of the memory is looked for as a file of `/session/<app>/<key>` and its size compared with the
-// block's. A count and not a `bool`, because what a person wants to read is «2 of 2» and what a log has to show is the
-// number that did not land. It is a `stat` per block and it is asked once, on the way out (docs/75).
+// very fast»*): every block of the memory is looked for as a file of `/session/<app>/<key>` and the plain size its header says
+// (or the file's size for one of the versions before) is compared with the block's. A count and not a `bool`, because what a
+// person wants to read is «2 of 2» and what a log has to show is the number that did not land. It is a `stat` per block and it
+// is asked once, on the way out (docs/75).
 struct Checked {
   uint32_t files = 0;
   uint32_t ok = 0;

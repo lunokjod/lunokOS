@@ -180,12 +180,14 @@ bool serial_release(const char* by) {
 #if LUNOK_GLASS
 // **The bytes free are not the room**: a fragmented extra memory has megabytes free and no piece the size of
 // the ask, so the relief that stops here leaves the ask to fail again. This is the path of a failure and not
-// the drawing path, so the walk of the largest piece is paid here and nowhere else (docs/75).
+// the drawing path, so the question is paid here and nowhere else —and it is asked to the allocator, which is
+// the only one that can answer it on a board: the walk of the largest piece holds the heap's lock with the
+// interrupts masked and the T5S3 Pro's interrupt watchdog does not survive it (docs/75, docs/95).
 bool there_is_room_for(size_t asked) {
-  const pal::MemoryLeft extra = pal::memory_left(true, true);
-  if (extra.counted) return extra.free_bytes >= asked && extra.largest_free_bytes >= asked;
-  const pal::MemoryLeft home = pal::memory_left(false, true);
-  return !home.counted || (home.free_bytes >= asked && home.largest_free_bytes >= asked);
+  const pal::MemoryLeft extra = pal::memory_left(true, false);
+  if (extra.counted) return extra.free_bytes >= asked && pal::memory_can_give(true, asked);
+  const pal::MemoryLeft home = pal::memory_left(false, false);
+  return !home.counted || (home.free_bytes >= asked && pal::memory_can_give(false, asked));
 }
 #endif
 

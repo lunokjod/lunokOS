@@ -8570,7 +8570,7 @@ void test_the_dungeon_o_clock_wakes_on_the_full_map_page(void) {
   TEST_ASSERT_EQUAL_STRING("dungeon_o_clock", record);
   hal::IStorage* card = hal::platform().storage("/sd");
   TEST_ASSERT_NOT_NULL(card);
-  TEST_ASSERT_TRUE_MESSAGE(read_text(card, "/session/dungeon_o_clock/state", state, sizeof(state)),
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("dungeon_o_clock", "state", state, sizeof(state)) > 0,
                            "the map page must survive the sleep");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=map"), state);
 
@@ -9379,7 +9379,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("card_kingdom", kernel::shell::app_id(), g_out);
   char parked_state[1024] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/card_kingdom/state", parked_state, sizeof(parked_state)),
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("card_kingdom", "state", parked_state, sizeof(parked_state)) > 0,
                            "the card at the edge was not saved as shape");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(parked_state, "screen=game"), parked_state);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(parked_state, "side=left"), parked_state);
@@ -9461,18 +9461,18 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   // **The shape of the page is the session of the app, and the reign is not**: the block carries the layout (docs/30, docs/45).
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/card_kingdom/state", saved, sizeof(saved)),
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("card_kingdom", "state", saved, sizeof(saved)) > 0,
                            "the page saved no shape");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "v3"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "screen=game"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "focus=medieval_times"), saved);
   // **The open deck is its own session and the capture goes with the app** (docs/30, docs/75).
   char status[128] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/card_kingdom/status", status, sizeof(status)),
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("card_kingdom", "status", status, sizeof(status)) > 0,
                            "the deck in play was not remembered");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(status, "medieval_times"), status);
-  TEST_ASSERT_FALSE_MESSAGE(read_text(storage, "/session/card_kingdom/card", saved, sizeof(saved)),
-                            "the capture of the card must be thrown away with the page");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, static_cast<uint32_t>(kernel::session::copy("card_kingdom", "card", saved, sizeof(saved))),
+                                   "the capture of the card must be thrown away with the page");
 
   // **A bar at its edge kills the king**: the treasurer's tax takes the treasury to the hundred, and the card that comes
   // after the choice is the ending of that bar and that edge (res/decks/medieval_times/endings.txt).
@@ -10758,7 +10758,7 @@ void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the demo did not end when it was asked");
 
   char saved[1024] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/tetris/state", saved, sizeof(saved)),
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("tetris", "state", saved, sizeof(saved)) > 0,
                            "the demo saved no shape of the page");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "demo=1"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "well="), saved);
@@ -16579,7 +16579,7 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
   hal::Stat info;
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/probe/cache", info), "the card has no file of that session");
-  TEST_ASSERT_EQUAL_UINT32(512, info.size);
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(512, static_cast<uint32_t>(info.size), "the session file is not compressed");
 
   // **And the request after is the cache that was there** and not a block of zeroes: that is the whole point of the card.
   block = kernel::session::acquire("probe", "cache", 512, got);
@@ -16601,8 +16601,84 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   kernel::session::release_all();
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
   TEST_ASSERT_TRUE(kernel::vfs::stat("/session/probe/cache", info));
-  TEST_ASSERT_EQUAL_UINT32(512, info.size);
+  TEST_ASSERT_LESS_THAN_UINT32(512, static_cast<uint32_t>(info.size));
 
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The session files are compressed with LZ4** (1.2.16, docs/70, docs/75): a cache that repeats itself takes a fraction of its
+// bytes on the disk, comes back whole through the two doors that read it (the block and `copy`), the park line says how many
+// bytes were left on the disk and how many were saved, and a file of the versions before (no header) is still a session.
+void test_a_session_is_compressed_on_the_disk_and_says_how_much_it_saved(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  kernel::session::release_all();
+  kernel::session::forget(nullptr);
+
+  static const char kLine[] = "app=launcher;version=1.0;board=t5s3;icon=launcher.png\n";
+  const size_t line_len = sizeof(kLine) - 1;
+  const size_t kBytes = 9000;  // more than two chunks of 4096
+  size_t got = 0;
+  void* block = kernel::session::acquire("probe", "cache", kBytes, got);
+  TEST_ASSERT_NOT_NULL(block);
+  TEST_ASSERT_EQUAL_UINT32(kBytes, static_cast<uint32_t>(got));
+  for (size_t i = 0; i < kBytes; ++i) static_cast<char*>(block)[i] = kLine[i % line_len];
+
+  capture_begin();
+  TEST_ASSERT_TRUE(kernel::session::release("probe", "cache"));
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " B saved ("), g_out);
+
+  hal::Stat info;
+  TEST_ASSERT_TRUE(kernel::vfs::stat("/session/probe/cache", info));
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(static_cast<uint32_t>(kBytes / 8), static_cast<uint32_t>(info.size),
+                                       "a text that repeats itself did not compress");
+
+  // **And it comes back whole through the block door** the interpreter uses.
+  block = kernel::session::acquire("probe", "cache", kBytes, got);
+  TEST_ASSERT_NOT_NULL(block);
+  TEST_ASSERT_EQUAL_UINT32(kBytes, static_cast<uint32_t>(got));
+  bool same = true;
+  for (size_t i = 0; i < kBytes; ++i) {
+    if (static_cast<char*>(block)[i] != kLine[i % line_len]) {
+      same = false;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(same, "the block did not come back as it was");
+
+  // **And through the cold reader**, which unpacks the file the memory is no longer holding.
+  kernel::session::release_all();
+  TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
+  char head[128] = {0};
+  const size_t copied = kernel::session::copy("probe", "cache", head, sizeof(head));
+  TEST_ASSERT_EQUAL_UINT32(sizeof(head), static_cast<uint32_t>(copied));
+  bool same_head = true;
+  for (size_t i = 0; i < sizeof(head); ++i) {
+    if (head[i] != kLine[i % line_len]) same_head = false;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(same_head, "the cold reader did not unpack the session");
+
+  // **A file of the versions before the compressor is still a session**: no header, the bytes are the block.
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/session/probe");
+  TEST_ASSERT_TRUE(write_text(storage, "/session/probe/old", "old raw session"));
+  const size_t old_len = strlen("old raw session");
+  char back[32] = {0};
+  TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(old_len),
+                           static_cast<uint32_t>(kernel::session::copy("probe", "old", back, sizeof(back))));
+  TEST_ASSERT_EQUAL_STRING("old raw session", back);
+  block = kernel::session::acquire("probe", "old", old_len, got);
+  TEST_ASSERT_NOT_NULL(block);
+  TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(old_len), static_cast<uint32_t>(got));
+  TEST_ASSERT_EQUAL_MEMORY("old raw session", block, old_len);
+
+  kernel::session::forget(nullptr);
   emu::Options opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
@@ -16639,9 +16715,9 @@ void test_the_sessions_are_parked_before_the_board_goes_down(void) {
   TEST_ASSERT_EQUAL_UINT32(0, first.unchanged);
 
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/launcher/apps", info), "the parker wrote no file");
-  TEST_ASSERT_EQUAL_UINT32(256, info.size);
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(256, static_cast<uint32_t>(info.size), "the launcher's session is not compressed");
   TEST_ASSERT_TRUE(kernel::vfs::stat("/session/reader/index", info));
-  TEST_ASSERT_EQUAL_UINT32(128, info.size);
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(128, static_cast<uint32_t>(info.size), "the reader's session is not compressed");
   // **And the memory has not been touched**: what is parked is still the app's while the run lasts.
   TEST_ASSERT_EQUAL_UINT32(2, kernel::session::count());
   TEST_ASSERT_EQUAL_UINT32(384, static_cast<uint32_t>(kernel::session::bytes_held()));
@@ -16755,7 +16831,7 @@ void test_the_memory_is_short_and_the_other_apps_go_before_the_one_in_front(void
   kernel::session::relieve("front", nullptr, 8192);
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/front/cache", info), "the app in front went without being parked");
-  TEST_ASSERT_EQUAL_UINT32(1024, info.size);
+  TEST_ASSERT_LESS_THAN_UINT32(1024, static_cast<uint32_t>(info.size));
   // And it comes back from the card the next time it is asked for, which is the price of the memory being short.
   void* back = kernel::session::acquire("front", "cache", 1024, got);
   TEST_ASSERT_NOT_NULL(back);
@@ -25950,7 +26026,7 @@ static void test_the_cross_of_the_map_empties_the_search(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
   // **The name is not there**: the block of the view is saved on closing and says what the box had, and without a search there is no line.
   char saved[256] = {0};
-  const bool has_state = read_text(storage, "/session/map/state", saved, sizeof(saved));
+  const bool has_state = kernel::session::copy("map", "state", saved, sizeof(saved)) > 0;
   TEST_ASSERT_TRUE_MESSAGE(has_state, "the map saved no state of the view");
   TEST_ASSERT_NULL_MESSAGE(strstr(saved, "search="), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "zoom="), saved);
@@ -26099,7 +26175,7 @@ void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
   // **And the chosen layer is saved with the view**: a person finds it when coming back (docs/45).
   char saved[256] = {0};
-  const bool has_state = read_text(storage, "/session/map/state", saved, sizeof(saved));
+  const bool has_state = kernel::session::copy("map", "state", saved, sizeof(saved)) > 0;
   TEST_ASSERT_TRUE_MESSAGE(has_state, "the map saved no state of the view");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "look=osm"), saved);
 
@@ -36791,6 +36867,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_step_of_the_dial_in_the_launcher_paints_the_cells_it_crosses);
   RUN_TEST(test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page);
   RUN_TEST(test_a_session_goes_to_the_disk_and_comes_back);
+  RUN_TEST(test_a_session_is_compressed_on_the_disk_and_says_how_much_it_saved);
   RUN_TEST(test_the_sessions_are_parked_before_the_board_goes_down);
   RUN_TEST(test_a_big_session_block_has_no_pointer_and_still_works);
   RUN_TEST(test_the_memory_is_short_and_the_other_apps_go_before_the_one_in_front);

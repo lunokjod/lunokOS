@@ -1098,14 +1098,9 @@ void print_mem() {
     human_bytes(extra.chip_bytes, other, sizeof other);
     snprintf(value + strlen(value), sizeof value - strlen(value), ", of %s on the chip (psram)", other);
     row("", value);
-    // **And the biggest piece it can give in one block**, because bytes free in pieces are not room: a pack of
-    // six hundred kilobytes fails with megabytes free (docs/75). The walk of the largest piece is long on a
-    // fragmented pool and this is a command typed by a person, not a paint.
-    const pal::MemoryLeft left = pal::memory_left(true, true);
-    if (left.counted) {
-      human_bytes(left.largest_free_bytes, value, sizeof value);
-      row("extra largest", value);
-    }
+    // **And the biggest piece it could give in one block is not printed** (1.2.17, the owner's T5S3 Pro): that number
+    // is a walk of the whole TLSF pool holding the heap's lock with the interrupts masked, and on eight megabytes it
+    // outlived the interrupt watchdog; the bytes free are the number a person reads here (docs/75, docs/95).
   } else {
     row("extra memory", "none on this board");
   }
@@ -1200,9 +1195,9 @@ void print_mem_himem() {
 //
 //   · **asked for** is what its allocator has asked for: the sum of the bytes of every live Lua value (a string, a table, a
 //     closure, the state), which is the number that has to square with the ceiling;
-//   · **in the board's RAM** and **in the PSRAM** are the same bytes spread over the two houses of the board, with the pieces of
-//     each one: a Lua machine asks the PAL for **one block per value**, and the PAL gives blocks of the chip's RAM to the small ones and of the PSRAM
-//     to the big ones —and to the small ones too when the RAM goes below its floor—, so the distribution cannot be deduced from the size;
+//   · **arena** is what the PAL has given for all of it, in segments, and **arena in RAM** and **arena in PSRAM** split those
+//     segments between the two houses of the board: every Lua value lives inside the arena, so the books of the memory see the
+//     segments and not the thousands of small blocks a machine has open (1.2.15, docs/20, docs/75);
 //   · **worst** is the worst moment (the number that says whether the app was about not to fit) and **how full** the piece of the ceiling that is full;
 //   · **outside it** are the session memories, which live outside the allocator of the interpreter (docs/30, docs/20, docs/75).
 //
@@ -1226,19 +1221,23 @@ void print_mem_lua() {
   const size_t now = luabind::used_bytes();
   const size_t peak = luabind::peak_bytes();
   const size_t limit = luabind::limit_bytes();
-  const luabind::Homes homes = luabind::homes();
+  const luabind::ArenaStats arena = luabind::arena();
   const char* who = luabind::app_id();
   row("running", (who != nullptr && who[0] != '\0') ? who : "the prompt's own");
   human_bytes(static_cast<uint64_t>(now), value, sizeof value);
   row("asked for", value);
-  human_bytes(static_cast<uint64_t>(homes.ram_bytes), value, sizeof value);
-  snprintf(value + strlen(value), sizeof value - strlen(value), " in %u block(s)",
-           static_cast<unsigned>(homes.ram_blocks));
-  row("in the board's RAM", value);
-  human_bytes(static_cast<uint64_t>(homes.extra_bytes), value, sizeof value);
-  snprintf(value + strlen(value), sizeof value - strlen(value), " in %u block(s)",
-           static_cast<unsigned>(homes.extra_blocks));
-  row("in the PSRAM", value);
+  human_bytes(static_cast<uint64_t>(arena.reserved_bytes), value, sizeof value);
+  snprintf(value + strlen(value), sizeof value - strlen(value), " in %u segment(s)",
+           static_cast<unsigned>(arena.segments));
+  row("arena", value);
+  human_bytes(static_cast<uint64_t>(arena.reserved_in_ram), value, sizeof value);
+  snprintf(value + strlen(value), sizeof value - strlen(value), " in %u segment(s)",
+           static_cast<unsigned>(arena.segments_in_ram));
+  row("arena in RAM", value);
+  human_bytes(static_cast<uint64_t>(arena.reserved_in_extra), value, sizeof value);
+  snprintf(value + strlen(value), sizeof value - strlen(value), " in %u segment(s)",
+           static_cast<unsigned>(arena.segments_in_extra));
+  row("arena in PSRAM", value);
   human_bytes(static_cast<uint64_t>(peak), value, sizeof value);
   if (limit > 0) {
     human_bytes(static_cast<uint64_t>(limit), other, sizeof other);

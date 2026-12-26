@@ -24,6 +24,7 @@ extern "C" {
 
 #include "pal/pal.h"
 #include "hal/hal.h"
+#include "arena.h"
 // **The trace of the gesture** (0.188.2): a swipe that does not turn a page has three reasons and none of them is visible on the
 // board —a finger that landed on nothing, a travel that nobody asked, a control that is already on its last page—, and this
 // is the line that tells them apart without a flash per guess (docs/30, docs/90).
@@ -46,18 +47,9 @@ struct Allocator {
   size_t used;
   size_t peak;
   size_t limit;
-  // **Which home each piece went to** (0.192.93, the owner: *«What kind of memory does it speak of? 384.1Kb is a lot... where
-  // does it take it from? which part is dram which psram which other kinds?»*): `used` is a sum and does not say where it lives, and the two homes of this board are not the
-  // same, not by far —the RAM of the chip is what the drivers argue about and the PSRAM is where a whole page fits—. It is counted
-  // **here** and not in the books because here the pointer is at hand on every request, and the table of the books (two hundred and fifty-four
-  // rows) falls short with the thousands of small blocks of a Lua machine (docs/20, docs/75).
-  size_t in_ram;
-  size_t in_extra;
-  uint32_t blocks_in_ram;
-  uint32_t blocks_in_extra;
 };
 
-Allocator g_alloc = {0, 0, 0, 0, 0, 0, 0};
+Allocator g_alloc = {0, 0, 0};
 lua_State* g_state = nullptr;  // the state; alive from start() to stop()
 
 // **The interpreter lives in the extra memory and nowhere else** (0.192.94, the owner: *«We change this policy completely... from now on every memory
@@ -255,49 +247,24 @@ int64_t now_ms() { return static_cast<int64_t>(pal::system().millis()); }
 // request is refused, Lua raises a memory error and the app dies with a message
 // instead of taking the system down with it.
 //
-// Where the block lives is not the app's problem: a big one goes to the extra memory of the board
-// when it has it and a small one to the board's own RAM, and the PAL takes the other home when the
-// first one is full (docs/75).
+// **The blocks live in the arena of the interpreter** (1.2.15, docs/20, docs/75): the
+// PAL gives a few big segments —from the extra memory when the board has it, from
+// the RAM of the chip when it does not— and the arena carves every Lua value out
+// of them. What `used` counts is the live bytes the interpreter asked for, and
+// the ceiling is still compared with that number (docs/20, docs/75).
 // **The room a memory error is written in**, which is kept out of what an app may take (0.156.0).
 constexpr size_t kErrorReserve = 256;
 
-// **A piece that arrives or leaves, counted in its home** (0.192.93): the home is asked of the pointer and it is not kept
-// anywhere else, because a `resize` can move the piece from the RAM to the PSRAM (or the other way round) and what rules is where it is now (docs/75).
-void forget_a_home(Allocator* alloc, bool extra, size_t bytes) {
-  if (extra) {
-    alloc->in_extra = (alloc->in_extra > bytes) ? (alloc->in_extra - bytes) : 0;
-    if (alloc->blocks_in_extra > 0) --alloc->blocks_in_extra;
-    return;
-  }
-  alloc->in_ram = (alloc->in_ram > bytes) ? (alloc->in_ram - bytes) : 0;
-  if (alloc->blocks_in_ram > 0) --alloc->blocks_in_ram;
-}
-
-void enter_a_home(Allocator* alloc, bool extra, size_t bytes) {
-  if (extra) {
-    alloc->in_extra += bytes;
-    ++alloc->blocks_in_extra;
-    return;
-  }
-  alloc->in_ram += bytes;
-  ++alloc->blocks_in_ram;
-}
-
 void* counting_alloc(void* ud, void* ptr, size_t osize, size_t nsize) {
-  // **Who asks, for the books of the memory**: every block of the interpreter is filed under `lua` and under the app in front
+  // **Who asks, for the books of the memory**: every segment of the interpreter is filed under `lua` and under the app in front
   // (0.190.0, docs/75).
   pal::MemoryTag who_asks(pal::kMemoryLua, app_id());
   Allocator* alloc = static_cast<Allocator*>(ud);
-  pal::IExtraMemory& memory = pal::extra_memory();
-  // **The old house is asked before touching the piece**: a pointer that is about to be given back or moved is the only thing that
-  // says where its bytes were, and after the release it is not ours to ask (docs/75).
-  const bool was_extra = (ptr != nullptr) && memory.in_the_extra(ptr);
 
   if (nsize == 0) {
     if (ptr != nullptr) {
-      memory.release(ptr);
+      pool::release(ptr);
       alloc->used -= osize;
-      forget_a_home(alloc, was_extra, osize);
     }
     return nullptr;
   }
@@ -312,15 +279,8 @@ void* counting_alloc(void* ud, void* ptr, size_t osize, size_t nsize) {
   // in, and an app never sees it as its own (docs/20, docs/75).
   if (alloc->limit > 0 && next + kErrorReserve > alloc->limit) return nullptr;
 
-  // **La casa, triada una vegada i no per bloc**: the extra memory only when this board has one, and otherwise the ordinary door —which on a
-  // board with no PSRAM is the same thing as the board's own RAM (docs/20, docs/75).
-  void* block = memory.has_the_extra() ? memory.resize_in_the_extra(ptr, nsize) : memory.resize(ptr, nsize, false);
+  void* block = (ptr == nullptr) ? pool::allocate(nsize, alloc->limit) : pool::resize(ptr, nsize, alloc->limit);
   if (block == nullptr) return nullptr;
-
-  // **And the piece changes home when the PAL moves it**: the old bytes leave the home they were in and the new ones enter the one the
-  // pointer is in now, so the two sums always say what there is and not what there was (docs/75).
-  if (ptr != nullptr) forget_a_home(alloc, was_extra, osize);
-  enter_a_home(alloc, memory.in_the_extra(block), nsize);
   alloc->used = next;
   if (alloc->used > alloc->peak) alloc->peak = alloc->used;
   return block;
@@ -18700,17 +18660,15 @@ bool start(const Boot& boot, size_t limit_bytes) {
       g_boot.args_ext = g_app_ext;
     }
   }
+  pool::close();
   g_alloc.used = 0;
   g_alloc.peak = 0;
   g_alloc.limit = limit_bytes;
-  g_alloc.in_ram = 0;
-  g_alloc.in_extra = 0;
-  g_alloc.blocks_in_ram = 0;
-  g_alloc.blocks_in_extra = 0;
 
   g_state = lua_newstate(&counting_alloc, &g_alloc);
   if (g_state == nullptr) {
     g_alloc.limit = 0;
+    pool::close();
     return false;
   }
   // The meter of a call into the system, from the first line the app runs (docs/30).
@@ -18733,6 +18691,7 @@ bool start(const Boot& boot, size_t limit_bytes) {
     lua_close(g_state);
     g_state = nullptr;
     g_alloc.limit = 0;
+    pool::close();
     return false;
   }
 
@@ -18865,6 +18824,7 @@ void stop() {
   forget_the_error();
   lua_close(g_state);
   g_state = nullptr;
+  pool::close();
   // **And the list of tables does not survive the machine** (1.0.0): the next app says its own, and a list left here would
   // answer for an app that has not started (docs/40).
   g_the_app_asked = false;
@@ -22348,17 +22308,10 @@ int32_t until_next_ms() {
 
 size_t used_bytes() { return g_alloc.used; }
 
-// **Where the interpreter lives** (0.192.93): the two boxes of the board, with the bytes and the pieces of each one. A state that is not there has
-// nothing to count and the four answers are zero, which is what the prompt has to be able to show without asking first whether there is an
+// **The arena of the interpreter** (1.2.15): what the PAL has given in segments, split between the two houses of the board. A state that is not
+// there has nothing to count and every answer is zero, which is what the prompt has to be able to show without asking first whether there is an
 // interpreter (docs/20, docs/75).
-Homes homes() {
-  Homes out;
-  out.ram_bytes = g_alloc.in_ram;
-  out.ram_blocks = g_alloc.blocks_in_ram;
-  out.extra_bytes = g_alloc.in_extra;
-  out.extra_blocks = g_alloc.blocks_in_extra;
-  return out;
-}
+ArenaStats arena() { return pool::stats(); }
 
 size_t peak_bytes() { return g_alloc.peak; }
 

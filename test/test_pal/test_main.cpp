@@ -431,6 +431,30 @@ void test_the_largest_free_block_is_what_the_home_can_give(void) {
   pal::extra_memory().release(second);
 }
 
+// **The room asked to the allocator and not to a walk** (1.2.17, docs/75): the relief of the packs asks whether the
+// extra memory can give one block of the size it needs, and the answer has to be the one a reservation would give —
+// a home with the bytes in pieces says no to the page and yes to what fits, and says yes again when it is whole—.
+void test_the_room_is_asked_to_the_allocator_and_not_to_a_walk(void) {
+  pal::set_memory_bytes(kHomeBytes, 65536);
+  pal::IExtraMemory& memory = pal::extra_memory();
+  TEST_ASSERT_TRUE_MESSAGE(pal::memory_can_give(true, 6000), "a whole home refused a page it can give");
+  TEST_ASSERT_FALSE_MESSAGE(pal::memory_can_give(true, 65536 + 1024), "a home gave more than it holds");
+  // **Sixteen blocks of 4080 fill the 64 KB home** and every other one is let go: the room is in eight pieces.
+  enum { kSmall = 16 };
+  void* small[kSmall] = {nullptr};
+  for (int i = 0; i < kSmall; ++i) {
+    small[i] = memory.allocate(4080, true);
+    TEST_ASSERT_NOT_NULL(small[i]);
+  }
+  for (int i = 0; i < kSmall; i += 2) memory.release(small[i]);
+  TEST_ASSERT_TRUE(pal::memory_left(true, false).free_bytes >= 8 * 4096);
+  TEST_ASSERT_FALSE_MESSAGE(pal::memory_can_give(true, 6000), "a home in pieces said yes to the page");
+  TEST_ASSERT_TRUE_MESSAGE(pal::memory_can_give(true, 4000), "a home in pieces said no to a piece that fits");
+  for (int i = 1; i < kSmall; i += 2) memory.release(small[i]);
+  TEST_ASSERT_TRUE_MESSAGE(pal::memory_can_give(true, 6000), "the home came back whole and said no");
+  pal::set_memory_bytes(0, 0);
+}
+
 // **A try that fails does not run the sessions** (1.2.1): the tile pack cache is an optimisation, and a
 // full heap returns nullptr without giving back another app's cache or the app in front's.
 void test_a_try_allocation_does_not_run_the_relief(void) {
@@ -469,6 +493,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_host_is_looked_at_with_the_answer_that_ends_a_page);
   RUN_TEST(test_a_console_that_cannot_see_its_line_says_it_is_quiet_at_once);
   RUN_TEST(test_the_largest_free_block_is_what_the_home_can_give);
+  RUN_TEST(test_the_room_is_asked_to_the_allocator_and_not_to_a_walk);
   RUN_TEST(test_a_try_allocation_does_not_run_the_relief);
   return UNITY_END();
 }

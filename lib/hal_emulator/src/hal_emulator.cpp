@@ -2209,7 +2209,7 @@ class EmulatorPlatform : public IPlatform {
     ExtraMemory out;
     out.chip_bytes = emu::model().psram_chip_kb * 1024u;
     out.total_bytes = emu::model().psram_kb * 1024u;
-    const pal::MemoryLeft left = pal::memory_left(true);
+    const pal::MemoryLeft left = pal::memory_left(true, false);
     const uint32_t counted = static_cast<uint32_t>(left.free_bytes);
     out.free_bytes = left.counted ? ((counted > out.total_bytes) ? out.total_bytes : counted)
                                   : out.total_bytes;

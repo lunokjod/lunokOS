@@ -67,11 +67,10 @@ bool run(const char* source) {
 
 }  // namespace
 
-// **On viu l'intèrpret** (0.192.93, l'amo: *«De quin tipus de memoria parla? ... quina part es dram quina psram quina altres tipus?»*, i
-// 0.192.94: *«from now on all the memory lua asks for has to be PSRAM and nothing else»*): **every block of the interpreter comes out of the extra
-// memory** and the sum of the two homes is exactly what the allocator says it has given; and on a board that has none, the RAM of the chip and
-// that is it, because an app has to be able to run there all the same (docs/20, docs/75).
-void test_the_homes_of_the_interpreter_add_up_to_what_it_asked_for(void) {
+// **The arena of the interpreter** (1.2.15, docs/20, docs/75): every Lua value lives inside a few big segments, all of them in the extra memory, and the
+// books of the memory see those segments and not the thousands of small blocks a machine has open. On a board with no extra memory the arena asks the
+// RAM of the chip, because an app has to be able to run there all the same (docs/50, docs/75).
+void test_the_arena_of_the_interpreter_lives_in_the_extra_memory_and_keeps_the_map_clean(void) {
   pal::init();
   pal::set_memory_bytes(160 * 1024, 1024 * 1024);
   TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
@@ -83,25 +82,32 @@ void test_the_homes_of_the_interpreter_add_up_to_what_it_asked_for(void) {
                        "collectgarbage('collect')\n"
                        "assert(#t == 1500)"));
   TEST_ASSERT_FALSE_MESSAGE(luabind::failed(), "the chunk did not reach its last line");
-  const luabind::Homes homes = luabind::homes();
-  TEST_ASSERT_EQUAL_UINT32_MESSAGE(static_cast<uint32_t>(luabind::used_bytes()),
-                                   static_cast<uint32_t>(homes.ram_bytes + homes.extra_bytes),
-                                   "the two homes do not add up to what the allocator gave");
-  // **All the blocks in the big home, and none in the RAM of the chip**: the interpreter asks for the extra memory and for nothing else, however small
-  // the block may be (docs/20, docs/75).
-  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, static_cast<uint32_t>(homes.ram_bytes),
-                                   "the interpreter took a block from the board's RAM");
-  TEST_ASSERT_EQUAL_UINT32(0, homes.ram_blocks);
-  TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(homes.extra_bytes));
-  TEST_ASSERT_GREATER_THAN_UINT32(0, homes.extra_blocks);
-  // **And closing it gives everything back**: `lua_close` gives every block back by the door it came in, and the count goes back to zero (docs/75).
+  const luabind::ArenaStats arena = luabind::arena();
+  TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(0, static_cast<uint32_t>(luabind::used_bytes()),
+                                          "the interpreter asked for nothing");
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT32_MESSAGE(static_cast<uint32_t>(luabind::used_bytes()),
+                                              static_cast<uint32_t>(arena.reserved_bytes),
+                                              "the arena holds less than the live bytes");
+  // **All the segments in the big house, and none in the RAM of the chip**: the interpreter asks for the extra memory and for nothing else (docs/20, docs/75).
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, static_cast<uint32_t>(arena.reserved_in_ram),
+                                   "the interpreter took a segment from the board's RAM");
+  TEST_ASSERT_EQUAL_UINT32(0, arena.segments_in_ram);
+  TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(arena.reserved_in_extra));
+  TEST_ASSERT_GREATER_THAN_UINT32(0, arena.segments_in_extra);
+  // **And the map sees the segments, not the Lua values**: the books have a handful of rows and none lost, where before they overflowed with the
+  // two thousand small blocks of the machine (docs/75).
+  TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(32, pal::memory_live(),
+                                           "the books have one row per small Lua block instead of one per segment");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, pal::memory_lost(), "the books lost rows with the arena in place");
+  // **And closing it gives everything back**: `lua_close` gives every block back and the arena gives its segments back, and the count goes to zero (docs/75).
   luabind::stop();
   TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::used_bytes()));
-  TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::homes().ram_bytes + luabind::homes().extra_bytes));
+  TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::arena().reserved_bytes));
+  TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::arena().segments));
+  TEST_ASSERT_EQUAL_UINT32(0, pal::memory_lost());
 
-  // **And a board with no extra memory does not run out of interpreter**: no PSRAM and no ceiling on the extra home, so the door of
-  // extra-only has nowhere to give and what rules is the usual one —the RAM of the chip—, which is what makes the same app start on an ATOM
-  // (docs/50, docs/75).
+  // **And a board with no extra memory does not run out of interpreter**: no PSRAM and no ceiling on the extra home, so the arena asks the RAM of the
+  // chip, which is what makes the same app start on an ATOM (docs/50, docs/75).
   pal::set_memory_bytes(160 * 1024, 0);
   TEST_ASSERT_FALSE_MESSAGE(pal::extra_memory().has_the_extra(), "a run with no extra home says it has one");
   TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
@@ -109,11 +115,43 @@ void test_the_homes_of_the_interpreter_add_up_to_what_it_asked_for(void) {
                        "for i = 1, 200 do t[i] = ('y'):rep(16) .. i end\n"
                        "assert(#t == 200)"));
   TEST_ASSERT_FALSE_MESSAGE(luabind::failed(), "the chunk did not run on a board with no extra memory");
-  const luabind::Homes on_a_small_board = luabind::homes();
-  TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(on_a_small_board.ram_bytes));
-  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, static_cast<uint32_t>(on_a_small_board.extra_bytes),
-                                   "a board with no extra memory reported blocks in it");
+  const luabind::ArenaStats on_a_small_board = luabind::arena();
+  TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(on_a_small_board.reserved_in_ram));
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, static_cast<uint32_t>(on_a_small_board.reserved_in_extra),
+                                   "a board with no extra memory reported segments in it");
   luabind::stop();
+  pal::set_memory_bytes(0, 0);
+}
+
+// **The arena gives back and reuses its memory** (1.2.15, docs/20, docs/75): a machine that makes and drops strings of four kilobytes keeps its
+// bytes whole and its segments bounded, and a string bigger than a segment fits and is reused when another one asks for the same room.
+void test_the_arena_reuses_the_memory_of_what_comes_and_goes(void) {
+  pal::init();
+  pal::set_memory_bytes(160 * 1024, 1024 * 1024);
+  TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
+  TEST_ASSERT_TRUE(run("local keep = {}\n"
+                       "for i = 1, 80 do\n"
+                       "  local s = ('ab'):rep(2048) .. i\n"
+                       "  assert(#s == 4096 + #tostring(i), #s)\n"
+                       "  keep[i % 4] = nil\n"
+                       "  keep[i % 4] = s\n"
+                       "end\n"
+                       "collectgarbage('collect')\n"
+                       "assert(#keep[0] == 4096 + #tostring(80))\n"
+                       "local big = ('z'):rep(48000)\n"
+                       "assert(#big == 48000 and big:sub(1, 3) == 'zzz' and big:sub(-3) == 'zzz')\n"
+                       "big = nil\n"
+                       "collectgarbage('collect')\n"
+                       "local other = ('y'):rep(48000)\n"
+                       "assert(#other == 48000 and other:sub(1, 1) == 'y' and other:sub(-1) == 'y')"));
+  TEST_ASSERT_FALSE_MESSAGE(luabind::failed(), "the chunk did not reach its last line");
+  const luabind::ArenaStats arena = luabind::arena();
+  // Eighty strings of four kilobytes are 320 KB: if the arena did not reuse the holes of the ones it loses, the segments would be that big and
+  // more, and the big strings add another 48 KB. What has to hold is a handful of segments of at most 128 KB (docs/20, docs/75).
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(300 * 1024, static_cast<uint32_t>(arena.reserved_bytes),
+                                       "the arena kept growing instead of reusing the holes");
+  luabind::stop();
+  TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::arena().reserved_bytes));
   pal::set_memory_bytes(0, 0);
 }
 
@@ -1813,7 +1851,8 @@ int main(int argc, char** argv) {
   UNITY_BEGIN();
   RUN_TEST(test_a_chunk_that_prints_runs);
   RUN_TEST(test_the_state_knows_its_board);
-  RUN_TEST(test_the_homes_of_the_interpreter_add_up_to_what_it_asked_for);
+  RUN_TEST(test_the_arena_of_the_interpreter_lives_in_the_extra_memory_and_keeps_the_map_clean);
+  RUN_TEST(test_the_arena_reuses_the_memory_of_what_comes_and_goes);
   RUN_TEST(test_time_without_an_epoch_says_none);
   RUN_TEST(test_time_now_is_the_platform_clock);
   RUN_TEST(test_time_now_ms_moves_with_the_seconds);

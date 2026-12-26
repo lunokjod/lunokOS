@@ -10,6 +10,7 @@
 #include "kernel/power.h"
 #include "kernel/meter.h"
 #include "kernel/vfs.h"
+#include "lz4/lz4.h"
 #include "pal/pal.h"
 
 namespace kernel {
@@ -222,15 +223,59 @@ bool file_of(const char* app, const char* key, char* out, size_t cap) {
   return written > 0 && static_cast<size_t>(written) < cap;
 }
 
+// **The file of a session is compressed with LZ4** (1.2.16, docs/70, docs/75): a header of twelve bytes —the magic
+// `LZ4S`, the plain size of the block and the chunk— and, for each chunk, a two-byte length whose high bit says the bytes
+// went plain and the bytes themselves. A file of the versions before has no header and is read as it was; the next park
+// writes it compressed. The compressor's buffers are borrowed without the relief of the allocator, because a session that
+// is being written or restored must not give another block back in the middle (docs/75).
+const uint8_t kPackedMagic[4] = {'L', 'Z', '4', 'S'};
+const uint32_t kPackedHeader = 12;
+const uint32_t kPackedRaw = 0x8000;
+const uint32_t kPackedChunkMax = kStoreChunk + kStoreChunk / 255 + 16;  // lz4::bound(kStoreChunk)
+
+uint32_t get_le16(const uint8_t* p) { return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8); }
+uint32_t get_le32(const uint8_t* p) { return get_le16(p) | (get_le16(p + 2) << 16); }
+void put_le16(uint8_t* p, uint32_t v) {
+  p[0] = static_cast<uint8_t>(v & 0xFF);
+  p[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+}
+void put_le32(uint8_t* p, uint32_t v) {
+  put_le16(p, v & 0xFFFF);
+  put_le16(p + 2, (v >> 16) & 0xFFFF);
+}
+
+bool packed_header(const uint8_t* head, uint32_t len, uint32_t& plain, uint32_t& chunk) {
+  if (head == nullptr || len < kPackedHeader || memcmp(head, kPackedMagic, sizeof(kPackedMagic)) != 0) return false;
+  plain = get_le32(head + 4);
+  chunk = get_le16(head + 8);
+  return plain > 0 && chunk > 0 && chunk <= kStoreChunk;
+}
+
+// The scratch of the compressor and the unpacker: asked with `try_allocate` so it never runs the relief (docs/75).
+struct Temp {
+  void* block = nullptr;
+  Temp(size_t bytes, const char* app) {
+    pal::MemoryTag who_asks(pal::kMemorySession, app);
+    block = pal::extra_memory().try_allocate(bytes, true);
+  }
+  ~Temp() {
+    if (block != nullptr) pal::extra_memory().release(block);
+  }
+  uint8_t* get() const { return static_cast<uint8_t*>(block); }
+  explicit operator bool() const { return block != nullptr; }
+  Temp(const Temp&) = delete;
+  Temp& operator=(const Temp&) = delete;
+};
+
 // **The bytes of a block are written where the next run of the app will look for them**: the folder is made (twice is not
 // an error), the file is opened for writing —which is what cuts it, so a cache smaller than the one before does not keep
 // the tail of the other— and the bytes go in one write. The answer is what a person needs to know: it happened or it did
 // not, and how long the card took (docs/30, docs/70).
 //
-// **And the line says who, under which key, how many bytes and to which path** (0.189.11): the reason is the end of the line, because
-// a session that goes to the disk for four different motives —the app has ended, the memory is short, the board is going
-// down, a person asked with `sessions destroy`— is the same session and a log that cannot tell them apart cannot explain why
-// one came back and another did not (docs/30, docs/75).
+// **And the line says who, under which key, how many bytes, how many were left on the disk and how many were saved** (1.2.16, the owner:
+// *«put the disk saving in the log»*): the reason is the end of the line, because a session that goes to the disk for four
+// different motives —the app has ended, the memory is short, the board is going down, a person asked with `sessions destroy`—
+// is the same session and a log that cannot tell them apart cannot explain why one came back and another did not (docs/30, docs/75).
 bool write_block(const Block& block, const char* why) {
   char folder[96];
   char path[128];
@@ -251,31 +296,82 @@ bool write_block(const Block& block, const char* why) {
   // **In pieces, because the block can be in the memory that has no pointer** (0.190.174): a region of the bank gives a piece at a
   // time and the file takes it the same way, so a cache of two megabytes never needs two megabytes of the board's own RAM
   // (docs/50, docs/70, docs/75).
-  uint8_t chunk[kStoreChunk];
   bool ok = true;
-  uint32_t at = 0;
-  while (at < block.size) {
-    uint32_t take = (block.size - at < kStoreChunk) ? static_cast<uint32_t>(block.size - at) : kStoreChunk;
-    take = store_read(block, at, chunk, take);
-    if (take == 0) {
+  uint32_t on_the_disk = 0;
+  Temp temp(kStoreChunk + kPackedChunkMax + lz4::kTableWords * sizeof(uint16_t), block.app);
+  if (temp) {
+    uint8_t* plain = temp.get();
+    uint8_t* packed = plain + kStoreChunk;
+    uint16_t* table = reinterpret_cast<uint16_t*>(packed + kPackedChunkMax);
+    uint8_t head[kPackedHeader];
+    memcpy(head, kPackedMagic, sizeof(kPackedMagic));
+    put_le32(head + 4, static_cast<uint32_t>(block.size));
+    put_le16(head + 8, static_cast<uint32_t>(kStoreChunk));
+    put_le16(head + 10, 0);
+    if (storage->write(slot, head, kPackedHeader) != static_cast<int32_t>(kPackedHeader)) {
       ok = false;
-      break;
+    } else {
+      on_the_disk = kPackedHeader;
+      uint32_t at = 0;
+      while (ok && at < block.size) {
+        const uint32_t take = (block.size - at < kStoreChunk) ? static_cast<uint32_t>(block.size - at) : kStoreChunk;
+        if (store_read(block, at, plain, take) != take) {
+          ok = false;
+          break;
+        }
+        uint32_t small = 0;
+        const lz4::Status got = lz4::compress(plain, take, packed, kPackedChunkMax, table, small);
+        uint32_t field = kPackedRaw | take;
+        const uint8_t* body = plain;
+        if (got == lz4::kOk && small < take) {
+          field = small;
+          body = packed;
+        }
+        const uint32_t stored = field & ~kPackedRaw;
+        uint8_t length[2];
+        put_le16(length, field);
+        if (storage->write(slot, length, 2) != 2 ||
+            storage->write(slot, body, static_cast<int32_t>(stored)) != static_cast<int32_t>(stored)) {
+          ok = false;
+          break;
+        }
+        on_the_disk += 2 + stored;
+        at += take;
+      }
     }
-    if (storage->write(slot, chunk, take) != static_cast<int32_t>(take)) {
-      ok = false;
-      break;
+  } else {
+    // The raw file of the versions before, when there is no room for the compressor's scratch: the bytes as they are.
+    uint8_t piece[256];
+    uint32_t at = 0;
+    while (ok && at < block.size) {
+      uint32_t take = (block.size - at < sizeof(piece)) ? static_cast<uint32_t>(block.size - at) : sizeof(piece);
+      take = store_read(block, at, piece, take);
+      if (take == 0) {
+        ok = false;
+        break;
+      }
+      if (storage->write(slot, piece, static_cast<int32_t>(take)) != static_cast<int32_t>(take)) {
+        ok = false;
+        break;
+      }
+      on_the_disk += take;
+      at += take;
     }
-    at += take;
   }
   storage->close(slot);
-  log_printf(ok ? pal::kLogInfo : pal::kLogWarn, "MEMORY", "%s parks '%s': %u B to %s in %d ms (%s)", block.app,
-             block.key, static_cast<unsigned>(block.size), path,
-             static_cast<int>(pal::system().millis() - started), why);
+  const uint32_t plain_bytes = static_cast<uint32_t>(block.size);
+  const uint32_t saved = (plain_bytes > on_the_disk) ? (plain_bytes - on_the_disk) : 0;
+  const unsigned percent = (plain_bytes > 0) ? static_cast<unsigned>((saved * 100u) / plain_bytes) : 0;
+  log_printf(ok ? pal::kLogInfo : pal::kLogWarn, "MEMORY",
+             "%s parks '%s': %u B to %s in %d ms, %u B on the disk, %u B saved (%u%%) (%s)", block.app, block.key,
+             static_cast<unsigned>(block.size), path, static_cast<int>(pal::system().millis() - started),
+             static_cast<unsigned>(on_the_disk), static_cast<unsigned>(saved), percent, why);
   return ok;
 }
 
 // **And back, the same way**: what the card has of a session, written into a block that the caller has already made. The
-// answer is how many bytes the block took, and a block bigger than the file keeps its zeros (docs/30, docs/75).
+// answer is how many bytes the block took, and a block bigger than the file keeps its zeros (docs/30, docs/75). A file of
+// the versions before (no header) is read as it was; one of these is unpacked chunk by chunk.
 size_t restore_block(const char* app, const char* key, Block& block) {
   char path[128];
   if (!file_of(app, key, path, sizeof(path))) return 0;
@@ -285,23 +381,99 @@ size_t restore_block(const char* app, const char* key, Block& block) {
 
   hal::FileSlot slot;
   if (!storage->open(rel, hal::OpenMode::kRead, slot)) return 0;
-  uint8_t chunk[kStoreChunk];
+  uint8_t head[kPackedHeader];
+  const int32_t head_got = storage->read(slot, head, kPackedHeader);
+  const uint32_t head_len = (head_got > 0) ? static_cast<uint32_t>(head_got) : 0;
+  uint32_t plain = 0;
+  uint32_t chunk = 0;
   size_t done = 0;
-  while (done < block.size) {
-    const uint32_t room = (block.size - done < kStoreChunk) ? static_cast<uint32_t>(block.size - done) : kStoreChunk;
-    const int32_t got = storage->read(slot, chunk, room);
-    if (got <= 0) break;
-    const uint32_t wrote = store_write(block, static_cast<uint32_t>(done), chunk, static_cast<uint32_t>(got));
-    done += wrote;
-    if (wrote < static_cast<uint32_t>(got)) break;
+  if (packed_header(head, head_len, plain, chunk)) {
+    Temp temp(kPackedChunkMax + chunk, app);
+    if (temp) {
+      uint8_t* packed = temp.get();
+      uint8_t* unpacked = packed + kPackedChunkMax;
+      uint32_t at = 0;
+      while (done < block.size && at < plain) {
+        uint8_t length[2];
+        if (storage->read(slot, length, 2) != 2) break;
+        const uint32_t field = get_le16(length);
+        const uint32_t stored = field & ~kPackedRaw;
+        const bool raw = (field & kPackedRaw) != 0;
+        if (stored == 0 || stored > kPackedChunkMax) break;
+        if (storage->read(slot, packed, static_cast<int32_t>(stored)) != static_cast<int32_t>(stored)) break;
+        const uint32_t expect = (plain - at < chunk) ? (plain - at) : chunk;
+        const uint8_t* source = packed;
+        if (!raw) {
+          uint32_t wrote = 0;
+          if (lz4::block(packed, stored, unpacked, chunk, wrote) != lz4::kOk || wrote != expect) break;
+          source = unpacked;
+        } else if (stored != expect) {
+          break;
+        }
+        const uint32_t room = static_cast<uint32_t>(block.size - done);
+        const uint32_t take = (expect < room) ? expect : room;
+        if (store_write(block, static_cast<uint32_t>(done), source, take) != take) break;
+        done += take;
+        at += expect;
+      }
+    } else {
+      log_printf(pal::kLogWarn, "MEMORY", "%s cannot unpack '%s' from the disk: no room for the scratch", app, key);
+    }
+  } else {
+    if (head_len > 0) {
+      const uint32_t take = (head_len < block.size) ? head_len : static_cast<uint32_t>(block.size);
+      done += store_write(block, 0, head, take);
+    }
+    uint8_t piece[256];
+    while (done < block.size) {
+      const uint32_t room = (block.size - done < sizeof(piece)) ? static_cast<uint32_t>(block.size - done) : sizeof(piece);
+      const int32_t got = storage->read(slot, piece, room);
+      if (got <= 0) break;
+      const uint32_t wrote = store_write(block, static_cast<uint32_t>(done), piece, static_cast<uint32_t>(got));
+      done += wrote;
+      if (wrote < static_cast<uint32_t>(got)) break;
+    }
   }
   storage->close(slot);
   return done;
 }
 
-// The size of the file of a session, which is written below with the reader: a park asks it before it decides that it has
-// nothing to do (0.189.53).
-size_t disk_size(const char* app, const char* key);
+// **What the card holds of a session**: whether the file is there, whether it is compressed with the header of 1.2.16, the
+// plain bytes it unpacks to and the bytes the file takes. A park asks it before deciding that it has nothing to do, and a
+// block is sized by its plain bytes (0.189.53, docs/75).
+struct DiskShape {
+  bool there = false;
+  bool packed = false;
+  uint32_t plain = 0;
+  uint32_t file = 0;
+};
+
+DiskShape disk_shape(const char* app, const char* key) {
+  DiskShape out;
+  char path[128];
+  if (!file_of(app, key, path, sizeof(path))) return out;
+  hal::IStorage* storage = nullptr;
+  char rel[128];
+  if (!vfs::resolve(path, storage, rel, sizeof(rel)) || storage == nullptr) return out;
+
+  hal::Stat info;
+  if (!storage->stat(rel, info) || info.type != hal::NodeType::kFile) return out;
+  out.there = true;
+  out.file = static_cast<uint32_t>(info.size);
+  out.plain = out.file;
+  hal::FileSlot slot;
+  if (!storage->open(rel, hal::OpenMode::kRead, slot)) return out;
+  uint8_t head[kPackedHeader];
+  const int32_t got = storage->read(slot, head, kPackedHeader);
+  storage->close(slot);
+  uint32_t plain = 0;
+  uint32_t chunk = 0;
+  if (got > 0 && packed_header(head, static_cast<uint32_t>(got), plain, chunk)) {
+    out.packed = true;
+    out.plain = plain;
+  }
+  return out;
+}
 
 // **A BLOCK THAT HAS NOT CHANGED IS NOT WRITTEN AGAIN** (0.189.53, the owner: *«when the app tries to save the status by doing a park to
 // the session… If it is the same block, there is no need to write it, we will only wear out the flash sooner»*): a park is asked for four ways of
@@ -316,13 +488,15 @@ size_t disk_size(const char* app, const char* key);
 //
 // **And the disk has to have the file, not only the same bytes in mind** (0.189.53): a `stat` is asked before the skip,
 // because a file deleted with `sessions destroy` or a card that has changed cannot be confused with a save that has been done.
-// A `stat` costs much less than a page and what it buys is that «it is already there» is true.
+// **And a file of the versions before the compressor is written again** (1.2.16): it has the same bytes but it is not
+// compressed, and a park is the moment it becomes so (docs/70, docs/75).
 //
 // `wrote` is what the caller counts: `false` is «the disk already had them» and it is not a failure (docs/30, docs/75).
 bool park_block(Block& block, const char* why, bool& wrote) {
   wrote = false;
   const uint32_t now = store_hash(block);
-  if (now == block.seen && disk_size(block.app, block.key) == block.size) {
+  const DiskShape shape = disk_shape(block.app, block.key);
+  if (now == block.seen && shape.there && shape.packed && shape.plain == block.size) {
     log_printf(pal::kLogInfo, "MEMORY", "%s does not park '%s': the %u B on the disk are the ones it has (%s)", block.app,
                block.key, static_cast<unsigned>(block.size), why);
     return true;
@@ -337,6 +511,7 @@ bool park_block(Block& block, const char* why, bool& wrote) {
 // is cut —the app asked for a block of a size and a cache of another one is a cache the app cannot read— and the answer
 // says how many bytes were read (docs/30, docs/75).
 size_t read_block(const char* app, const char* key, void* into, size_t cap) {
+  if (into == nullptr || cap == 0) return 0;
   char path[128];
   if (!file_of(app, key, path, sizeof(path))) return 0;
   hal::IStorage* storage = nullptr;
@@ -348,23 +523,60 @@ size_t read_block(const char* app, const char* key, void* into, size_t cap) {
 
   hal::FileSlot slot;
   if (!storage->open(rel, hal::OpenMode::kRead, slot)) return 0;
-  const int32_t got = storage->read(slot, into, static_cast<uint32_t>(cap));
+  uint8_t* out = static_cast<uint8_t*>(into);
+  uint8_t head[kPackedHeader];
+  const int32_t head_got = storage->read(slot, head, kPackedHeader);
+  const uint32_t head_len = (head_got > 0) ? static_cast<uint32_t>(head_got) : 0;
+  uint32_t plain = 0;
+  uint32_t chunk = 0;
+  size_t done = 0;
+  if (packed_header(head, head_len, plain, chunk)) {
+    Temp temp(kPackedChunkMax + chunk, app);
+    if (temp) {
+      uint8_t* packed = temp.get();
+      uint8_t* unpacked = packed + kPackedChunkMax;
+      uint32_t at = 0;
+      while (done < cap && at < plain) {
+        uint8_t length[2];
+        if (storage->read(slot, length, 2) != 2) break;
+        const uint32_t field = get_le16(length);
+        const uint32_t stored = field & ~kPackedRaw;
+        const bool raw = (field & kPackedRaw) != 0;
+        if (stored == 0 || stored > kPackedChunkMax) break;
+        if (storage->read(slot, packed, static_cast<int32_t>(stored)) != static_cast<int32_t>(stored)) break;
+        const uint32_t expect = (plain - at < chunk) ? (plain - at) : chunk;
+        const uint8_t* source = packed;
+        if (!raw) {
+          uint32_t wrote = 0;
+          if (lz4::block(packed, stored, unpacked, chunk, wrote) != lz4::kOk || wrote != expect) break;
+          source = unpacked;
+        } else if (stored != expect) {
+          break;
+        }
+        const uint32_t room = static_cast<uint32_t>(cap - done);
+        const uint32_t take = (expect < room) ? expect : room;
+        memcpy(out + done, source, take);
+        done += take;
+        at += expect;
+      }
+    } else {
+      log_printf(pal::kLogWarn, "MEMORY", "%s cannot unpack '%s' from the disk: no room for the scratch", app, key);
+    }
+  } else {
+    if (head_len > 0) {
+      const uint32_t take = (head_len < cap) ? head_len : static_cast<uint32_t>(cap);
+      memcpy(out, head, take);
+      done = take;
+    }
+    while (done < cap) {
+      const uint32_t room = (cap - done < 256) ? static_cast<uint32_t>(cap - done) : 256;
+      const int32_t got = storage->read(slot, out + done, room);
+      if (got <= 0) break;
+      done += static_cast<size_t>(got);
+    }
+  }
   storage->close(slot);
-  return (got > 0) ? static_cast<size_t>(got) : 0;
-}
-
-// **What the card holds**, without reading it: the size of the file of a session, or zero when there is none. It is asked
-// before the block is made, because a cache of another size is a block of the wrong size (docs/75).
-size_t disk_size(const char* app, const char* key) {
-  char path[128];
-  if (!file_of(app, key, path, sizeof(path))) return 0;
-  hal::IStorage* storage = nullptr;
-  char rel[128];
-  if (!vfs::resolve(path, storage, rel, sizeof(rel)) || storage == nullptr) return 0;
-
-  hal::Stat info;
-  if (!storage->stat(rel, info) || info.type != hal::NodeType::kFile) return 0;
-  return info.size;
+  return done;
 }
 
 // **One name of a folder, copied**: a listing hands names that live only as long as the call, and a caller that removes a
@@ -573,8 +785,8 @@ bool open_session(const char* app, const char* key, size_t bytes, size_t& got) {
   // asked for its size before the block is made, so a cache that grew last run comes back whole and one that asks for
   // less than the file gets the file's size. The block is still zeroed first: what the file does not cover is paper and
   // not the heap's past.
-  const size_t on_disk = disk_size(wanted_app, wanted_key);
-  const size_t want = (on_disk > bytes) ? on_disk : bytes;
+  const DiskShape on_disk = disk_shape(wanted_app, wanted_key);
+  const size_t want = (on_disk.plain > bytes) ? on_disk.plain : bytes;
   // **The big blocks go to the memory that has no pointer** (0.190.174, the owner: *«use himem for the sessions»*): a cache of
   // `kBankFromBytes` or more is the memory the PSRAM should keep for the faces, the fonts and the pictures, and it is the
   // one shape the bank can hold —read and written by offset, which is what a session already was—. A board with no bank, or
@@ -611,7 +823,7 @@ bool open_session(const char* app, const char* key, size_t bytes, size_t& got) {
   block.banked = banked;
   block.size = want;
   store_zero(block, 0);
-  const size_t restored = (on_disk > 0) ? restore_block(wanted_app, wanted_key, block) : 0;
+  const size_t restored = (on_disk.plain > 0) ? restore_block(wanted_app, wanted_key, block) : 0;
   // **What the disk has of this block, counted now** (0.189.53): the bytes just restored, or the zeros when there was no
   // file, are the state the disk is in —and the first park compares against them—.
   block.seen = store_hash(block);
@@ -775,7 +987,8 @@ uint32_t each(RowSink visit, void* user) {
     row.size = block->size;
     row.in_memory = true;
     (void)file_of(block->app, block->key, row.path, sizeof(row.path));
-    row.on_disk = disk_size(block->app, block->key) == block->size;
+    const DiskShape shape = disk_shape(block->app, block->key);
+    row.on_disk = shape.there && shape.plain == block->size;
     ++seen;
     if (visit != nullptr && !visit(row, user)) return seen;
   }
@@ -796,7 +1009,8 @@ uint32_t each(RowSink visit, void* user) {
       Entry row;
       snprintf(row.app, sizeof(row.app), "%s", folders[f].name);
       snprintf(row.key, sizeof(row.key), "%s", files[k].name);
-      row.size = files[k].size;
+      const DiskShape shape = disk_shape(folders[f].name, files[k].name);
+      row.size = shape.there ? shape.plain : files[k].size;
       row.in_memory = false;
       row.on_disk = true;
       // **The path is the door, the app and the key**: the three of them are what a person types to look at it, and
@@ -959,13 +1173,15 @@ Parked park_all(const char* why) {
 }
 
 // **What has been written, counted** (0.189.18): `park_all` says how many writes it made and this asks the disk whether they
-// are there —the size of the file against the size of the block—, because the doubt that opened this door was exactly that
-// writing and having written are not the same thing on a card that is about to lose its supply (docs/75).
+// are there —the plain size its header says against the size of the block, or the file's size for one of the versions
+// before—, because the doubt that opened this door was exactly that writing and having written are not the same thing on a
+// card that is about to lose its supply (docs/75).
 Checked check_parked() {
   Checked done;
   for (const Block* block = g_blocks; block != nullptr; block = block->next) {
     ++done.files;
-    if (disk_size(block->app, block->key) == block->size) ++done.ok;
+    const DiskShape shape = disk_shape(block->app, block->key);
+    if (shape.there && shape.plain == block->size) ++done.ok;
   }
   return done;
 }
