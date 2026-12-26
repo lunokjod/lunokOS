@@ -5665,6 +5665,7 @@ struct Icon {
 const Icon kIcons[] = {
     {"back"}, {"close"}, {"settings"}, {"reboot"}, {"poweroff"}, {"home"}, {"lock"}, {"deepsleep"},
     {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"}, {"plus"},
+    {"book"},
 };
 const uint8_t kIconCount = static_cast<uint8_t>(sizeof(kIcons) / sizeof(kIcons[0]));
 
@@ -5954,6 +5955,22 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     // clipart and the one a board without `/res/icons` puts there in its place (docs/30, docs/45).
     icon_line(view, cx - reach, cy, cx + reach, cy, stroke, level, mode);
     icon_line(view, cx, cy - reach, cx, cy + reach, stroke, level, mode);
+  } else if (strcmp(name, "book") == 0) {
+    // **An open book** (26/12/2026, the owner: *«vull unaltre botó amb un llibre»*): two pages of the whole height and
+    // the gutter that dips between them, which is the mark of the diary of the run —the one key of the page of the game
+    // that is not a gear—. **The corners are the tallest part of the drawing**: a spine that reached past the pages
+    // read as a box on the glass of forty pixels (docs/30, docs/92).
+    const int32_t page_h = (reach * 86) / 100;
+    const int32_t dip = (reach * 30) / 100;
+    const int32_t top = cy - page_h;
+    const int32_t bottom = cy + page_h;
+    icon_line(view, cx, top + dip, cx, bottom - dip, stroke, level, mode);
+    icon_line(view, cx, top + dip, cx - reach, top, stroke, level, mode);
+    icon_line(view, cx - reach, top, cx - reach, bottom, stroke, level, mode);
+    icon_line(view, cx - reach, bottom, cx, bottom - dip, stroke, level, mode);
+    icon_line(view, cx, top + dip, cx + reach, top, stroke, level, mode);
+    icon_line(view, cx + reach, top, cx + reach, bottom, stroke, level, mode);
+    icon_line(view, cx + reach, bottom, cx, bottom - dip, stroke, level, mode);
   } else if (strcmp(name, "play") == 0) {
     // **The triangle of play** (0.192.26): the same filled tip the restart uses for its head, and it is the same triangle function
     // —a game that resumes is a thing that walks again, and the drawing says it with the shape this file already has (docs/30).

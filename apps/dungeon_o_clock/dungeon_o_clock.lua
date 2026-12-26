@@ -5,7 +5,7 @@ local tag = '[dungeon_o_clock] '
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local kFile = { game = 'game.txt', levels = 'levels.txt', marker = 'save.commit',
                 levels_next = 'levels.txt.next', game_next = 'game.txt.next',
-                state_bytes = 1024, layout = 'v14', save_format = 'dungeon_o_clock 15' }
+                state_bytes = 1024, layout = 'v15', save_format = 'dungeon_o_clock 15' }
 local kStepX, kStepY = 64, 32
 local kBox = { left = -80, top = -140, right = 80, bottom = 130 }
 local kPaper, kInk = 15, 0
@@ -26,12 +26,15 @@ local rooms = require('room_gen')
 local kDifficulty = require('difficulty')
 local kItems = require('items')
 local grid = require('grid')
+local bootBar = require('bootbar')
 local enemy_ai = require('enemy')
 local script = require('script')
 local architect = require('dungeon_gen')
 local social = script.social
 kMini.settings = require('settings')
 kMini.missions = require('missions')
+kMini.diary = require('diary')
+kMini.diary.mini = kMini
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -127,7 +130,8 @@ local function save_shape()
   local block = the_state()
   if block == nil then return false end
   block:clear()
-  block:write(0, kFile.layout .. '\npage=' .. (kMini.map_view and 'map' or (kMini.settings_view and 'settings' or 'game')) .. '\n')
+  block:write(0, kFile.layout .. '\npage=' .. (kMini.map_view and 'map' or (kMini.settings_view and 'settings' or
+    (kMini.diary_view and 'diary' or 'game'))) .. '\n')
   return true
 end
 local function load_shape()
@@ -139,7 +143,7 @@ local function load_shape()
   local first = body:match('^([^\n]*)')
   if first ~= kFile.layout then return nil end
   local page = body:match('\npage=([a-z]+)') or 'game'
-  if page ~= 'map' and page ~= 'settings' then page = 'game' end
+  if page ~= 'map' and page ~= 'settings' and page ~= 'diary' then page = 'game' end
   return { layout = kFile.layout, page = page }
 end
 local function index_of(row, col)
@@ -195,6 +199,7 @@ local function build_room(room_id)
   combat.build_serial = (combat.build_serial or 0) + 1
   cache.cam_room = nil
   if world.rooms ~= nil then kMini.missions.enter_world(world, game_seed, layer) end
+  kMini.diary.place(world, game_seed, room_id)
   local pr = world.rooms[room_id]
   tile_anchors.zone = script.pack(pr.role, pr.zone, tile_anchors.has)
   if kProbe then log(fmt(tag .. 'pack room=%d theme=%s zone=%s', room_id, pr.role, tile_anchors.zone)) end
@@ -396,7 +401,7 @@ local function build_room(room_id)
   entrance_r, entrance_c, entrance_idx, entrance_edge = nil, nil, nil, nil
   local inner = { r0 = oy + 2, c0 = ox + 2, r1 = oy + rh - 1, c1 = ox + rw - 1 }
   if rec.theme == 'forest' then
-    -- **The via crucis**: a way from the middle of each side meets at the crossroads.
+    -- **The via crucis**: a way from each side meets at the crossroads.
     local road_r, road_c = room.cy, room.cx
     local road_idx = index_of(road_r, road_c)
     entrance_r, entrance_c, entrance_edge = oy + 1, road_c, 'ne'
@@ -406,7 +411,7 @@ local function build_room(room_id)
     local ways = { { oy + 1, road_c }, { oy + rh, road_c }, { road_r, ox + 1 }, { road_r, ox + rw } }
     for i = 1, #ways do paint_path(index_of(ways[i][1], ways[i][2]), road_idx) end
   end
-  -- **Both stairways in one room**: the old library lists them in `stair_kinds`
+  -- **Both stairways in one room**: the library lists them in `stair_kinds`
   local k = pr.stair_kind
   if k == nil then k = (rec.theme == 'castle') and 'up' or ((rec.theme == 'catacombs') and 'down') or nil end
   local kinds = pr.stair_kinds or ((k ~= nil) and { k } or {})
@@ -415,11 +420,11 @@ local function build_room(room_id)
     place_stairs(k, (k == 'up' and not pr.stairs_down) and 'stairs_up' or 'stairs_down', false, inner)
   end
   if role.open and rec.theme == 'forest_deep' then
-    -- The deep wood forks (`grid.paint_fork`): a trunk way and a branch from every other door.
+    -- The deep wood forks (`grid.paint_fork`): a trunk and a branch from every other door.
     grid.paint_fork(paths.ctx(), portals, index_of(room.cy, room.cx), room)
   end
   if role.open and rec.theme ~= 'forest' and rec.theme ~= 'forest_deep' then
-    -- **The way of every door**: a path runs from the foot of each one to the middle of the room.
+    -- **The way of every door**: a path runs from each foot to the middle of the room.
     local mid = index_of(room.cy, room.cx)
     for i = 1, #portals do
       if portals[i].kind == 'door' then paint_path(portals[i].foot_idx, mid) end
@@ -553,7 +558,7 @@ local function build_room(room_id)
     combat.pickup_at[idx] = p
     return true
   end
-  -- **No hearts on the floor**: the food restores health; a saved record keeps its own.
+  -- **No hearts on the floor**: the food restores health.
   if rec.hearts ~= nil then
     for i = 1, #rec.hearts do
       local r, c = tonumber(rec.hearts[i].r), tonumber(rec.hearts[i].c)
@@ -662,6 +667,7 @@ local function save_game()
     kDifficulty.save_line(),
     kItems.save_line(),
     kMini.missions.save_line(),
+    kMini.diary.save_line(),
   }, '\n') .. '\n'
   local next_levels = levels_text()
   local staged_levels = false
@@ -752,6 +758,7 @@ local function load_game()
   local wseed = (lay == 'under') and architect.under_seed(sd, uf) or sd
   kDifficulty.load_save(v)
   local candidate = make_world(sd)
+  local surface_world = candidate
   if lay == 'under' then
     candidate = (uf == 0) and architect.make_old_library(wseed) or architect.make_catacombs(wseed)
   end
@@ -774,18 +781,21 @@ local function load_game()
   for seed in tostring(v.cleared_seeds or ''):gmatch('%d+') do cleared_levels[tonumber(seed)] = true end
   world = candidate
   current_room = room
+  bootBar.step('the dungeon')
   kMini.missions.load_save(v)
+  kMini.diary.load_save(v)
+  if lay == 'under' then kMini.missions.restore_key(surface_world, sd) end
   kMini.missions.enter_world(candidate, wseed, lay)
   kItems.load_save(v)
   build_room(current_room)
+  bootBar.step('the room')
   local pidx = index_of(pr, pc)
   if floor_at[pidx] == nil or blocked[pidx] or portal_at[pidx] ~= nil or combat.at[pidx] ~= nil then
     return refuse('cell')
   end
   player_r, player_c = pr, pc
   player_dir = 'se'
-  -- **A run with no heart left is over** (26/12/2026): the save keeps `hp=0` and the card of the death comes back,
-  -- because the only way on from a fallen knight is a new run.
+  -- **A run with no heart left is over** (26/12/2026): the save keeps `hp=0` and the card comes back.
   local hp = tonumber(v.hp)
   if hp == nil then hp = combat.max_hp end
   if hp < 0 then hp = 0 end
@@ -832,14 +842,17 @@ local function fresh_game(start_seed)
   if sys ~= nil and sys.gc ~= nil then sys.gc('full') end
   kDifficulty.new_run()
   kMini.missions.new_run()
+  kMini.diary.new_run()
   kItems.new_run()
   world = make_world(game_seed)
   if under_arg then
     layer, ufloor, game_seed = 'under', under_arg, architect.under_seed(game_seed, under_arg)
     world = (under_arg == 0) and architect.make_old_library(game_seed) or architect.make_catacombs(game_seed)
   end
+  bootBar.step('the dungeon')
   current_room = (kProbe and room_arg ~= nil and world.rooms[room_arg] ~= nil) and room_arg or world.start
   build_room(current_room)
+  bootBar.step('the room')
   if kProbe and room_arg ~= nil then
     player_r, player_c = room_list[1].cx, room_list[1].cy
     for i = 1, #floor_cells do
@@ -1142,7 +1155,7 @@ local function cam_bytes(n)
   return string.char(n // 16777216 % 256, n // 65536 % 256, n // 256 % 256, n % 256)
 end
 local kSeasonByte = { autumnus = 1, hiems = 2, ver = 3, aestas = 4 }
--- The oaks of the ground carry the season, so the cached base belongs to one season only.
+-- The oaks of the ground carry the season, so the cached base belongs to one.
 local function base_head()
   return cache.magic .. cam_bytes(cam_x) .. cam_bytes(cam_y) ..
     cam_bytes(kSeasonByte[tile_anchors.season] or 0)
@@ -1326,8 +1339,9 @@ local function draw_map(canvas)
   end
   cache.blit = nil
   perf.call('combat', combat.draw, canvas, clip)
-  if kMini.hour == 1 then canvas:invert(0, 0, map_w, map_h) end
-  cache.night = kMini.hour == 1
+  local night = minimap.night(kMini)
+  if night then canvas:invert(0, 0, map_w, map_h) end
+  cache.night = night
   cache.season = tile_anchors.season
   cache.foe_seen = cache.foe_box()
 end
@@ -1401,9 +1415,7 @@ local function measure(width, height)
   local line3 = ui.line_height(3)
   if line3 == nil or line3 <= 0 then line3 = 33 end
   hud.line = line3
-  -- **The header is as tall as its content and no more**: the name on the hearts line, the two rows of counters (five
-  -- lines of words when the face is not there) and the gear of 7 mm (65 px, the least a finger finds, docs/93)
-  -- hanging from the hearts.
+  -- **The header is as tall as its content**: the name and the counters, and the gear of 7 mm (65 px, docs/93).
   local head_bottom = kMargin + l4 + hud.height(l4, line3)
   local top = max(kMargin + l4 + kMini.gap + kMini.gear, head_bottom) + kMini.gap
   kMini.x = W - kMargin - kMini.size
@@ -1578,8 +1590,7 @@ end
 cache.minimap_mark = function()
   kMini.dirty = true
 end
--- **A box of the map canvas and nothing else**: a character the window does not see is not drawn and asks for no
--- repaint, no merge and no prop of its own (docs/96).
+-- **A box of the map canvas and nothing else**: what the window does not see asks for no repaint (docs/96).
 cache.in_view = function(b)
   return b ~= nil and b[1] + b[3] > 0 and b[1] < map_w and b[2] + b[4] > 0 and b[2] < map_h
 end
@@ -1861,8 +1872,7 @@ local function tap_map(x, y)
     kMini.open_map = true
     return
   end
-  -- The bag is not the map either: a tap on the drawer grid, empty cell or not, walks nobody (a full cell takes
-  -- the tap itself and swallows it).
+  -- The bag is not the map: a tap on the drawer grid walks nobody.
   local bag = kMini.settings.grid_rect
   if bag ~= nil and x >= bag.x and x < bag.x + bag.w and y >= bag.y and y < bag.y + bag.h then return end
   -- The header, hour sign and hint are not the map.
@@ -1875,8 +1885,7 @@ local function tap_map(x, y)
   if in_map then
     r, c = cell_at(x, y)
     idx = r and index_of(r, c) or nil
-    -- **A finger on the drawing of a character is that character**: the picture stands over the tile behind it, so
-    -- the ground point alone made the knight walk past the dog the finger was on.
+    -- **A finger on the drawing of a character is that character**: it stands over the tile behind it.
     local top, topd = nil, 0
     for i = 1, #combat.enemies do
       local e = combat.enemies[i]
@@ -2059,7 +2068,7 @@ static_items = function()
   sc.list = list
   return list
 end
--- The props the disc hides bring their sprite box to the damage.
+-- The props the disc hides bring their sprite box.
 cache.foe_prop_box = function(box)
   if box == nil then return nil end
   local r = combat.foe_radius
@@ -2085,7 +2094,7 @@ combat.draw = function(canvas, clip)
   local chars = {}
   local char_dy = char.feet
   local function add_char(wx, wy, name, laid, r, c, rank)
-    -- **A person sitting on a seat is painted over it**: the sitter takes the depth of the seat.
+    -- **A person sitting on a seat is painted over it**: the sitter takes its depth.
     local dy = char_dy
     if name ~= nil and name:find('_sit_', 1, true) ~= nil and r ~= nil then
       local seat = cell_obj[index_of(r, c)]
@@ -2101,8 +2110,7 @@ combat.draw = function(canvas, clip)
     if cache.in_view(ch.box) then chars[#chars + 1] = ch end
   end
   local pname = combat.player_sprite()
-  -- **The knight is painted over the character he shares a cell with**: walking through a person leaves the two on
-  -- the same ground point, and the higher rank is the one drawn last.
+  -- **The knight is painted over a character on his cell**: the higher rank is the one drawn last.
   add_char(walk.draw_x, walk.draw_y, pname, nil, player_r, player_c, 101)
   for i = 1, #combat.enemies do
     local e = combat.enemies[i]
@@ -2114,7 +2122,7 @@ combat.draw = function(canvas, clip)
   local fx, fy = nil, nil
   if fb then fx, fy = fb[1] + foe_r + cam_x, fb[2] + foe_r + cam_y end
   table.sort(chars, draw_before)
-  -- A corpse lies on the floor: it is painted before every living character, whatever its depth.
+  -- A corpse lies on the floor: it is painted before every living character.
   local laid, live = {}, {}
   for i = 1, #chars do
     local ch = chars[i]
@@ -2131,7 +2139,7 @@ combat.draw = function(canvas, clip)
     local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
     return x + g[1] > hx - 52 and x < hx + 52 and y + g[2] > hy - 52 and y < hy + 52
   end
-  -- A front wall that would hide the knight stays in the cached scene and the merge skips it.
+  -- A front wall that would hide the knight stays in the cached scene.
   local function bites(s)
     return s.front and near(s) and after(s, kx, ky + char_dy)
   end
@@ -2236,7 +2244,7 @@ combat.draw = function(canvas, clip)
       end
     end
   end
-  -- A redrawn prop keeps the order of the cache: redraw the later statics that overlap it.
+  -- A redrawn prop keeps the order of the cache: redraw the statics that overlap.
   for i = 1, ns do
     if pick[i] then
       local a = statics[i]
@@ -2291,8 +2299,7 @@ combat.death_words = function()
   return hud.fallen(rooms.counter_values(cleared, kills, world, levels, game_seed, current_room,
     minimap.day(kMini)))
 end
--- **The knight has fallen and the run ends** (26/12/2026): the run is not played again in place. It stays saved as
--- it fell —`hp=0`— so the card comes back at the next opening, and the loop shows it (`death_card`).
+-- **The knight has fallen and the run ends** (26/12/2026): it stays saved as it fell, `hp=0`.
 combat.defeated = function()
   combat.hp = 0
   combat.hurt = 0
@@ -2305,9 +2312,9 @@ end
 combat.hour_change = function()
   if room_list[1] == nil then return end
   local before = enemy_ai.view_marks()
-  local night = kMini.hour == 1
+  local night = minimap.night(kMini)
   tile_anchors.season = minimap.season(kMini)
-  -- **The bell of the hour**: the hour turned, so it is when a guardian of the room walks its round.
+  -- **The bell of the hour**: the guardian of the room walks its round.
   script.hour(npc_ctx(), kMini.hour, true)
   if map_canvas ~= nil then
     local season_turned = cache.season ~= tile_anchors.season
@@ -2463,16 +2470,19 @@ function boot()
     if ground ~= nil then pcall(fs.mkdir, ground) end
     cache.ground = true
   end
+  bootBar.start(tag)
   ensure_ground()
   if not recover_save() then
-    -- A broken save is dropped: it must not replay later.
+    -- A broken save is dropped: it must not replay.
     log(tag .. 'the interrupted save could not be committed; the previous save is kept')
     fs.remove(fs.data(kFile.marker))
     fs.remove(fs.data(kFile.levels_next))
     fs.remove(fs.data(kFile.game_next))
   end
+  bootBar.step('the save')
   local shape = load_shape()
   load_levels()
+  bootBar.step('the rooms')
   local fresh = false
   if not load_game() then
     fresh_game(seed_arg)
@@ -2480,13 +2490,15 @@ function boot()
     shape = nil
   end
   map_serial = map_serial + 1
-  -- The cache signature is the measured page, so the geometry is taken before the index is read.
+  -- The cache signature is the measured page: the geometry is taken before the index is read.
   local caps = ui.caps()
   if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
   cache_prepare()
-  if shape ~= nil and (shape.page == 'map' or shape.page == 'settings') then
+  if shape ~= nil and shape.page ~= 'game' then
+    bootBar.stop()
     sync_view()
-    cache.open_view((shape.page == 'map') and minimap or kMini.settings, quiet_return)
+    cache.open_view((shape.page == 'map') and minimap or
+      ((shape.page == 'settings') and kMini.settings or kMini.diary), quiet_return)
     quiet_return = false
     say_layout()
     return
@@ -2496,6 +2508,7 @@ function boot()
   if fresh then perf.call('save', save_game) end
   save_shape()
   ensure_base()
+  bootBar.stop()
   if quiet_return then
     quiet_return = false
     ui.forget_damage()
@@ -2512,14 +2525,16 @@ function on_resize()
     clear_walk()
     sync_draw_to_player()
   end
-  if kMini.map_view or kMini.settings_view then
+  if kMini.map_view or kMini.settings_view or kMini.diary_view then
     local caps = ui.caps()
     if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
     if kMini.map_view then
       cache_reset()
       cache.open_map_view()
-    else
+    elseif kMini.settings_view then
       cache.open_settings_view()
+    else
+      cache.open_view(kMini.diary)
     end
     return
   end
@@ -2546,7 +2561,10 @@ function run()
       local gx, gy = gesture.x or 0, gesture.y or 0
       if kMini.swallow then
         kMini.swallow = false
-      elseif not kMini.map_view and not kMini.settings_view and kMini.dialog == nil and kind_name == 'tap' and not walk.moving then
+      elseif kMini.diary_view and kind_name == 'drag' then
+        kMini.diary.drag(gesture)
+      elseif not kMini.map_view and not kMini.settings_view and not kMini.diary_view and kMini.dialog == nil and
+             kind_name == 'tap' and not walk.moving then
         if fresh_touch then
           fresh_touch = false
           if cache.page_has_damage() then
@@ -2579,6 +2597,13 @@ function run()
     if kMini.close_map then
       kMini.close_map = false
       cache.close_map_view()
+    end
+    if kMini.open_diary then
+      kMini.open_diary = false
+      cache.open_view(kMini.diary)
+    elseif kMini.close_diary then
+      kMini.close_diary = false
+      cache.close_view(kMini.diary)
     end
     if kMini.open_settings then
       kMini.open_settings = false

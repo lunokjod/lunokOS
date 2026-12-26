@@ -17,9 +17,10 @@ function M.report(combat, probe)
     if ft == '' then ft = '-' end
     if et == '' then et = '-' end
     if e.neutral then
-      console.print(string.format('[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d post=%d talk=%d friends=%s enemies=%s',
+      console.print(string.format(
+        '[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d post=%d talk=%d friends=%s enemies=%s name=%s',
         e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {}), e.sentry and 1 or 0,
-        M.want_talk(e) and 1 or 0, ft, et))
+        M.want_talk(e) and 1 or 0, ft, et, (e.name ~= nil and e.name ~= '') and e.name or '-'))
     else
       console.print(string.format(
         '[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d friends=%s enemies=%s slain=%d',
@@ -49,9 +50,16 @@ function M.set_visible(ctx, e, shown)
 end
 
 -- **Whether the person has something to say**: the bubble over his head, which the hour of the office turns on and
--- off (`script.hour`) and which the tap walks the knight to.
+-- off (`script.hour`) and which the tap walks the knight to. **A person on his way says nothing** (26/12/2026, the
+-- owner: *«els NPC que estiguin caminant no han de tenir la bombolla de text activada»*): the bubble waits for him to
+-- arrive and for nothing left to walk, so the pause of the pace between two steps of a route is not a moment to talk
+-- either, and a person that only wanders has no bubble at all. The mourning of a corpse stops him where he stands and
+-- is worth its own sign even with the task of the hour still pending.
 function M.want_talk(e)
-  return e.want_talk == true and (e.action == nil or e.action == 'idle') and not script.is_animal(e.variant)
+  if e.want_talk ~= true or script.is_animal(e.variant) then return false end
+  if e.action ~= nil and e.action ~= 'idle' then return false end
+  if e.bubble_text == ':-(' then return true end
+  return e.goal == nil and e.wander == nil and e.fleeing ~= true
 end
 
 function M.set_want_talk(e, on)
@@ -63,17 +71,34 @@ end
 function M.bubble_symbol(e)
   if e == nil or not M.want_talk(e) then return nil end
   if e.bubble_text ~= nil and e.bubble_text ~= '' then return e.bubble_text end
+  -- **The three signs of a bubble**: `?` for the person who has a mission to offer, `$` for the trade that is known
+  -- without opening him, and nothing at all, which is the `!` of the sprite of the bubble —a word and that is it—
+  -- (26/12/2026, the owner: *«una altra bombolla de text per indicar els NPC que tenen una missió que oferir»*).
+  if e.mission_offer == true then return '?' end
   if script.is_shopkeeper(e.variant) then return '$' end
   return nil
 end
 
 -- **The bubble is 84 px, 9 mm of the paper**, standing 90 px over the ground point of the character: its box is what
--- the sprite covers and what the finger has to hit.
+-- the sprite covers and what the finger has to hit. **The name of a person the knight knows takes the strip between
+-- the head and the bubble** (26/12/2026, the owner: *«El nom surt massa abaix, ha de ser sobre el cap, just el nom li
+-- tapa el cap»*): the bubble is lifted by the height of the name and its gap, so the two never share a pixel.
 local kTalk = { w = 84, h = 84, up = 90 }
+local kName = { h = 33, over_head = 4, head = 88 }
+
+function M.name_shown(e)
+  return e ~= nil and e.known == true and e.name ~= nil and e.name ~= ''
+end
+
+-- **How high the bubble stands** of the ground point of a person: its own 90 px, or 90 plus the strip of the name.
+function M.talk_up(e)
+  if M.name_shown(e) then return kTalk.up + kName.h + kName.over_head end
+  return kTalk.up
+end
 
 function M.talk_box(e, cam_x, cam_y)
   local cx, cy = e.draw_x - cam_x, e.draw_y - cam_y
-  return { cx - kTalk.w // 2, cy - kTalk.up - kTalk.h, kTalk.w, kTalk.h }
+  return { cx - kTalk.w // 2, cy - M.talk_up(e) - kTalk.h, kTalk.w, kTalk.h }
 end
 
 local function signed(ctx, e)
@@ -114,10 +139,39 @@ local function in_view(box)
   return view == nil or view.in_view == nil or view.in_view(box)
 end
 
+-- **The name of a person the knight already knows** (26/12/2026, the owner: *«quan t'acostis a un personatge que ja
+-- coneixes apareixerà el nom sobre el seu cap»*): a strip of paper with the name at scale 3 —the secondary line of
+-- the interface (docs/93)— **resting on the crown of the head**, the head being 88 px of the ground point, and the
+-- bubble lifted above it (`talk_up`). It is read from two steps away and a name never heard is not written.
+local kNameNear = 2
+
+local function paint_name(canvas, e, cx, cy)
+  local name = e.name
+  if name == nil or name == '' then return end
+  local scale = 3
+  local tw = (ui ~= nil and ui.text_width) and ui.text_width(name, scale) or (#name * 6 * scale)
+  local w = tw + 8
+  local x = cx - w // 2
+  local y = cy - kName.head - kName.over_head - kName.h
+  canvas:rect(x, y, w, kName.h, 15)
+  canvas:text(x + 4, y, name, scale, 0)
+end
+
+local function near_player(ctx, e)
+  if ctx.player_r == nil or ctx.player_c == nil then return false end
+  return math.abs(e.r - ctx.player_r) + math.abs(e.c - ctx.player_c) <= kNameNear
+end
+
 -- **The bubbles of the room**, painted over everything so that no wall hides what a finger can tap.
 function M.draw_talk(ctx, cam_x, cam_y, canvas, sprite)
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
+    if M.name_shown(e) and e.alive and M.shown(e) and near_player(ctx, e) and
+       ctx.room_at[ctx.index_of(e.r, e.c)] == ctx.view_room then
+      local cx, cy = e.draw_x - cam_x, e.draw_y - cam_y
+      local box = { cx - 60, cy - kName.head - kName.over_head - kName.h, 120, kName.h }
+      if in_view(box) then paint_name(canvas, e, cx, cy) end
+    end
     if signed(ctx, e) then
       local box = M.talk_box(e, cam_x, cam_y)
       if in_view(box) then paint_bubble(canvas, sprite, box, M.bubble_symbol(e)) end
@@ -128,6 +182,20 @@ end
 -- **One enemy of a level record**, written and read in one place: the five fields the record always had and a
 -- sixth with the flag, which a record written before it does not carry and reads as visible, a seventh with
 -- the sign of having something to say, two with the relations and a tenth with the kill of the knight.
+-- **The name of the person rides at the end of the record** (eleventh field): the record of a person without a name
+-- keeps the fields it always had, and the commas are filled so the name is always the eleventh.
+local function pack_name(e, text)
+  if e.name == nil or e.name == '' then return text end
+  local commas = 0
+  for _ in text:gmatch(',') do commas = commas + 1 end
+  -- Nine commas are ten fields and the name takes the eleventh: the record of a person without one keeps the ten.
+  while commas < 9 do
+    text = text .. ','
+    commas = commas + 1
+  end
+  return text .. ',' .. e.name
+end
+
 function M.pack(e)
   local variant = script.canonical_variant(e.variant)
   local base = string.format('%s,%d,%d,%d,%s,%d,%d', variant, e.r, e.c, e.hp,
@@ -135,19 +203,19 @@ function M.pack(e)
   local friends, enemies = script.ensure_relations(e)
   local killed = e.slain and '1' or ''
   if #friends == 0 and #enemies == 0 then
-    if killed == '' then return base end
-    return base .. ',,,' .. killed
+    if killed == '' then return pack_name(e, base) end
+    return pack_name(e, base .. ',,,' .. killed)
   end
   local rel = script.relation_text(friends) .. ',' .. script.relation_text(enemies)
-  if killed == '' then return base .. ',' .. rel end
-  return base .. ',' .. rel .. ',' .. killed
+  if killed == '' then return pack_name(e, base .. ',' .. rel) end
+  return pack_name(e, base .. ',' .. rel .. ',' .. killed)
 end
 
 function M.record(e)
   local friends, enemies = script.ensure_relations(e)
   return { variant = script.canonical_variant(e.variant), r = e.r, c = e.c, hp = e.hp, alive = e.alive,
            visible = M.shown(e), want_talk = e.want_talk == true, friends = friends, enemies = enemies,
-           slain = e.slain == true }
+           slain = e.slain == true, name = e.name }
 end
 
 function M.unpack(item, into)
@@ -166,7 +234,8 @@ function M.unpack(item, into)
   end
   into[#into + 1] = { variant = variant, r = r, c = c, hp = hp, alive = parts[5] == '1',
                       visible = parts[6] ~= '0', want_talk = parts[7] == '1',
-                      friends = friends, enemies = enemies, slain = parts[10] == '1' }
+                      friends = friends, enemies = enemies, slain = parts[10] == '1',
+                      name = (parts[11] ~= nil and parts[11] ~= '') and parts[11] or nil }
 end
 
 function M.npc_step(ctx, e)

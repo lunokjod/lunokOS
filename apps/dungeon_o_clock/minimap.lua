@@ -17,6 +17,10 @@ M.hours = { 'Matins', 'Lauds', 'Prime', 'Terce', 'Sext', 'None', 'Vespers', 'Com
 -- or nine hours a day and five, ten or twenty days a season.
 M.day_hours = 3
 M.season_days = 5
+-- **Always daylight** (26/12/2026, the owner: *«Afegeix un toggle a Settings, "Always daylight", si està habilitada,
+-- el joc no inverteix els colors durant la nit»*): the hour still turns and the bell still rings; what is left out
+-- is the inversion of the paper at Matins.
+M.always_daylight = false
 
 local function cycle_ms() return M.day_hours * 60 * 60 * 1000 end
 local function hour_ms() return cycle_ms() // 8 end
@@ -184,6 +188,15 @@ function M.set_season_days(days, mini)
   if days == nil or days == M.season_days then return end
   M.season_days = days
   if mini ~= nil and mini.hour_art ~= nil then mini.hour_art:invalidate() end
+end
+
+function M.set_always_daylight(on)
+  M.always_daylight = on == true
+end
+
+-- **Whether the glass is at night**: Matins, unless the person asked for daylight always.
+function M.night(mini)
+  return mini ~= nil and mini.hour == 1 and not M.always_daylight
 end
 
 local function decode_shape(shape, w, h)
@@ -981,9 +994,14 @@ local function render(canvas, s, full)
     else
       canvas:disc(cx, cy, 4, kInk)
     end
-    -- **The kill is read over the knight**: the x is painted after his mark, as wide as a monster disc.
+    -- **The kill is read over the knight**: the x is painted after his mark, as wide as a monster disc, with a
+    -- pale halo under it — the monster falls at his side and ink over ink hides the x (26/12/2026).
     for i = 1, #slain, 2 do
       local ex, ey = slain[i], slain[i + 1]
+      for d = -2, 2 do
+        seg(ex - 5 + d, ey - 5, ex + 5 + d, ey + 5, kPaper)
+        seg(ex - 5 + d, ey + 5, ex + 5 + d, ey - 5, kPaper)
+      end
       for d = -1, 1 do
         seg(ex - 5 + d, ey - 5, ex + 5 + d, ey + 5)
         seg(ex - 5 + d, ey + 5, ex + 5 + d, ey - 5)

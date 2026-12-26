@@ -52,6 +52,18 @@ local kOrder = {
   'holy_water', 'incense_bundle', 'signet_ring', 'spell_scroll_light', 'spell_scroll_heal',
   'spell_scroll_time',
 }
+
+-- **The floor feeds the knight more than it trinkets him** (26/12/2026, the owner: *«Posa més menjar quan generis
+-- una nova partida perquè el jugador pugui recuperar vida»*): a food is one point of health on a knight of six, so
+-- the three of the catalogue repeat in the draw of the second pickup of a room (`kDraw`) and a loaf comes up more
+-- often than a goblet. The provisions of a new run are the first mouthful (`kProvisions`, `new_run`).
+local kProvisions = { 'bread', 'ale' }
+local kFood = { 'bread', 'ale', 'cheese' }
+local kDraw = {}
+for i = 1, #kOrder do kDraw[i] = kOrder[i] end
+for _ = 1, 3 do
+  for i = 1, #kFood do kDraw[#kDraw + 1] = kFood[i] end
+end
 local dynamic = {}
 
 local function item_of(id)
@@ -154,9 +166,9 @@ function M.populate(E, forced)
       else
         local id = (forced ~= nil and item_of(forced) ~= nil) and forced or nil
         if id == nil then
-          local at = hash(seed + 13, cell.r, cell.c) % #kOrder
-          for k = 0, #kOrder - 1 do
-            local one = kOrder[((at + k) % #kOrder) + 1]
+          local at = hash(seed + 13, cell.r, cell.c) % #kDraw
+          for k = 0, #kDraw - 1 do
+            local one = kDraw[((at + k) % #kDraw) + 1]
             if drawable(one) then id = one; break end
           end
         end
@@ -596,6 +608,7 @@ end
 function M.new_run()
   state.coins = 0
   state.bag = {}
+  for i = 1, #kProvisions do state.bag[i] = kProvisions[i] end
   state.collected = {}
   state.active = {}
   state.dropped = {}

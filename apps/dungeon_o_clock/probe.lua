@@ -25,6 +25,31 @@ function M.timers.call(key, fn, ...)
   return r
 end
 
+-- **The people at the task of the hour**: a neutral person with a goal is put on the goal cell, as after his walk, so
+-- the pose of its act (praying, sitting) is the one drawn and the report speaks of the room the picture shows — a
+-- person on his way has no bubble (`enemy.want_talk`) until he is there. The frozen probe never walks anybody, so
+-- this is where the hour's walk is already over.
+local function settle(E)
+  if E.combat == nil or E.combat.enemies == nil then return end
+  local sc = require('script')
+  local stepx, stepy = E.view[7], E.view[8]
+  for i = 1, #E.combat.enemies do
+    local e = E.combat.enemies[i]
+    local goal = e.goal
+    if goal ~= nil and e.alive ~= false and not sc.is_monster_npc(e.variant) then
+      local from, to = E.index_of(e.r, e.c), E.index_of(goal.r, goal.c)
+      if E.floor[to] ~= nil and not E.blocked[to] and
+         (E.combat.at[to] == nil or E.combat.at[to] == e) then
+        if E.combat.at[from] == e then E.combat.at[from] = nil end
+        E.combat.at[to] = e
+        e.r, e.c = goal.r, goal.c
+        e.draw_x, e.draw_y = (e.c - e.r) * stepx, (e.c + e.r - 2) * stepy
+        e.goal = nil
+      end
+    end
+  end
+end
+
 -- **The probe log of a level**: the lines the tests read about the world, the view, the room and the cache.
 -- The app passes what is its own in one table, because the generator, the rooms and the cache live there.
 function M.layout(E)
@@ -190,6 +215,7 @@ function M.layout(E)
       tostring(reward.id or reward.amount)))
   end
   E.log(E.fmt(E.tag .. 'cache hit=%d miss=%d', E.cache.hits, E.cache.misses))
+  settle(E)
   E.say()
   E.state()
   local asked = (app ~= nil and app.args ~= nil) and tostring(app.args.path or '') or ''
@@ -262,25 +288,7 @@ function M.shot(E)
     add_draw(111, E.cell_wall_sw and E.cell_wall_sw[idx], 0, 0, stepy // 2, wx, wy)
   end)
   local feet = E.char_dy or 0
-  -- **The picture shows the people at the task of the hour**: a neutral person with a goal is put on the goal
-  -- cell, as after its walk, so the pose of its act (praying, sitting) is the one drawn.
-  if E.combat ~= nil and E.combat.enemies ~= nil then
-    local sc = require('script')
-    for i = 1, #E.combat.enemies do
-      local e = E.combat.enemies[i]
-      local goal = e.goal
-      if goal ~= nil and e.alive ~= false and not sc.is_monster_npc(e.variant) then
-        local from, to = E.index_of(e.r, e.c), E.index_of(goal.r, goal.c)
-        if E.floor[to] ~= nil and not E.blocked[to] and E.combat.at[to] == nil then
-          if E.combat.at[from] == e then E.combat.at[from] = nil end
-          E.combat.at[to] = e
-          e.r, e.c = goal.r, goal.c
-          e.draw_x, e.draw_y = world(e.r, e.c)
-          e.goal = nil
-        end
-      end
-    end
-  end
+  settle(E)
   if E.player ~= nil and E.combat ~= nil and E.combat.player_sprite ~= nil then
     local wx, wy = world(E.player[1], E.player[2])
     add_draw(100, E.combat.player_sprite(), 0, 0, feet, wx, wy)

@@ -173,7 +173,8 @@ end
 
 local function save_settings()
   local body = 'silhouette=' .. tostring(M.thickness) .. '\ndifficulty=' .. kDifficulty.current() ..
-    '\nday_hours=' .. tostring(minimap.day_hours) .. '\nseason_days=' .. tostring(minimap.season_days) .. '\n'
+    '\nday_hours=' .. tostring(minimap.day_hours) .. '\nseason_days=' .. tostring(minimap.season_days) ..
+    '\nalways_daylight=' .. (minimap.always_daylight and '1' or '0') .. '\n'
   local written, why = fs.write(kPrefs, body)
   if written == nil then
     local said = (type(why) == 'table') and (why.code or why.message) or why
@@ -192,6 +193,7 @@ local function load_settings()
   if hours ~= nil then clock_set('day_hours', hours, nil) end
   local days = tonumber(text:match('season_days=(%d+)'))
   if days ~= nil then clock_set('season_days', days, nil) end
+  minimap.set_always_daylight(text:match('always_daylight=1') ~= nil)
 end
 
 load_settings()
@@ -276,6 +278,26 @@ function M.main_button(keep, mini, w, margin, y, ready)
   end
   key:place(w - margin - gear, y)
   keep(key)
+  -- **The diary is the key to the left of the gear** (26/12/2026, the owner: *«A l'esquerra del botó de settings, vull
+  -- unaltre botó amb un llibre»*): the same unframed key of 9 mm, with the mark of an open book, and it opens the page
+  -- of the days of the run (`diary.lua`).
+  local book = ui.button(gear, gear)
+  if book ~= nil then
+    book.framed = false
+    book.background = 15
+    book.border = 0
+    book.color = 0
+    book.icon = 'book'
+    book.on_click = function()
+      if ready == nil or ready() then
+        M.trade = nil
+        mini.swallow = true
+        mini.open_diary = true
+      end
+    end
+    book:place(w - margin - 2 * gear - mini.gap, y)
+    keep(book)
+  end
   local caps = ui.caps()
   local H = (caps ~= nil and caps.height) or 892
   local line = line_height()
@@ -576,6 +598,32 @@ function M.show(keep, mini, W, H, margin)
   for i = 1, #kClocks do
     local row = kClocks[i]
     y = add_selector(row.key, row.label, row.words, clock_index(row.key), y)
+  end
+  -- **The switch of the day** (26/12/2026): the system's `ui.checkbox` with its word inside, 84 px (9 mm, docs/93),
+  -- the same row as the settings of the system. The hour still turns; the night stops turning the paper.
+  local box = ui.checkbox(full, mini.button_h)
+  if box ~= nil then
+    box.background = 15
+    box.border = 0
+    box.checked = minimap.always_daylight == true
+    box.on_change = function(self, on)
+      minimap.set_always_daylight(on)
+      save_settings()
+      ui.present()
+    end
+    box:place(margin, y)
+    local words = ui.label(full, line)
+    if words ~= nil then
+      words.text = 'Always daylight'
+      words.scale = 4
+      words.align, words.valign = 'left', 'middle'
+      words.color, words.background = 0, 15
+      box:add(words)
+      local left = box:box() + 16
+      words:resize(math.max(0, full - left - 8), line)
+      words:place(left, (mini.button_h - line) // 2)
+    end
+    keep(box)
   end
 end
 

@@ -154,6 +154,12 @@ MARKS = {
     # games is the circle that starts again because there a game returns, and here it adds an event, which is what this
     # drawing says (docs/45, docs/92).
     "plus": (0xF067, "plus: one more of these"),
+    # **The book of the diary** (26/12/2026, the owner: *«usa una icona de fontawesome, o l'icona de l'app reader EPUB
+    # reduida»*): the key of the diary of the game is the open book of the clipart —two pages and the gutter of the
+    # spine, `U+F518`—, the same family and the same weight as the cog of the settings that stands beside it. The first
+    # drawing of the book was a set of lines of `ui.cpp` and at forty pixels it read as a box; the book of the reader
+    # app is a drawing with a clasp, a bookmark and four tones that the ink of a key of the page cannot carry (docs/45, docs/92).
+    "book": (0xF518, "book-open: the diary of the run"),
 }
 
 

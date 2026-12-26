@@ -1,6 +1,8 @@
 -- Surface missions: a deterministic giver, a chest placed in the plan and the key handed over in dialogue.
 
 local kItems = require('items')
+local kDiary = require('diary')
+local kKin = require('kin')
 
 local M = {}
 
@@ -444,11 +446,27 @@ function M.talks_at(kind, ctx)
   return true
 end
 
-local function key_message(m)
-  return string.format('The key opens the chest in the %s.', m.target_name)
+-- **Whether the person has a mission to offer right now** (26/12/2026, the owner: *«una altra bombolla de text per
+-- indicar els NPC que tenen una missió que oferir al jugador»*): the offer stands until the knight takes the key, and
+-- it is the sign of `?` over the giver and not the `!` of any word (`enemy.bubble_symbol`).
+function M.offers_at(kind, ctx)
+  local m = active_mission()
+  if m == nil or ctx == nil or ctx.room_id == nil then return false end
+  return m.state == 'offered' and ctx.room_id == m.giver_room and kind_of(kind) == m.giver_kind
 end
 
-function M.option(kind, ctx)
+-- **The words of a mission carry variables** (26/12/2026, the owner: *«els textos han de tenir variables, per poder
+-- canviar aquests detalls»*): `{room}` is the name of the room of the chest, `{giver}` the trade of who hands the key
+-- and `{name}` the name of the person spoken to, filled by `kin.fill` without letting a brace reach the glass.
+local function key_message(m)
+  return 'The key opens the chest in the {room}.'
+end
+
+local function fill(text, m, obj)
+  return kKin.fill(text, obj, { room = m.target_name, giver = tostring(m.giver_kind):gsub('_', ' ') })
+end
+
+function M.option(kind, ctx, obj)
   local m = active_mission()
   if m == nil or ctx == nil or ctx.room_id == nil then return nil end
   if ctx.room_id ~= m.giver_room or kind_of(kind) ~= m.giver_kind or m.state == 'done' then return nil end
@@ -474,18 +492,18 @@ function M.option(kind, ctx)
     return {
       label = has_key and 'Ask for the key again' or 'Ask for the chest key',
       mission_give = can_give and m.id or nil,
-      next = { text = text, options = { { label = 'Farewell' } } },
+      next = { text = fill(text, m, obj), options = { { label = 'Farewell' } } },
     }
   end
   local text = key_message(m)
   if story ~= nil and story.remind ~= nil then text = text .. ' ' .. story.remind end
   return {
     label = 'Ask about the task',
-    next = { text = text, options = { { label = 'Farewell' } } },
+    next = { text = fill(text, m, obj), options = { { label = 'Farewell' } } },
   }
 end
 
-function M.give(id)
+function M.give(id, obj)
   local m = active_mission()
   if m == nil or m.id ~= id then return false, 'There is nothing to give.' end
   local has_key = kItems.count(m.key_id) > 0
@@ -500,10 +518,13 @@ function M.give(id)
   if not ok then return false, said end
   if not paid and m.needs_item ~= nil then kItems.take(m.needs_item) end
   m.state = 'given'
+  -- **The diary keeps the milestone** (26/12/2026): the key of a chest changes hands once, and the page of the day
+  -- says whose chest it opens.
+  kDiary.note(string.format('You were given the key of the chest of the %s.', m.target_name), 'key:' .. tostring(m.key_id))
   local story = kStoryById[m.story]
   local out = string.format('Take this key. %s', key_message(m))
   if story ~= nil and story.give ~= nil then out = out .. ' ' .. story.give end
-  return true, out
+  return true, fill(out, m, obj)
 end
 
 function M.tick(ctx)
@@ -542,6 +563,9 @@ function M.tick(ctx)
     said = string.format('The chest opens. You find %d coins.', amount)
   end
   if story ~= nil and story.open ~= nil then said = said .. ' ' .. story.open end
+  said = fill(said, m, nil)
+  -- **And the chest of the mission in the page of the day**: what it held and where it was found.
+  kDiary.note(string.format('You opened the chest of the %s: %s.', m.target_name, said:gsub('^The chest opens%. You find ', '')), 'chest:' .. tostring(m.key_id))
   ctx.cell_obj[idx] = nil
   m.state = 'done'
   m.chest = nil
@@ -550,6 +574,15 @@ function M.tick(ctx)
     ctx.combat.build_serial = (ctx.combat.build_serial or 0) + 1
   end
   return true, said
+end
+
+local function apply_saved(m, saved)
+  if saved == nil then return m end
+  if saved.state == 'offered' or saved.state == 'given' or saved.state == 'done' then
+    m.state = saved.state
+  end
+  if saved.chest ~= nil then m.chest = saved.chest end
+  return m
 end
 
 function M.enter_world(world, seed, layer)
@@ -561,18 +594,27 @@ function M.enter_world(world, seed, layer)
   if m == nil then
     m = M.generate(world, seed)
     if m == nil then return nil end
-    local saved = state.saved[seed]
-    if saved ~= nil then
-      if saved.state == 'offered' or saved.state == 'given' or saved.state == 'done' then
-        m.state = saved.state
-      end
-      if saved.chest ~= nil then m.chest = saved.chest end
-      state.saved[seed] = nil
-    end
+    apply_saved(m, state.saved[seed])
+    state.saved[seed] = nil
     state.missions[seed] = m
   end
   register_key(m)
   state.current = m
+  return m
+end
+
+-- **The key carried down to the catacombs still names its chest** (26/12/2026): the save only keeps the seed,
+-- so the world of the surface is asked for the mission and the key is registered with the room again.
+function M.restore_key(world, seed)
+  if world == nil or seed == nil or state.missions[seed] ~= nil then return nil end
+  local saved = state.saved[seed]
+  if saved == nil then return nil end
+  local m = M.generate(world, seed)
+  if m == nil then return nil end
+  apply_saved(m, saved)
+  state.saved[seed] = nil
+  state.missions[seed] = m
+  register_key(m)
   return m
 end
 
@@ -581,10 +623,11 @@ function M.current()
 end
 
 -- **The item the giver asks for waits in its own room**: the floor pickup of the giver's room is that item,
--- so the player does not have to search a whole dungeon for the one story good that cannot be bought.
+-- so the player does not have to search a whole dungeon for the one story good that cannot be bought. Once the
+-- story has taken it (`given`) the room lies no more of them: the good changed hands and a second one is a gift.
 function M.item_for_room(room_id)
   local m = state.current
-  if m == nil or m.state == 'done' or room_id == nil then return nil end
+  if m == nil or m.state ~= 'offered' or room_id == nil then return nil end
   if m.needs_item ~= nil and m.giver_room == room_id then return m.needs_item end
   return nil
 end

@@ -65,6 +65,11 @@ apps/card_kingdom/res/decks/*/prompt/
 apps/card_kingdom/res/decks/*/prompts.md
 apps/card_kingdom/res/decks/*/image-prompt.md
 
+# **The material of the promo video stays local** (26/12/2026): the recordings of the screen, the music of the
+# trailer and the rest of the working files of the promo are seconds of a moment and not source —the repository
+# keeps the pictures the app draws, not a video of the emulator running—, so a `git add -A` does not put them in.
+apps/dungeon_o_clock/res/source/promo/
+
 # **The scratch the tools leave** (26/12/2026): the pictures a check draws to look at a room and the compiled
 # cache of Python are working files and not source, so a `git add -A` does not put them in the repository.
 /tmp/

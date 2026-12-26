@@ -127,6 +127,7 @@ These are the options of the binary:
 | `--mem-cap <KB>` | **Lowers** the ceiling of the VM (never above the one the model has, which is refused: 320 KB on the ATOMs and 4 096 KB on the Paper, docs/75): put the model's one there to see the peak. It is the **app's** budget, and below it there is the board's one: since 0.58.0 the PAL counts the internal RAM and the PSRAM of the model and refuses the block that does not fit even if the app's ceiling would let it through (docs/75, docs/85) |
 | `--baud <n>` | The speed of the serial port, in baud: **115 200** by default, the one of the board's UART, that is **86.8 µs per byte** (10 bits at 8N1). `0` removes the wait, which is what a test wants, because its console is a file and not a cable |
 | `--wake-early <ms>` | That the emulator come back from a sleep **this long before** the time it has been given: `0` (by default) is the honoured clock, and anything else is a sleep that has been cut —a finger on the button, a cable, a supply that flickers— so as to be able to test the case in which the board does not reach its time (docs/60) |
+| `--host-time` / `--no-host-time` | **The hour and the zone of this PC** (0.194.x): what the binary starts with, and `--no-host-time` is a board that keeps the hour and the zone it was left with. The hour is the machine's clock (`HostClock`, moving), and the zone is `cfg/tz` in the board's store with the offset a person reads on their own clock and `cfg/dst` off (docs/60) |
 | `--now <epoch>` | Fixes the boot time, and **it rules over what the board remembers**. **It is read where the time is read and not only when starting** (0.152.5): the board has a clock and the emulator too —a single object per process—, and the suite makes many "starts" inside the same process, that is, a test that asked for nine in the morning found a clock built at the first start with the default options and the board "never synchronised" (`source` = `"none"`, epoch 0). Without this option the time comes from `clock.bin` when the board has a backup battery behind the clock (the Paper, `source` = `"rtc"`) or when the run says `--persist` (`source` = `"soc"`); if there is nothing to remember, the clock is 0 and `time.caps().source` is `"none"`, like a board that has never been synchronised, until somebody sets it (`ntp` or an app) |
 | `--time-scale <N>` | Speeds time up N times (1000 = a day in 86 seconds) |
 | `--seed <n>` | **The seed of all the numbers of the run** (0.174.8): the interpreter's —the one that `math.random` gives— and the one of `pal::system().random()`, that is, the same number gives the same run twice; without the switch the seed is this machine's clock and its process, and two runs do not look alike. On the board there is no such switch and there cannot be: the chip's number is its noise, and making it predictable would be a fault, not a convenience (docs/20, docs/50) |
@@ -371,9 +372,15 @@ sleep`), with the four bytes that the kernel leaves at the beginning of `/rtc` (
 
 **The memory and the clock are two different things**, but both follow the same pattern: the emulator
 does not have the BM8563 and what it does is what the chip that is there does. The epoch comes from `--now` when the run
-says it; if not, it comes from `clock.bin` when the board has a battery (the Paper, with `source` = `"rtc"`) or when the
-run says `--persist` (on the ATOM, with `source` = `"soc"`, which is the SoC's counter that survives a
-restart); and if there is neither, it is **0** and `source` is `"none"`, which is a board that nobody
+says it; if not, from **the hour of this PC** (`--host-time`, 0.194.x, which the binary starts with): the board begins as
+a synchronised one, with the clock of the machine it runs on and with that machine's offset written into the board's own
+`cfg/tz` —the key and the text the page of the time zone saves, `+01:00`, and `cfg/dst` off because the offset already
+carries the summer time—, so the emulator a person opens says their hour and their zone and not UTC; `--no-host-time`
+leaves the board as it was and `--now` rules over both (the hour is pinned and the store left alone). A test builds its
+own options and the host is off there: a test whose board changed with the clock of whoever runs it is not a test.
+Without any of the three it comes from `clock.bin` when the board has a battery (the Paper, with `source` = `"rtc"`) or
+when the run says `--persist` (on the ATOM, with `source` = `"soc"`, which is the SoC's counter that survives a
+restart); and if there is none of those either, it is **0** and `source` is `"none"`, which is a board that nobody
 has set (docs/60). The content of `/rtc`, which an app can read and write, is the chip's memory and not the battery's: it only
 survives with `--persist` (0.189.180).
 

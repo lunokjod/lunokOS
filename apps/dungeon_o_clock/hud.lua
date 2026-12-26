@@ -76,6 +76,10 @@ end
 -- pixel the ground of the page leaves free.
 function M.page(keep, mini, w, margin, l4, hearts_w, bottom)
   M.rows, M.shown, M.coins_shown = nil, nil, nil
+  -- **The two keys of the corner**: the gear and the diary are 65 px each and stand side by side at the height of
+  -- the counters, so the block of the counters stops where the diary begins — a canvas that reaches under it paints
+  -- its paper over the book every time the hour or a number of the run is rewritten (26/12/2026).
+  local keys = 2 * (mini.gear or mini.button_w) + mini.gap
   local status_w = w - 2 * margin - hearts_w - 8
   if status_w < 120 then status_w = w - 2 * margin end
   if M.face ~= nil then
@@ -86,13 +90,13 @@ function M.page(keep, mini, w, margin, l4, hearts_w, bottom)
       M.name.color, M.name.background = 0, 15
       M.name:place(margin, margin)
     end
-    M.counters = keep(ui.canvas(w - 2 * margin - (mini.gear or mini.button_w) - mini.gap, 2 * M.line))
+    M.counters = keep(ui.canvas(w - 2 * margin - keys, 2 * M.line))
     if M.counters ~= nil then
       M.counters:place(margin, margin + l4)
       M.counters.on_draw = draw_rows
     end
   else
-    M.words_label = keep(ui.label(w - 2 * margin - (mini.gear or mini.button_w), 5 * l4))
+    M.words_label = keep(ui.label(w - 2 * margin - keys, 5 * l4))
     if M.words_label ~= nil then
       M.words_label.scale = 4
       M.words_label.lines = 5

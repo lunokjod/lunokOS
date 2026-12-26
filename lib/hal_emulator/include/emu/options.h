@@ -165,6 +165,12 @@ struct Options {
   // RAM and the hour are the ones of the run before, which is what a reset does to the chip and what
   // a cold start does not (docs/60, docs/85).
   bool persist = false;
+  // **The hour and the zone of this PC** (`--host-time`, 0.194.x): the run starts at the hour of the machine it runs on
+  // and writes that machine's offset into the board's own store (`cfg/tz`, docs/60), which is what a person who pressed
+  // Sync and picked their zone would have. **Off in `Options()`, which is what a test builds** —a test whose board
+  // changed with the clock of whoever runs it is not a test— and the binary turns it on, like the glass and the
+  // fingers of the model (docs/85).
+  bool host_time = false;
   // **What one instruction of the app costs at 160 MHz**, in nanoseconds: zero is an emulator that does not
   // price the app's own code. It is the number that makes a loop cost here what it costs on the glass,
   // and it is the model's —a measurement of this board's interpreter is still owed (docs/95)—

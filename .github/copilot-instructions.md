@@ -188,6 +188,12 @@ kill $EPID; kill $XPID
   said that nothing is left open.
 - **Without our own `DISPLAY` the test is not done**: it is said that it cannot be done that way and
   permission is asked for. *«t'he dit molts cops que no usis les meves X per proves, USA LES TEVES AMB Xvfb.»* / *«Has d'usar sempre Xvfb per fer proves en el pc i l'emulador.»*
+- **An app is started straight, never by clicking its cell of `home_eink`** (26/12/2026): the emulator
+  takes `--run <id>` and opens it from the boot (`--gui --run dungeon_o_clock`), and the prompt's
+  `run <id>` —or a `--script` file— does the same inside a session. The clicks on the launcher are
+  the fanfare of the launcher's own tests and, for debugging an app, a chain that fails and eats
+  turns. *«pots arrencar l'app a depurar directament. Sense la parafernàlia dels clicks per obrir
+  l'app que sempre falla»*
 
 ## The serial port is his
 

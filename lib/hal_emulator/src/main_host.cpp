@@ -13,10 +13,12 @@
 #include "emu/gui.h"
 #include "emu/surface.h"
 #include "emu/hostbattery.h"
+#include "emu/hosttime.h"
 #include "emu/options.h"
 #include "emu/memories.h"
 #include "emu/sleep.h"
 #include "emu/model.h"
+#include "emu_nvs.h"
 #include "hal/hal.h"
 #include "kernel/bar.h"
 #include "kernel/kernel.h"
@@ -142,6 +144,9 @@ void usage() {
   printf("                    0 = no wait, which is a console that is a file and not a wire)\n");
   printf("  --wake-early <ms> come back this much before the hour a sleep was given (0, never)\n");
   printf("  --now <epoch>     fixed start time\n");
+  printf("  --host-time       the hour and the zone of this PC at the start, which is what this build does:\n");
+  printf("                    the clock's epoch of the machine and its offset saved as the zone of the board\n");
+  printf("  --no-host-time    a board that keeps the hour and the zone it was left with\n");
   printf("  --time-scale <N>  speed up time N times\n");
   printf("  --seed <n>        random seed\n");
   printf("  --wifi <ms>       how long the fake network takes to come up (300)\n");
@@ -234,6 +239,10 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // pays the hardware's time or it is a test, and a test that pays half of it measures nothing
   // (docs/85).
   bool no_delay = false;
+  // **The hour and the zone of this PC, which this build starts with** (`--host-time`, 0.194.x): the board begins as
+  // a synchronised one, at the hour of the machine and with its offset in `cfg/tz`. `--no-host-time` is the board
+  // that keeps the hour and the zone it was left with, and `--now` wins over both (docs/85).
+  bool no_host_time = false;
   // The hardware of the model comes on by itself and these take it away: an emulator that is a Paper and
   // has no glass and no fingers is a board nobody can buy (docs/85).
   bool no_display = false;
@@ -514,6 +523,14 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
     if (strcmp(arg, "--now") == 0) {
       if (!next_value(i, argc, argv, value) || !parse_number(value, number)) return false;
       opts.now_epoch = static_cast<int64_t>(number);
+      continue;
+    }
+    if (strcmp(arg, "--host-time") == 0) {
+      opts.host_time = true;
+      continue;
+    }
+    if (strcmp(arg, "--no-host-time") == 0) {
+      no_host_time = true;
       continue;
     }
     if (strcmp(arg, "--time-scale") == 0) {
@@ -866,6 +883,10 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // takes and leaves what it leaves. Instant and perfect is the emulator of the tests, which is where the
   // option starts (docs/85).
   opts.ink = (opts.ink < 0) ? 0 : 1;
+  // **And the hour and the zone of this PC, which the binary starts with** (`--host-time`, 0.194.x): a board a
+  // person has just synchronised, and not one that never was. A test builds its own options and leaves the host out
+  // (docs/85).
+  opts.host_time = !no_host_time;
   return true;
 }
 
@@ -1205,6 +1226,12 @@ int main(int argc, char** argv) {
   // **The demo of the strip, before the boot**: the strip is painted by `kernel::boot`, so the five icons have to be lit before it
   // runs or the first frame of the demo would be a bar without them (docs/50, docs/85).
   if (opts.signs) kernel::bar::demo(true);
+  // **The zone of this PC, in the store of the board** (`--host-time`, 0.194.x): the same key and the same text the
+  // page of the time zone saves (`+01:00`). **`--now` rules**: a run that pins the hour is a board whose store is left
+  // alone (docs/60, docs/85).
+  if (opts.host_time && opts.now_epoch == 0 && !emu::remember_host_zone(hal::emu_nvs())) {
+    fprintf(stderr, "time: the zone of this PC did not reach the store of the board\n");
+  }
   kernel::boot(hal::platform());
 
   int rc = 0;

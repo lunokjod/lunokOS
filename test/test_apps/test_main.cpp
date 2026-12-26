@@ -3105,6 +3105,17 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  // **The bar of the start walks over the splash while the app loads the dungeon and its first room** (26/12/2026):
+  // every stage says its name in the log, which is where the words go and not the page (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] loading the dungeon"),
+                               "the bar of the start must walk while the dungeon is built");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] loading the room"),
+                               "the bar of the start must walk while the first room is built");
+  // **The diary opens with the room a new run begins in** (26/12/2026): the run's save carries its first line.
+  char diary_game[4096] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", diary_game, sizeof(diary_game)),
+                           "the run must be saved");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(diary_game, "diary=1|The journey begins in the "), diary_game);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "friends=- enemies=-"),
                                "a neutral forest person must carry two empty relation lists");
   DungeonView dv;
@@ -6003,6 +6014,162 @@ void test_the_dungeon_o_clock_a_corpse_lies_under_the_knight(void) {
   dungeon_remove_installed_app(storage);
 }
 
+// **The kill reads on the minimap over the knight's own mark** (26/12/2026): a monster falls on the cell in front of
+// the knight, and the x painted in ink over the ink of his disc was one blob with it. The x is painted after the
+// mark with a pale halo, so the halo clears paper inside the disc — and a room without the kill leaves that disc
+// solid ink, which is the control that says the paper is the halo and not a hollow mark.
+void test_the_dungeon_o_clock_a_kill_reads_on_the_minimap(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=19\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int room2 = 0, cols2 = 0, rows2 = 0, conn2 = 0;
+  char theme2[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room2, &cols2, &rows2, theme2, sizeof(theme2), &conn2), g_out);
+  char grid2[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid2, sizeof(grid2)), g_out);
+  DungeonPortal portals[16];
+  const int n_portals = dungeon_read_portals(g_out, portals, 16);
+  DungeonNpc npcs[16];
+  const int n_npcs = dungeon_read_npcs(g_out, npcs, 16);
+  int ir[8] = {0}, ic[8] = {0}, nitems = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] item ")) != nullptr; at += 8) {
+    int r = 0, c = 0;
+    if (sscanf(at, "[dungeon_o_clock] item %d,%d", &r, &c) == 2 && nitems < 8) {
+      ir[nitems] = r;
+      ic[nitems] = c;
+      ++nitems;
+    }
+  }
+  int chest_r = 0, chest_c = 0;
+  const char* mission_line = strstr(g_out, "[dungeon_o_clock] mission ");
+  if (mission_line != nullptr) {
+    const char* at = strstr(mission_line, "chest=");
+    if (at != nullptr) sscanf(at, "chest=%d,%d", &chest_r, &chest_c);
+  }
+  const auto cell_free = [&](int r, int c) {
+    if (r < 1 || r > rows2 || c < 1 || c > cols2) return false;
+    if (grid2[(r - 1) * cols2 + (c - 1)] != '.') return false;
+    for (int i = 0; i < n_portals; ++i) {
+      if ((portals[i].r == r && portals[i].c == c) ||
+          (portals[i].fr == r && portals[i].fc == c)) return false;
+    }
+    for (int i = 0; i < n_npcs; ++i) if (npcs[i].r == r && npcs[i].c == c) return false;
+    for (int i = 0; i < nitems; ++i) {
+      if (abs(ir[i] - r) <= 2 && abs(ic[i] - c) <= 2) return false;
+    }
+    if (chest_r > 0 && abs(chest_r - r) <= 2 && abs(chest_c - c) <= 2) return false;
+    return true;
+  };
+  int kr = 0, kc = 0, er = 0, ec = 0, best = 1 << 30;
+  for (int r = 1; r <= rows2; ++r) {
+    for (int c = 1; c <= cols2; ++c) {
+      if (!cell_free(r, c)) continue;
+      int nr = 0, nc = 0;
+      if (c < cols2 && cell_free(r, c + 1)) { nr = r; nc = c + 1; }
+      else if (r < rows2 && cell_free(r + 1, c)) { nr = r + 1; nc = c; }
+      if (nr == 0) continue;
+      const int d = abs(r - rows2 / 2) + abs(c - cols2 / 2);
+      if (d < best) {
+        best = d;
+        kr = r;
+        kc = c;
+        er = nr;
+        ec = nc;
+      }
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(kr > 0, "the hall needs a free cell with a free cell in front of it");
+
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the room must be saved");
+  // The record of the room with its enemies field cut: the enemy laid on its cell, dead and slain, or nothing.
+  const auto with_kill = [&](const char* enemy, char* out, size_t cap) -> bool {
+    const char* line = dungeon_level_line(levels, 7, room2);
+    if (line == nullptr) return false;
+    const char* enemies_at = nullptr;
+    const char* shape_at = nullptr;
+    int pipes = 0;
+    for (const char* at = line; *at != '\0' && *at != '\n'; ++at) {
+      if (*at != '|') continue;
+      ++pipes;
+      if (pipes == 6) enemies_at = at + 1;
+      else if (pipes == 8) { shape_at = at + 1; break; }
+    }
+    if (enemies_at == nullptr || shape_at == nullptr) return false;
+    const char* shape_end = strchr(shape_at, '\n');
+    if (shape_end == nullptr) shape_end = shape_at + strlen(shape_at);
+    snprintf(out, cap, "%.*s%s||%.*s%s", static_cast<int>(enemies_at - levels), levels, enemy,
+             static_cast<int>(shape_end - shape_at), shape_at, shape_end);
+    return true;
+  };
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n", kr, kc, cols2, rows2);
+
+  // The paper of the knight's disc (radius 4 around the centre of the minimap) after the room is drawn once with
+  // the enemy list cut and once with the kill in front of him.
+  int quiet_paper = 0, quiet_ink = 0, kill_paper = 0, kill_ink = 0;
+  const auto shot = [&](const char* enemy, int& paper, int& ink) {
+    char fixed[8192] = {0};
+    kernel::shell::close_app();
+    pump_captured(5, nullptr, 0);
+    TEST_ASSERT_TRUE_MESSAGE(with_kill(enemy, fixed, sizeof(fixed)), levels);
+    TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+    TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", fixed));
+    storage->remove("/session/dungeon_o_clock/state");
+    pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+    const char* mini_line = strstr(g_out, "[dungeon_o_clock] minimap ");
+    TEST_ASSERT_NOT_NULL_MESSAGE(mini_line, g_out);
+    int mx = 0, my = 0, msize = 0, mradius = 0;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(
+        4, sscanf(mini_line, "[dungeon_o_clock] minimap x=%d y=%d size=%d radius=%d", &mx, &my, &msize, &mradius),
+        mini_line);
+    const int cx = mx + msize / 2, cy = my + msize / 2;
+    paper = ink = 0;
+    for (int dy = -4; dy <= 4; ++dy) {
+      for (int dx = -4; dx <= 4; ++dx) {
+        if (dx * dx + dy * dy > 16) continue;
+        if (page_level(static_cast<uint16_t>(cx + dx), static_cast<uint16_t>(cy + dy)) >= 8) ++paper;
+        else ++ink;
+      }
+    }
+  };
+  shot("", quiet_paper, quiet_ink);
+  char kill[96];
+  snprintf(kill, sizeof(kill), "npc_gargoyle,%d,%d,0,0,1,0,,,1", er, ec);
+  shot(kill, kill_paper, kill_ink);
+  char why[220];
+  snprintf(why, sizeof(why),
+           "the knight's disc: %d paper %d ink alone, %d paper %d ink with the kill in front of him", quiet_paper,
+           quiet_ink, kill_paper, kill_ink);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, quiet_paper, why);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, quiet_ink, why);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, kill_paper, why);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, kill_ink, why);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
 // **The camera turns one page of the walk at a time**: it holds while the knight is not near a corner of the
 // glass (two cells to the side, 64 px above and below), then takes him one cell in from the far margin, so a wall
 // or a corner that turns him back does not turn the page straight back in the same step. Walking the room back
@@ -6399,6 +6566,83 @@ void test_the_dungeon_o_clock_keeps_the_night_inverted_until_lauds(void) {
   dungeon_remove_installed_app(storage);
 }
 
+// **Always daylight** (26/12/2026, the owner: *«Afegeix un toggle a Settings, "Always daylight", si està habilitada,
+// el joc no inverteix els colors durant la nit»*): the same run at Matins twice, with `always_daylight=0` and with
+// `always_daylight=1` in the file of the app. The hour is Matins both times —the office still turns— and the paper
+// is ink the first time and paper the second.
+void test_the_dungeon_o_clock_always_daylight_keeps_the_paper_at_matins(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  const int64_t kMatins = 1767225600000LL;
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(kMatins + 2000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/cfg/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  storage->remove("/cfg/dungeon_o_clock/dungeon_o_clock.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  DungeonState st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &st), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // The save's own clock puts the office in the first hour of the cycle: it is Matins, the hour of the night.
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "cleared=0\nkills=0\nday_at=%lld\ncleared_seeds=\n",
+           st.depth, room, st.pr, st.pc, cols, rows, static_cast<long long>(kMatins + 1000));
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+
+  int night = 0, daylight = 0;
+  for (int pass = 0; pass < 2; ++pass) {
+    char cfg[160];
+    snprintf(cfg, sizeof(cfg),
+             "silhouette=0\ndifficulty=normal\nday_hours=3\nseason_days=5\nalways_daylight=%d\n", pass);
+    TEST_ASSERT_TRUE(write_text(storage, "/cfg/dungeon_o_clock/dungeon_o_clock.txt", cfg));
+    storage->remove("/session/dungeon_o_clock/state");
+    pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    char hour_line[32] = {0};
+    TEST_ASSERT_TRUE_MESSAGE(dungeon_read_line(g_out, "[dungeon_o_clock] hour ", hour_line, sizeof(hour_line)), g_out);
+    int hour = 0;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(hour_line, "%d", &hour), hour_line);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, hour, "the run's clock must put the office in Matins both times");
+    DungeonView dv;
+    TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+    int ink = 0, all = 0;
+    for (int y = dv.y; y < dv.y + dv.h; ++y) {
+      for (int x = dv.x; x < dv.x + dv.w; ++x) {
+        ++all;
+        if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++ink;
+      }
+    }
+    const int pct = (all > 0) ? (ink * 100 / all) : 0;
+    if (pass == 0) night = pct; else daylight = pct;
+    kernel::shell::close_app();
+    pump_captured(5, nullptr, 0);
+  }
+  char why[160];
+  snprintf(why, sizeof(why), "Matins: %d %% of ink with always daylight off and %d %% with it on", night, daylight);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(50, night, why);
+  TEST_ASSERT_LESS_THAN_MESSAGE(50, daylight, why);
+  storage->remove("/cfg/dungeon_o_clock/dungeon_o_clock.txt");
+  storage->remove("/cfg/dungeon_o_clock");
+  dungeon_remove_installed_app(storage);
+}
+
 // **A board that boots without an hour opens the game in daylight** (25/12/2026, the owner: *«obro: es Matins i es
 // veu el color invertit ... però marxa en pocs segons»*): what he saw was the hour of the board arriving from the
 // GPS a few seconds after the boot. Until then the game reads its office from the uptime, and the uptime of the first
@@ -6599,7 +6843,9 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
   const int nh = dungeon_read_npcs(g_out, here, 16);
   int near = -1;
   for (int i = 0; i < nh && near < 0; ++i) {
-    if (here[i].talk == 1 && here[i].r == npcs[talker].r && here[i].c == npcs[talker].c) near = i;
+    // The probe puts the people on the cell of their task, and the cell a person picks out of an area is his own
+    // choice of the run: the sign is asked of the farmer, not of a cell of the first probe.
+    if (here[i].talk == 1 && strcmp(here[i].variant, npcs[talker].variant) == 0) near = i;
   }
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, near, "the restored hour must give the farmer his sign again");
 
@@ -6635,7 +6881,13 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
     }
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(100, panel_ink, "the social panel must be drawn at the bottom left");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social say The market opens at Terce."), g_out);
+  // **The person presents himself the first time he has a name** (26/12/2026): the speech of the hour is always
+  // there, and the name in front of it when this farmer has one (`script.named`).
+  // **The card of the person** (26/12/2026): the name (or the trade while he has none) and the trade under it, with
+  // the picture of the kind of person when the app carries one.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social card "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social say "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "The market opens at Terce."), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social options 3"), g_out);
   // **A dialogue is a menu of answers**: the first key of the farmer leads to his reply, and the farewell key closes it.
   const int kChoiceMargin = 16;
@@ -6699,7 +6951,8 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social open"), g_out);
 
-  // The next hour has nothing to say: the sign of the farmer is gone.
+  // **The next hour has nothing to say for his trade**, and a person with a name still has a word (26/12/2026): at
+  // Sext the ones without a name keep quiet and the named ones wear the sign.
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 5400000));
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
@@ -6709,9 +6962,23 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
   DungeonNpc sext[16];
   const int ns = dungeon_read_npcs(g_out, sext, 16);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, ns, g_out);
-  for (int i = 0; i < ns; ++i) {
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, sext[i].talk, "at Sext nobody of the forest has something to say");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, ns, g_out);
+  int talking = 0, named = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] npc ")) != nullptr; at += 8) {
+    const char* eol = strchr(at, '\n');
+    const size_t len = (eol != nullptr) ? static_cast<size_t>(eol - at) : strlen(at);
+    char line[512];
+    if (len >= sizeof(line)) continue;
+    memcpy(line, at, len);
+    line[len] = 0;
+    if (strstr(line, " talk=1 ") != nullptr) ++talking;
+    // **The dog and the cat carry a name and no word**: the pet of a named person is spoken of (`kin.lua`) and it
+    // never wears a sign of talk, so the count is of the people of the room.
+    if (strstr(line, "] npc npc_dog ") != nullptr || strstr(line, "] npc npc_cat ") != nullptr) continue;
+    const char* name_at = strstr(line, " name=");
+    if (name_at != nullptr && name_at[6] != '-' && name_at[6] != 0) ++named;
   }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(named, talking, "at Sext only the people with a name have something to say");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   dungeon_remove_installed_app(storage);
@@ -6797,7 +7064,9 @@ void test_the_dungeon_o_clock_removing_a_bubble_paints_only_its_box(void) {
   const int nh = dungeon_read_npcs(g_out, here, 16);
   int near = -1;
   for (int i = 0; i < nh && near < 0; ++i) {
-    if (here[i].talk == 1 && here[i].r == npcs[talker].r && here[i].c == npcs[talker].c) near = i;
+    // The probe puts the people on the cell of their task, and the cell a person picks out of an area is his own
+    // choice of the run: the sign is asked of the farmer, not of a cell of the first probe.
+    if (here[i].talk == 1 && strcmp(here[i].variant, npcs[talker].variant) == 0) near = i;
   }
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, near, "the restored hour must give the farmer his sign again");
   const int bx = dv.x + (here[near].c - here[near].r) * dv.stepx - dv.camx - 42;
@@ -6953,7 +7222,7 @@ void test_the_dungeon_o_clock_new_game_dialog_keeps_and_restarts(void) {
   pump_captured(5, nullptr, 0);
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
                            "the new run must be saved");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\ncoins=0\nbag=\ncollected="), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\ncoins=0\nbag=bread,ale\ncollected="), saved);
   const char* seed_line = strstr(saved, "\nseed=");
   TEST_ASSERT_NOT_NULL_MESSAGE(seed_line, saved);
   // **A seed fills thirty-two bits** —the app makes it from the clock— so the case reads it as one and not as an `int`.
@@ -8406,6 +8675,11 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "script.hour(ctx, 4)\n"
       "console.print('terce ' .. tostring(farmer.act) .. ' ' .. tostring(enemy.want_talk(farmer)) .. ' ' ..\n"
       "  tostring(script.talks_at('npc_town_guard', 7)) .. ' ' .. tostring(script.talks_at('npc_dog', 4)))\n"
+      "farmer.goal = nil\n"
+      "console.print('rested ' .. tostring(enemy.want_talk(farmer)))\n"
+      "farmer.wander = 'wander'\n"
+      "console.print('onroute ' .. tostring(enemy.want_talk(farmer)))\n"
+      "farmer.wander = nil\n"
       "local walker = { variant = 'npc_farmer', r = 1, c = 1, hp = 1, alive = true, action = 'idle', want_talk = true }\n"
       "console.print('bubble ' .. tostring(enemy.want_talk(walker)))\n"
       "walker.action = 'walk'\n"
@@ -8517,6 +8791,9 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "  is_floor = function() return true end, theme = 'village' }\n"
       "script.hour(shop_ctx, 4)\n"
       "shop.action = 'idle'\n"
+      "console.print('tradetour ' .. tostring(shop.wander) .. ' ' .. tostring(enemy.want_talk(shop)) .. ' ' ..\n"
+      "  tostring(enemy.bubble_symbol(shop)))\n"
+      "script.hour(shop_ctx, 3)\n"
       "console.print('tradebubble ' .. tostring(script.is_shopkeeper(shop.variant)) .. ' ' ..\n"
       "  tostring(shop.want_talk) .. ' ' .. tostring(enemy.want_talk(shop)) .. ' ' ..\n"
       "  tostring(enemy.bubble_symbol(shop)) .. ' ' .. tostring(enemy.bubble_symbol(farmer)))\n"
@@ -8542,7 +8819,35 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
       "console.print('mournclose ' .. tostring(shop.want_talk) .. ' ' .. tostring(shop.bubble_text))\n"
       "shop.respect_until, shop.bubble_text = nil, nil\n"
       "script.hour(shop_ctx, 1)\n"
-      "console.print('tradesleep ' .. tostring(shop.want_talk) .. ' ' .. tostring(shop.visible))\n";
+      "console.print('tradesleep ' .. tostring(shop.want_talk) .. ' ' .. tostring(shop.visible))\n"
+      // **The sign of a mission to offer** (26/12/2026): the keeper of the mission of the room wears a `?` and not
+      // the `!` of any word, and loses it when the knight takes the key.
+      "local kMissions = require('missions')\n"
+      "local dungeon = require('dungeon_gen')\n"
+      "kMissions.new_run()\n"
+      "local gm = kMissions.enter_world(dungeon.make_world(7), 7, 'surface')\n"
+      "local giver = { variant = 'npc_' .. gm.giver_kind, r = 1, c = 1, hp = 1, alive = true, neutral = true }\n"
+      "local gctx = { enemies = { giver }, at = {}, blocked = {},\n"
+      "  index_of = function(r, c) return (r - 1) * 4 + c end,\n"
+      "  floor_at = {}, protected_cells = {}, portal_at = {}, seed = 7, cols = 4, rows = 4,\n"
+      "  is_floor = function() return true end, theme = 'forest', room_id = gm.giver_room }\n"
+      "script.hour(gctx, 4)\n"
+      "giver.goal, giver.wander, giver.action = nil, nil, 'idle'\n"
+      "console.print('missionoffer ' .. tostring(giver.mission_offer) .. ' ' ..\n"
+      "  tostring(enemy.bubble_symbol(giver)))\n"
+      "gm.state = 'given'\n"
+      "script.hour(gctx, 4)\n"
+      "console.print('missiongiven ' .. tostring(giver.mission_offer))\n"
+      // **A person with a name always wants to talk** (26/12/2026): at an hour where his trade has nothing to say a
+      // guard without a name keeps quiet and the named one speaks.
+      "local plain = { variant = 'npc_town_guard', r = 2, c = 2, hp = 1, alive = true, neutral = true }\n"
+      "local named = { variant = 'npc_town_guard', r = 2, c = 2, hp = 1, alive = true, neutral = true, name = 'Aldric' }\n"
+      "gctx.enemies = { plain }\n"
+      "script.hour(gctx, 4)\n"
+      "console.print('plaintalk ' .. tostring(plain.want_talk))\n"
+      "gctx.enemies = { named }\n"
+      "script.hour(gctx, 4)\n"
+      "console.print('namedtalk ' .. tostring(named.want_talk))\n";
   TEST_ASSERT_TRUE(add_app(storage, "hour_probe",
                            "{\"title\":\"Hour\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
@@ -8553,10 +8858,14 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
                                     "/apps/hour_probe/res/dialogues.txt"));
   pump_captured(160, g_out, sizeof(g_out), "run hour_probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "matins false nil false true"), g_out);
+  // **A person does not block its cell**: `blocked` is the furniture and the walls, and the sleeping farmer leaves
+  // the flag the room gave it (25/12/2026, the knight crosses the people of the room).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "matins false nil true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "prime true field 3 false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "compline false wander"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "terce field true true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "terce field false true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rested true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "onroute false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bubble true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "walking false true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle true"), g_out);
@@ -8572,13 +8881,14 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sext false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pack true false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "flock home wander wander home home"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monks read eat cook make_bed pray garden chop cook"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monks read eat cook make_bed pray garden chop chop"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monk_task cook true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "neutral_rel 1 1"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hostile_rel 0 17 true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hostile_rel 0 19 true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rel_match true true false true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rel_pack 2 2 true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pen true home"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradetour wander false nil"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradebubble true true true $ nil"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradewalk false nil"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradeopen true true true true"), g_out);
@@ -8586,6 +8896,10 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "respectend true nil"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mournclose true :-("), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tradesleep false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "missionoffer true ?"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "missiongiven false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "plaintalk false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "namedtalk true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "yard true home"), g_out);
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/hour_probe");
   storage->remove("/apps/hour_probe/res/dialogues.txt");
@@ -18655,7 +18969,6 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
                            "console.print('line ' .. tostring(line:find('coins=17', 1, true) ~= nil) .. ' ' ..\n"
                            "  tostring(line:find('potion,scroll', 1, true) ~= nil) .. ' ' ..\n"
                            "  tostring(line:find('collected=42:2,3', 1, true) ~= nil))\n"
-                           "items.new_run()\n"
                            "local cell_obj, combat = {}, { at = {}, pickup_at = {} }\n"
                            "local function index_of(r, c) return (r - 1) * 4 + c end\n"
                            "local floor_at, blocked, protected_cells, portal_at = {}, {}, {}, {}\n"
@@ -18673,6 +18986,30 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
                            "local got = items.coins() > 0 or #items.bag() > 0\n"
                            "console.print('pickup ' .. tostring(picked) .. ' ' ..\n"
                            "  tostring(cell_obj[target] == nil) .. ' ' .. tostring(got))\n"
+                           // **The drawer of a new run starts with food and the floor feeds more than it
+                           // trinkets** (26/12/2026, the owner: *«Posa més menjar quan generis una nova partida
+                           // perquè el jugador pugui recuperar vida»*): two provisions in the bag and the three
+                           // foods of the catalogue repeating in the draw of the second pickup of a room.
+                           "items.new_run()\n"
+                           "console.print('provisions ' .. #items.bag() .. ' ' .. items.bag()[1] .. ' ' ..\n"
+                           "  items.bag()[2])\n"
+                           "local foods = 0\n"
+                           "for s = 1, 60 do\n"
+                           "  items.new_run()\n"
+                           "  items.load_save({ coins = '0', bag = '', collected = '' })\n"
+                           "  local fo, co = {}, {}\n"
+                           "  for r = 1, 4 do for c = 1, 4 do fo[index_of(r, c)] = 1 end end\n"
+                           "  local Es = { seed = s, theme = 'forest', oy = 0, ox = 0, rw = 4, rh = 4,\n"
+                           "    index_of = index_of, floor_at = fo, blocked = {}, protected_cells = {},\n"
+                           "    portal_at = {}, cell_obj = co, combat = { at = {}, pickup_at = {} } }\n"
+                           "  items.populate(Es)\n"
+                           "  for i = 1, 16 do\n"
+                           "    local one = co[i]\n"
+                           "    if one == 'plate_bread_nw_se' or one == 'tankard_wood' or\n"
+                           "       one == 'castle_table_cheese_nw_se' then foods = foods + 1 end\n"
+                           "  end\n"
+                           "end\n"
+                           "console.print('foods ' .. tostring(foods))\n"
                            "console.print('types ' .. tostring(items.type('potion')) .. ' ' ..\n"
                            "  tostring(items.type('scroll')) .. ' ' .. tostring(items.type('jewel')) .. ' ' ..\n"
                            "  tostring(items.usable('potion')) .. ' ' .. tostring(items.usable('jewel')))\n"
@@ -18746,7 +19083,16 @@ void test_the_dungeon_o_clock_items_coins_drawer_and_shops(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "shops true true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "menus 5 2 Potion 12c"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "full false 4 52"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 2"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "provisions 2 bread ale"), g_out);
+  // **The floor feeds more than it trinkets**: of the sixty second pickups of the probe a third is food and not a
+  // trinket; with the draw of before one in ten was.
+  {
+    const char* foods_at = strstr(g_out, "foods ");
+    TEST_ASSERT_NOT_NULL_MESSAGE(foods_at, g_out);
+    const int foods = atoi(foods_at + 6);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(12, foods, "the floor of a room must give more food than before");
+  }
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "load 17 2 potion"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "line true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pickup true true true"), g_out);
@@ -19464,8 +19810,8 @@ void test_the_dungeon_o_clock_items_save_load(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "loaded 17 2 potion scroll"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(
       strstr(g_out, "line coins=17|bag=potion,scroll|collected=42:2,3;7:4,5"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 0"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cleared coins=0|bag=|collected="), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 2"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cleared coins=0|bag=bread,ale|collected="), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "round 17 2 potion"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "old 0 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caps 0 4 potion goblet"), g_out);
@@ -19644,7 +19990,7 @@ void test_the_dungeon_o_clock_trade_between_player_and_npc(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "evenquote true 0 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "even true 0 1 potion 60"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wallet 8 72"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 0 60"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reset 0 2 60"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "persist 8 1 potion 72"), g_out);
   close_any_app();
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/tradeprobe");
@@ -20050,6 +20396,9 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "if m.needs_item ~= nil then items.give(m.needs_item) end\n"
                            "script.hour_ctx = ctx\n"
                            "print('talks ' .. tostring(script.talks_at('npc_' .. m.giver_kind, 4, ctx)))\n"
+                           "print('offers ' .. tostring(missions.offers_at(m.giver_kind, ctx)) .. ' ' ..\n"
+                           "  tostring(missions.offers_at(m.giver_kind, { room_id = m.target_room })) .. ' ' ..\n"
+                           "  tostring(missions.offers_at('nobody', ctx)))\n"
                            "local opt = missions.option(m.giver_kind, ctx)\n"
                            "print('option ' .. tostring(opt ~= nil and opt.mission_give == m.id and opt.next ~= nil))\n"
                            "items.load_save({ coins = '0', bag = 'potion,scroll,key,goblet', collected = '' })\n"
@@ -20089,6 +20438,7 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "  script.social.tick()\n"
                            "end\n"
                            "print('givenui ' .. m.state .. ' ' .. items.count(m.key_id) .. ' ' .. tostring(script.social.is_open()))\n"
+                           "print('offersgiven ' .. tostring(missions.offers_at(m.giver_kind, ctx)))\n"
                            "local farewell = find('Farewell')\n"
                            "if farewell ~= nil then\n"
                            "  ui.tap(farewell.x + farewell.w // 2, farewell.y + farewell.h // 2)\n"
@@ -20148,6 +20498,13 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "local kept = missions.save_line()\n"
                            "print('under ' .. tostring(under == nil) .. ' ' ..\n"
                            "  tostring(kept:find('7:given', 1, true) ~= nil) .. ' ' .. tostring(items.count(m.key_id)))\n"
+                           "local restored = missions.restore_key(world, 7)\n"
+                           "local keyslot = nil\n"
+                           "for i = 1, #items.bag() do if items.bag()[i] == m.key_id then keyslot = i end end\n"
+                           "local _, keysaid = items.use(keyslot)\n"
+                           "print('underkey ' .. tostring(restored ~= nil) .. ' ' ..\n"
+                           "  tostring(keysaid ~= nil and keysaid:find(m.target_name, 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(missions.save_line():find('7:given', 1, true) ~= nil))\n"
                            "items.new_run()\n"
                            "missions.new_run()\n"
                            "local mneed = missions.enter_world(dungeon.make_world(1), 1, 'surface')\n"
@@ -20192,6 +20549,9 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "old true 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "need true false offered"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "under true true 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "underkey true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "offers true false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "offersgiven false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stories true true true true true true true true true"), g_out);
   close_any_app();
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/missionprobe");
@@ -20206,6 +20566,318 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   opts.display = false;
   emu::set_options(opts);
   kernel::boot(hal::platform());
+}
+
+// **The diary is the book of the run** (26/12/2026, the owner: *«A l'esquerra del botó de settings, vull unaltre botó
+// amb un llibre. Aquesta nova vista es el diari, allà s'apuntarà tot el que passa al joc»*): the module keeps a page
+// for every day, the first room of a new run is its opening line, a room is discovered once, a note with a key is
+// written once a day, and the line of the save goes out and comes back whole.
+void test_the_dungeon_o_clock_diary_is_the_book_of_the_run(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  TEST_ASSERT_TRUE(add_app(storage, "diaryprobe",
+                           "{\"title\":\"Diary probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local diary = require('diary')\n"
+                           "local minimap = require('minimap')\n"
+                           "local cycle = 3 * 60 * 60 * 1000\n"
+                           "minimap.day_hours = 3\n"
+                           "diary.mini = { day_at = time.now_ms() - 2 * cycle - 1000 }\n"
+                           "diary.new_run()\n"
+                           "print('day ' .. tostring(minimap.day(diary.mini)))\n"
+                           "local world = { rooms = { [5] = { role = 'kitchen' }, [6] = { name = 'great_hall' } } }\n"
+                           "diary.place(world, 7, 5)\n"
+                           "diary.place(world, 7, 5)\n"
+                           "diary.place(world, 7, 6)\n"
+                           "diary.note('You found a potion.', 'item:potion')\n"
+                           "diary.note('You found a potion.', 'item:potion')\n"
+                           "local line = diary.save_line()\n"
+                           "print('line ' .. line)\n"
+                           "print('days ' .. tostring(#diary.days()) .. ' ' .. tostring(diary.days()[1]))\n"
+                           "print('date ' .. tostring(diary.entries ~= nil) .. ' ' .. tostring(#diary.entries))\n"
+                           "diary.new_run()\n"
+                           "diary.load_save({ diary = line:match('diary=(.*)') })\n"
+                           "print('back ' .. tostring(#diary.entries) .. ' ' .. tostring(diary.entries[1].text) ..\n"
+                           "  ' ' .. tostring(diary.entries[1].day))\n"
+                           // **Every line says the canonical hour of the board** (26/12/2026): the hour is saved in
+                           // the row and the page shows it in front of the sentence it belongs to.
+                           "diary.mini.hour = 4\n"
+                           "diary.note('You prayed at the altar.', 'pray:1')\n"
+                           "local last = diary.entries[#diary.entries]\n"
+                           "print('hour ' .. tostring(last.hour) .. ' ' .. diary.text_of(last))\n"
+                           "local timed = diary.save_line()\n"
+                           "print('row ' .. tostring(timed:find('|4|You prayed at the altar.', 1, true) ~= nil))\n"
+                           "diary.new_run()\n"
+                           "diary.load_save({ diary = timed:match('diary=(.*)') })\n"
+                           "last = diary.entries[#diary.entries]\n"
+                           "print('backhour ' .. tostring(last.hour) .. ' ' .. diary.text_of(last))\n"
+                           // **The day that does not fit goes on in pages**: the same measure a label draws, and
+                           // not one sentence lost or written twice.
+                           "diary.mini.hour = nil\n"
+                           "for i = 1, 14 do\n"
+                           "  diary.note('A sentence of the day that is long enough to fill the paper of a page: ' .. i,\n"
+                           "    'fill:' .. i)\n"
+                           "end\n"
+                           "local pages = diary.pages_of(3, 508, 380, 900)\n"
+                           "local flat = 0\n"
+                           "for i = 1, #pages do flat = flat + #pages[i] end\n"
+                           "print('pages ' .. tostring(#pages > 1) .. ' ' .. tostring(flat == #diary.entries))\n"
+                           // **The names the knight has heard** (26/12/2026): a person presents himself once, the
+                           // seat of his name goes in the book and comes back with the save.
+                           "diary.known = {}\n"
+                           "local bob = { name = 'Aldric', uid = 'r16i9', variant = 'npc_farmer' }\n"
+                           "print('met ' .. tostring(diary.learn(bob)) .. ' ' .. tostring(diary.learn(bob)) .. ' ' ..\n"
+                           "  tostring(diary.knows(bob)) .. ' ' .. tostring(bob.known))\n"
+                           "print('known ' .. tostring(diary.save_line():find('known=r16i9', 1, true) ~= nil))\n"
+                           "diary.load_save({ diary = '', known = 'r16i9' })\n"
+                           "print('reknown ' .. tostring(diary.knows(bob)))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/diaryprobe"),
+                           "every Lua module of the app must be on the disk");
+  pump_captured(240, g_out, sizeof(g_out), "run diaryprobe probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "day 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "line diary=3|The journey begins in the kitchen.;3|You discovered the great hall.;"
+                    "3|You found a potion."),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "days 1 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back 3 The journey begins in the kitchen. 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hour 4 Terce: You prayed at the altar."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "row true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "backhour 4 Terce: You prayed at the altar."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pages true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "met true false true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "known true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reknown true"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/diaryprobe");
+  storage->remove("/apps/diaryprobe/app.lua");
+  storage->remove("/apps/diaryprobe/manifest.json");
+  storage->remove("/apps/diaryprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The names and the bonds of the people of the run** (26/12/2026, the owner: *«Els NPC han de tenir noms propis.
+// Quan es crea la partida has de generar els noms per alguns NPC. Usa noms medievals»* y *«relacions entre els NPC
+// que puguin resultar útils»*): the people of a room are born with a name —the giver of the mission, the keepers of
+// the shops and part of the townsfolk— and with the bonds of the room, which are `@uid` in the lists of relations
+// the fight and the mission already read. A second read of the same room returns the same names and the same bonds.
+void test_the_dungeon_o_clock_the_people_have_names_and_bonds(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=2811199872 room=16\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+
+  // **The names of the room**: a name of the medieval pool is written on the person and saved in the record.
+  int named = 0, bonded = 0;
+  char first_name[32] = {0};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] npc ")) != nullptr; at += 8) {
+    const char* name_at = strstr(at, " name=");
+    if (name_at == nullptr) continue;
+    name_at += 6;
+    if (name_at[0] == '-' || name_at[0] == '\0') continue;
+    int len = 0;
+    while (name_at[len] != '\0' && name_at[len] != ' ' && name_at[len] != '\r' && name_at[len] != '\n' &&
+           len < 31) {
+      ++len;
+    }
+    if (len == 0) continue;
+    ++named;
+    if (first_name[0] == 0 && len > 0) {
+      memcpy(first_name, name_at, static_cast<size_t>(len));
+      first_name[len] = 0;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, named, g_out);
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] npc ")) != nullptr; at += 8) {
+    const char* rel = strstr(at, " friends=");
+    if (rel == nullptr) continue;
+    if (strstr(at, " friends=@") != nullptr) ++bonded;
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, bonded, "the bonds of the room ride in the lists of relations");
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the room must be saved");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels, first_name), "the name of the person must be saved with the room");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  kernel::vfs::Dropped again;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", again);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=2811199872 room=16\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, first_name), "the same room gives the same names again");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+}
+
+// **The bonds of a room outlive the room** (26/12/2026): `levels.txt` keeps the names and the `@uid` of the
+// relations and not the words of a bond, so the web is drawn again on every load - the same one, without naming a
+// relation twice - and the pet of a named person carries a name, or «my dog» is a bond that cannot be said. The
+// word of a sibling follows the sex of the two names, and the good a story asks for waits in its room only while
+// the story is offered.
+void test_the_dungeon_o_clock_the_bonds_of_a_room_outlive_the_room(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "bondprobe",
+                           "{\"title\":\"Bond probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local kin = require('kin')\n"
+                           "local names = require('names')\n"
+                           "local missions = require('missions')\n"
+                           "local items = require('items')\n"
+                           "items.new_run()\n"
+                           "local function person(variant, name, uid)\n"
+                           "  return { variant = variant, name = name, uid = uid, alive = true, friends = {}, enemies = {} }\n"
+                           "end\n"
+                           "local hawise = person('npc_farmwoman', 'Hawise', 'r16i1')\n"
+                           "local agnes = person('npc_farmwoman', 'Agnes', 'r16i2')\n"
+                           "local bran = person('npc_dog', 'Bran', 'r16i3')\n"
+                           "local E = { seed = 2811199872, rec = { room = 16 }, combat = { enemies = { hawise, agnes, bran } } }\n"
+                           "kin.apply(E)\n"
+                           "local said = kin.sentence(hawise.kin[1]) or kin.sentence(agnes.kin[1])\n"
+                           "print('pet ' .. tostring(said ~= nil and said:find('Bran', 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(hawise.kin[1] ~= nil and hawise.kin[1].bond == 'dog'))\n"
+                           "local before = #hawise.friends\n"
+                           "kin.apply(E)\n"
+                           "local twice = 0\n"
+                           "for i = 1, #hawise.friends do\n"
+                           "  if hawise.friends[i] == '@r16i3' then twice = twice + 1 end\n"
+                           "end\n"
+                           "print('again ' .. tostring(kin.sentence(hawise.kin[1]) ~= nil) .. ' ' .. tostring(twice) ..\n"
+                           "  ' ' .. tostring(#hawise.friends == before))\n"
+                           "local brothers = 0\n"
+                           "for seed = 1, 40 do\n"
+                           "  local a = person('npc_farmwoman', 'Hawise', 'r1i1')\n"
+                           "  local b = person('npc_farmwoman', 'Agnes', 'r1i2')\n"
+                           "  kin.apply({ seed = seed, rec = { room = 1 }, combat = { enemies = { a, b } } })\n"
+                           "  if a.kin[1] ~= nil and a.kin[1].bond == 'brother' then brothers = brothers + 1 end\n"
+                           "end\n"
+                           "print('sisters ' .. tostring(brothers))\n"
+                           "local women, men = 0, 0\n"
+                           "for salt = 1, 40 do\n"
+                           "  if names.is_female_name(names.for_npc(salt, 'farmer', {})) then women = women + 1 end\n"
+                           "  if names.is_female_name(names.for_npc(salt, 'nobleman', {})) then men = men + 1 end\n"
+                           "end\n"
+                           "print('pools ' .. tostring(women) .. ' ' .. tostring(men))\n"
+                           "missions.new_run()\n"
+                           "local world = { rooms = { { id = 1, role = 'forest', w = 10, h = 10, name = 'clearing' } } }\n"
+                           "local m = missions.enter_world(world, 5, 'surface')\n"
+                           "local offered = missions.item_for_room(m ~= nil and m.giver_room or 0)\n"
+                           "if m ~= nil then m.state = 'given' end\n"
+                           "local given = missions.item_for_room(m ~= nil and m.giver_room or 0)\n"
+                           "print('floor ' .. tostring(m ~= nil and m.needs_item ~= nil) .. ' ' ..\n"
+                           "  tostring(offered ~= nil) .. ' ' .. tostring(given == nil))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/bondprobe"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/bondprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/bondprobe/res/dialogues.txt"));
+  pump_captured(160, g_out, sizeof(g_out), "run bondprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pet true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again true 1 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sisters 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pools 0 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "floor true true true"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/bondprobe");
+  storage->remove("/apps/bondprobe/res/dialogues.txt");
+  storage->remove("/apps/bondprobe/res");
+  storage->remove("/apps/bondprobe/app.lua");
+  storage->remove("/apps/bondprobe/manifest.json");
+  storage->remove("/apps/bondprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The book of the diary stays on the page after the counters are written** (26/12/2026, the owner: *«el botó del
+// diari que et vaig demanar explícitament que fos un llibre no es veu, el botó hi es, però algun refresc l'està fent
+// malbé»*). The gear and the book are the two keys of the corner and stand at the height of the counters of the run:
+// a counters canvas that reached under the book painted its paper over it every time the hour or a number was
+// rewritten (`hud.page`), and the key was left as a hole with no drawing at all.
+void test_the_dungeon_o_clock_the_book_of_the_diary_survives_the_counters(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+
+  // **The two keys of the corner** are 65 px (7 mm, docs/93) and the box of the counters stops at the book, so the box
+  // of the drawing is asked from the page and not from the canvas of the numbers.
+  const int key = 65;
+  const int book_x = static_cast<int>(view.width) - 16 - 2 * key - 8;
+  const int gear_x = static_cast<int>(view.width) - 16 - key;
+  const int key_top = 60;
+  const int key_bottom = 140;
+  int book_ink = 0, gear_ink = 0, counters_ink = 0;
+  for (int y = key_top; y < key_bottom; ++y) {
+    for (int x = book_x; x < book_x + key; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++book_ink;
+    }
+    for (int x = gear_x; x < gear_x + key; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++gear_ink;
+    }
+    for (int x = 16; x < book_x - 4; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++counters_ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(300, book_ink,
+                                   "the book of the diary must be painted after the run writes its counters");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(300, gear_ink, "the gear is the control: both keys of the corner are drawn");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(300, counters_ink,
+                                   "the counters of the run must keep their ink to the left of the book");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
 }
 
 // **The HUD reads the coins from the item module**: the fourth line of the room counters is the purse and it
@@ -37083,6 +37755,10 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_shop_dialogue_buttons);
   RUN_TEST(test_the_dungeon_o_clock_drawer_trade_page);
   RUN_TEST(test_the_dungeon_o_clock_missions_generator_and_chest);
+  RUN_TEST(test_the_dungeon_o_clock_diary_is_the_book_of_the_run);
+  RUN_TEST(test_the_dungeon_o_clock_the_book_of_the_diary_survives_the_counters);
+  RUN_TEST(test_the_dungeon_o_clock_the_people_have_names_and_bonds);
+  RUN_TEST(test_the_dungeon_o_clock_the_bonds_of_a_room_outlive_the_room);
   RUN_TEST(test_the_dungeon_o_clock_hud_shows_the_coins);
   RUN_TEST(test_every_app_of_the_repository_declares_its_boards);
   RUN_TEST(test_every_app_of_the_repository_carries_an_icon);
@@ -37166,6 +37842,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight);
   RUN_TEST(test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away);
   RUN_TEST(test_the_dungeon_o_clock_a_corpse_lies_under_the_knight);
+  RUN_TEST(test_the_dungeon_o_clock_a_kill_reads_on_the_minimap);
   RUN_TEST(test_the_dungeon_o_clock_camera_turns_one_page_at_a_time);
   RUN_TEST(test_the_dungeon_o_clock_monsters_see_across_the_room);
   RUN_TEST(test_the_dungeon_o_clock_counts_the_days_while_it_is_closed);
@@ -37173,6 +37850,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_reads_the_lengths_of_the_day_and_the_season);
   RUN_TEST(test_the_dungeon_o_clock_new_game_opens_at_lauds);
   RUN_TEST(test_the_dungeon_o_clock_keeps_the_night_inverted_until_lauds);
+  RUN_TEST(test_the_dungeon_o_clock_always_daylight_keeps_the_paper_at_matins);
   RUN_TEST(test_the_dungeon_o_clock_opens_at_lauds_without_an_hour_of_the_board);
   RUN_TEST(test_the_dungeon_o_clock_clearing_has_no_signposts);
   RUN_TEST(test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk);

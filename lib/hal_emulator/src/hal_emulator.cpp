@@ -1,4 +1,5 @@
 #include <chrono>
+#include <ctime>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -19,6 +20,7 @@
 #include "emu/gt911.h"
 #include "emu/gps.h"
 #include "emu/hostbattery.h"
+#include "emu/hosttime.h"
 #include "emu/lora.h"
 #include "emu/gui.h"
 #include "emu/memories.h"
@@ -229,6 +231,28 @@ bool key_down(int key) {
   return g_key_down[key];
 }
 
+// **The zone of this PC** (`--host-time`): the offset the C library has just applied to this instant in `localtime_r`,
+// which is what a person reads on their own clock —summer time included— and the number that goes into the board's
+// `cfg/tz` (docs/60, docs/85).
+int32_t host_tz_minutes() {
+  const std::time_t now = std::time(nullptr);
+  std::tm local = {};
+  if (localtime_r(&now, &local) == nullptr) return 0;
+  return static_cast<int32_t>(local.tm_gmtoff / 60);
+}
+
+bool remember_host_zone(hal::IKeyValue* store) {
+  if (store == nullptr) return false;
+  const int32_t minutes = host_tz_minutes();
+  const int32_t magnitude = (minutes < 0) ? -minutes : minutes;
+  char tz[16];
+  snprintf(tz, sizeof(tz), "%c%02d:%02d", (minutes < 0) ? '-' : '+', static_cast<int>(magnitude / 60),
+           static_cast<int>(magnitude % 60));
+  // **The hour of summer of the board goes off**: the offset of this PC is the one of the clock a person reads, so a
+  // second hour added to it would be a zone nobody lives in (docs/60).
+  return store->set("cfg", "tz", tz, strlen(tz)) && store->set("cfg", "dst", "off", 3);
+}
+
 }  // namespace emu
 
 namespace hal {
@@ -272,11 +296,21 @@ class HostClock : public IClock {
         epoch_base_(0),
         scale_(1),
         known_(false),
-        pinned_epoch_(emu::options().now_epoch) {
+        pinned_epoch_(emu::options().now_epoch),
+        pinned_host_(emu::options().host_time) {
     const emu::Options& opts = emu::options();
     scale_ = (opts.time_scale > 0) ? opts.time_scale : 1;
     if (opts.now_epoch > 0) {
       epoch_base_ = opts.now_epoch * 1000;
+      known_ = true;
+      return;
+    }
+    // **The hour of this PC** (`--host-time`, 0.194.x): the board starts at the hour of the machine the emulator runs
+    // on, as a board a person has just synchronised. `--now` still rules over it —a run that says what day it is tells
+    // the board— and the hour of the last run is only read when the run asks for a board that was never unplugged
+    // (docs/60, docs/85).
+    if (opts.host_time) {
+      epoch_base_ = wall_ms() - elapsed_ms();
       known_ = true;
       return;
     }
@@ -304,10 +338,14 @@ class HostClock : public IClock {
   // has to keep the hour it was moved to.
   int64_t epoch_ms() override {
     const int64_t wanted = emu::options().now_epoch;
-    if (wanted != pinned_epoch_) {
+    const bool host = emu::options().host_time;
+    if (wanted != pinned_epoch_ || host != pinned_host_) {
       pinned_epoch_ = wanted;
-      known_ = (wanted > 0);
-      epoch_base_ = (wanted > 0) ? (wanted * 1000 - elapsed_ms()) : 0;
+      pinned_host_ = host;
+      // **`--now` rules over the hour of this PC**, and a board that asks for neither keeps what it has: the hour of
+      // the chip or none at all (docs/60, docs/85).
+      known_ = (wanted > 0) || host;
+      epoch_base_ = (wanted > 0) ? (wanted * 1000 - elapsed_ms()) : (host ? (wall_ms() - elapsed_ms()) : 0);
     }
     return known_ ? (epoch_base_ + elapsed_ms()) : 0;
   }
@@ -440,8 +478,10 @@ class HostClock : public IClock {
   int64_t epoch_base_;
   uint32_t scale_;
   bool known_;
-  // The `now_epoch` of the options this clock is holding, so a change of them is noticed in `epoch_ms` (0.152.5).
+  // The `now_epoch` and the `host_time` of the options this clock is holding, so a change of them is noticed in
+  // `epoch_ms` (0.152.5, 0.194.x).
   int64_t pinned_epoch_;
+  bool pinned_host_;
   int64_t armed_ = 0;
   int64_t slept_ = 0;
   emu::WakeBy slept_by_ = emu::WakeBy::kTimer;

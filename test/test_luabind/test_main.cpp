@@ -13,6 +13,7 @@
 #include <unity.h>
 
 #include "alarms/alarms.h"
+#include "emu/hosttime.h"
 #include "emu/model.h"
 #include "emu/options.h"
 #include "hal/hal.h"
@@ -171,6 +172,48 @@ void test_time_without_an_epoch_says_none(void) {
                        "local c = time.caps()\n"
                        "assert(c.source == 'none', tostring(c.source))"));
   luabind::stop();
+}
+
+// **The hour and the zone of this PC** (`--host-time`, 0.194.x): the emulator starts as a board a person has just
+// synchronised —its clock at the hour of the machine it runs on— and `--now` still rules over it; the zone is the
+// key the page of the time zone saves, `cfg/tz`, written with the offset of this PC and its hour of summer off
+// (docs/60, docs/85).
+void test_the_host_hour_and_zone_are_the_pcs(void) {
+  pal::init();
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  emu::Options opts = emu::options();
+  const int64_t pc_ms = static_cast<int64_t>(time(nullptr)) * 1000;
+  opts.now_epoch = 0;
+  opts.host_time = true;
+  emu::set_options(opts);
+  TEST_ASSERT_INT64_WITHIN_MESSAGE(3000, pc_ms, clock->epoch_ms(), "the board starts at the hour of this PC");
+  // **`--now` still rules**: a run that says what day it is tells the board.
+  opts.now_epoch = 1767225600;
+  emu::set_options(opts);
+  TEST_ASSERT_INT64_WITHIN_MESSAGE(3000, 1767225600LL * 1000, clock->epoch_ms(), "--now must win over the host");
+  // **And a board with neither has no hour at all**, which is where this run started.
+  opts.now_epoch = 0;
+  opts.host_time = false;
+  emu::set_options(opts);
+  TEST_ASSERT_EQUAL_INT64_MESSAGE(0, clock->epoch_ms(), "a board nobody set has no hour");
+  // The zone goes into the board's store with the text the time zone page writes, and the hour of summer off.
+  hal::IKeyValue* nvs = hal::platform().nvs();
+  TEST_ASSERT_NOT_NULL(nvs);
+  TEST_ASSERT_TRUE(emu::remember_host_zone(nvs));
+  char raw[16] = {0};
+  size_t len = 0;
+  TEST_ASSERT_TRUE(nvs->get("cfg", "tz", raw, sizeof(raw) - 1, len));
+  const int32_t minutes = emu::host_tz_minutes();
+  const int32_t magnitude = (minutes < 0) ? -minutes : minutes;
+  char want[16];
+  snprintf(want, sizeof(want), "%c%02d:%02d", (minutes < 0) ? '-' : '+', static_cast<int>(magnitude / 60),
+           static_cast<int>(magnitude % 60));
+  TEST_ASSERT_EQUAL_STRING_MESSAGE(want, raw, "the zone of the board must be the zone of this PC");
+  char dst[8] = {0};
+  size_t dst_len = 0;
+  TEST_ASSERT_TRUE(nvs->get("cfg", "dst", dst, sizeof(dst) - 1, dst_len));
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("off", dst, "the offset of the PC already carries its summer time");
 }
 
 // time.now() is the wall clock, and it is the platform's: setting it is enough
@@ -1854,6 +1897,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_arena_of_the_interpreter_lives_in_the_extra_memory_and_keeps_the_map_clean);
   RUN_TEST(test_the_arena_reuses_the_memory_of_what_comes_and_goes);
   RUN_TEST(test_time_without_an_epoch_says_none);
+  RUN_TEST(test_the_host_hour_and_zone_are_the_pcs);
   RUN_TEST(test_time_now_is_the_platform_clock);
   RUN_TEST(test_time_now_ms_moves_with_the_seconds);
   RUN_TEST(test_time_mono_ms_counts_and_ignores_the_hour);

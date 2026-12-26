@@ -3,6 +3,9 @@ local kDifficulty = require('difficulty')
 local kItems = require('items')
 local kDialogue = require('dialogue')
 local kMissions = require('missions')
+local kDiary = require('diary')
+local kNames = require('names')
+local kKin = require('kin')
 
 M.peaceful = {
   forest = true, forest_deep = true, garden = true, forest_stable = true,
@@ -400,6 +403,24 @@ function M.relation_list(text)
   return out
 end
 
+-- **Who of the room carries a name** (26/12/2026, the owner: *«Els NPC han de tenir noms propis. Quan es crea la
+-- partida has de generar els noms per alguns NPC»*): the giver of the mission the room holds, the keepers of the
+-- shops, and half of the townsfolk by a draw of the room that does not move. A monster has no name, and of the
+-- animals only the dog and the cat have one: they are the pets a named person keeps (`kin.lua`) and «my dog» is a
+-- bond that has to say a name.
+function M.named(E, kind, made)
+  local info = M.npcs['npc_' .. kind]
+  if info == nil or info.monster then return false end
+  if info.animal then return kind == 'dog' or kind == 'cat' end
+  local mission = kMissions.current()
+  if mission ~= nil and E.rec ~= nil and E.rec.room ~= nil and mission.giver_room == E.rec.room and
+     mission.giver_kind == info.kind then
+    return true
+  end
+  if kItems.shop(info.kind) ~= nil then return true end
+  return (((tonumber(E.seed) or 0) + made * 7919) % 2) == 0
+end
+
 function M.spawn(E)
   local choices = M.zones[E.theme]
   if choices == nil or #choices == 0 then return 0 end
@@ -412,7 +433,7 @@ function M.spawn(E)
     state = (state * 1664525 + 1013904223) % 4294967296
     return (state // 65536) % n
   end
-  local made, used, seq = 0, {}, {}
+  local made, used, seq, taken = 0, {}, {}, {}
   local function add(name, r, c, dir)
     local idx = E.index_of(r, c)
     local variant = 'npc_' .. name
@@ -421,7 +442,7 @@ function M.spawn(E)
       variant = variant, r = r, c = c, room = 1,
       hp = info.hp, max_hp = info.hp, attack = info.attack, dir = dir, action = 'idle', anim_frame = 0,
       draw_x = (c - r) * E.stepx, draw_y = (c + r - 2) * E.stepy,
-      alive = true, alerted = false, neutral = true, visible = true, want_talk = false,
+      alive = true, alerted = false, neutral = true, visible = true, want_talk = false, mission_offer = false,
       friends = {}, enemies = {},
     }
     M.apply_relations(e)
@@ -435,6 +456,15 @@ function M.spawn(E)
       seq[variant] = e.slot + 1
       made = made + 1
       used[name] = true
+      -- **The name and the seat of the person** come from the draw of the room: the name goes with the record of the
+      -- room, and the seat (`uid`) is what the bonds of `kin.lua` name each other by.
+      local room = (E.rec ~= nil and E.rec.room) or 0
+      e.uid = 'r' .. tostring(room) .. 'i' .. tostring(made)
+      e.known = kDiary.knows(e)
+      if M.named(E, name, made) then
+        e.name = kNames.for_npc((tonumber(E.seed) or 0) * 31 + room * 977 + made * 131, name, taken)
+        taken[e.name] = true
+      end
     else
       E.combat.at[idx] = nil
       E.combat.enemies[#E.combat.enemies] = nil
@@ -585,6 +615,13 @@ function M.trades_at(variant, hour, ctx, e)
   return chosen_of_kind(variant, hour, ctx, e)
 end
 
+-- **The mission the person of the room has to offer**, for the sign over his head (`enemy.bubble_symbol`).
+local function offers_at(variant, ctx)
+  local info = M.npcs[M.canonical_variant(variant)]
+  if info == nil or info.animal then return false end
+  return kMissions.offers_at(info.kind, ctx)
+end
+
 local function prnd(e, n, seed)
   local state = e.rng
   if state == nil then
@@ -704,6 +741,9 @@ function M.task(ctx, e, act)
     if e.goal == nil then e.goal = area_cell(ctx, e, key) end
     if e.goal == nil then e.wander = 'wander' end
   end
+  -- **Already there is arrived**: a person the hour finds on the cell of his task does not walk a turn to know it,
+  -- and wears the sign of his talk at once.
+  if e.goal ~= nil and e.goal.r == e.r and e.goal.c == e.c then e.goal = nil end
   return e.act
 end
 
@@ -764,8 +804,14 @@ function M.hour(ctx, hour, turned)
       end
       show(ctx, e, shown and act ~= 'sleep')
       if e.respect_until == nil then
-        local available = M.talks_at(e.variant, hour, ctx, e) or M.trades_at(e.variant, hour, ctx, e)
+        -- **The named ones want to talk**: he who carries a name is a person of the run and has always a word for the
+        -- knight; the rest speak at the hour their dialogue asks for (their trade).
+        local available = (e.name ~= nil and e.name ~= '' and not M.is_animal(e.variant)) or
+          M.talks_at(e.variant, hour, ctx, e) or M.trades_at(e.variant, hour, ctx, e)
         e.want_talk = (act ~= 'sleep') and available
+        -- **A mission to offer has its own sign**: the keeper of the mission of the room says with a `?` that he has
+        -- something to give, and not only that he has a word like anybody else (26/12/2026).
+        e.mission_offer = (act ~= 'sleep') and e.want_talk == true and offers_at(e.variant, ctx) or false
       end
     end
   end
@@ -901,8 +947,13 @@ function M.pauses_for_respect(ctx, e, pr, pc)
   return sees_within(ctx, e, pr, pc, M.respect_tiles)
 end
 
+-- **A person with a name always has a word** (26/12/2026, the owner: *«no he trobat a ningú que volgués parlar. Fes
+-- que els NPC amb nom vulguin parlar amb el jugador»*): the hour of the office and the trade of the room decide what
+-- a person says, and the name is what says that he says anything at all, so a knight who walks up to Aldric can
+-- always talk to him.
 local function talk_available(ctx, e)
   if ctx == nil or ctx.hour == nil then return false end
+  if e ~= nil and e.name ~= nil and e.name ~= '' and not M.is_animal(e.variant) then return true end
   return M.talks_at(e.variant, ctx.hour, ctx, e) or M.trades_at(e.variant, ctx.hour, ctx, e)
 end
 
@@ -941,6 +992,7 @@ function M.respect_tick(ctx, now)
       if not e.alive or now >= e.respect_until then
         e.respect_until, e.bubble_text = nil, nil
         e.want_talk = talk_available(ctx, e)
+        e.mission_offer = e.want_talk == true and offers_at(e.variant, ctx) or false
         changed = true
       elseif e.bubble_text == ':-(' then
         e.want_talk = true
@@ -1279,8 +1331,10 @@ function M.populate(E)
             action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
             draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
             alive = alive, alerted = false, neutral = neutral, visible = s.visible ~= false,
-            want_talk = s.want_talk == true, slain = s.slain == true,
+            want_talk = s.want_talk == true, slain = s.slain == true, name = s.name, mission_offer = false,
+            uid = 'r' .. tostring((rec ~= nil and rec.room) or 0) .. 'i' .. tostring(i),
           }
+          e.known = kDiary.knows(e)
           M.apply_relations(e, s.friends, s.enemies)
           combat.enemies[#combat.enemies + 1] = e
           if alive and e.visible ~= false then
@@ -1321,7 +1375,7 @@ function M.populate(E)
         variant = variant, r = cell.r, c = cell.c, room = 1,
         hp = info.hp, max_hp = info.hp, attack = info.attack, dir = 'se', action = 'idle', anim_frame = 0,
         draw_x = (cell.c - cell.r) * 64, draw_y = (cell.c + cell.r - 2) * 32,
-        alive = true, alerted = false, neutral = false, visible = true, want_talk = false,
+        alive = true, alerted = false, neutral = false, visible = true, want_talk = false, mission_offer = false,
       }
       M.apply_relations(e)
       at[cell.idx] = e
@@ -1347,7 +1401,7 @@ function M.populate(E)
             variant = 'npc_prisoner', r = cell.r, c = cell.c, room = 1,
             hp = info.hp, max_hp = info.hp, attack = info.attack, dir = 'se', action = 'idle', anim_frame = 0,
             draw_x = (cell.c - cell.r) * 64, draw_y = (cell.c + cell.r - 2) * 32,
-            alive = true, alerted = false, neutral = true, visible = true, want_talk = false,
+            alive = true, alerted = false, neutral = true, visible = true, want_talk = false, mission_offer = false,
           }
           M.apply_relations(e)
           at[idx] = e
@@ -1366,7 +1420,7 @@ function M.populate(E)
           variant = 'npc_prisoner', r = cell.r, c = cell.c, room = 1,
           hp = info.hp, max_hp = info.hp, attack = info.attack, dir = 'se', action = 'idle', anim_frame = 0,
           draw_x = (cell.c - cell.r) * 64, draw_y = (cell.c + cell.r - 2) * 32,
-          alive = true, alerted = false, neutral = true, visible = true, want_talk = false,
+          alive = true, alerted = false, neutral = true, visible = true, want_talk = false, mission_offer = false,
         }
         M.apply_relations(e)
         at[cell.idx] = e
@@ -1388,6 +1442,9 @@ end
 
 function M.spawn_npcs(E)
   if E.rec.enemies == nil and M.spawn(E) > 0 then assign_patrol(E) end
+  -- **The bonds of the room** are drawn on every load: the record keeps the names and the relations, not the words
+  -- of a bond, and the draw is the same one (`kin.apply`).
+  kKin.apply(E)
   kItems.populate(E, kMissions.item_for_room(E.rec ~= nil and E.rec.room or nil))
   kMissions.place_chest(E)
 end
@@ -1437,6 +1494,13 @@ do
     end
     return out
   end
+  local pad, gap, btn_h = 6, 8, 83 -- 83 px = 9 mm, the size a finger may touch (docs/93).
+  -- **The card of the person** (26/12/2026, the owner: *«s'ha de mostrar una imatge del interlocutor... a l'esquerra a
+  -- dalt, al costat el nom i a la línia seguent la professió»*): a medium close-up of the kind of person —16 greys, a
+  -- picture of `/res/npc_<kind>.png` when the app carries one— at the left of the head of the panel, the name at
+  -- scale 4 beside it and the trade under the name at scale 3, which is the secondary line of the interface
+  -- (docs/93). The size is the one the mockup asks for: 96 x 128 px (10.4 x 13.9 mm) of a person of 88 px.
+  local kPhotoW, kPhotoH = 96, 128
   function social.paint(canvas)
     local w, h = social.w, social.h
     if w == nil or h == nil then return end
@@ -1445,15 +1509,25 @@ do
     canvas:rect(0, h - 2, w, 2, 0)
     canvas:rect(0, 0, 2, h, 0)
     canvas:rect(w - 2, 0, 2, h, 0)
-    local pad = 6
     local l4 = social.l4 or 28
-    canvas:text(pad, pad, social.title or '', kScale, 0)
+    if social.photo ~= nil then
+      canvas:image(pad, pad, social.photo, kPhotoW, kPhotoH, nil, true)
+    else
+      -- **The box of a person without a picture**: an empty frame with the same measure, so the card reads the same.
+      canvas:rect(pad, pad, kPhotoW, 2, 0)
+      canvas:rect(pad, pad + kPhotoH - 2, kPhotoW, 2, 0)
+      canvas:rect(pad, pad, 2, kPhotoH, 0)
+      canvas:rect(pad + kPhotoW - 2, pad, 2, kPhotoH, 0)
+    end
+    local tx = pad + kPhotoW + 10
+    canvas:text(tx, pad + 2, social.name or '', kScale, 0)
+    canvas:text(tx, pad + l4 + 4, social.trade or '', 3, 0)
     local lines = social.lines or {}
+    local top = pad + kPhotoH + gap
     for i = 1, #lines do
-      canvas:text(pad, pad + i * l4, lines[i], kScale, 0)
+      canvas:text(pad, top + (i - 1) * l4, lines[i], kScale, 0)
     end
   end
-  local pad, gap, btn_h = 6, 8, 83 -- 83 px = 9 mm, the size a finger may touch (docs/93).
   local function hide_panel()
     if panel ~= nil then panel:place(0, 4096) end
     for i = 1, #buttons do
@@ -1496,7 +1570,7 @@ do
   end
   local function show_node(title, text)
     local opts = (node ~= nil and node.options) or {}
-    local maxlines = social.max_lines or math.floor((social.h - 2 * pad - social.l4) / social.l4)
+    local maxlines = social.max_lines or math.floor((social.h - 2 * pad - kPhotoH - gap) / social.l4)
     if maxlines < 1 then maxlines = 1 end
     local lines = wrap(text, social.w - 2 * pad, maxlines)
     social.title, social.text, social.lines = title, text, lines
@@ -1538,11 +1612,26 @@ do
     if obj ~= nil and obj.variant ~= nil and M.is_animal(obj.variant) then return end
     local title, text = social.look(obj)
     if title == nil then return end
+    -- **The person presents himself the first time** (26/12/2026): the name is learned with the words, the diary
+    -- writes who was met, and from then on the name is read over his head when the knight comes near.
+    local met = kDiary.learn(obj)
+    if met and obj ~= nil and obj.name ~= nil then
+      local words = tostring(obj.variant or ''):match('^npc_(.+)$') or 'stranger'
+      words = words:gsub('_', ' ')
+      text = 'I am ' .. tostring(obj.name) .. ', the ' .. words .. '. ' .. tostring(text or '')
+      kDiary.note('You met ' .. tostring(obj.name) .. ' the ' .. words .. '.', 'met:' .. tostring(obj.uid))
+    end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
     local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx) or nil
-    local mission_opt = kind ~= nil and kMissions.option(kind, M.hour_ctx) or nil
+    local mission_opt = kind ~= nil and kMissions.option(kind, M.hour_ctx, obj) or nil
     local shop = kind ~= nil and kItems.shop(kind) ~= nil
     shop_kind = nil
+    -- **The diary keeps who was worth talking to** (26/12/2026): the giver of the mission and the keepers of the
+    -- shops, once a day and not every greeting.
+    if (mission_opt ~= nil or shop) and kind ~= nil then
+      local who = (obj ~= nil and obj.name ~= nil) and (obj.name .. ' the ') or 'the '
+      kDiary.note('You spoke with ' .. who .. tostring(kind):gsub('_', ' ') .. '.', 'talk:' .. kind)
+    end
     node = base
     if base ~= nil or mission_opt ~= nil or shop then
       local given = (base ~= nil and base.options) or {}
@@ -1562,9 +1651,44 @@ do
       if farewell ~= nil then options[#options + 1] = farewell end
       node = { text = (base ~= nil and base.text) or kDialogue.say(kind) or text, options = options }
     end
+    -- **A named person without an entry of the hour** still opens the conversation: the greeting of his trade (or a
+    -- plain good day) and the way out, so nobody stays without a word for want of a dialogue line.
+    if node == nil and obj ~= nil and obj.name ~= nil then
+      node = { text = (kind ~= nil and kDialogue.say(kind)) or 'A good day to you, sir knight.',
+               options = { { label = 'Farewell' } } }
+    end
     if node ~= nil then text = node.text or text end
+    -- **The words of the person**: the variables of the text (`{name}`, `{kind}`, `{bond}`) and the sentence of his
+    -- bond, which is what a knight hears of the web of the room (26/12/2026).
+    text = kKin.fill(text, obj)
+    local kinline = (obj ~= nil and obj.kin ~= nil) and kKin.sentence(obj.kin[1]) or nil
+    if kinline ~= nil and text ~= nil and node ~= nil then
+      node.text = text .. ' ' .. kinline
+      text = node.text
+    end
     pending, swallow = nil, false
     panel_obj = obj
+    -- **The card of the person**: his name when the knight has heard it (the trade otherwise), the trade under it and
+    -- the picture of the kind of person that the app carries in `/res/npc_<kind>.png` (`monk_fat` and `monk_old` are
+    -- a monk). A kind without a picture keeps the empty frame of the card.
+    local words = kind ~= nil and tostring(kind):gsub('_', ' ') or nil
+    local trade = title or words or ''
+    local named = obj ~= nil and obj.name ~= nil and obj.name ~= ''
+    social.name = named and obj.name or trade
+    social.trade = named and trade or ''
+    social.photo = nil
+    -- **The picture of the kind**: its own `npc_<kind>.png`, and the monk of the house while the fat and the old
+    -- monk have no drawing of their own (`monk_fat` and `monk_old` are monks to the dialogue).
+    local shot = kind
+    if shot == 'monk_fat' or shot == 'monk_old' then shot = 'monk' end
+    if kind ~= nil and fs ~= nil and fs.stat ~= nil then
+      for _, name in ipairs({ tostring(kind), tostring(shot) }) do
+        local path = '/res/npc_' .. name .. '.png'
+        if social.photo == nil and fs.stat(path) ~= nil then social.photo = path end
+      end
+    end
+    note('social card ' .. tostring(social.name) .. ' / ' .. tostring(social.trade) .. ' / ' ..
+      tostring(social.photo or 'none'))
     local caps = ui.caps()
     local W = (caps ~= nil and caps.width) or 540
     local H = (caps ~= nil and caps.height) or 892
@@ -1576,7 +1700,8 @@ do
       local m = measure(node)
       if shop_kind ~= nil and m.lines < 2 then m.lines = 2 end
       social.max_lines, social.max_opts = m.lines, m.opts
-      social.h = pad + l4 + m.lines * l4 + gap + m.opts * btn_h + (m.opts - 1) * gap + pad
+      -- **The card is part of the height** of the sheet: the picture and the gap that follows it before the text.
+      social.h = pad + kPhotoH + gap + m.lines * l4 + gap + m.opts * btn_h + (m.opts - 1) * gap + pad
     else
       social.w = W - 2 * kMargin - kMini - kGap
       if social.w < 120 then social.w = W - 2 * kMargin end
@@ -1644,7 +1769,7 @@ do
       return
     end
     if opt.mission_give ~= nil then
-      local ok, said = kMissions.give(opt.mission_give)
+      local ok, said = kMissions.give(opt.mission_give, panel_obj)
       if ok and said ~= nil and M.notify ~= nil then M.notify(said) end
       if not ok and said ~= nil then
         opt.next = { text = said, options = { { label = 'Farewell' } } }

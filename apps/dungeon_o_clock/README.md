@@ -312,9 +312,10 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   finger share the one SPI bus — eink and touch: either it draws or it reads the finger, never both. The minimap draws a neutral NPC as an empty ring (11 px across, ring 2 px
   wide) and a hostile monster as a solid black disc of 11 px; a monster the knight kills leaves an **x** at its cell
   and keeps it — the record carries the `slain` flag — so the kill stays on the war map after the fight and after the
-  room is rebuilt. **The x is painted after the knight's own mark**, over the paper halo of his target: a kill is
-  always next to him, and drawn under it the cross was covered by his disc and never read. It is 11 px across — as
-  wide as a monster disc — and 3 px wide, so it reads over the knight's disc. **The townsfolk walk**
+  room is rebuilt. **The x is painted after the knight's own mark and with a paper halo under it** (26/12/2026): a
+  kill is always next to him, and in ink over his disc the cross was covered and never read. It is 11 px across —
+  as wide as a monster disc — and 3 px wide, and the halo is one pixel wider on each side, so the x reads over the
+  knight's disc as well as over the plan. **The townsfolk walk**
   (the pack carries the idle and the two walk poses of the four sides of all sixteen names) while **the prisoners
   stand** until hit: they are neutral NPCs placed on the underground floors, they carry the same mindless `stand`
   schedule, they have a sign at every hour and the social panel names them `Prisoner`. **Where a neutral NPC walks**
@@ -346,10 +347,15 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   tile would, and stops there if he is already beside them, then opens the social panel; closing the panel hides
   the bubble (`want_talk` is cleared and `bubble_text` is wiped) and invalidates only the box of that bubble on the
   map canvas, so the page repaints that zone at `du` and not the whole view, and the next hour bell brings it back if
-  the hour has something to say again. A person who
-  is walking (`action = 'walk'`) carries no bubble; when the turn sets them back to idle the bubble returns if the
-  hour still has something to say. The same hiding applies to a respecting NPC's `:-(` bubble while the moment
-  lasts; the animal kinds never show a bubble.
+  the hour has something to say again. **A person who is walking carries no bubble** (26/12/2026, the owner: *«els
+  NPC que estiguin caminant no han de tenir la bombolla de text activada»*): the sign waits for him to be still and
+  with nothing left to walk — `action = idle`, no `goal`, no `wander` (a `round`, a `patrol` or the wander of a task
+  without a place) and not fleeing —, so the pause that the pace of a friendly walker leaves between two steps is
+  not a moment to talk either, and a person that only wanders never wears one. The mourning of a corpse (`:-(') is
+  the one sign that stays over a person with the task of the hour pending, because it is what stops him where he
+  stands. The animal kinds never show a bubble. The frozen probe never takes a turn, so `probe` puts a person with a
+  goal on the cell of that goal before it reports and before it draws (`probe.settle`), which is the room a walk of
+  the hour leaves behind; `script.task` clears a goal that is the person's own cell for the same reason.
 - **Friends and enemies of every NPC.** Every character carries two relation lists, `friends` and `enemies`
   (`script.set_relations`, `script.apply_relations`, `script.ensure_relations`, `script.is_friend` and
   `script.is_enemy`). An entry can be any NPC type — the character's `variant`, for example `npc_monk` or
@@ -363,6 +369,45 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   eighth and ninth fields of a character record when non-empty (`enemy_ai.pack`/`unpack`/`record`), old records
   read with the neutral or hostile defaults, and the probe prints them as `friends=` and `enemies=` after the
   character line.
+- **The names and the bonds of the people** (26/12/2026, the owner: *«Els NPC han de tenir noms propis. Quan es crea la
+  partida has de generar els noms per alguns NPC. Usa noms medievals»* and *«relacions entre els NPC que puguin
+  resultar útils (familiars, enemics, amics, coneguts, "el meu gos")»*). **`names.lua`** carries the pools of the
+  twelfth century —`Aldric`, `Godric`, `Osric`; `Hawise`, `Petronilla`, `Edith`; the dog `Bran`, the cat `Malkin`—
+  and `names.for_npc` draws one by a hash of the room seed, the room and the seat: `script.named` says who of the
+  room has one (**the giver of the mission of the room, the keepers of the shops and half of the townsfolk by a
+  draw that does not move**; a monster has none, and of the animals only the **dog and the cat**, which are the
+  pets a bond speaks of —«Bran is my dog.»—; a horse and a sheep have none), and the name is **written on the
+  person (`e.name`) and saved in the eleventh field of the record** (`enemy.pack`/`unpack`, `enemy.record`), so a
+  room read again has the same people with the same names. The two pools are apart and the kind decides which one
+  is drawn (`names.men`: the farmer that is not the farmwoman, the nobleman, the monks, the guards and the knights;
+  `names.women`: the farmwoman; the trades read either way take one by the draw), so **a name says the sex of a
+  person** and `names.is_female_name` answers it. **`kin.lua`** draws the bonds of the room on **every load**:
+  a named person takes the dog or the cat of the room (`dog`/`cat`), the rest of the named people are paired two by
+  two (`brother`, `sister`, `friend`, `enemy`, `acquaintance`) by the seed of the room, and the word of a sibling
+  follows the names —two women are sisters and two men are brothers, and a pair the names do not tell takes the
+  draw—. It has to be every load and not only the first: a record of `levels.txt` keeps the names and the
+  relations by `uid` and not the words of a bond, so the brother of the first visit would be nobody after leaving
+  the room; the draw is the same one, the `kin` of before is dropped and a relation already in the lists is not
+  named twice (`script.is_friend`/`is_enemy` match the `@uid`). A bond is three things at
+  once: `e.kin` on both people (what the dialogue says: «Osric is my brother.»), a `@uid` in the lists of relations
+  (friends, or enemies for an enemy), and the variables of the texts. **The texts carry variables**
+  (`kin.fill`): `{name}`, `{kind}`, `{bond}`, `{kin}`, `{kinname}` and, in a mission, `{room}` and `{giver}` — the key
+  message is `The key opens the chest in the {room}.` and the mission texts are filled with them, the dialogue's text
+  grows the sentence of the bond, and the diary writes `You spoke with Aldric the farmer.`. The seat of a person
+  (`e.uid = r<room>i<seat>`) is what the bonds name each other by, and it is rebuilt from the record on load.
+  **A person with a name always wants to talk** (26/12/2026, the owner: *«no he trobat a ningú que volgués parlar. Fes
+  que els NPC amb nom vulguin parlar amb el jugador»*): `script.hour` and `talk_available` say yes to a person that
+  carries a name whatever the hour and the trade say, so he wears his bubble as soon as he is still; the hour of the
+  office still chooses what he says, and a named person without an entry of the hour opens the conversation with the
+  `say` of his kind or a plain `A good day to you, sir knight.` and a `Farewell`.
+  **The name is learned by talking** (26/12/2026, the owner: *«Al començar el joc, el jugador no coneix els noms dels
+  personatges. Al parlar amb ells es presenten. A partir de llavors, quan t'acostis a un personatge que ja coneixes
+  apareixerà el nom sobre el seu cap (entre el cap del personatge i la bombolla de text)»*): the first time the
+  knight speaks with a named person, the dialogue opens with `I am Aldric, the farmer.`, the diary writes `You met
+  Aldric the farmer.` and the seat goes in the book (`diary.learn`, `diary.knows`, the `known=r16i9,…` line of
+  `game.txt`, read back by `diary.load_save`). From then on, **when the knight is two steps away** (`enemy_ai.draw_talk`)
+  the name is painted over the head as a strip of paper at scale 3 —33 px, the secondary line of the interface,
+  docs/93— between the head and the bubble, which stands 90 px over the ground; a name never heard is not written.
 - **The days go by with the game closed.** The eight hours are a day of three hours of the wall clock by default
   (`day_hours=` in the settings, three, six or nine), so the day of
   the run is one turn of the same cycle the hour is read from (`minimap.day`): the save carries the clock of the
@@ -494,7 +539,7 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   a vertical list of `Use` when the item has an effect and `Drop` (260 x 240 px, two full-width rows of 82 px), and
   the action is applied in the game loop. The gear pauses the game, releases the game page and opens a full-page
   settings view with the system `back` key and the title `Settings` in its header, washed to paper with `ui.clear`.
-  The settings view holds five options. **New game** is a full-width framed button with the `reboot` icon at the left and its word; pressing it
+  The settings view holds six options. **New game** is a full-width framed button with the `reboot` icon at the left and its word; pressing it
   opens the system `ui.dialog` card `Are you sure?` with `Keep` as the default door and `New game` as the other.
   Only `New game` resets the run: a fresh seed, depth 1, full health, zero steps, cleared dungeons and kills, empty
   saved room levels, the forest start, the run's clock opening at Lauds and a clean view cache; cancelling leaves the game and the
@@ -507,8 +552,44 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   the list is picked. **A longer or shorter day keeps the day the run is in**: `minimap.set_day_hours` moves the
   clock the day count starts from (`day_at`) so the day number and the hour of the day on the glass stay the ones
   they were and only the pace from there on changes; a longer or shorter season reads the year of the day the run is
-  in with the new length. The back key releases the settings view, rebuilds the game page,
+  in with the new length. **Always daylight** is a `ui.checkbox` row of 84 px (9 mm, docs/93) with its word inside;
+  it writes `always_daylight=1` in the same file and `minimap.night` answers false at Matins, so the hour still turns
+  and the bell still rings but the paper is not inverted (`minimap.always_daylight`, read by the map in
+  `dungeon_o_clock.lua`). The back key releases the settings view, rebuilds the game page,
   restores the base and minimap from the view cache and presents the page clean again.
+- **The diary button and the book.** **A key with the system `book` icon of 65 x 65 px (7 mm) sits to the left of the
+  gear** —the mark is the `book-open` of the clipart (`tools/iconart.py`, `data/res/icons/book.png`), the same weight
+  as the cog beside it (26/12/2026, the owner: *«usa una icona de fontawesome, o l'icona de l'app reader EPUB
+  reduida»*). **The counters stop where the book begins**: `hud.page` leaves the two keys of the corner out of the
+  canvas of the numbers, because a canvas that reached under the book painted its paper over it every time the hour
+  or a number of the run was rewritten. The key is unframed like the gear, and it opens the diary of the run
+  (`diary.lua`): one page for every day of the game, the index of the days that have something written and a
+  calendar of their real dates. **A swipe turns the
+  page** (left is what comes next, right what came before, like the pages of a list of the system): **first the pages
+  of the day that is open and then the day itself** —a day whose sentences do not fit in the paper goes on in the next
+  page, `diary.pages_of` measures them with the same breaking a `label` draws and the paginator of the system
+  (`ui.dots`, the box of 37 px, docs/92 §27) stands at the foot of the day showing how many there are and which one is
+  on the glass; with one page it draws no ball at all— and the two bookmarks
+  under the header go to the index —a `ui.list` of the days, each row a `ui.list_entry` of 9 mm— and to the calendar,
+  a `ui.month` of the real month with a dot under every day that has a page; tapping a date of either opens the page
+  of that day, and swiping in the calendar turns the month. The back key goes back from the index or the calendar to
+  the page, and from the page to the game. **The game writes the book as the run goes**: the room a knight walks into
+  for the first time (`diary.place`, once per room and once per run), the first room of a new run as the opening line
+  («The journey begins in the …»), the mission giver and the shopkeepers spoken with (`script.social.open`, once a
+  day), the mission key received (`missions.give`) and the mission chest opened with what it held (`missions.tick`).
+  Every entry is one sentence of at most 96 characters on the page of the day it happened, and the entries are kept in
+  the order they were written; the page is a `ui.label` per entry with `lines = 0` at scale 4 (2.5 mm, docs/93). **Every
+  line says the canonical hour it happened in** (`minimap.hours`, the office that was ringing on the board when the
+  game wrote it), in front of the sentence and in the words of the clock of the game —`Terce: You discovered the
+  guardroom.`—; an entry of a board with no clock has no hour and shows the sentence alone. **The head of the page is `Day N` at scale 5** with the date in words under it at scale 4 (one
+  line of each: the two in one label cut the year off with `...` on this width). **The entries are the run's**: they travel in `game.txt` as `diary=day|hour|text;…`, a new game
+  starts with an empty book, and the oldest entries go past two hundred so the file has a ceiling. A row written
+  before the hour was said is `day|text` and is still read whole, with no hour to show. The real date of a
+  day is counted from `day_at` (the first Matins of the run) with `minimap.day_hours`, the two in milliseconds as the
+  clock of the run counts them and in seconds for `time.date` (a date asked in milliseconds lands some fifty thousand
+  years ahead), so it follows the length of the day the settings have; a board without an hour has no dates and the
+  calendar stays on the month of the day it is.
+  The view is in the `state` session as `page=diary` (layout `v15`).
 - **Difficulty and the generators.** The chosen difficulty reaches the generators: `dungeon_gen.make_world` and
   `make_catacombs` scale the room plan by `room_delta` (Debug −2, Easy −1, Normal 0, Hard +1, Insane +2),
   `room_gen.decorate` scales the carved shape of the room by `shape`, `script.enemy_wanted` shifts the monster
@@ -549,9 +630,16 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   knight standing on it does not pick it up until he steps away). A mission key
   (`missionkey<seed>1`) is a `quest` item registered by `missions.lua` with the chest-key sprite of its story
   (`item_key_chest` by default, `item_key_room`, `item_key_gold`, `item_key_iron`, `item_key_rusty` or
-  `item_skeleton_key`): it has no `Use` or `Drop` action, cannot be dropped or selected in a trade
-  (`items.droppable` is false and `trade_quote` refuses it with `That is needed for a task.`), and is consumed
-  when its mission chest opens. The game page shows the
+  `item_skeleton_key`): it cannot be dropped or selected in a trade (`items.droppable` is false and
+  `trade_quote` refuses it with `That is needed for a task.`), its `Use` only says where the chest is
+  (`Chest key: the chest of the <room>.`), and it is consumed when its mission chest opens.
+  **A new run starts with provisions and the floor feeds more than it trinkets** (26/12/2026, the owner: *«Posa
+  més menjar quan generis una nova partida perquè el jugador pugui recuperar vida»*): `items.new_run` fills the
+  first two places of the drawer with `bread` and `ale` (`kProvisions`), and the draw of the second pickup of a
+  room repeats the three foods of the catalogue (`kFood` —`bread`, `ale`, `cheese`— three times over the thirty of
+  `kOrder`), so a room hands out a loaf more often than a goblet: a food is one point of health on a knight of six,
+  and with the plain draw one pickup in ten was food. In the wood the pack carries no tableware and the draw walks
+  to the next `drawable` item, so the food of the floor is of the rooms with plates. The game page shows the
   drawer as the 2 x 2 icon grid in the bottom-left corner. The `merchant`, `blacksmith` and `tavern_keeper` kinds are
   shopkeepers: their dialogue adds `Buy` and `Sell` choices (the other kinds keep only their talk and `Farewell`),
   and both close the dialogue and open the Drawer trade page over the paused game with the system `back` key and
@@ -578,24 +666,47 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   and says so in the reply. The story text of the mission (its title, ask, give, remind and open lines) rides in
   those replies, so the mission tells a small tale about the giver's room and the item it wants. The target room
   holds a `chest` cell object placed on a free floor cell, drawn dynamically so the cached ground
-  never keeps it. Walking onto the chest without the key says it is locked; with the key it consumes the key,
-  opens the chest, grants its reward (coins or a catalogue item, depending on the story) and marks the mission
-  done; the chest open line adds the story's `open` sentence. A chest whose item reward cannot fit in the drawer
-  stays closed until space is free. Mission state and chest cell are saved in `game.txt` as the optional
+  never keeps it. **The key is read in the drawer**: it is a quest item, so it can be neither dropped nor sold,
+  and it carries `use = 'quest'` and the name of its chest's room — tapping its cell opens the menu with `Use`,
+  which answers `Chest key: the chest of the <room>.`. The save keeps only the seed of the mission, so a run
+  loaded in the catacombs asks the surface world for the mission again (`missions.restore_key`) and registers
+  the key with its room before the drawings of the room are made. Walking onto the chest without the key says it
+  is locked; with the key it consumes the key, opens the chest, grants its reward (coins or a catalogue item,
+  depending on the story) and marks the mission done; the chest open line adds the story's `open` sentence. A
+  chest whose item reward cannot fit in the drawer stays closed until space is free. Mission state and chest
+  cell are saved in `game.txt` as the optional
   `missions=seed:state,r,c;...` line; old saves without it generate a fresh mission when their room is built.
-- **The social panel.** **Tapping a person's bubble opens a dialogue with a menu of answers**: a full-width bottom sheet with the title, the NPC's line wrapped in up to three
+- **The card of the person** (26/12/2026, the owner: *«s'ha de mostrar una imatge del interlocutor... a l'esquerra a
+  dalt, al costat el nom i a la linia seguent la professió»*): the dialogue opens with a **card** at the head of the
+  sheet — the **portrait** of the kind of person (`/res/npc_<kind>.png`, a picture of 16 greys of `96 x 128 px`,
+  10.4 x 13.9 mm, `monk_fat` and `monk_old` being a monk) at the left, the **name** at scale 4 beside it when the
+  knight has heard it (the trade while he has none) and the **trade** under the name at scale 3, the secondary line
+  of the interface (docs/93). A kind without a picture keeps the empty frame of the card with the same measure, and
+  the text and the buttons of the conversation follow under the card. **The mockup** is the file of the test picture
+  (`res/npc_monk.png`) and the prompts of the fourteen people who can talk are `res/source/prompt_npc_<kind>_portrait.md`
+  —farmer, farmwoman, blacksmith, merchant, carpenter, tavern_keeper, nobleman, gardener, town_guard, castle_knight,
+  prisoner and the three monks—, each one with the exact size (96 x 128), the sixteen greys and the clothes the sprite
+  sheet of that kind draws (`prompt_npc_<kind>.png`). The panel looks for `/res/npc_<kind>.png` first and falls back
+  to `npc_monk.png` for `monk_fat` and `monk_old`. **The game is paused while the sheet is open**: the loop of the page
+  (`dungeon_o_clock.lua`) runs `respect_tick`, `combat.update`, `update_walk`, `auto_attack` and the bell of the hour
+  only when `social.is_open()` is false, so the knight, the people of the room and the office stand still until the
+  conversation ends.
+- **The social panel.** **Tapping a person's bubble opens a dialogue with a menu of answers**: a full-width bottom sheet with the card of the person, the NPC's line wrapped in up to three
   lines and one `ui.button` of 83 px (9 mm, docs/93) per reply from the dialogue files of `res/dialogues.txt`
   (`dialogue.lua`). A reply with a next node replaces the line and its keys with the NPC's answer, and a reply
   without a next node closes the dialogue (the `Farewell` key). The entries of a speaker are chosen by hour, room
   theme and generated story place; a speaker with no matching entry has nothing to say in that hour, and when a
-  room holds several people of the same kind only one of them carries the bubble at a time. A quiet (idle) awake
-  shopkeeper always carries a `$` bubble even when the hour has no dialogue entry, so the trade is known without
-  opening him: the root falls back to his `say` line with `Buy`, `Sell` and `Farewell`. A mission giver carries
-  the ordinary talk bubble while its mission is active and awake, and its root gains the mission option described
-  under *Missions and the map*; the mission reply is followed by `Farewell`, and a shopkeeper keeps `Buy` and
-  `Sell` beside it. Ordinary talkers keep the
-  `!` of the bubble sprite and respect shows `:-(`; a walking or sleeping shopkeeper shows no
-  bubble. The panel and its keys are released and the page repainted when the
+  room holds several people of the same kind only one of them carries the bubble at a time. A quiet (idle, settled)
+  awake shopkeeper always carries a `$` bubble even when the hour has no dialogue entry, so the trade is known without
+  opening him: the root falls back to his `say` line with `Buy`, `Sell` and `Farewell`. **A mission giver wears a
+  `?`** while its mission is only offered (26/12/2026, the owner: *«una altra bombolla de text per indicar els NPC que
+  tenen una missió que oferir al jugador»*): `script.hour` marks the keeper of the room with `mission_offer` through
+  `missions.offers_at` and `enemy.bubble_symbol` answers `?`, which is the sign the bubble paints in white over the
+  sprite; once the knight takes the key the state is `given`, the mark goes back to the ordinary bubble, and closing
+  the panel hides it like any other. Its root gains the mission option described under *Missions and the map*; the
+  mission reply is followed by `Farewell`, and a shopkeeper keeps `Buy` and `Sell` beside it. Ordinary talkers keep
+  the `!` of the bubble sprite and respect shows `:-(` (the `:-(` of a mourning is painted over the mission mark);
+  a walking or sleeping person shows no bubble. The panel and its keys are released and the page repainted when the
   interaction ends, on the next tap outside the interaction and when the page is released; **closing the panel hides
   the bubble it was opened from**: an ordinary NPC's `want_talk` is cleared (and its `bubble_text` with it), while a
   shopkeeper keeps `want_talk` true so his `$` trade bubble remains
@@ -1279,7 +1390,9 @@ floor, a hand-made test world) falls back to the selection over the plan describ
   `crown`, `goblet`) or a coin range. The mission record keeps `story`, `title`, `needs_item`, `key_label` and
   `key_sprite`, so the probe, the drawer and the saves see the same story every time. For a story with a needed
   item, `missions.item_for_room(giver_room)` hands the item to `items.populate` so the second floor pickup of the
-  giver's room is that item: the good waits where the giver stands and never hides across the dungeon.
+  giver's room is that item: the good waits where the giver stands and never hides across the dungeon. **The room
+  lies one only while the story is `offered`**: once the good changes hands (`given`) the pickup is not handed out
+  again, or the giver would be giving a second one for nothing.
 - **Target.** A different, reachable non-corridor room of at least 30 cells is chosen from the same zone: the zone
   generator offers the chest requirement to its largest other room first and falls back to the rest; the fallback
   selection tries the remaining reachable rooms. The chest cannot
@@ -1572,6 +1685,17 @@ manifest names `res/splash.png` as the picture of the start. **The brief of a ne
 tiles, with what the device does to the picture (540 x 960 at 1:1, the two strips of the system over its top and
 its foot, the version stamped in the bottom right corner, the sixteen levels and the 4 x 4 dither, the page tone
 read from the outer ring) and the composition it asks for.
+
+**A bar of progress grows over the splash while the app loads** (26/12/2026): the picture of the manifest and the page
+the system owes stay on the glass while the script reads the save and the rooms, builds the dungeon and its first room
+—four steps, each one a `ui.present_over()` of the bar's box over the picture and the debt left whole (docs/30,
+docs/50)—, and the bar is at its end while the page and the base of the room are built. **It is let go before
+`build_page`**: the boxes of what the app has drawn go up with `ui.present_over()`, so a bar that lived past the page
+being built painted the page over the splash (seen in a run of the emulator). The bar is 320 x 9 px centred in the clear
+band under the drawing (glass row 930, the rows of the screen and not of the view, `ui.caps().y`), the thinnest this
+system draws; the name of the stage goes to the log, `[dungeon_o_clock] loading <stage>`, and not to the page. It lives
+in `bootbar.lua` because the entry file is at the edge of the 96 KB a source may have. A New game from the settings
+clears no splash and draws no bar.
 
 ## The state session and the game data
 
