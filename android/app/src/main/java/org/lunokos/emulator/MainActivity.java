@@ -122,11 +122,13 @@ public class MainActivity extends SDLActivity {
         state = new File(files, "state");
         File[] media = getExternalMediaDirs();
         card = new File((media != null && media.length > 0) ? media[0] : files, "sd");
-        // The marker carries the layout, and it changed three times: 1 nested `data/` one level too
-        // deep, 2 is the disk with `res/` and `epub/` at its root as `make_disk.py` assembles it, and
+        // The marker carries the layout, and it changed four times: 1 nested `data/` one level too
+        // deep, 2 is the disk with `res/` and `epub/` at its root as `make_disk.py` assembles it,
         // 3 is the splash as the drawings that it is —a `.e4` plane of the old 540 x 960 page has no
-        // size in it and would be the first picture the boot finds on a page that is not its own.
-        final File marker = new File(files, ".prepared-3");
+        // size in it and would be the first picture the boot finds on a page that is not its own— and
+        // 4 is the tile packs of the dungeon in the disk, which the phone carries and the board keeps
+        // on its card (docs/70, docs/85).
+        final File marker = new File(files, ".prepared-4");
         if (!marker.exists()) {
             try {
                 drop_the_old_planes(new File(disk, "res/splash"));

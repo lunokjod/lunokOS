@@ -165,7 +165,7 @@ These are the options of the binary:
 | `--bt-type <s>` | **What that keyboard types when the link is made**: the eight bytes of a boot report, one key at a time, by the usual path (`host_sink` → `keys_arrived` → `shell::feed`). The carriage return is not faked there: a key that ran a command from inside another would enter the shell again (docs/50) |
 | `--run <id>` | Starts an app by the same path as `run <id>` of the shell and **exits** with the result: `0` if the app has ended well and `1` if it could not start, has died with an error or has exited with a code other than zero |
 | `--script <file>` | Batch mode: runs commands and exits |
-| `--glass <w>x<h>` | **The glass of the run, in the landscape frame a board declares it** (26/12/2026): `emu::MemorySurface` is born that size and `set_rotation` turns it a quarter, so the page of the 270° that the kernel has by default is `<h>x<w>` portrait. It is what the phone passes (`--glass 1422x640`, below): the screen of a phone measured with the 9.2 px/mm of the system, which has the proportions of the phone and fills it with no black band. Without it the glass is the model's, 960×540, and a `.e4` plane of the splash —which is the glass itself and has no size of its own— is only of the page it was packed for |
+| `--glass <w>x<h>` | **The glass of the run, in the landscape frame a board declares it** (26/12/2026): `emu::MemorySurface` is born that size and `set_rotation` turns it a quarter, so the page of the 270° that the kernel has by default is `<h>x<w>` portrait, and the frame that the touch panel of the model reports is that same page. It is what the phone passes (`--glass 1422x640`, below): the screen of a phone measured with the 9.2 px/mm of the system, which has the proportions of the phone and fills it with no black band. Without it the glass is the model's, 960×540, and a `.e4` plane of the splash —which is the glass itself and has no size of its own— is only of the page it was packed for |
 | `--display` | **The glass of the model, which is there by itself**: the Paper's panel, 960x540 and four bits per pixel, in a buffer of that size (`emu::MemorySurface`), **and the `display` capability with it** —`sys.caps().display` says the truth, which it did not say until 0.19.0: the glass was there and the emulator said no—. The one that says it is the model (`Model::glass`): the Paper has one and the ATOMs do not, and a `--display` on an ATOM is refused saying that that board has no screen. The flag is so that a script says that it needs glass; what turns it off is `--no-display` (docs/30, docs/50) |
 | `--no-display` | **A board without a screen, with all the rest of the model**: console only, and **without the emulator panel or the app view** —neither the 246 240 B of the view's canvas nor the 259 200 B of the panel image nor the 518 400 B of the two ink buffers, which are not created. It is what a measurement that is not about pixels wants (docs/85) |
 | `--gui-scale <1..4>` | **How many pixels of the page one pixel of the window is**, forced: `1` is the page as it is and `2` is the page at half, even if the screen leaves it whole. Without the option the window chooses **the smallest whole scale that fits** (1 to 4), which is what makes a small screen show the whole page and not a piece. It does not change the page (540×960): only how it is seen (docs/85) |
@@ -1460,15 +1460,18 @@ pieces are:
 |---|---|
 | `android/` | The Gradle project (AGP 8.10.1, Gradle 8.11.1, JDK 17 or newer) with the manifest, the icon, `MainActivity` and the NDK `CMakeLists.txt` |
 | `tools/android/sdl2.sh` | Downloads SDL2 2.32.10 into `build/android/SDL2` and its Java classes (`SDLActivity`) into `build/android/sdl2-java`; both are generated and not in the repository |
-| `tools/android/make_assets.py` | Assembles `build/android/assets` with the same rule as `make_disk.py`: `disk/` with the contents of `data/` at its root —`res/`, `epub/`—, an empty `data/`, every app of `apps/` without the leavings, and `card/decks/` (the decks of Card Kingdom without their sources). **The splash is the one thing that stays a `.bmp`** (26/12/2026): a `.e4` plane is the glass of one size and the page of the phone is the size of the phone, so the drawings travel as they were drawn and the kernel decodes and centres them on whatever page they land on |
+| `tools/android/make_assets.py` | Assembles `build/android/assets` with the same rule as `make_disk.py`: `disk/` with the contents of `data/` at its root —`res/`, `epub/`—, an empty `data/`, every app of `apps/` without the leavings, and `card/decks/` (the decks of Card Kingdom without their sources). **The splash is the one thing that stays a `.bmp`** (26/12/2026): a `.e4` plane is the glass of one size and the page of the phone is the size of the phone, so the drawings travel as they were drawn and the kernel decodes and centres them on whatever page they land on. **And the tiles of an app travel in the disk**: the bundle does not apply `custom_apps_without` (docs/70), so the packs of Tamagotchi and of Dungeon o'clock —which the T5S3 keeps on the card— are inside the APK and the phone finds them at `/res/tiles/` |
 | `MainActivity` | Copies `assets/disk` to `filesDir/disk` and the decks of `assets/card` to the card the first time (the APK has no links and its assets are read-only) and passes `--board android-device --glass … --flash … --state … --sd …` to `SDL_main`; the glass is the screen it is running on, measured from `DisplayMetrics` |
 
 **The board of the phone is `--board android-device`** (26/12/2026), the seventh model of this
 emulator and the one the APK passes: the T5S3's glass and finger —the page of 540×960 at 4.7 inches,
 already portrait from the boot, the kernel's own 270°— **without its case**: no `RESET`, `POWER`,
 `BOOT` or `IO48` and no light, so the window is the page alone, drawn at its physical size in the
-middle of the screen. Two options are not asked for on this model and the run forces them:
-**`--persist`** (the chip is never unplugged) and **`--ink-clean`** (the ink leaves nothing behind).
+middle of the screen. Three options are not asked for on this model and the run forces them:
+**`--persist`** (the chip is never unplugged), **`--no-delay`** and **`--no-ink`** (26/12/2026: the
+phone has the power of a phone, so the board pays no bus, no boot, no turn, no console baud and no
+blink of the panel — the paint is instant and exact, the page is the one that was painted, and the
+`gui` that a PC run refuses without the times of the hardware is here the only thing a person has).
 **Its cell is the cell of the phone**: `MainActivity` listens to `ACTION_BATTERY_CHANGED`, reads
 `BatteryManager` (percentage, the voltage it says, the current, its temperature, the cable and whether
 it is charging) and hands it to `emu::set_device_battery` through `nativeBattery` (JNI,
@@ -1507,7 +1510,11 @@ the same zoom, and **the buttons of the case go in a row at the bottom, 9 mm hig
 has any —the phone has none— (1 mm of air between them). SDL2 turns the finger into the mouse of
 the window, so the touch goes through the same pump as the PC's click and is walked back to the
 page's own pixels. The splash of the bundle is a `.bmp` and not a plane, so the boot decodes it and
-centres the drawing on this page, whatever size the phone made it.
+centres the drawing on this page, whatever size the phone made it. **The finger counts in the page
+that is there**: the GT911 model reports the frame of the glass of the run (`--glass`), so on this
+phone it is 640×1422 and not the 540×960 of the T5S3's panel — a chip that kept saying 540×960
+refused every point with an x of 540 or more or a y of 960 or more, which was the whole bottom third
+and the right of the screen not answering the finger (found on the phone, 26/12/2026).
 
 **The card is a folder of the phone**, `/sdcard/Android/media/org.lunokos.emulator/sd` (from
 `getExternalMediaDirs()`), and it is the `/sd` the kernel mounts: the decks and the files the apps

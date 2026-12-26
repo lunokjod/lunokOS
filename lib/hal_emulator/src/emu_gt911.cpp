@@ -53,6 +53,19 @@ uint32_t Gt911Panel::probe_us() {
   return bus_us(kStatusBytes + kAddressAndRegister + 186 + kReleaseBytes) + 3 * kTransactionUs;
 }
 
+// **The frame of the panel the chip is glued to**: the one of its configuration —540x960, the portrait
+// page of the T5S3's glass— and, when the run asked for another glass (`--glass`, in the landscape
+// frame the board declares it), the portrait page that glass gives (docs/85).
+uint16_t Gt911Panel::frame_width() const {
+  const int32_t wide = options().glass_h;
+  return (wide > 0) ? static_cast<uint16_t>(wide) : kFrameWidth;
+}
+
+uint16_t Gt911Panel::frame_height() const {
+  const int32_t high = options().glass_w;
+  return (high > 0) ? static_cast<uint16_t>(high) : kFrameHeight;
+}
+
 uint32_t Gt911Panel::scan_ms() const {
   const int32_t asked = options().touch_scan_ms;
   return (asked > 0) ? static_cast<uint32_t>(asked) : kScanMs;
@@ -62,7 +75,7 @@ bool Gt911Panel::finger_down(uint8_t slot, uint16_t x, uint16_t y) {
   if (slot >= kMaxFingers) return false;
   // A point that is not on the glass is not a finger: the emulator refuses it instead of putting it
   // somewhere and letting a test believe what it read (docs/85).
-  if (x >= kFrameWidth || y >= kFrameHeight) return false;
+  if (x >= frame_width() || y >= frame_height()) return false;
   // **A contact is an edge of the line** (0.190.66): the chip drives INT low while it has a frame nobody has taken, and a
   // finger that comes down is that frame. It is what a sleeping chip sees, and what counts to know whether the screen is an open door.
   if (!fingers_[slot].down) ++contacts_;
@@ -78,7 +91,7 @@ bool Gt911Panel::finger_down(uint8_t slot, uint16_t x, uint16_t y) {
 
 bool Gt911Panel::finger_move(uint8_t slot, uint16_t x, uint16_t y) {
   if (slot >= kMaxFingers || !fingers_[slot].down) return false;
-  if (x >= kFrameWidth || y >= kFrameHeight) return false;
+  if (x >= frame_width() || y >= frame_height()) return false;
   fingers_[slot].x = x;
   fingers_[slot].y = y;
   latched_ = true;
@@ -189,7 +202,9 @@ Gt911Panel* touch_panel() {
     // before anything is read from it, which on the board is 186 bytes of configuration and the line
     // that says which of the two addresses answered (docs/50, docs/95).
     if (options().delays) pal::delay_us(Gt911Panel::probe_us());
-    hal::logf(pal::kLogInfo, "TOUCH", "GT911 at 0x5d, config 66, 540x960, 2 fingers");
+    hal::logf(pal::kLogInfo, "TOUCH", "GT911 at 0x5d, config 66, %ux%u, %u fingers",
+              static_cast<unsigned>(panel.frame_width()), static_cast<unsigned>(panel.frame_height()),
+              static_cast<unsigned>(Gt911Panel::kMaxFingers));
   }
   return &panel;
 }
