@@ -45,7 +45,9 @@ endforeach()
 list(APPEND LUNOK_SOURCES
   ${CMAKE_CURRENT_LIST_DIR}/android_device.cpp
   ${CMAKE_CURRENT_LIST_DIR}/android_gps.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/android_http.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/android_http.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_notifications.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_launcher.cpp)
 
 add_library(main SHARED ${LUNOK_SOURCES})
 

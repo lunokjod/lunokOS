@@ -1,5 +1,24 @@
 # 50 · HAL and boards
 
+### The notifications of the phone (26/12/2026, docs/30, docs/85)
+
+**`INotifications`** (`hal/notifications.h`): a device of the model that is a phone and of no other board, so
+`IPlatform::notifications()` answers `nullptr` everywhere else and `kCapNotifications` does not turn on. It is **a stream
+and not a state**: `next()` takes the oldest record out of the queue (`app`, `title`, `text`, `at_ms`, `removed`),
+`forget()` throws the rest away and `caps()` says whether the person granted the app the access to the notifications of
+the phone, which is the difference between «nobody has written to me» and «the access is not given». On Android the
+queue is filled by a `NotificationListenerService` (`HostNotifications.java`); in the emulator it is
+`emu::post_notification` (docs/85).
+
+### The launcher of the phone (26/12/2026, docs/30, docs/85)
+
+**`ILauncher`** (`hal/launcher.h`): the second device of the model that is a phone, `IPlatform::launcher()` and
+`kCapLauncher`. It answers what a home screen needs: `list()` copies the apps that have a launcher entry into records
+of `{id, label}` —a list and not a stream, because a page draws a grid of them—, `launch(id)` starts one by its package
+name, `home()` goes back to the home screen of the phone, `ask_home()` opens the switch where the person chooses it and
+`caps()` says whether this app already is that home. On Android it is `HostLauncher.java` over `PackageManager`; in the
+emulator, `emu::set_launcher_apps` is the phone a test pretends to have (docs/85).
+
 ### The camera, the web server and mDNS (1.1.0, docs/47)
 
 Three new interfaces in the HAL, all with the usual rule —**a board that does not have it answers `nullptr` and the

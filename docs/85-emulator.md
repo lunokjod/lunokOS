@@ -1592,6 +1592,29 @@ is missing. The chip name is `the phone's GNSS`, because Android does not name t
 and the baud is zero because there is no wire. `gps on` and `gps off` subscribe to and unsubscribe from
 the phone's receiver, which is what its GNSS spends battery on.
 
+**The notifications of the phone are a device of the board** (26/12/2026, the owner: *«the app has to read every
+notification; I think it was a NotificationListenerService, implement it in the android board»*):
+`android/app/src/main/java/org/lunokos/emulator/HostNotifications.java` is a `NotificationListenerService` —
+the only door Android opens to the notifications of the whole phone— and the manifest declares it with
+`android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`. Every notification it hears posted or removed
+crosses through `android_notifications.cpp` to `emu::post_notification`, which keeps a queue of sixteen
+records (`app`, `title`, `text`, `at_ms`, `removed`); the kernel reads it as the device
+`hal::INotifications` and Lua as the table `notif` (`notif.caps()`, `notif.next()`, `notif.forget()`,
+docs/30). **The access is the person's**: Android answers nothing until the app is granted «notification
+access» in the settings of the system, and `notif.caps().enabled` says whether it has been granted.
+`emu::forget_notifications()` and `emu::post_notification(...)` are what a test uses to be a phone with
+notifications of its own.
+
+**And the phone is a launcher** (26/12/2026, the owner: *«add a HOME intent to the android board. To be able to act as
+a launcher, list apps, run them...»*): the activity declares a second intent-filter with
+`android.intent.category.HOME` and `DEFAULT`, so Android offers the app as a home screen and the person can choose it in
+the settings; `HostLauncher.java` answers the rest over `PackageManager` —the apps of a MAIN/LAUNCHER intent as
+`packageName<TAB>label`, `getLaunchIntentForPackage` to start one, `resolveActivity` of a HOME intent to know whether
+this app is that home, and the two intents of going home and of opening the switch—. `android_launcher.cpp` takes that
+class and its methods once and calls them for the kernel, which reads it as the device `hal::ILauncher` and Lua as the
+table `launcher` (`launcher.caps()`, `launcher.apps()`, `launcher.run(id)`, `launcher.home()`,
+`launcher.ask_home()`, docs/30). `emu::set_launcher_apps(...)` is the phone a test pretends to have.
+
 **What the phone does not have yet.** The console is stdin/stdout and Android has no tty: the shell is the
 `shell` app on the glass. Only the first finger arrives (SDL's synthetic mouse); the GT911 of the
 model counts two. The web server of the model, the mDNS, the Bluetooth, the LoRa and the sky are the

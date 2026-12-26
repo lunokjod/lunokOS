@@ -7,12 +7,21 @@
 
 #include "pal/pal.h"
 
+namespace hal {
+class IPlatform;
+}
+
 namespace kernel {
 
 void log_init();
 void log_echo(bool on);
 bool log_echo_enabled();
 size_t log_bytes();
+
+// **The board, so that a line can say when it happened** (26/12/2026, the owner: *«els logs no tenen data i hora amb milisegons ?»*):
+// the hour is the platform's clock plus the zone of the settings, and the kernel gives it here because the log is older than the
+// platform and a line of the boot has to be stamped too (docs/30, docs/50).
+void log_set_platform(hal::IPlatform* platform);
 
 // printf-style, **with the tag of whoever writes it**: the line comes out as `[I][FS] text`, the same
 // shape the drivers use, so a log can be read and grepped as one thing (docs/30, docs/50).
@@ -60,9 +69,25 @@ void log_set_level(pal::LogLevel level);
 pal::LogLevel log_level();
 // The words of the row, which are those of `nvs` and not the numbers of the code.
 const char* log_level_name(pal::LogLevel level);
+// **The word of the level that rules now**: what the page of the log puts in its head (docs/30).
+const char* log_level_name_of();
 bool log_level_from_name(const char* name, pal::LogLevel* out);
 
 void log_dump();
+
+// **The ring read by whoever asks** (26/12/2026, the owner: *«mira si a lunokOS hi ha cap visor del log de sistema … si no,
+// fer una app on es pugui veure el log del sistema»*): `log_rewind` puts the walk at the oldest line the ring still
+// keeps and `log_next` gives the next one without its line break, until it answers false. A line that does not fit in
+// `cap` is cut. There is one walk and it is the kernel's: an app calls `log.lines()` and the walk runs to the end inside
+// that call, before any other turn (docs/30).
+void log_rewind();
+bool log_next(char* out, size_t cap);
+
+// **The four words of the threshold and the bytes the ring holds**: what a page of the log says in its head (docs/30).
+// `log_level()` and `log_level_name()` are above.
+
+// **The lua table `log`** (26/12/2026): installed once at the boot, next to the other doors of the system.
+void log_install_ops();
 
 }  // namespace kernel
 

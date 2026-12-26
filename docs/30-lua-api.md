@@ -1611,6 +1611,36 @@ anything (docs/30, docs/50).
 | `gps.info()` | table | **Everything the receiver says**: `fix` (whether there is a position), `quality` (0 none, 1 GPS, 2 DGPS, 4 RTK fix, 5 RTK float, 6 estimated), `lat`/`lon` in degrees and `lat_e7`/`lon_e7` as the receiver gives them, `altitude` and `geoid` in metres, `speed` in m/s, `course` in degrees and `course_name` (`N`, `NE`…), `satellites_used`/`satellites_seen`, `hdop`/`vdop`/`pdop`, `time` (`{valid, year…hundredths}`, **UTC**), `sentences`, `bad_sentences`, `powered` and —when the system has believed it— `synced_ms` (how many milliseconds ago) and `shift_ms` (how much the clock moved) |
 | `gps.sky()` | table | The satellites of the last GSV: `{id, elevation, azimuth, snr, used}` for each one, which is what is drawn on a sky map |
 
+### `notif` — the notifications of the phone (26/12/2026)
+
+**Only the board that is a phone has them** (`android-device`, `sys.caps().notifications`), and the table does not exist on
+the rest: an app that draws them asks `sys.caps().notifications` first (docs/30, docs/50, docs/85). The manifest asks for
+the table with `"notif"` in `permissions` and for the hardware with `"notifications"` in `needs`. The door to Android is a
+`NotificationListenerService` (`HostNotifications.java`), which the system binds once the person grants the access in the
+settings of the phone; without that access nothing arrives and `notif.caps().enabled` says so.
+
+| Call | Returns | Notes |
+|---|---|---|
+| `notif.caps()` | table or `nil, error` | `{present, enabled, posted, dropped}`: whether the board reads notifications, whether the person gave the app the access, and how many have arrived and how many were lost since the boot —which is what tells «nobody has written to me» from «the access is not given»— |
+| `notif.next()` | table or `nil, "no more notifications"` | **The oldest record nobody has read**, taken out of the queue: `{app, title, text, at_ms, removed}`. `app` is the package that posted it, `title` and `text` are what the notification says (cut to the size of the record), `at_ms` is when it happened in the uptime clock and `removed` says that the phone took it away and not that it arrived. **A record is taken out**: asking twice does not give the same one twice |
+| `notif.forget()` | `true` | **The queue thrown away**: what a page that has read them all does |
+
+### `launcher` — the phone as a home screen (26/12/2026)
+
+**Only the board that is a phone is a launcher** (`android-device`, `sys.caps().launcher`), and there the table does not
+exist on the rest: an app that draws a grid of the phone's apps asks `sys.caps().launcher` first (docs/30, docs/50,
+docs/85). The manifest asks for the table with `"launcher"` in `permissions` and for the hardware with `"launcher"` in
+`needs`. The app of the phone declares the HOME intent (`android.intent.category.HOME`), so Android offers it as a home
+screen; **choosing it is the person's** and `launcher.ask_home()` is the door to the switch.
+
+| Call | Returns | Notes |
+|---|---|---|
+| `launcher.caps()` | table or `nil, error` | `{present, is_home, count}`: whether the board is a phone, **whether this app is already the home screen of the phone** and how many apps the phone has |
+| `launcher.apps()` | table | The apps of the phone that have a launcher entry: `{id, label}` each, where `id` is the package (`com.android.settings`) and `label` the words the phone calls it. It is a list and not a stream: a page draws a grid of them |
+| `launcher.run(id)` | `true` or `nil, error` | **Starts an app of the phone** by the `id` that `apps()` gave, with the intent its launcher entry asks for. An app the phone does not have is a `nil` and the reason |
+| `launcher.home()` | `true` or `nil, error` | **The door back to the home screen of the phone**, whoever the home is |
+| `launcher.ask_home()` | `true` or `nil, error` | Opens the page of Android's settings where the home screen is chosen |
+
 - **Why it is read on every turn**: this board **does not have the module's interrupt line connected** —the manufacturer's
   pinmap only carries the UART— so the kernel does `gps::poll()` on every turn and the page only decides when it draws (docs/50).
 - **Who believes the time**: `cfg.gps_sync()` (the Settings→Clock switch and `cfg gpssync on|off` at the prompt). On, a good date
@@ -5191,17 +5221,24 @@ missing is a row that does not exist on this board, and a row at zero is a row t
 **All the lines of the system have the same shape**, whether the kernel or a driver writes them:
 
 ```
-[I][CFG] /cfg on littlefs (asked for littlefs)
-[I][VFS] 9 mounts
-[I][BOOT] board=m5stack-paper caps=14/19
-[I][UI] view 540x912 at 0,48, 246240 bytes of canvas
-[W][I2C] read of 5d failed (ESP_FAIL)
+26/12 18:07:39.123 [I][CFG] /cfg on littlefs (asked for littlefs)
+26/12 18:07:39.130 [I][VFS] 9 mounts
+26/12 18:07:39.512 [I][BOOT] board=m5stack-paper caps=14/19
+26/12 18:07:40.004 [I][UI] view 540x912 at 0,48, 246240 bytes of canvas
+26/12 18:07:40.281 [W][I2C] read of 5d failed (ESP_FAIL)
 ```
 
 - **`[level][label] message`**: the level is one letter (`D`, `I`, `W`, `E`) and the label is the driver or the part
   of the system that speaks —`PANEL`, `TOUCH`, `SD`, `I2C`, `WIFI`, `POWER`, `FS`, `VFS`, `APPS`, `UI`, `METER`…—. A
   line without a label does not exist, with the single exception of the phrases made for a person that the next point
   mentions.
+- **And when it happened, in front** (26/12/2026, the owner: *«els logs no tenen data i hora amb milisegons ?»*): every
+  line that goes into the ring carries **the local date and hour with its milliseconds** —`26/12 18:07:39.123`—, that
+  is the epoch of the board plus the zone of the settings (the same hour the bar and `time.date()` show), put there by
+  the kernel at the single door of the ring, so a driver's line has it too. **A board that has never been set has no
+  day**: its stamp is the milliseconds since the boot —`+123456ms`—, which still orders the lines and does not invent
+  an hour of 1970. The stamp is part of the line in the ring and in `log`, and the level keeps being painted with its
+  colour where it is, after the stamp (docs/50, docs/75).
 - **The register is not copied to the cable** (0.190.185, the owner: *"make the log not be sent to the serial. that is
   what the log command is for"*): on the serial port the system lines are noise in the middle of what a person types,
   that is, the mirror only opens by itself where the console is an emulator or the screen, and on the cable it is
@@ -5993,14 +6030,23 @@ The one that sleeps five minutes, saves how many times it has done it and reads 
 (docs/46). And what is measured with a sleep is **how far the waking has drifted** from the requested time: `rtc.now()`
 before going to sleep, `rtc.now()` on coming back, and the difference against the milliseconds that were asked for.
 
-## `log` ⏳
+## `syslog` — the log of the system (26/12/2026)
 
-**Today it is not there.** The contract: a ring of lines an app can write and read again, without ever reaching the flash.
+**The ring of the kernel, read from a page**: the same lines the `log` command prints at the prompt, without ever
+reaching the flash (they live in RAM: 4 KB on the boards with PSRAM, 1 KB on the ATOMs, and one record is the formatter's
+line of 192 bytes). The manifest asks for the table with `"syslog"` in `permissions`; it needs no hardware, so no `needs`.
+**The table is `syslog` and not `log`**: `log` is the name an app gives its own alias of `console.print` (`dungeon_o_clock`
+writes `local log = console.print`), so a permission called `log` in a manifest would be a lie about what an app touches.
 
-| Call | Notes |
-|---|---|
-| `log.debug(fmt, ...)` / `log.info` / `log.warn` / `log.error` | `string.format` syntax |
-| `log.dump([n])` | Returns the last `n` lines of the ring as a string |
+| Call | Returns | Notes |
+|---|---|---|
+| `syslog.lines([n])` | table | **The lines of the ring, oldest first**, without their line break; with `n`, the last `n` of them. A line that is longer than the record of the walk comes cut |
+| `syslog.dump([n])` | string | **The same as one text**, lines joined by `\n`. What a page puts in a read-only box (`ui.textbox_multiline` with `wrap`) |
+| `syslog.bytes()` | integer | **How much of the ring the lines of this moment take**: the number that says whether what a person looks for has already been thrown away |
+| `syslog.level()` | string | **The word of the threshold that rules now** —`debug`, `info`, `warn` or `error`—, which is what the head of a page of the log says. Changing it is `cfg.loglevel(word)` (or *Log level* in Settings) |
 
-The log never reaches the flash. If the app has the serial port, the log does **not** come out on the screen: it stays in the
-ring and it can be read with `log` from the prompt or with `log.dump()`.
+**The lines are the level's**: a line below the threshold does not reach the ring at all (docs/30, docs/50), so a page
+that reads at `error` sees only what failed — what a person chooses in *Log level* is how many lines they want to exist.
+
+**What an app writes is not in this ring**: the ring is the system's (`log_printf`, `log_markf`, the sentences of
+`log_say`). What an app prints with `console.print` goes to the console, which is the `shell` app on the glass.

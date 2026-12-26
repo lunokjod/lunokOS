@@ -20,6 +20,8 @@
 #include "emu/gt911.h"
 #include "emu/gps.h"
 #include "emu/hostbattery.h"
+#include "emu/hostnotifications.h"
+#include "emu/hostlauncher.h"
 #include "emu/hosttime.h"
 #if defined(__ANDROID__)
 #include "emu/hosthttp.h"
@@ -2397,6 +2399,12 @@ class EmulatorPlatform : public IPlatform {
       // **And the sky receiver, if the model carries it** (0.192.63): the same rule as the radio, so that a page of the sky can
       // say «this board does not look at the sky» instead of drawing a map with the sky empty (docs/30, docs/50).
       if (emu::model().gps) caps_.add(kCapGps);
+      // **And the notifications, when the model is a phone** (26/12/2026): the capability says that the board reads the
+      // notifications of its phone, and it is what an app asks before drawing a page of them (docs/30, docs/50, docs/85).
+      if (emu::emu_notifications() != nullptr) caps_.add(kCapNotifications);
+      // **And the launcher of the phone** (26/12/2026): the capability says that this board can list the apps of its
+      // phone and be its home screen, which is what an app asks before making a page of them (docs/30, docs/50).
+      if (emu::emu_launcher() != nullptr) caps_.add(kCapLauncher);
       // **And the image sensor, if the model carries it** (1.1.0, docs/47): the TimerCamera-F is the only board of this emulator
       // with a camera, and the model says it so that an app can say «this board does not take photos» before setting anything up (docs/85).
       if (emu::model().camera && !emu::options().camera_absent) caps_.add(kCapCamera);
@@ -2485,6 +2493,12 @@ class EmulatorPlatform : public IPlatform {
   // —three nodes at 868 and a button at 433.92— that gives a page of sweeping something to show (docs/50, docs/85).
   ILora* lora() override { return emu::emu_lora(); }
   IGps* gps() override { return emu::emu_gps(); }
+  // **The notifications of the phone** (26/12/2026): the queue the Android band fills from its
+  // `NotificationListenerService`, and `nullptr` on every model that is not a phone (docs/50, docs/85).
+  INotifications* notifications() override { return emu::emu_notifications(); }
+  // **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and its home screen.
+  // `nullptr` on every model that is not a phone (docs/50, docs/85).
+  ILauncher* launcher() override { return emu::emu_launcher(); }
   IImu* imu() override {
     if (!emu::model().imu) return nullptr;
     static FakeImu instance;

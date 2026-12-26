@@ -32,6 +32,13 @@ PERMISSIONS = [
     # **The camera, the server and the announcement** (1.1.0, docs/47): three tables that only the boards with the pieces carry, and which
     # an app has to be able to ask for without the build telling it that it does not know them.
     "camera", "web", "mdns",
+    # **And the notifications of the phone** (26/12/2026, docs/30, docs/85): a table that only the board that is a
+    # phone carries, like the sky receiver and the camera.
+    "notif",
+    # **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and its home screen.
+    "launcher",
+    # **And the system log** (26/12/2026): the ring of the kernel read from a page (`syslog.lines`, `syslog.dump`).
+    "syslog",
 ]
 
 # **The six boards that this system can flash, and the name of the chip is no longer any of them** (1.0.5, the owner: *«"esp32" is too
@@ -59,6 +66,10 @@ NEEDS = [
     # **And what a camera really needs** (1.1.0, docs/47): the sensor, a stack of server and an announcement. They are not capabilities
     # of the hardware but services of the build, and that is why they are here and not in `kCap*`.
     "camera", "net_web", "net_mdns",
+    # **And the notifications**: not a chip but what the phone the board stands in for has (docs/85).
+    "notifications",
+    # **And the launcher of the phone**: not a chip but what the phone the board stands in for has (docs/85).
+    "launcher",
 ]
 
 # **A table that is not on all the bands asks for its hardware** (1.0.5): what the manifest says twice has to say it right
@@ -75,7 +86,8 @@ NEEDS = [
 # —the hardware asked for has to have its table— is the one that ties it. Until 1.1.34 this line said `sensors → env` and it made
 # `energy` ask for a sensor it does not use and be refused on five of the six boards (docs/40, docs/50).
 TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "env": "env",
-               "camera": "camera", "web": "net_web", "mdns": "net_mdns"}
+               "camera": "camera", "web": "net_web", "mdns": "net_mdns", "notif": "notifications",
+               "launcher": "launcher"}
 
 NAME = re.compile(r"(?<![\w.:])([A-Za-z_]\w*)\b")
 
@@ -152,6 +164,12 @@ def used_permissions(code):
             continue
         before = code[max(0, match.start() - 8):match.start()]
         if re.search(r"\blocal\s+$", before):
+            continue
+        # **And a key of a table is not the table** (26/12/2026): `{ launcher = false }` is a field of a manifest of an
+        # app —the launcher of the glass does not use the table of the phone— and the name that a `=` follows is a key
+        # or an assignment and not a read of the global (docs/40).
+        after = code[match.end():match.end() + 8]
+        if re.match(r"\s*=[^=]", after):
             continue
         found.add(name)
     return found

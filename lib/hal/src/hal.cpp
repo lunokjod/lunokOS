@@ -40,6 +40,10 @@ const CapEntry kCaps[] = {
     // **And the camera** (1.1.0, docs/47): a board with the sensor and the driver, which is what `sys.caps().camera` says and what an
     // app has to be able to ask before mounting a service that asks for it.
     {"camera", kCapCamera},
+    // **And the notifications of the phone** (26/12/2026, docs/30, docs/50): the capability of the model that is a phone.
+    {"notifications", kCapNotifications},
+    // **And the launcher of the phone** (26/12/2026, docs/30, docs/50): the apps of the phone and its home screen.
+    {"launcher", kCapLauncher},
 };
 const uint32_t kCapCount = static_cast<uint32_t>(sizeof(kCaps) / sizeof(kCaps[0]));
 

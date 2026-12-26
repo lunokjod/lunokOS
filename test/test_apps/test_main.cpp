@@ -18,6 +18,8 @@
 
 #include "alarms/alarms.h"
 #include "emu/gt911.h"
+#include "emu/hostnotifications.h"
+#include "emu/hostlauncher.h"
 #include "emu/memories.h"
 #include "emu/model.h"
 #include "emu/options.h"
@@ -2182,6 +2184,219 @@ void test_the_tamagotchi_draws_its_tiles_from_the_card(void) {
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+}
+
+// **The notifications of the phone** (26/12/2026, the owner: *«the app has to read every notification; I think it was a
+// NotificationListenerService, implement it in the android board»*): the model that is a phone has a queue of them —
+// what Android's listener service hands over—, an app reads it one record at a time and takes each one out, and a
+// board that is not a phone has no `notif` table at all.
+void test_the_notifications_of_the_phone_are_read_one_at_a_time(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE_MESSAGE(hal::platform().caps().has(hal::kCapNotifications),
+                           "the model of the phone must say it reads the notifications");
+  emu::forget_notifications();
+  emu::set_notifications_enabled(true);
+  emu::post_notification("org.telegram.messenger", "Hawise", "The sheep is out again", false);
+  emu::post_notification("org.telegram.messenger", "Hawise", "The sheep is out again", true);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "notifprobe",
+                           "{\"title\":\"Notif probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"notif\",\"sys\"],"
+                           "\"needs\":[\"notifications\"]}",
+                           "print('caps ' .. tostring(sys.caps().notifications))\n"
+                           "local c = notif.caps()\n"
+                           "print('notif ' .. tostring(c.present) .. ' ' .. tostring(c.enabled) .. ' ' ..\n"
+                           "  tostring(c.posted) .. ' ' .. tostring(c.dropped))\n"
+                           "local one = notif.next()\n"
+                           "print('one ' .. tostring(one ~= nil) .. ' ' .. tostring(one and one.app) .. ' ' ..\n"
+                           "  tostring(one and one.title) .. ' ' .. tostring(one and one.text) .. ' ' ..\n"
+                           "  tostring(one and one.removed))\n"
+                           "local two = notif.next()\n"
+                           "print('two ' .. tostring(two ~= nil) .. ' ' .. tostring(two and two.removed))\n"
+                           "print('three ' .. tostring(notif.next() == nil))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(80, g_out, sizeof(g_out), "run notifprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caps true"), g_out);
+  // **The access is the phone's**, and the count is what tells «nobody has written» from «the access is not given».
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "notif true true 2 0"), g_out);
+  // **The three words a page of this glass can carry**, and the record of the removal behind the one of the post.
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "one true org.telegram.messenger Hawise The sheep is out again false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "two true true"), g_out);
+  // **A record is taken out of the queue**: asking again does not give the same one twice.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "three true"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The board that is not a phone has no table at all**, which is what `sys.caps().notifications` says: `notif` is
+  // nil and a page that reads the notifications does not mount on it (docs/30, docs/50).
+  storage->remove("/apps/notifprobe/app.lua");
+  TEST_ASSERT_TRUE(add_app(storage, "notifprobe",
+                           "{\"title\":\"Notif probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\"]}",
+                           "print('paper ' .. tostring(sys.caps().notifications) .. ' ' .. tostring(notif))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  emu::Options paper = emu::options();
+  paper.board = "m5stack-paper";
+  paper.display = true;
+  emu::set_options(paper);
+  kernel::boot(hal::platform());
+  pump_captured(80, g_out, sizeof(g_out), "run notifprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paper false nil"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/notifprobe");
+  storage->remove("/apps/notifprobe/app.lua");
+  storage->remove("/apps/notifprobe/manifest.json");
+  storage->remove("/apps/notifprobe");
+  emu::forget_notifications();
+  emu::set_notifications_enabled(false);
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The phone as a launcher** (26/12/2026, the owner: *«add a HOME intent to the android board. To be able to act as a
+// launcher, list apps, run them...»*): the model that is a phone lists the apps of its phone, starts one by its package
+// name, says whether this app is already its home screen and opens the switch where the person chooses it. A board
+// that is not a phone has no `launcher` table at all.
+void test_the_phone_as_a_launcher_lists_its_apps_and_runs_them(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE_MESSAGE(hal::platform().caps().has(hal::kCapLauncher),
+                           "the model of the phone must say it is a launcher");
+  static const char* const kIds[] = {"com.android.settings", "org.telegram.messenger", "com.android.deskclock"};
+  static const char* const kLabels[] = {"Settings", "Telegram", "Clock"};
+  emu::forget_launcher();
+  emu::set_launcher_apps(kIds, kLabels, 3);
+  emu::set_launcher_is_home(true);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "launchprobe",
+                           "{\"title\":\"Launch probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"launcher\",\"sys\"],"
+                           "\"needs\":[\"launcher\"]}",
+                           "local c = launcher.caps()\n"
+                           "print('caps ' .. tostring(c.present) .. ' ' .. tostring(c.is_home) .. ' ' ..\n"
+                           "  tostring(c.count))\n"
+                           "local list = launcher.apps()\n"
+                           "print('apps ' .. tostring(#list) .. ' ' .. tostring(list[1].id) .. ' ' ..\n"
+                           "  tostring(list[1].label) .. ' ' .. tostring(list[3].id))\n"
+                           "print('run ' .. tostring(launcher.run('org.telegram.messenger') ~= nil))\n"
+                           "print('run-nothere ' .. tostring(launcher.run('no.such.app') == nil))\n"
+                           "print('home ' .. tostring(launcher.home() ~= nil))\n"
+                           "print('ask ' .. tostring(launcher.ask_home() ~= nil))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(80, g_out, sizeof(g_out), "run launchprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caps true true 3"), g_out);
+  // **The apps of the phone, with the words the phone calls them**: the id is what the door to start one takes.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "apps 3 com.android.settings Settings com.android.deskclock"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "run true"), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("no.such.app", emu::last_launched_app(),
+                                   "the door of the phone must have been asked for the app of the last run");
+  // **An app the phone does not have is a no and not a crash**, and the two doors of the home screen answer.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "run-nothere true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ask true"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The board that is not a phone has no table at all** (docs/30, docs/50).
+  storage->remove("/apps/launchprobe/app.lua");
+  TEST_ASSERT_TRUE(add_app(storage, "launchprobe",
+                           "{\"title\":\"Launch probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\"]}",
+                           "print('paper ' .. tostring(sys.caps().launcher) .. ' ' .. tostring(launcher))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  emu::Options paper = emu::options();
+  paper.board = "m5stack-paper";
+  paper.display = true;
+  emu::set_options(paper);
+  kernel::boot(hal::platform());
+  pump_captured(80, g_out, sizeof(g_out), "run launchprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paper false nil"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/launchprobe");
+  storage->remove("/apps/launchprobe/app.lua");
+  storage->remove("/apps/launchprobe/manifest.json");
+  storage->remove("/apps/launchprobe");
+  emu::forget_launcher();
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The log of the system is read from a page** (26/12/2026, the owner: *«mira si a lunOKOS hi ha cap visor del log de sistema
+// … si no, fer una app on es pugui veure el log del sistema»*): the ring of the kernel behind the table `syslog` — the
+// same lines the `log` command prints — walked oldest first, the last `n` of them, how many bytes it holds and the word
+// of the level that rules.
+void test_the_log_of_the_system_is_read_from_a_page(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "logprobe",
+                           "{\"title\":\"Log probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\",\"syslog\"]}",
+                           "local all = syslog.lines()\n"
+                           "print('lines ' .. tostring(#all) .. ' ' .. tostring(type(all[1])))\n"
+                           "local last = all[#all] or ''\n"
+                           "local stamp = last:match('^(%+%d+ms) ') or last:match('^(%d%d/%d%d %d%d:%d%d:%d%d%.%d%d%d) ')\n"
+                           "print('stamp ' .. tostring(stamp ~= nil))\n"
+                           "print('levelmark ' .. tostring(last:find(' %[[DIWE]%]%[', 1) ~= nil))\n"
+                           "local four = syslog.lines(4)\n"
+                           "print('four ' .. tostring(#four) .. ' ' .. tostring(four[#four] == last))\n"
+                           "local text = syslog.dump(2)\n"
+                           "print('dump ' .. tostring(type(text)) .. ' ' .. tostring(text:find('\\n', 1, true) ~= nil))\n"
+                           "print('bytes ' .. tostring(syslog.bytes() > 0))\n"
+                           "print('level ' .. tostring(syslog.level()))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run logprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "lines "), g_out);
+  // **A line of the ring is a line of the log**: the stamp of the hour —the date and the milliseconds, or the milliseconds
+  // since the boot on a board that has no hour— and then the level, as the formatter writes it (docs/30, docs/50).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stamp true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "levelmark true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "four 4 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dump string true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bytes true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "level debug"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/logprobe");
+  storage->remove("/apps/logprobe/app.lua");
+  storage->remove("/apps/logprobe/manifest.json");
+  storage->remove("/apps/logprobe");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
 }
 
 // **A die of board games that turns with the finger** (0.1.0): the cube carries the six faces of a die
@@ -38123,6 +38338,9 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
   RUN_TEST(test_the_tamagotchi_draws_its_tiles_from_the_card);
+  RUN_TEST(test_the_notifications_of_the_phone_are_read_one_at_a_time);
+  RUN_TEST(test_the_phone_as_a_launcher_lists_its_apps_and_runs_them);
+  RUN_TEST(test_the_log_of_the_system_is_read_from_a_page);
   RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
   RUN_TEST(test_the_rubik_turns_a_layer_and_solves_again);
   RUN_TEST(test_the_dungeon_o_clock_shows_one_room_and_crosses_doors);

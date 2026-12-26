@@ -14,6 +14,8 @@
 #include "kernel/a2dp.h"
 #include "kernel/env.h"
 #include "kernel/gps.h"
+#include "kernel/notifications.h"
+#include "kernel/launcher.h"
 #include "kernel/hand.h"
 #include "kernel/lora.h"
 #include "kernel/imu.h"
@@ -699,6 +701,7 @@ void boot(hal::IPlatform& platform) {
   // feels every time the board is switched on (docs/30, docs/95).
   meter::Scope boot_time(meter::kBoot);
   g_platform = &platform;
+  log_set_platform(&platform);
   g_running = true;
   // **The new run starts clean** (0.190.68): a deep sleep that has been a start of the chip leaves the flag set so that the turn before
   // it stops, and this line is what brings it down again —if not, the next turn would read it and the kernel would start itself again for
@@ -1081,6 +1084,16 @@ void boot(hal::IPlatform& platform) {
   // only carries the UART there— so someone has to read it on every round. Without the module there is no `gps` table in Lua and the service does not
   // fa res (docs/30, docs/50).
   gps::boot(platform);
+  // **And the notifications of the phone** (26/12/2026): the queue the Android band fills from its
+  // `NotificationListenerService`. On every board that is not a phone there is no device, no `notif` table and nothing
+  // here costs a byte (docs/30, docs/50, docs/85).
+  notifications::boot(platform);
+  // **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and its home screen.
+  // On every board that is not a phone there is no device and no `launcher` table (docs/30, docs/50, docs/85).
+  launcher::boot(platform);
+  // **And the system log, as an app reads it** (26/12/2026): the ring of the kernel behind `log.lines()`, which was a
+  // contract of docs/30 and only the `log` of the prompt could read (docs/30).
+  log_install_ops();
   // **And the radio that sends sound** (0.200.75): the A2DP source of the one band that carries Bluedroid. On every other band the platform
   // has no such object, no `a2dp` table reaches Lua and nothing here costs a byte (docs/30, docs/50, docs/80).
   a2dp::boot(platform);

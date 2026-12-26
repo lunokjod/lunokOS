@@ -36,9 +36,10 @@
 
 local caps = sys.caps()
 
--- **`v4`**: the **Load** tab enters the strip and moves those of Memory and Info one place (0.192.48), so a shape of `v1`,
--- `v2` or `v3` is thrown away: a `tab=3` from before would now be the new tab (docs/30, docs/45).
-local kLayout = 'v4'
+-- **`v5`**: **System** and **Log** enter the strip (26/12/2026) and what was `Info` becomes the first rows of `System`,
+-- the mounts already go at its end, so a shape of `v4` is thrown away: a `tab=5` from before would now be another page
+-- (docs/30, docs/45).
+local kLayout = 'v5'
 local kStateBytes = 1024
 
 -- **The letter of this page is big and dark** (0.192.66, the owner: *«In the whole Stats app, except the tabs. Bigger text in
@@ -53,8 +54,8 @@ local TABS_H = 46
 local PIE_SIDE = 244   -- the side of the pie; the radius of the glass is cut at 120, so this is the maximum
 
 -- **The order of the strip is the order of the tabs** and its numbers are the ones `shape.tab` saves (docs/30).
-local kCostTab, kTimeTab, kLoadTab, kMemoryTab, kInfoTab = 1, 2, 3, 4, 5
-local TABS = { 'Cost', 'Time', 'Load', 'Memory', 'Info' }
+local kCostTab, kTimeTab, kLoadTab, kMemoryTab, kSystemTab, kLogTab = 1, 2, 3, 4, 5, 6
+local TABS = { 'Cost', 'Time', 'Load', 'Memory', 'System', 'Log' }
 
 local state_block = nil
 -- **`shape` before the functions that read it**: a `local` only exists for the functions defined after it.
@@ -115,9 +116,14 @@ end
 
 local function kb(bytes)
   if bytes == nil then return '-' end
+  if bytes >= 1024 * 1024 * 1024 then return string.format('%.1f GB', bytes / (1024 * 1024 * 1024)) end
   if bytes >= 1024 * 1024 then return string.format('%.1f MB', bytes / (1024 * 1024)) end
   return string.format('%.1f KB', bytes / 1024)
 end
+
+-- **The text of the glass is a byte per glyph** (docs/30, docs/93): the middle dot of the page is the one of Latin-1, `\183`,
+-- and a `·` of UTF-8 goes up as two letters of the font.
+local DOT = '\183'
 
 -- **And a row can carry its bar of %** (0.192.67, the owner: *«Using lists we lost the bar of %? can we not nest it?»*):
 -- a row of a list is an entry the app fills (`ui.list_entry` + `:add`), so what is inside can be what the page wants:
@@ -177,9 +183,9 @@ local function cost_rows()
     if m.calls == 0 then
       out[#out + 1] = row(m.word, '-', 'never called')
     else
-      local subtitle = string.format('%d call(s) · mean %s', m.calls, human(m.us / m.calls))
+      local subtitle = string.format('%d call(s) ' .. DOT .. ' mean %s', m.calls, human(m.us / m.calls))
       if m.longest ~= nil and m.longest > 0 then
-        subtitle = subtitle .. string.format(' · max %s', human(m.longest))
+        subtitle = subtitle .. string.format(' ' .. DOT .. ' max %s', human(m.longest))
       end
       out[#out + 1] = row(m.word, human(m.us), subtitle)
     end
@@ -278,7 +284,18 @@ local function memory_rows()
   return out
 end
 
-local function info_rows()
+-- **What this board is and what it is doing now** (26/12/2026, the owner: *«revisa stats i tot el que fa el lunokOS ara,
+-- s'ha de plasmar a stats»*): the old Info page said the board, the version, the uptime, the heap, the cell and whether the
+-- WiFi was on. What the system has today is much more than that: the processor's speed, the cell's current and the
+-- charger's chip, the radio and the keyboard of Bluetooth, the air and the sky when the board carries them, the queue of
+-- alarms, the hour's zone, and the capability table —which is what says what this machine is—. Everything is asked with
+-- `pcall` and a call this board does not have is a row that is not there, never a page that ends (docs/30, docs/45).
+local kAirKinds = { temperature = 'Temperature', humidity = 'Humidity', pressure = 'Pressure' }
+local kHasNames = { 'display', 'touch', 'input', 'led', 'sd', 'nvs', 'rtc', 'rtc_wake', 'battery', 'sleep_light',
+                    'sleep_deep', 'net_wifi', 'net_http', 'imu', 'env', 'lora', 'gps', 'camera', 'notifications',
+                    'launcher' }
+
+local function system_rows()
   local out = {}
   local ok, heap = pcall(sys.heap)
   -- **The name of the board goes below and not in the column of the number**: it is the only value of this page that does not fit on the right at three
@@ -286,6 +303,10 @@ local function info_rows()
   out[#out + 1] = row('Board', sys.emulator and 'emulator' or 'the board', tostring(sys.board or '-'))
   out[#out + 1] = row('Version', tostring(sys.version or '-'), 'lunokOS')
   out[#out + 1] = row('Uptime', human((sys.time_ms() or 0) * 1000), 'since it came up')
+  local okc, mhz = pcall(power.cpu)
+  if okc and type(mhz) == 'number' and mhz > 0 then
+    out[#out + 1] = row('CPU', string.format('%d MHz', mhz), 'the clock the processor is at now')
+  end
   if ok and type(heap) == 'table' then
     out[#out + 1] = row('Heap', kb(heap.ram_used), string.format('of %s, %s free', kb(heap.ram_total), kb(heap.ram_free)),
                         percent_of(heap.ram_used, heap.ram_total))
@@ -296,17 +317,119 @@ local function info_rows()
   end
   local okb, b = pcall(power.battery)
   if okb and type(b) == 'table' and b.mv ~= nil then
-    out[#out + 1] = row('Battery', string.format('%d mV', b.mv),
-                        string.format('%d%%%s', b.pct or 0, b.charging and ' · charging' or ''), b.pct)
+    local bit = string.format('%d%%%s', b.pct or 0, b.charging and (DOT .. ' charging') or '')
+    if b.ma ~= nil then bit = bit .. string.format((' ' .. DOT .. ' %d mA'), b.ma) end
+    if b.temp_c10 ~= nil and b.temp_c10 ~= 0 then bit = bit .. string.format((' ' .. DOT .. ' %.1f C'), b.temp_c10 / 10) end
+    out[#out + 1] = row('Battery', string.format('%d mV', b.mv), bit, b.pct)
   else
     out[#out + 1] = row('Battery', 'unknown', 'this board cannot read its cell')
   end
+  -- **And the other side of the cell**: the charger's chip, which only the T5S3 has, says what goes in and from where.
+  local okg, ch = pcall(power.charger)
+  if okg and type(ch) == 'table' then
+    local bits = {}
+    if ch.vbus_mv ~= nil then bits[#bits + 1] = string.format('vbus %d mV', ch.vbus_mv) end
+    if ch.ichgr_ma ~= nil then bits[#bits + 1] = string.format('%d mA in', ch.ichgr_ma) end
+    if ch.vsys_mv ~= nil then bits[#bits + 1] = string.format('vsys %d mV', ch.vsys_mv) end
+    if ch.ntc_pct ~= nil then bits[#bits + 1] = string.format('ntc %d%%', ch.ntc_pct) end
+    out[#out + 1] = row('Charger', ch.good and 'good' or 'not good',
+                        (#bits > 0) and table.concat(bits, ' ' .. DOT .. ' ') or 'the chip says nothing more')
+  end
   if caps.net_wifi then
-    local okn, n = pcall(net.status)
-    out[#out + 1] = row('WiFi', (okn and type(n) == 'table' and n.connected) and 'yes' or 'no',
-                        'the radio of this build')
+    local okn, st = pcall(net.status)
+    out[#out + 1] = row('WiFi', tostring(okn and st or '-'), 'the radio of this build')
+  end
+  local okbt, avail = pcall(bt.available)
+  if okbt and avail then
+    local okr, ready = pcall(bt.ready)
+    local okx, connected = pcall(bt.connected)
+    out[#out + 1] = row('Bluetooth', (okx and connected) and 'connected' or 'idle',
+                        (okr and ready) and 'the other end listens' or 'the radio is on')
+  end
+  -- **What the board measures** (26/12/2026): the aggregator `sensors.list()`, which is every measurement point of this
+  -- board whatever chip is behind it —so the page runs on every board and says what there is, instead of demanding a
+  -- sensor it may not have (docs/30, docs/40). The electrical ones are the two rows above and are not said twice.
+  local oks, list = pcall(sensors.list)
+  if oks and type(list) == 'table' then
+    for _, one in ipairs(list) do
+      if kAirKinds[one.kind] ~= nil then
+        local fine, value = pcall(one.read)
+        if fine and type(value) == 'number' then
+          out[#out + 1] = row(kAirKinds[one.kind], string.format('%.1f %s', value, tostring(one.unit or '')),
+                              tostring(one.where or 'this board'))
+        end
+      end
+    end
+  end
+  local oka, alarms = pcall(alarm.list)
+  if oka and type(alarms) == 'table' then
+    out[#out + 1] = row('Alarms', tostring(#alarms), 'in the queue of the system')
+  end
+  local okt, tz = pcall(time.tz)
+  if okt and type(tz) == 'number' then
+    local sign = (tz < 0) and '-' or '+'
+    local rest = math.abs(tz)
+    out[#out + 1] = row('Time zone', string.format('UTC%s%d:%02d', sign, rest // 60, rest % 60),
+                        'what the clock of the page adds')
+  end
+  -- **And the capability table, which is the row that says what this machine is** (docs/30, docs/50).
+  local have = {}
+  for _, name in ipairs(kHasNames) do
+    if caps[name] then have[#have + 1] = name end
+  end
+  out[#out + 1] = row('What it has', tostring(#have), table.concat(have, ' '))
+  return out
+end
+
+-- **Where things are kept** (26/12/2026): the mounts of this board with what is left in each one and the ring of the log,
+-- which is the only thing of this page that lives in RAM and never on the flash. The space of a mount is the one `fs.space`
+-- gives —the card is a card of 16 GB and the flash is the partition of the board— and the bar of each row is the part that
+-- is taken. **`/session` is not listed**: it is the kernel's bookkeeping and the ground of an app answers `E_INVAL` there
+-- (docs/30, docs/70).
+local function storage_rows()
+  local out = {}
+  local okm, mounts = pcall(fs.mounts)
+  if okm and type(mounts) == 'table' then
+    for _, m in ipairs(mounts) do
+      local path = tostring(m.path or '?')
+      local oks, sp = pcall(fs.space, path)
+      local detail, subtitle, bar = '-', tostring(m.type or '?'), nil
+      if oks and type(sp) == 'table' and (sp.total or 0) > 0 then
+        detail = kb(sp.free)
+        subtitle = string.format('of %s, %s', kb(sp.total), tostring(m.type or '?'))
+        bar = percent_of(sp.total - sp.free, sp.total)
+      end
+      if m.writable == false then subtitle = subtitle .. (' ' .. DOT .. ' read only') end
+      out[#out + 1] = row(path, detail, subtitle, bar)
+    end
+  else
+    out[#out + 1] = row('mounts', '-', 'this build cannot say')
+  end
+  if syslog ~= nil then
+    local okb, bytes = pcall(syslog.bytes)
+    if okb then out[#out + 1] = row('log ring', kb(bytes or 0), 'in RAM, never on the flash') end
   end
   return out
+end
+
+-- **The log of the system, as a text** (26/12/2026): the ring that `syslog.dump()` gives, which is the same the `log`
+-- command prints at the prompt. A board whose build has no `syslog` table says so instead of leaving an empty box.
+local function log_text()
+  if syslog == nil then return '(this build does not give the log to an app)' end
+  local ok, text = pcall(syslog.dump)
+  if not ok or type(text) ~= 'string' then return '(the log cannot be read)' end
+  if text == '' then return '(the log is empty)' end
+  return text
+end
+
+local function log_words()
+  local bytes = 0
+  if syslog ~= nil then
+    local okb, b = pcall(syslog.bytes)
+    if okb and type(b) == 'number' then bytes = b end
+  end
+  local okw, word = pcall(cfg.loglevel)
+  return string.format('%s in the ring, level %s', kb(bytes), tostring(okw and word or '-'))
 end
 
 -- ------------------------------------------------------------------ the page
@@ -316,8 +439,10 @@ end
 -- tabs are never touched, and the rest goes with `release()` when the tab changes (docs/30, docs/90).
 local title, subtitle, tabs
 local bars, pie, legend, strip, the_list
-local load_caption, load_chart, mem_caption, mem_chart, mem_bar
+local load_caption, load_chart, mem_caption, mem_chart, mem_bar, log_box
 local wid, hei = 0, 0
+-- the moment the list of this tab spent a swipe on its own page (the swipe of the tab reads it, further down)
+local page_turned_ms = nil
 
 local owned = {}
 -- **The controls of each row of Memory and of Info** (0.192.67): they are made with the tab and given back with it, so they live with
@@ -326,6 +451,10 @@ local facts = {}
 local cost_data = {}
 local total_measured = 0
 local read_at = 0
+-- **What the meters cost since the last look** (26/12/2026): `sys.stats()` gives totals since the boot and a page of
+-- totals alone says what the machine has done and not what it is doing now. The look before is kept here —in RAM, of
+-- this run of the page— and the difference over the seconds between the two looks is the rate of this moment.
+local last_cost, last_cost_ms, cost_rate = nil, nil, nil
 
 local function keep(control)
   if control ~= nil then owned[#owned + 1] = control end
@@ -340,7 +469,7 @@ local function give_back_the_view()
   owned = {}
   facts = {}
   bars, pie, legend, strip, the_list = nil, nil, nil, nil, nil
-  load_caption, load_chart, mem_caption, mem_chart, mem_bar = nil, nil, nil, nil, nil
+  load_caption, load_chart, mem_caption, mem_chart, mem_bar, log_box = nil, nil, nil, nil, nil, nil
 end
 
 -- ------------------------------------------------------------------ the load and the memory, sampled every ten seconds
@@ -850,6 +979,7 @@ local function paint_the_bars(canvas)
 
   canvas:clear(15)
   local caption = string.format('%d meters, %s measured', #cost_data, human(total_measured))
+  if cost_rate ~= nil then caption = caption .. string.format((' ' .. DOT .. ' %s/s since the last look'), human(cost_rate)) end
   canvas:text(0, 0, caption, kBarScale, 4)
 
   local peak = 0
@@ -902,7 +1032,20 @@ local function count_the_cost()
   end)
   cost_data = out
   total_measured = total
-  read_at = sys.time_ms() or 0
+  local now = sys.time_ms() or 0
+  cost_rate = nil
+  if last_cost ~= nil and last_cost_ms ~= nil and now > last_cost_ms then
+    local delta = 0
+    for _, m in ipairs(out) do
+      local was = last_cost[m.word] or 0
+      if m.us > was then delta = delta + (m.us - was) end
+    end
+    cost_rate = math.floor(delta * 1000 / (now - last_cost_ms))
+  end
+  last_cost = {}
+  for _, m in ipairs(meters) do last_cost[m.word] = m.us end
+  last_cost_ms = now
+  read_at = now
 end
 
 -- **The pie stretched into a strip** (0.192.36): the four tones in the order of the legend, one next to the other, which is the
@@ -985,6 +1128,7 @@ local function layout()
     -- changing tab does (docs/30, docs/90).
     mem_bar:place(MARGIN + g.width - kMemBarW, g.top)
   end
+  if log_box ~= nil then log_box:place(MARGIN, g.top) end
   if pie ~= nil then
     -- **The pie on the left with the legend on the right when the glass is wide** and the pie above with the legend
     -- below when it is the Paper (docs/30, docs/92): the same two shapes the original reflowed between.
@@ -1040,7 +1184,7 @@ local function paint_the_legend(canvas)
       canvas:rect(bar_x, bar_y, share, kBarThick, 0)
     end
     local share_of_total = (total > 0) and (sum[i] * 100 / total) or 0
-    local words = string.format('%s · %d%%', human(sum[i]), math.floor(share_of_total + 0.5))
+    local words = string.format('%s ' .. DOT .. ' %d%%', human(sum[i]), math.floor(share_of_total + 0.5))
     canvas:text(box.width - ui.text_width(words, scale), ty, words, scale, 0)
   end
   -- **The total and what is not there**: `kernel.loop` is the whole turn and `queue.wait` and `lua.own` are pieces of it, so
@@ -1083,9 +1227,19 @@ end
 
 -- **The rows of a tab, made once**: the number of rows does not change while the tab is on the glass, so the
 -- controls are made on entering and what is refreshed is their content (docs/30, docs/75).
+local function facts_of_the_tab()
+  if shape.tab == kMemoryTab then return memory_rows() end
+  -- **The mounts go at the end of the page of the machine** (26/12/2026): they were a tab of their own and the strip of
+  -- seven did not fit the glass —the words of the tabs came cut—, so what is kept is the page that says what this board
+  -- is and what it holds (docs/30, docs/90).
+  local out = system_rows()
+  for _, one in ipairs(storage_rows()) do out[#out + 1] = one end
+  return out
+end
+
 local function build_the_facts(width, row_height)
   facts = {}
-  local list_of = (shape.tab == kMemoryTab) and memory_rows() or info_rows()
+  local list_of = facts_of_the_tab()
   local lh = ui.line_height(3)
   for _, one in ipairs(list_of) do
     local entry = ui.list_entry(width, row_height)
@@ -1136,7 +1290,7 @@ end
 -- **And what changes is the number, not the row**: `refresh` asks for the rows again and pours them into the controls that are already there.
 local function refresh_the_facts()
   if the_list == nil or #facts == 0 then return end
-  local list_of = (shape.tab == kMemoryTab) and memory_rows() or info_rows()
+  local list_of = facts_of_the_tab()
   for i, one in ipairs(list_of) do
     local controls = facts[i]
     if controls ~= nil then fill_a_fact(one, controls) end
@@ -1263,6 +1417,23 @@ local function build_the_view()
     mem_bar = keep(ui.canvas(kMemBarW, g.room))
     if mem_bar ~= nil then mem_bar.on_draw = function(self) paint_the_memory_bar(self) end end
     if subtitle ~= nil then subtitle.text = 'every 10 s, half an hour' end
+  elseif shape.tab == kLogTab then
+    -- **The log is one text and not a list of rows** (26/12/2026): a line of the system is longer than the glass and has to
+    -- wrap, and it has to be read from the oldest to the newest —what a person opens this tab for is at the end—, so the
+    -- control is the box of several lines, in read-only, with the end of the log in view (docs/30, docs/90).
+    log_box = keep(ui.textbox_multiline(g.width, g.room))
+    if log_box ~= nil then
+      log_box.readonly = true
+      log_box.wrap = true
+      log_box.scale = 3
+      log_box.color = 0
+      log_box.background = 15
+      log_box.text = log_text()
+      -- the cursor goes at the end so `top = -1` looks at the newest lines and not at the boot
+      log_box.cursor = #log_box.text
+      log_box.top = -1
+    end
+    if subtitle ~= nil then subtitle.text = log_words() end
   else
     -- **And the column of the memory, which is where it is looked at here** (0.192.92): the list of the Memory tab loses the width of the bar, and the
     -- drawing is the same as the one of the Load tab because the number and the bar cannot say two things (docs/30, docs/45).
@@ -1272,6 +1443,7 @@ local function build_the_view()
       the_list.row_height = fact_row_height()
       the_list.on_page = function(self, page)
         shape.page = page
+        page_turned_ms = sys.time_ms() or 0
         save_state()
       end
       build_the_facts(body, the_list.row_height)
@@ -1400,12 +1572,44 @@ arm_the_tick()
 ui.focus(tabs)
 ui.present()
 
+-- **A hand that walks to the side over the view asks for the tab before it (to the right) or the one after it (to the left)**
+-- (26/12/2026): the strip of tabs is a row of small words at the top and a thumb over the page is the way a person walks
+-- the views of a page. It is the slop and the shape of the swipe that goes back in this house: `kTabSwipeSlop` pixels or
+-- more sideways and more sideways than up or down, **and it has to begin inside the view**, because the strip of tabs is
+-- not the view and the title is nothing (docs/30, docs/90).
+--
+-- **A swipe the list of this tab has spent on its own page is not a change of tab**: the page of the list turns first —the
+-- system does it— and its `on_page` says so; the finger that was turning the page keeps the tab it was on, and the swipe
+-- that finds the list at its first or last page turns the tab, because the list has nothing more to turn (docs/30).
+local kTabSwipeSlop = 64
+local kPageSpentMs = 400
+
+local function the_swipe_of_the_tab()
+  local wanted = nil
+  local gesture = touch.gesture()
+  while gesture do
+    if gesture.kind == 'drag' and gesture.y >= geometry().top and
+        math.abs(gesture.dx) >= kTabSwipeSlop and math.abs(gesture.dx) > math.abs(gesture.dy) then
+      wanted = (gesture.dx > 0) and -1 or 1
+    end
+    gesture = touch.gesture()
+  end
+  if wanted == nil then return end
+  local now = sys.time_ms() or 0
+  if page_turned_ms ~= nil and (now - page_turned_ms) <= kPageSpentMs then
+    page_turned_ms = nil
+    return
+  end
+  show_tab(shape.tab + wanted)
+end
+
 -- **What this loop has to do is let the kernel turn** (docs/30): a `present` with nothing new does not paint a pixel, and
 -- this page does not change by itself —what has changed is read by coming back to the tab—. **The exception is the Load tab**
 -- (0.192.48, the owner: *«refresh of the charts timed while the view is active, every 10 seconds»*): while it is on the glass
 -- the load and the memory are asked every ten seconds and what has changed is painted, with `gl16`, which is the pass that does not make
 -- the panel blink (docs/30, docs/50, docs/85).
 while true do
+  the_swipe_of_the_tab()
   ui.present()
   if load_chart ~= nil then
     local now = sys.time_ms() or 0

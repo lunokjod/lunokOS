@@ -1899,6 +1899,9 @@ EnvOps g_env_ops = {};      // and env.*
 LoraOps g_lora_ops = {};    // and lora.* — the radio that only listens (0.192.49)
 A2dpOps g_a2dp_ops = {};    // and a2dp.* — the radio that sends sound (0.200.75)
 GpsOps g_gps_ops = {};      // and gps.* — the receiver of the sky (0.192.63)
+NotificationsOps g_notifications_ops = {};  // and notif.* — the notifications of the phone (26/12/2026)
+LauncherOps g_launcher_ops = {};            // and launcher.* — the phone as a launcher (26/12/2026)
+LogOps g_log_ops = {};                      // and log.* — the system log (26/12/2026)
 HandOps g_hand_ops = {};    // and hand.* — the letter written by hand and its two models (0.192.71)
 // **The camera, the web service and mDNS** (1.1.0): the three tables of the board that looks and is looked at (docs/30, docs/47).
 CameraOps g_camera_ops = {};
@@ -17262,6 +17265,232 @@ int l_hand_forget(lua_State* L) {
 }
 
 // ---------------------------------------------------------------------------
+// log: the system log — the ring of the kernel as an app reads it (26/12/2026)
+// ---------------------------------------------------------------------------
+
+// **`log.lines([n])`**: the lines of the ring, oldest first, or the last `n` of them. A table of strings without the
+// line break, which is what a page walks to draw them (docs/30).
+int l_log_lines(lua_State* L) {
+  if (g_log_ops.rewind == nullptr || g_log_ops.next == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no log");
+  }
+  const int keep = lua_isnumber(L, 1) ? static_cast<int>(lua_tointeger(L, 1)) : 0;
+  g_log_ops.rewind();
+  char line[224];
+  lua_newtable(L);
+  int made = 0;
+  while (g_log_ops.next(line, sizeof(line))) {
+    lua_pushstring(L, line);
+    lua_rawseti(L, -2, ++made);
+  }
+  if (keep <= 0 || made <= keep) return 1;
+  // **The last `n`**: a second table with the tail, so the page does not carry lines it will never draw (docs/30).
+  lua_createtable(L, keep, 0);
+  const int from = made - keep;
+  for (int i = 0; i < keep; ++i) {
+    lua_rawgeti(L, -2, from + i + 1);
+    lua_rawseti(L, -2, i + 1);
+  }
+  return 1;
+}
+
+// **`log.dump([n])`**: the same lines as one text joined by `\n` — the contract docs/30 had written (docs/30).
+int l_log_dump(lua_State* L) {
+  if (g_log_ops.rewind == nullptr || g_log_ops.next == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no log");
+  }
+  const int keep = lua_isnumber(L, 1) ? static_cast<int>(lua_tointeger(L, 1)) : 0;
+  g_log_ops.rewind();
+  char line[224];
+  luaL_Buffer buf;
+  luaL_buffinit(L, &buf);
+  // **The last `n` lines of a ring that is walked from the oldest**: they are counted first and the ones before the
+  // tail are dropped, because a ring of four kilobytes is a table of sixty lines and not a stream of megabytes.
+  int total = 0;
+  while (g_log_ops.next(line, sizeof(line))) ++total;
+  const int from = (keep > 0 && total > keep) ? (total - keep) : 0;
+  g_log_ops.rewind();
+  int at = 0;
+  bool first = true;
+  while (g_log_ops.next(line, sizeof(line))) {
+    ++at;
+    if (at <= from) continue;
+    if (!first) luaL_addstring(&buf, "\n");
+    first = false;
+    luaL_addstring(&buf, line);
+  }
+  luaL_pushresult(&buf);
+  return 1;
+}
+
+// **`log.bytes()`**: how much of the ring the lines of this moment take, which is the number that says whether what a
+// person looks for has already been thrown away (docs/30).
+int l_log_bytes(lua_State* L) {
+  if (g_log_ops.bytes == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no log");
+  lua_pushinteger(L, static_cast<lua_Integer>(g_log_ops.bytes()));
+  return 1;
+}
+
+// **`log.level()`**: the word of the threshold that rules —`debug`, `info`, `warn` or `error`—, which is what the head
+// of a page of the log says. Changing it is `cfg.loglevel(word)` (docs/30).
+int l_log_level(lua_State* L) {
+  if (g_log_ops.level == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no log");
+  lua_pushstring(L, g_log_ops.level());
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
+// launcher: the phone as a home screen — its apps and the door to start one (26/12/2026)
+// ---------------------------------------------------------------------------
+
+// **`launcher.caps()`**: whether the board is a phone, whether this app is already the home screen of the phone and how
+// many apps it has (docs/30, docs/85).
+int l_launcher_caps(lua_State* L) {
+  if (g_launcher_ops.caps == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  hal::LauncherCaps caps;
+  if (!g_launcher_ops.caps(caps)) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  lua_createtable(L, 0, 4);
+  lua_pushboolean(L, caps.present ? 1 : 0);
+  lua_setfield(L, -2, "present");
+  lua_pushboolean(L, caps.is_home ? 1 : 0);
+  lua_setfield(L, -2, "is_home");
+  lua_pushinteger(L, static_cast<lua_Integer>(caps.count));
+  lua_setfield(L, -2, "count");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "launcher");
+  return 1;
+}
+
+// **`launcher.apps()`**: the apps of the phone that have a launcher entry, `{id, label}` each. It is a list because a
+// page draws a grid of them and not a queue; a phone with more than the ceiling of the record gives the first ones and
+// `caps().count` says how many there are (docs/30, docs/85).
+int l_launcher_apps(lua_State* L) {
+  if (g_launcher_ops.list == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  const int kMost = 64;
+  hal::LauncherApp apps[kMost];
+  const int count = g_launcher_ops.list(apps, kMost);
+  if (count <= 0) {
+    lua_createtable(L, 0, 0);
+    return 1;
+  }
+  lua_createtable(L, count, 0);
+  for (int i = 0; i < count && i < kMost; ++i) {
+    lua_createtable(L, 0, 2);
+    lua_pushstring(L, apps[i].id);
+    lua_setfield(L, -2, "id");
+    lua_pushstring(L, apps[i].label);
+    lua_setfield(L, -2, "label");
+    lua_rawseti(L, -2, i + 1);
+  }
+  return 1;
+}
+
+// **`launcher.run(id)`**: starts an app of the phone by its package name, which is the `id` that `apps()` gave (docs/30).
+int l_launcher_run(lua_State* L) {
+  if (g_launcher_ops.launch == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  const char* id = luaL_checkstring(L, 1);
+  if (id == nullptr || id[0] == '\0') return push_nil_error(L, "E_INVAL", "an app needs its name");
+  if (!g_launcher_ops.launch(id)) return push_nil_error(L, "E_INVAL", "the phone did not start that app");
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`launcher.home()`**: the door back to the home screen of the phone.
+int l_launcher_home(lua_State* L) {
+  if (g_launcher_ops.home == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  if (!g_launcher_ops.home()) return push_nil_error(L, "E_IO", "the phone did not go home");
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`launcher.ask_home()`**: opens the switch of Android where the person chooses which app is the home screen —this
+// board cannot make itself the home of the phone (docs/30, docs/85).
+int l_launcher_ask_home(lua_State* L) {
+  if (g_launcher_ops.ask_home == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  if (!g_launcher_ops.ask_home()) return push_nil_error(L, "E_IO", "the phone did not open its settings");
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
+// notif: the notifications of the phone (26/12/2026)
+// ---------------------------------------------------------------------------
+
+// **`notif.caps()`**: whether this board has notifications, whether the person granted the app the access to them —on
+// Android nothing arrives without that— and how many have been posted and lost since the boot, which is what tells
+// «nobody has written to me» from «the access is not given» (docs/30, docs/85).
+int l_notif_caps(lua_State* L) {
+  if (g_notifications_ops.caps == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
+  }
+  hal::NotificationCaps caps;
+  if (!g_notifications_ops.caps(caps)) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
+  }
+  lua_createtable(L, 0, 5);
+  lua_pushboolean(L, caps.present ? 1 : 0);
+  lua_setfield(L, -2, "present");
+  lua_pushboolean(L, caps.enabled ? 1 : 0);
+  lua_setfield(L, -2, "enabled");
+  lua_pushinteger(L, static_cast<lua_Integer>(caps.posted));
+  lua_setfield(L, -2, "posted");
+  lua_pushinteger(L, static_cast<lua_Integer>(caps.dropped));
+  lua_setfield(L, -2, "dropped");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "notifications");
+  return 1;
+}
+
+// **`notif.next()`**: the oldest record nobody has read, taken out of the queue, or nothing when there is none. The
+// record is `app`, `title` and `text`, when it was posted in the uptime clock (`at_ms`) and whether the phone took it
+// away (`removed`) (docs/30, docs/85).
+int l_notif_next(lua_State* L) {
+  if (g_notifications_ops.next == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
+  }
+  hal::Notification one;
+  if (!g_notifications_ops.next(one)) {
+    lua_pushnil(L);
+    lua_pushstring(L, "no more notifications");
+    return 2;
+  }
+  lua_createtable(L, 0, 5);
+  lua_pushstring(L, one.app);
+  lua_setfield(L, -2, "app");
+  lua_pushstring(L, one.title);
+  lua_setfield(L, -2, "title");
+  lua_pushstring(L, one.text);
+  lua_setfield(L, -2, "text");
+  lua_pushinteger(L, static_cast<lua_Integer>(one.at_ms));
+  lua_setfield(L, -2, "at_ms");
+  lua_pushboolean(L, one.removed ? 1 : 0);
+  lua_setfield(L, -2, "removed");
+  return 1;
+}
+
+// **`notif.forget()`**: the queue thrown away, which is what a page that has read them all does.
+int l_notif_forget(lua_State* L) {
+  if (g_notifications_ops.forget == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
+  }
+  g_notifications_ops.forget();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
 // gps: the sky, and what a receiver says about it (0.192.63)
 // ---------------------------------------------------------------------------
 
@@ -17835,6 +18064,40 @@ void seal_globals(lua_State* L) {
     set_function(L, "info", l_gps_info);
     set_function(L, "sky", l_gps_sky);
     lua_setglobal(L, "gps");
+  }
+
+  // **And the notifications of the phone, when the board is one** (26/12/2026): a table of three calls and nothing
+  // else, and it does not exist on a board that has no notifications (docs/30, docs/85).
+  if (wants("notif")) {
+    lua_newtable(L);
+    set_function(L, "caps", l_notif_caps);
+    set_function(L, "next", l_notif_next);
+    set_function(L, "forget", l_notif_forget);
+    lua_setglobal(L, "notif");
+  }
+
+  // **The system log** (26/12/2026): the ring the kernel keeps in RAM, which until now was only read by the `log` of the
+  // prompt. `log.lines([n])` gives the last lines as a table, `log.dump([n])` the same as one text and `log.bytes()`
+  // how much the ring holds (docs/30).
+  if (wants("syslog")) {
+    lua_newtable(L);
+    set_function(L, "lines", l_log_lines);
+    set_function(L, "dump", l_log_dump);
+    set_function(L, "bytes", l_log_bytes);
+    set_function(L, "level", l_log_level);
+    lua_setglobal(L, "syslog");
+  }
+
+  // **And the phone as a launcher, when the board is one** (26/12/2026): the apps of the phone, the door to start one
+  // and its home screen, in a table that does not exist on a board that is not a phone (docs/30, docs/85).
+  if (wants("launcher")) {
+    lua_newtable(L);
+    set_function(L, "caps", l_launcher_caps);
+    set_function(L, "apps", l_launcher_apps);
+    set_function(L, "run", l_launcher_run);
+    set_function(L, "home", l_launcher_home);
+    set_function(L, "ask_home", l_launcher_ask_home);
+    lua_setglobal(L, "launcher");
   }
 
   if (wants("button")) {
@@ -18597,6 +18860,8 @@ bool offers(const char* name) {
   if (strcmp(name, "a2dp") == 0) return g_a2dp_ops.available != nullptr;
   if (strcmp(name, "hand") == 0) return g_hand_ops.available != nullptr;
   if (strcmp(name, "gps") == 0) return g_gps_ops.caps != nullptr;
+  if (strcmp(name, "notif") == 0) return g_notifications_ops.caps != nullptr;
+  if (strcmp(name, "launcher") == 0) return g_launcher_ops.caps != nullptr;
   // **The three of the camera** (1.1.0): the tables that only the board carrying the part has, and that an app asks for in its manifest
   // (docs/40, docs/47).
   if (strcmp(name, "camera") == 0) return g_camera_ops.available != nullptr && g_camera_ops.available();
@@ -18605,8 +18870,8 @@ bool offers(const char* name) {
   static const char* const kEveryBuildMakes[] = {
       "Promise", "admin", "alarm", "app",   "apps",   "bt",  "button", "cfg", "console",
       "crypto",  "env",   "epub",  "fs",    "http",   "imu", "json",   "led", "net",
-      "power",   "qr",    "rle",   "sensors", "serial", "sys", "term", "tick", "time",
-      "touch",   "ui",
+      "power",   "qr",    "rle",   "sensors", "serial", "sys", "syslog", "term",
+      "tick",    "time",  "touch", "ui",
   };
   for (size_t i = 0; i < sizeof(kEveryBuildMakes) / sizeof(kEveryBuildMakes[0]); ++i) {
     if (strcmp(name, kEveryBuildMakes[i]) == 0) return true;
@@ -19040,6 +19305,12 @@ void set_lora_ops(const LoraOps& ops) { g_lora_ops = ops; }
 void set_a2dp_ops(const A2dpOps& ops) { g_a2dp_ops = ops; }
 
 void set_gps_ops(const GpsOps& ops) { g_gps_ops = ops; }
+
+void set_notifications_ops(const NotificationsOps& ops) { g_notifications_ops = ops; }
+
+void set_launcher_ops(const LauncherOps& ops) { g_launcher_ops = ops; }
+
+void set_log_ops(const LogOps& ops) { g_log_ops = ops; }
 
 void set_hand_ops(const HandOps& ops) { g_hand_ops = ops; }
 

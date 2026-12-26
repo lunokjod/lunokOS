@@ -34,7 +34,28 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- **And it is a home screen of the phone** (26/12/2026, the owner: *«add a HOME intent to the android board.
+                 To be able to act as a launcher, list apps, run them...»*): the same activity, offered to Android as a
+                 home, which is what the person chooses in the settings of the system (docs/85). -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- **The notifications of the phone** (26/12/2026): the listener Android binds once the person grants the
+             access, which is the only door it opens to the notifications of the whole phone. The permission is the
+             system's own and keeps every other app from binding it (docs/85). -->
+        <service
+            android:name=".HostNotifications"
+            android:label="@string/app_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

@@ -1,11 +1,11 @@
 {
   "title": "Stats",
   "author": "@lunokjod",
-  "version": "0.2.16",
+  "version": "0.3.1",
   "entry": "stats.lua",
   "icon": "res/icon.png",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
-  "permissions": ["console", "net", "power", "sys", "tick", "time", "ui"],
+  "permissions": ["alarm", "bt", "cfg", "console", "fs", "net", "power", "sensors", "sys", "syslog", "tick", "time", "touch", "ui"],
   "needs": ["display"],
-  "description": "What the machine costs and where the time went: the bars of the meters the kernel keeps, ordered by what they cost, the pie of the four families with its legend, a Load tab that samples the load of the system and the RAM the heap has taken every ten seconds and draws them over half an hour of history, a window that rolls and never starts again from zero, kept in a session that comes back when the page does and fed by a minute tick of the system while the board is awake, a Memory tab with a column that paints the occupied bytes of the board RAM and leaves the free ones white, and what this board is. The look of the LogApp of the paper project (dark bars, a pie, ordered numbers) on the controls this system already has."
+  "description": "What the machine costs, where the time went and what the system is doing: the bars of the meters the kernel keeps, ordered by what they cost and with the rate since the last look, the pie of the four families, a Load tab sampling the load and the RAM every ten seconds over half an hour of history, a Memory tab with the column of the board's RAM, a System tab with the processor, the cell and its charger, the radios, the sensors, the sky, the alarms, the hour's zone and the capability table of the board and the mounts with what is left in each one, and a Log tab that reads the system log —the same the `log` command prints at the prompt— in a read-only box."
 }

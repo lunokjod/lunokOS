@@ -100,6 +100,12 @@ bool available(uint8_t id) {
     case kGpsOn:
     case kGpsPoll:
       return caps.has(hal::kCapGps);
+    // **And the two of the phone**: only the board that is a phone has them, like the three of the radio and the two of
+    // the sky (docs/30, docs/85).
+    case kNotifNext:
+    case kLauncherList:
+    case kLauncherRun:
+      return caps.has(hal::kCapNotifications) || caps.has(hal::kCapLauncher);
     case kNetWifi:
     case kNetNtp:
       return caps.has(hal::kCapWifi);
@@ -172,6 +178,9 @@ const char* const kNames[kCount] = {
     "lora.poll",
     "gps.on",
     "gps.poll",
+    "notif.next",
+    "launcher.list",
+    "launcher.run",
 };
 char g_app[32] = {0};
 Entry g_app_start = {0, 0, 0, 0, 0};

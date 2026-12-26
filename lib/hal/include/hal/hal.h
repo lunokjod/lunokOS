@@ -32,6 +32,8 @@
 // **And the camera, the web server and the mDNS** (1.1.0): three words of their own, so they live in headers of their own and here they are only
 // included because `IPlatform` has to be able to name them (docs/47, docs/50).
 #include "hal/camera.h"
+#include "hal/notifications.h"
+#include "hal/launcher.h"
 #include "hal/mdns.h"
 #include "hal/web.h"
 
@@ -80,7 +82,15 @@ enum Capability : uint32_t {
   // **The camera** (1.1.0): a board with a DVP sensor soldered on and a driver that can get a JPEG out of it. It is a capability and not an
   // assumption for the same reason as the GPS, and the day another board carries a camera nothing but its answer has to change
   // (docs/30, docs/47, docs/50).
-  kCapCamera = 1u << 22
+  kCapCamera = 1u << 22,
+  // **The notifications of the phone** (26/12/2026): a board that is a phone has them and the rest of the boards of this
+  // project do not, so an app that reads them asks `sys.caps().notifications` before making a page that would be empty
+  // on the T5S3 (docs/30, docs/50, docs/85).
+  kCapNotifications = 1u << 23,
+  // **The phone as a launcher** (26/12/2026): the board that is a phone can list its apps, start them and be its home
+  // screen. Every other board of this project has none of that, so an app asks `sys.caps().launcher` first (docs/30,
+  // docs/50, docs/85).
+  kCapLauncher = 1u << 24
 };
 
 struct Caps {
@@ -1542,6 +1552,12 @@ class IPlatform {
   // **And the sensor of the image** (1.1.0): `nullptr` is what a board without a camera has to say, and what makes `kCapCamera`
   // not turn on (docs/47, docs/50).
   virtual ICamera* camera() { return nullptr; }
+  // **And the notifications of the phone** (26/12/2026): only the `android-device` model has them, so `nullptr` is the
+  // answer of every other board and what makes `kCapNotifications` not turn on (docs/50, docs/85).
+  virtual INotifications* notifications() { return nullptr; }
+  // **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and the home screen.
+  // `nullptr` on every board that is not a phone (docs/50, docs/85).
+  virtual ILauncher* launcher() { return nullptr; }
   // **And the web service and the mDNS** (1.1.0): they are not hardware, they are network stack, and that is why they are not a `kCap*`. Null where the build
   // does not carry them, which is what an app has to be able to ask before mounting a server (docs/47, docs/50).
   virtual IWebServer* web() { return nullptr; }

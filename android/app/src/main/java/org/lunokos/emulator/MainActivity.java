@@ -62,6 +62,9 @@ public class MainActivity extends SDLActivity {
         // is not a thread of Java and a class it looked up itself is not this app's (docs/85).
         nativeHttpInit();
         nativeGpsInit();
+        // **The launcher of the phone**: the class and the methods the kernel calls to list the apps of the phone,
+        // start one and ask for the home screen —a thread of the kernel has no JVM of its own (docs/85).
+        nativeLauncherInit();
         // **The GNSS of the phone needs the location permission**: Android asks the person once and,
         // without the answer, neither the position nor the NMEA sentences are given (docs/85).
         if (!HostGps.hasPermission()) {
@@ -69,6 +72,11 @@ public class MainActivity extends SDLActivity {
                     REQUEST_LOCATION);
         }
         super.onCreate(savedInstanceState);
+        // **Whether the person gave this app the notifications of the phone** (26/12/2026): the listener service says
+        // it when the system binds it and this says it at the start, so a page that reads them knows whether an
+        // empty queue is «nobody has written» or «the access is not given». It goes after SDL has a context of its
+        // own, or the answer is a no that is not the person's (docs/85).
+        HostNotifications.markEnabled(HostNotifications.enabled(this));
         registerReceiver(battery, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
     }
 
@@ -84,6 +92,8 @@ public class MainActivity extends SDLActivity {
     private native void nativeBack();
 
     private native void nativeHttpInit();
+
+    private native void nativeLauncherInit();
 
     private native void nativeGpsInit();
 

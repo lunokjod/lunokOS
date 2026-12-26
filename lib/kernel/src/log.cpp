@@ -1,12 +1,18 @@
 #include "kernel/log.h"
 
+#include "luabind/luabind.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 
 #include <string.h>
 
+#include "hal/civil.h"
+#include "hal/hal.h"
 #include "hal/log.h"
+#include "kernel/cfg.h"
 #include "kernel/led.h"
+#include "kernel/meter.h"
 #include "kernel/serial.h"
 #include "kernel/shell.h"
 
@@ -82,25 +88,78 @@ const char* level_colour(char letter) {
   }
 }
 
+// **When it happened** (26/12/2026, the owner: *«els logs no tenen data i hora amb milisegons ?»*): every line that goes into the ring
+// starts with the local date and hour —`26/12 18:07:39.123`—, the epoch of the board plus the zone of the settings (`cfg::offset_minutes`,
+// the same pair the bar and `time.date()` use). **A board that has never been set has no day**: the stamp is then the milliseconds since
+// the boot (`+123456ms`), which orders the lines anyway and does not invent an hour of 1970. The buffer is the widest of the two stamps
+// plus its space, and the line that is cut by the formatter is never cut here (docs/30, docs/50).
+const size_t kStampBytes = 20;
+hal::IPlatform* g_platform = nullptr;
+
+size_t stamp_of_now(char* out, size_t cap) {
+  if (out == nullptr || cap < 8) return 0;
+  hal::IClock* clock = (g_platform != nullptr) ? g_platform->clock() : nullptr;
+  const int64_t epoch_ms = (clock != nullptr) ? clock->epoch_ms() : 0;
+  if (epoch_ms <= 0) {
+    const int written = snprintf(out, cap, "+%lums ", static_cast<unsigned long>(meter::uptime_ms()));
+    return (written > 0 && static_cast<size_t>(written) < cap) ? static_cast<size_t>(written) : 0;
+  }
+  const int64_t local_ms = epoch_ms + static_cast<int64_t>(cfg::offset_minutes()) * 60000;
+  int year = 0;
+  int month = 0;
+  int day = 0;
+  int hour = 0;
+  int minute = 0;
+  int second = 0;
+  hal::epoch_ms_to_civil(local_ms, year, month, day, hour, minute, second);
+  int millis = static_cast<int>(local_ms % 1000);
+  if (millis < 0) millis += 1000;
+  const int written = snprintf(out, cap, "%02d/%02d %02d:%02d:%02d.%03d ", day, month, hour, minute, second, millis);
+  return (written > 0 && static_cast<size_t>(written) < cap) ? static_cast<size_t>(written) : 0;
+}
+
+// The line as the ring keeps it: the stamp and then what the formatter wrote (newline included). Zero when there is no room for it.
+size_t with_the_stamp(char* out, size_t cap, const char* line, size_t len) {
+  if (out == nullptr || line == nullptr || len == 0) return 0;
+  const size_t stamp = stamp_of_now(out, cap);
+  if (stamp == 0) return 0;
+  const size_t room = cap - stamp;
+  const size_t take = (len < room) ? len : room;
+  memcpy(out + stamp, line, take);
+  return stamp + take;
+}
+
+// The first `[X]` of the line, which is the level: the stamp of the hour goes before it, so the line is walked and not assumed.
+const size_t kNoLevel = static_cast<size_t>(-1);
+size_t level_at(const char* text, size_t len) {
+  for (size_t i = 0; i + 2 < len; ++i) {
+    if (text[i] != '[' || text[i + 2] != ']') continue;
+    if (level_colour(text[i + 1]) != nullptr) return i;
+  }
+  return kNoLevel;
+}
+
 void write_line(pal::IConsole* console, const char* line, size_t len) {
   if (console == nullptr) return;
   // **And the line of the log goes through the same filter as the rest** (0.190.226, the owner: *«every line that has to go to the client through the
   // terminal will be filtered»*): the log is plain text since 0.190.92 and what the filter takes out is what somebody has put there on top. The
-  // buffer is the one of the line of the formatter (docs/30, docs/50).
-  char text[kLineBytes];
+  // buffer is one line of the ring with its stamp (docs/30, docs/50).
+  char text[kLineBytes + kStampBytes];
   const size_t used = shell::filter_ansi(line, len, text, sizeof(text));
   // **The level, painted only if the session speaks codes**: `[E]` and that is it, three characters, because the rest of the line is what a person reads
-  // and the colour must not dye it all (docs/30, docs/85).
-  const char* const colour = (used >= 3 && text[0] == '[' && text[2] == ']' && shell::ansi_on()) ? level_colour(text[1]) : nullptr;
+  // and the colour must not dye it all. What is before the level —the stamp of the hour— is paper (docs/30, docs/85).
+  const size_t at = level_at(text, used);
+  const char* const colour = (at != kNoLevel && shell::ansi_on()) ? level_colour(text[at + 1]) : nullptr;
   if (colour == nullptr) {
     console->write(text, used);
     return;
   }
+  if (at > 0) console->write(text, at);
   console->write(colour, strlen(colour));
-  console->write(text, 3);
+  console->write(text + at, 3);
   static const char kReset[] = "\033[0m";
   console->write(kReset, sizeof(kReset) - 1);
-  console->write(text + 3, used - 3);
+  console->write(text + at + 3, used - at - 3);
 }
 
 void append(const char* data, size_t len) {
@@ -145,23 +204,29 @@ bool a_failure(const char* line, size_t len) {
 
 void emit(const char* line, size_t len) {
   if (below_the_level(line, len)) return;
-  append(line, len);
+  char stamped[kLineBytes + kStampBytes];
+  const size_t put = with_the_stamp(stamped, sizeof(stamped), line, len);
+  append((put > 0) ? stamped : line, (put > 0) ? put : len);
   // **And while the port is lent, the mirror keeps quiet** (0.189.20): `serial::console()` is nullptr and `write_line` already knows
   // what to do with a console that is not there; the ring keeps the line, so `log` still has it when the port comes back
-  // (docs/30, docs/50).
-  if (g_echo || a_failure(line, len)) write_line(serial::console(), line, len);
+  // (docs/30, docs/50). The mirror hears the same line the ring has, stamp included.
+  if (g_echo || a_failure(line, len)) write_line(serial::console(), (put > 0) ? stamped : line, (put > 0) ? put : len);
 }
 
 // **And the door of the lines that are not filtered** (0.190.114): the ring and the mirror, without the level in the middle —what a person
 // has just asked for is not a trace (docs/30, docs/50).
 void emit_anyway(const char* line, size_t len) {
-  append(line, len);
-  if (g_echo) write_line(serial::console(), line, len);
+  char stamped[kLineBytes + kStampBytes];
+  const size_t put = with_the_stamp(stamped, sizeof(stamped), line, len);
+  append((put > 0) ? stamped : line, (put > 0) ? put : len);
+  if (g_echo) write_line(serial::console(), (put > 0) ? stamped : line, (put > 0) ? put : len);
 }
 
 void sink(const char* line, size_t len) { emit(line, len); }
 
 }  // namespace
+
+void log_set_platform(hal::IPlatform* platform) { g_platform = platform; }
 
 void log_init() {
   // **And the big ring, if the board has it** (0.190.166): the block is asked once, so that a board with no PSRAM keeps the reserve one and
@@ -202,6 +267,9 @@ bool log_echo_enabled() { return g_echo; }
 // **The four words of the threshold** (0.190.89): the ones of the `nvs`, the ones of the Settings row and the ones of the prompt, which are the same because
 // a person must not translate anything. What is none of the four changes nothing and says so (docs/30, docs/50).
 void log_set_level(pal::LogLevel level) { g_level = level; }
+
+// **The word of the level that rules now**, which is what the page of the log puts in its head (docs/30).
+const char* log_level_name_of() { return log_level_name(g_level); }
 
 pal::LogLevel log_level() { return g_level; }
 
@@ -281,7 +349,9 @@ void log_bootf(pal::LogLevel level, const char* tag, const char* fmt, ...) {
   if (used == 0) return;
   emit(line, used);
   if (g_echo) return;
-  write_line(serial::console(), line, used);
+  char stamped[kLineBytes + kStampBytes];
+  const size_t put = with_the_stamp(stamped, sizeof(stamped), line, used);
+  write_line(serial::console(), (put > 0) ? stamped : line, (put > 0) ? put : used);
 }
 
 void log_markf(const char* tag, const char* fmt, ...) {
@@ -314,7 +384,7 @@ void log_dump() {
   // **One line at a time**, because the colour of a line is decided by its first three bytes and a chunk of
   // sixty-four does not know where a line begins. The buffer is a line of the ring plus its newline.
   const size_t start = (g_head + g_ring_bytes - g_count) % g_ring_bytes;
-  char line[kLineBytes + 2];
+  char line[kLineBytes + kStampBytes + 2];
   size_t used = 0;
   for (size_t done = 0; done < g_count; ++done) {
     const char byte = g_ring[(start + done) % g_ring_bytes];
@@ -325,6 +395,47 @@ void log_dump() {
     }
   }
   if (used > 0) write_line(console, line, used);
+}
+
+// **The walk of the ring** (26/12/2026): from the oldest line the ring still has, one line at a time. The two numbers are
+// the kernel's and not a caller's: the walk is used inside one call of the interpreter, which cannot be cut in half by
+// another turn (docs/30).
+size_t g_walk_start = 0;
+size_t g_walk_done = 0;
+
+void log_rewind() {
+  if (g_ring == nullptr || g_ring_bytes == 0 || g_count == 0) {
+    g_walk_start = 0;
+    g_walk_done = 0;
+    return;
+  }
+  g_walk_start = (g_head + g_ring_bytes - g_count) % g_ring_bytes;
+  g_walk_done = 0;
+}
+
+bool log_next(char* out, size_t cap) {
+  if (out == nullptr || cap == 0) return false;
+  if (g_ring == nullptr || g_ring_bytes == 0 || g_count == 0) return false;
+  if (g_walk_done >= g_count) return false;
+  size_t used = 0;
+  while (g_walk_done < g_count) {
+    const char byte = g_ring[(g_walk_start + g_walk_done) % g_ring_bytes];
+    ++g_walk_done;
+    if (byte == '\n') break;
+    if (byte == '\r') continue;
+    if (used + 1 < cap) out[used++] = byte;
+  }
+  out[used] = '\0';
+  return true;
+}
+
+void log_install_ops() {
+  luabind::LogOps ops = {};
+  ops.rewind = &log_rewind;
+  ops.next = &log_next;
+  ops.bytes = &log_bytes;
+  ops.level = &log_level_name_of;
+  luabind::set_log_ops(ops);
 }
 
 }  // namespace kernel

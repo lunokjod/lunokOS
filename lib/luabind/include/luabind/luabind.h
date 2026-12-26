@@ -885,6 +885,47 @@ struct GpsOps {
 
 void set_gps_ops(const GpsOps& ops);
 
+// **The notifications of the phone, as an app reads them** (26/12/2026): a stream of records that were posted and
+// removed, in the order they came. The table `notif` exists only on a board that has them —the `android-device`
+// model— and on the rest of the boards it is not there, which is what an app checks with `sys.caps().notifications`
+// (docs/30, docs/50, docs/85).
+struct NotificationsOps {
+  bool (*available)();
+  bool (*caps)(hal::NotificationCaps& out);
+  bool (*next)(hal::Notification& out);
+  void (*forget)();
+  const char* (*last_error)();
+};
+
+void set_notifications_ops(const NotificationsOps& ops);
+
+// **The phone as a launcher, as an app reads it** (26/12/2026): the apps of the phone, the door to start one and its
+// home screen. The table `launcher` exists only on the board that is a phone, which is what an app checks with
+// `sys.caps().launcher` (docs/30, docs/50, docs/85).
+struct LauncherOps {
+  bool (*available)();
+  bool (*caps)(hal::LauncherCaps& out);
+  int (*list)(hal::LauncherApp* out, int cap);
+  bool (*launch)(const char* id);
+  bool (*home)();
+  bool (*ask_home)();
+  const char* (*last_error)();
+};
+
+void set_launcher_ops(const LauncherOps& ops);
+
+// **The system log, as an app reads it** (26/12/2026): the ring the kernel keeps in RAM —the same the `log` command
+// prints— walked line by line. It is the contract of docs/30 that was a promise until now: `log.lines([n])`,
+// `log.dump([n])`, `log.bytes()` and the word of the level that rules.
+struct LogOps {
+  void (*rewind)();
+  bool (*next)(char* out, size_t cap);
+  size_t (*bytes)();
+  const char* (*level)();
+};
+
+void set_log_ops(const LogOps& ops);
+
 // **The camera, the web service and mDNS** (1.1.0): three tables that only the boards that have the pieces carry —a camera, a
 // server stack, an announcement on the network— and that the kernel fills with what it knows how to do. Like the rest, what is not there is not an
 // empty table but a table that does not exist: an app asks with `sys.caps()` and with `net.caps()` before mounting anything

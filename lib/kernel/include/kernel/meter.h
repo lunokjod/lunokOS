@@ -103,6 +103,12 @@ enum Id : uint8_t {
   // position is not a call to a device, it is what a read has said (docs/30, docs/50).
   kGpsOn,
   kGpsPoll,
+  // **The two devices of the phone** (26/12/2026): taking a record out of the queue of the notifications and asking the
+  // phone for its apps or to start one are calls that cross to Java, which is the slowest door this system has, and a
+  // device that is not measured is a device nobody knows the price of (docs/30, docs/85).
+  kNotifNext,
+  kLauncherList,
+  kLauncherRun,
   kCount,
 };
 
