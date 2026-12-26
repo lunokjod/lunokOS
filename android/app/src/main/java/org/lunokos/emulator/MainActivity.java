@@ -5,17 +5,22 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.os.BatteryManager;
 import android.os.Bundle;
 import android.system.Os;
 import android.util.DisplayMetrics;
 import android.util.Log;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
 
 import org.libsdl.app.SDLActivity;
 
@@ -158,13 +163,23 @@ public class MainActivity extends SDLActivity {
         // 4 is the tile packs of the dungeon in the disk, which the phone carries and the board keeps
         // on its card (docs/70, docs/85).
         final File marker = new File(files, ".prepared-4");
-        if (!marker.exists()) {
+        // **And a disk copied once is a disk that never hears of a new APK** (26/12/2026): the marker only said
+        // that the trees were copied, so an app changed in the repository stayed as the old copy in the phone
+        // and the palette of the Tamagotchi kept its old buttons after installing the new build. The stamp is
+        // the hour of the install of this package: when it moves the disk and the card are copied over the
+        // old ones —copyTree writes every file and keeps the ones the assets do not carry, so what the apps
+        // wrote in `/data` is still there— and the phone runs the code of the APK it has.
+        final File stamp = new File(files, ".disk-stamp");
+        final long installedAt = installedAt();
+        final boolean newApk = stampOf(stamp) != installedAt;
+        if (!marker.exists() || newApk) {
             try {
                 drop_the_old_planes(new File(disk, "res/splash"));
                 copyTree("disk", disk);
-                if (!marker.createNewFile()) {
+                if (!marker.exists() && !marker.createNewFile()) {
                     throw new IOException("cannot write the marker");
                 }
+                writeStamp(stamp, installedAt);
             } catch (IOException e) {
                 Log.e("lunokOS", "cannot copy the disk: " + e);
             }
@@ -180,6 +195,30 @@ public class MainActivity extends SDLActivity {
         card.mkdirs();
         // The APK keeps no empty folders: `/data` is made here for the apps to write in.
         new File(disk, "data").mkdirs();
+    }
+
+    // The hour of the install of this APK, which moves on every `adb install` and every update of the store.
+    private long installedAt() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            return 0L;
+        }
+    }
+
+    private static long stampOf(File file) {
+        try (BufferedReader in = new BufferedReader(new FileReader(file))) {
+            final String line = in.readLine();
+            return (line == null) ? 0L : Long.parseLong(line.trim());
+        } catch (IOException | NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private static void writeStamp(File file, long value) throws IOException {
+        try (Writer out = new OutputStreamWriter(new FileOutputStream(file))) {
+            out.write(Long.toString(value));
+        }
     }
 
     private void drop_the_old_planes(File folder) {
