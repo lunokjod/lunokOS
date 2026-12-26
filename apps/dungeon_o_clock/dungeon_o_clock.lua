@@ -10,7 +10,7 @@ local kStepX, kStepY = 64, 32
 local kBox = { left = -80, top = -140, right = 80, bottom = 130 }
 local kPaper, kInk = 15, 0
 local kMargin = 16
-local kMini = { size = 224, radius = 64, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, gear = 65, mark = string.char(1), dirty = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, open_settings = false, close_settings = false, settings_view = false, start_new = false, dialog_closed = false, swallow = false, death = nil, map_margin_x = 8, max_map_h = 600, hint_lines = 3 }
+local kMini = { size = 224, radius = 64, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, gear = 65, mark = string.char(1), dirty = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, open_settings = false, close_settings = false, settings_view = false, start_new = false, dialog_closed = false, swallow = false, death = nil, map_margin_x = 8, max_map_h = 1200, hint_lines = 3 }
 local kFastMode = 'du'
 local kDefaultHint = 'Tap a tile to walk there.'
 -- A step is one paint per third (kWalk), each at the ink of a du.

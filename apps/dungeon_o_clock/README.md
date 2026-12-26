@@ -34,6 +34,15 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
 
 ## The game
 
+- **The stage takes the room the page has.** The room is drawn into a canvas of the whole width of the page
+  (the two margins of 8 px aside) and of all the height left between the header and the sign of the hour and
+  the hint —`avail_h` of `measure()`, with a ceiling of 1 200 px (`kMini.max_map_h`) so a very tall screen does
+  not ask for a canvas nobody has memory for—. The cap was 600 px, which is what a 540×960 page gives and never
+  bound on the board, and on the phone's 640×1422 page it left the middle of the glass as paper while the room
+  scrolled inside a smaller window (26/12/2026). What grows is the stage and nothing else: the header, the gear,
+  the minimap, the sign of the hour and the hint keep their size, and the tiles keep theirs —a cell step of
+  64×32 px— so what a person sees is **more of the room**, not a bigger room. The signature of the room
+  cache carries `map_w`×`map_h`, so a page of another size draws its rooms again.
 - **Normal dungeon game.** Opening the app or pressing **New game** in the settings view generates the full dungeon with the plan
   architect, the room layouts, the doors and the staircases; the old sandbox preview is gone. Every room belongs to
   one of the four areas (forest, castle, abbey or catacombs) and is drawn from one of the twelve generated 2x tile
