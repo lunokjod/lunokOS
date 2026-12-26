@@ -69,3 +69,11 @@ apps/card_kingdom/res/decks/*/image-prompt.md
 # cache of Python are working files and not source, so a `git add -A` does not put them in the repository.
 /tmp/
 __pycache__/
+
+# **What the Android build leaves** (docs/85): the Gradle daemon's state, the machine's SDK path, the
+# CMake build of the NDK and the APK. SDL2 and the assets are downloaded or assembled into `build/`.
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/app/.cxx/

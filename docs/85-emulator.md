@@ -1436,3 +1436,80 @@ line of the `tearDown` that said `emu::Options fresh;`. Now **every field has it
 `0`, `false`, which is what the global `g_options` already had, which is initialised to zero, so nothing behaves
 differently) and every place that declares one says it with braces (`emu::Options opts{};`). The emulator already covered this from the
 beginning: `parse()` puts `opts.dump = nullptr` before looking at the arguments.
+
+## The phone: the emulator on Android (26/12/2026)
+
+**The emulator is also an Android app**, in `android/`: the same kernel, the same Lua and the same
+emulator HAL, with SDL2's own Android port for the window. The phone is the seventh model of this
+emulator, `android-device` (below), and says `sys.emulator` true as the PC does: what is ported is
+the band that runs it, not the system.
+
+**What is reused and what is new.** `lib/pal_host` and `lib/hal_emulator` compile with the NDK as they
+are, and so do `lib/kernel`, `lib/lua`, `lib/luabind`, `lib/hal` and the portable libraries. The new
+pieces are:
+
+| Piece | What it does |
+|---|---|
+| `android/` | The Gradle project (AGP 8.10.1, Gradle 8.11.1, JDK 17 or newer) with the manifest, the icon, `MainActivity` and the NDK `CMakeLists.txt` |
+| `tools/android/sdl2.sh` | Downloads SDL2 2.32.10 into `build/android/SDL2` and its Java classes (`SDLActivity`) into `build/android/sdl2-java`; both are generated and not in the repository |
+| `tools/android/make_assets.py` | Assembles `build/android/assets` with the same rule as `make_disk.py`: `disk/` with the contents of `data/` at its root —`res/` (the splash packed into the `.e4` planes), `epub/`—, an empty `data/`, every app of `apps/` without the leavings, and `card/decks/` (the decks of Card Kingdom without their sources) |
+| `MainActivity` | Copies `assets/disk` to `filesDir/disk` and the decks of `assets/card` to the card the first time (the APK has no links and its assets are read-only) and passes `--board android-device --flash … --state … --sd …` to `SDL_main` |
+
+**The board of the phone is `--board android-device`** (26/12/2026), the seventh model of this
+emulator and the one the APK passes: the T5S3's glass and finger —the page of 540×960 at 4.7 inches,
+already portrait from the boot, the kernel's own 270°— **without its case**: no `RESET`, `POWER`,
+`BOOT` or `IO48` and no light, so the window is the page alone, drawn at its physical size in the
+middle of the screen. Two options are not asked for on this model and the run forces them:
+**`--persist`** (the chip is never unplugged) and **`--ink-clean`** (the ink leaves nothing behind).
+**Its cell is the cell of the phone**: `MainActivity` listens to `ACTION_BATTERY_CHANGED`, reads
+`BatteryManager` (percentage, the voltage it says, the current, its temperature, the cable and whether
+it is charging) and hands it to `emu::set_device_battery` through `nativeBattery` (JNI,
+`android/app/src/main/cpp/android_device.cpp`); the `IPower` of the model answers from those live
+values. No manifest names `android-device`, so the model answers to the names of the six boards and of
+the bare ESP32 (`EmulatorPlatform::board_count/board_name`) and the apps arrive as on the PC.
+
+**The entry is SDL's.** `SDLActivity` loads `libSDL2.so` and `libmain.so` and calls `SDL_main` on its
+own thread when the surface is ready. `main_host.cpp` includes `<SDL_main.h>` under `__ANDROID__`
+(which renames `main` and asks for C linkage) and the options are the array `getArguments()` returns.
+The one library is built by `android/app/src/main/cpp/CMakeLists.txt` with the NDK 28.2
+(`arm64-v8a`) and the definitions the emulator environment has in `platformio.ini`
+(`LUNOK_GUI_SDL`, `LUNOK_GUI_BY_DEFAULT`, `LUNOK_HOME_APP="home_eink"`).
+
+**The screen is measured in millimetres** (docs/93). On the phone the page keeps its physical size —
+540×960 at 9.2 px/mm is 58.7×104.3 mm, the 4.7 inches of the panel— when the surface holds it, and
+it is cut down to fit when it does not; the band of lights follows under the page at the same zoom,
+and **the buttons of the case go in a row at the bottom, 9 mm high**, because a finger finds
+nothing smaller (2 mm of margins, 1 mm of air between them). SDL2 turns the finger into the mouse of
+the window, so the touch goes through the same pump as the PC's click and is walked back to the
+page's own 540 by 960.
+
+**The card is a folder of the phone**, `/sdcard/Android/media/org.lunokos.emulator/sd` (from
+`getExternalMediaDirs()`), and it is the `/sd` the kernel mounts: the decks and the files the apps
+write are there. It is under `Android/media` and not under `Android/data` on purpose: that one is
+hidden from file managers and MTP since Android 11, and this one is not, and an app reaches its own
+`Android/media/<package>` with no permission at all. **A file put there by the file manager, by the PC
+over MTP or by `adb push … /sdcard/Android/media/org.lunokos.emulator/sd/`** is seen by the kernel at
+once (tried with a deck copied by `adb shell` and listed by `files` and `card_kingdom`, 26/12/2026).
+The flash and the state stay in `filesDir`, which is the app's own private place.
+
+**Build it** (with `ANDROID_HOME` or `android/local.properties` pointing at the SDK, and a JDK that
+has `javac` — the one this machine has by default is 25 and Gradle 8.11.1 needs 21):
+
+```
+tools/android/sdl2.sh
+cd android && ./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On a HyperOS phone the install is refused with `INSTALL_FAILED_USER_RESTRICTED` until **Instal·lació per USB**
+is turned on in the developer options. **Tried on a Xiaomi 2312DRAABG (Android 15, 1080×2400 at 440 dpi, 26/12/2026)**:
+`SDLActivity` runs `SDL_main` of `libmain.so`, the page lands 911 px wide (59 mm, the 4.7 inches of the panel),
+the band of lights and the four buttons of the case (9 mm, with their names) are under it, a tap opens an app
+and `RESET` reboots the board to the launcher, with no error in the log.
+
+**What the phone does not have yet.** `http` in the real page is `curl` executed by the emulator, and
+an APK has no `curl`: it answers `E_HTTP` until a real client is written for `INet` (`--http-fake`
+still answers the canned one). The console is stdin/stdout and Android has no tty: the shell is the
+`shell` app on the glass. Only the first finger arrives (SDL's synthetic mouse); the GT911 of the
+model counts two. The web server of the model, the mDNS, the Bluetooth, the LoRa and the sky are the
+emulator's own fakes. The system's own battery, light and storage are not read: the model's are.

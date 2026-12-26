@@ -71,7 +71,8 @@ hardware of each board stays enclosed in one folder.
   manifest.
 - **The firmware does not claim to be portable to architectures** other than the ESP32. The PC
   emulator does want to be portable: the window is already SDL2 with X11 as a fallback, and the
-  console and the disk will be ported there in phases (docs/85).
+  console and the disk will be ported there in phases (docs/85). Since 26/12/2026 the emulator also
+  has its Android band in `android/`, the same emulator HAL in an APK (docs/85).
 
 ## Glossary
 

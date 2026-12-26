@@ -18,6 +18,7 @@
 #include "emu/options.h"
 #include "emu/gt911.h"
 #include "emu/gps.h"
+#include "emu/hostbattery.h"
 #include "emu/lora.h"
 #include "emu/gui.h"
 #include "emu/memories.h"
@@ -662,6 +663,16 @@ const uint32_t kAdcSetupUs = 1000;
 class FakePower : public IPower {
  public:
   bool battery(int& mv, int& pct, bool& charging) override {
+    // **The Android device has the cell of the phone it is running on** (26/12/2026): the reading is
+    // the one the Java side handed over, live, and not the `--battery-mv` of the run (docs/85).
+    if (emu::model_is("android-device")) {
+      const emu::DeviceBattery device = emu::device_battery();
+      if (!device.present) return false;
+      pct = device.percent;
+      mv = (device.mv > 0) ? device.mv : static_cast<int>(battery_mv(static_cast<uint32_t>(device.percent)));
+      charging = device.charging && !device.full;
+      return true;
+    }
     const int32_t set = emu::options().battery_mv;
     // Zero is a board that cannot say, which is what `power.battery()` answers with nil:
     // a fake battery always at 100 % would hide every path of the real one (docs/85). And a board
@@ -697,6 +708,7 @@ class FakePower : public IPower {
   // **And the cable, which the run says with `--charging`** (0.192.12): the mark of the port of the bar comes out of here and not of `--battery-ma`, because a
   // cable is not a current: the model does not have the `done` state of the BQ25896 and what it can say is what it knows (docs/85).
   bool on_a_cable() const override {
+    if (emu::model_is("android-device")) return emu::device_battery().on_cable;
     // **The cable is seen by the charger and not by the divider** (0.192.35): `on_a_cable` is the BQ25896's `VBUS_STAT` (since 1.0.3, which
     // before was the bit of a measurement and stayed stuck there), and the Paper's HAL does not
     // implement it (the interface answers false). Asking `gauge` made the Paper of the emulator lie about the mark of the port
@@ -709,6 +721,19 @@ class FakePower : public IPower {
   // capacity of the model, which is what the hardware has soldered there. `--battery-ma` is the current; zero is a board that is not
   // charging and not doing much, which is not the same as a gauge that cannot say (docs/50, docs/85).
   bool battery_detail(BatteryDetail& out) override {
+    // **What the phone says of its cell** (26/12/2026): the current it draws or takes, the temperature
+    // of its sensor and the mAh that are left on the model's cell (docs/85).
+    if (emu::model_is("android-device")) {
+      const emu::DeviceBattery device = emu::device_battery();
+      if (!device.present) return false;
+      out.current_ma = device.ma;
+      out.full_mah = static_cast<int>(emu::model().cell_mah);
+      out.design_mah = out.full_mah;
+      out.left_mah = (out.full_mah * device.percent) / 100;
+      if (device.temp_c10 > 0) out.temp_c10 = device.temp_c10;
+      out.declared_full = device.full;
+      return true;
+    }
     // **What only a coulomb counter knows** (0.192.35): a board with a divider answers the interface's no, and it is what the HAL
     // of the Paper does. The model says it with `counts_the_charge` and not with `gauge`, which means «a battery that can be read» (docs/50, docs/85).
     if (emu::options().battery_mv <= 0 || !emu::model().counts_the_charge) return false;
@@ -730,6 +755,19 @@ class FakePower : public IPower {
   // a hurry; without it, there is no input. The current that goes in comes out of `--battery-ma` when it is positive, so what the run asks
   // for the cell and what the charger says it puts there are the same number (docs/50, docs/85).
   bool charger_detail(ChargerDetail& out) override {
+    // **The charger of the Android device is the one of the phone** (26/12/2026): the cable it sees, what
+    // is going into the cell and whether the charge has reached the top (docs/85).
+    if (emu::model_is("android-device")) {
+      const emu::DeviceBattery device = emu::device_battery();
+      if (!device.present) return false;
+      out.ichgr_ma = (device.charging && !device.full) ? device.ma : 0;
+      out.vsys_mv = (device.mv > 0) ? device.mv : kUnknown;
+      out.vbus_mv = device.on_cable ? out.vsys_mv : 0;
+      out.input = device.on_cable ? "USB host" : "no input";
+      out.charge = device.full ? "done" : (device.charging ? "fast" : "not charging");
+      out.power_good = device.on_cable;
+      return true;
+    }
     // **And the charger, if the board has one** (0.192.35): the BQ25896 is a chip of the T5S3 and the Paper does not carry one, so
     // the Paper answers the «no» of the interface like the real board (docs/50, docs/85).
     if (emu::options().battery_mv <= 0 || !emu::model().charger) return false;
@@ -2072,11 +2110,27 @@ void emulator_name(char* out, size_t cap) {
   snprintf(out, cap, "lunokOS-%04X", static_cast<unsigned>(hash & 0xFFFFu));
 }
 
+// **The boards the Android device answers to** (26/12/2026): no manifest names `android-device`, so the
+// model accepts the names of every board of this emulator —the six models and the bare ESP32 of the
+// DevKit— and the apps arrive as they do on the PC (docs/40, docs/85).
+const char* const kAndroidBoards[] = {
+    "android-device", "m5stack-atom", "m5stack-atom-matrix", "m5stack-paper",
+    "ttgo-t-koala",   "lilygo-t5s3-epaper-pro", "m5-timer-camera-f", "esp32dev"};
+const uint32_t kAndroidBoardCount = static_cast<uint32_t>(sizeof(kAndroidBoards) / sizeof(kAndroidBoards[0]));
+
 class EmulatorPlatform : public IPlatform {
  public:
   const char* id() const override { return board::id(); }
   const char* family() const override { return board::family(); }
   bool emulator() const override { return board::emulator(); }
+
+  uint32_t board_count() const override {
+    return emu::model_is("android-device") ? kAndroidBoardCount : 1;
+  }
+  const char* board_name(uint32_t index) const override {
+    if (!emu::model_is("android-device")) return (index == 0) ? id() : nullptr;
+    return (index < kAndroidBoardCount) ? kAndroidBoards[index] : nullptr;
+  }
 
   // **The state of the start** (0.190.68, the owner: *«remember that the esp32 has states at start»*): on the board it is said by
   // `esp_reset_reason()` and here it is said by the model of the sleep —the current arriving, a deep sleep or a restart asked for—, so the
@@ -2127,7 +2181,7 @@ class EmulatorPlatform : public IPlatform {
       // give them one.
       if (emu::model().slot && emu_storage("/sd") != nullptr) caps_.add(kCapSd);
       // The battery is a number the person sets, and only on a board that has a gauge (docs/85).
-      if (emu::model().gauge && emu::options().battery_mv > 0) caps_.add(kCapBattery);
+      if (emu::model().gauge && (emu::options().battery_mv > 0 || emu::device_battery().present)) caps_.add(kCapBattery);
       caps_.add(kCapRtc);
       // The key-value store is one file per key under <state_dir>/nvs (docs/70).
       caps_.add(kCapNvs);

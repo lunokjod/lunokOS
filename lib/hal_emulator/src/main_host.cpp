@@ -26,6 +26,13 @@
 
 #include "board/identity.h"
 
+// On Android SDLActivity calls `SDL_main` of the library it loads (SDL_main.h renames `main` and
+// asks for C linkage), and the options arrive as its arguments — the app's own paths among them
+// (docs/85).
+#if defined(__ANDROID__)
+#include <SDL_main.h>
+#endif
+
 namespace {
 
 const size_t kLineBytes = 128;
@@ -727,6 +734,12 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // would pass an app the glass would refuse (docs/75, docs/85). The PSRAM counts: the Paper has 8 MB
   // of it and that is where an app's big blocks go.
   const emu::Model memory = emu::model_of(opts.board);
+  // **The Android device is never unplugged and its ink leaves nothing behind** (docs/85): on this model
+  // `--persist` and `--ink-clean` are not options a run chooses, they are what the board is.
+  if (strcmp(opts.board, "android-device") == 0) {
+    opts.persist = true;
+    opts.ink_clean = true;
+  }
   const uint32_t most_kb = (memory.heap_kb > memory.psram_kb) ? memory.heap_kb : memory.psram_kb;
   if (opts.mem_cap_kb > static_cast<int32_t>(most_kb)) {
     fprintf(stderr, "--mem-cap %d KB: this board has %u KB of memory and no more\n", opts.mem_cap_kb,
@@ -1006,6 +1019,9 @@ int run_script(const char* path, uint32_t& shown_frames) {
 
 }  // namespace
 
+#if defined(__ANDROID__)
+extern "C"
+#endif
 int main(int argc, char** argv) {
   emu::Options opts{};
   bool want_help = false;

@@ -229,6 +229,54 @@ Model model_of(const char* name) {
     put_a_button(out, "IO48", hal::Face::kLeft, hal::Spot::kDown, ButtonRole::kNothing, 0xFF);
     return out;
   }
+  // **The Android device** (26/12/2026): the fictitious board of the app that carries this emulator in
+  // a phone. It is the T5S3's glass and finger —the page of 540x960 at the 4.7 inches of the system— and
+  // **without a case**: no buttons and no light, so the window is the page alone. The cell is the one the
+  // phone really has (docs/85), the chip is never unplugged (`--persist`) and its ink leaves nothing
+  // behind (`--ink-clean`), both forced by the run when the model is this one.
+  const bool android_device = (name != nullptr) && strcmp(name, "android-device") == 0;
+  if (android_device) {
+    out.lights = 0;
+    out.keys = 0;
+    out.imu = false;
+    out.env = false;
+    out.bt = true;
+    out.lora = true;
+    out.gps = true;
+    out.dfs = true;
+    out.glass = true;
+    out.touch = true;
+    out.gauge = true;
+    out.counts_the_charge = true;
+    out.charger = true;
+    out.slot = true;
+    out.fram = false;
+    out.keeps_the_hour = true;
+    out.clock_chip = "PCF8563";
+    out.cell_mah = 3000;
+    out.powers_off = true;
+    out.keys_wake = false;
+    out.heap_kb = 320;
+    out.psram_chip_kb = 8192;
+    out.psram_kb = 8192;
+    out.free_heap_bytes = 162728;
+    out.extra_free_bytes = 8191u * 1024u;
+    out.app_limit_kb = 8192;
+    out.disk_bytes = 0xBE0000;
+    out.boot_image_bytes = 2510401;
+    out.deep_sleep_is_a_power_off = false;
+    out.sleeps_on_idle = true;
+    out.naps = false;
+    out.sleeps = true;
+    out.console_wakes = false;
+    out.sw_button = false;
+    out.rest_is_the_supply = true;
+    out.paint_is_work = true;
+    out.wash_at_boot = true;
+    out.wakes = "timer, clock and glass";
+    out.keys_for_the_page = false;
+    return out;
+  }
   if (tkoala) {
     // The LilyGO TTGO T-Koala: one plain green LED, a card slot and the WROVER-B's 8 MB of PSRAM of which
     // the ESP32 maps 4. No glass, no touch, no sensor, no gauge and no key: its only button is RST (docs/50).

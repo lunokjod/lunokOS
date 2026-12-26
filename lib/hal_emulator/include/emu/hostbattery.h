@@ -16,6 +16,26 @@ struct HostBattery {
   bool on_cable = false;  // it is charging or full, as far as the kernel knows
 };
 
+// **The battery of the phone this emulator is running on** (26/12/2026): the Android band reads it
+// from the device (`BatteryManager`) and hands it over here, and it is the cell of the
+// `android-device` model —the real one: what is left, the cable, what goes in or out of it and its
+// temperature (docs/85). The other bands never fill it in and answer the empty one.
+struct DeviceBattery {
+  bool present = false;
+  bool charging = false;  // filling right now
+  bool full = false;      // the charger stopped at the top
+  bool on_cable = false;  // there is something plugged in
+  int percent = 0;        // what is left, 0 to 100
+  int mv = 0;             // the voltage the device says, 0 when it does not
+  int ma = 0;             // the current, negative while the cell feeds the device
+  int temp_c10 = 0;       // tenths of a degree Celsius, 0 when unknown
+};
+
+// The last reading the device gave (the Java side writes it on every change of the battery) and
+// the one the HAL reads when the model asks for its cell.
+void set_device_battery(const DeviceBattery& battery);
+DeviceBattery device_battery();
+
 // The battery of this machine, from `/sys/class/power_supply`: the first entry of the kernel's own list
 // that says it is a battery and has a percentage.
 HostBattery host_battery();

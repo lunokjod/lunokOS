@@ -1,0 +1,65 @@
+// The Android app of the emulator (docs/85): one shared library (`libmain.so`) built by the NDK
+// from the repository's own libraries, SDL2 built as `libSDL2.so`, the disk and the card as assets
+// assembled by `tools/android/make_assets.py`.
+plugins {
+    id 'com.android.application'
+}
+
+def repo = file("$rootDir/..")
+def sdl2Dir = file("$repo/build/android/SDL2")
+def sdl2JavaDir = file("$repo/build/android/sdl2-java")
+def assetsDir = file("$repo/build/android/assets")
+
+android {
+    namespace 'org.lunokos.emulator'
+    compileSdk 36
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'org.lunokos.emulator'
+        minSdk 21
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        externalNativeBuild {
+            cmake {
+                arguments "-DLUNOK_SDL2_DIR=$sdl2Dir"
+                abiFilters 'arm64-v8a'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.31.6'
+        }
+    }
+
+    sourceSets {
+        main {
+            java {
+                srcDirs += [sdl2JavaDir]
+            }
+            assets {
+                srcDirs += [assetsDir]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+// The disk and the card are copies, not links: `make_assets.py` assembles them from `data/` and
+// `apps/` into `build/android/assets`, and the merge of the assets waits for it.
+tasks.register('makeAssets', Exec) {
+    commandLine 'python3', file("$repo/tools/android/make_assets.py").absolutePath
+}
+
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach {
+    dependsOn 'makeAssets'
+}

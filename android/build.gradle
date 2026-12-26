@@ -1,0 +1,6 @@
+// The Android band of the emulator (docs/85): the same kernel and the same emulator HAL, in an
+// APK built by the NDK. The Android Gradle Plugin version and the Gradle wrapper (8.11.1) are the
+// pair that builds with JDK 17 or newer.
+plugins {
+    id 'com.android.application' version '8.10.1' apply false
+}

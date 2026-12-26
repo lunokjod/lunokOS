@@ -4,6 +4,7 @@
 #if defined(__linux__)
 #include <dirent.h>
 #endif
+#include <mutex>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,11 @@ namespace {
 #if defined(__linux__)
 const char* kKernelList = "/sys/class/power_supply";
 #endif
+
+// The reading the phone gave, guarded: the Java side writes it from its own thread and the
+// emulator reads it from the one of the kernel (docs/85).
+std::mutex g_device_lock;
+DeviceBattery g_device_battery;
 
 // One line of a file of the kernel's, without the newline: `capacity` says `63` and `status` says
 // `Discharging`, and both end with a line break that is not part of the answer.
@@ -65,8 +71,28 @@ HostBattery host_battery_in(const char* dir) {
   return out;
 }
 
+void set_device_battery(const DeviceBattery& battery) {
+  std::lock_guard<std::mutex> hold(g_device_lock);
+  g_device_battery = battery;
+}
+
+DeviceBattery device_battery() {
+  std::lock_guard<std::mutex> hold(g_device_lock);
+  return g_device_battery;
+}
+
 HostBattery host_battery() {
-#if defined(__linux__)
+#if defined(__ANDROID__)
+  // **The phone is the machine this emulator runs on**: its cell is the one the `android-device`
+  // model carries, handed over by the Java side (docs/85).
+  const DeviceBattery device = device_battery();
+  HostBattery out;
+  if (!device.present) return out;
+  out.present = true;
+  out.percent = device.percent;
+  out.on_cable = device.on_cable;
+  return out;
+#elif defined(__linux__)
   DIR* list = opendir(kKernelList);
   if (list == nullptr) return HostBattery();
   HostBattery found;

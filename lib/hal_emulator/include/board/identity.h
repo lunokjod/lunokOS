@@ -61,7 +61,7 @@ inline constexpr bool has_imu() { return true; }
 // never a name that does not exist (docs/85). The hardware it fakes is the union of the
 // six, which is why an app that asks for more than its model has will find it here and
 // must trust `sys.emulator` before believing the numbers.
-inline constexpr uint32_t models_count() { return 6; }
+inline constexpr uint32_t models_count() { return 7; }
 inline const char* model(uint32_t index) {
   if (index == 0) return "m5stack-atom";
   if (index == 1) return "m5stack-atom-matrix";
@@ -77,6 +77,11 @@ inline const char* model(uint32_t index) {
   // the cell, the clock, the current latch and **a fake camera** (`emu::the_camera`), which is what makes
   // the HTTPS service and the `camera_on_demand` app provable without the sensor (docs/47, docs/50, docs/85).
   if (index == 5) return "m5-timer-camera-f";
+  // **The Android device** (26/12/2026): the fictitious board of the app that carries this emulator
+  // in a phone. The T5S3's glass and finger —the page of 540x960 at 4.7 inches— without a case: no
+  // buttons, no light, the cell that the phone really has, and a chip that was never unplugged
+  // (docs/85).
+  if (index == 6) return "android-device";
   return nullptr;
 }
 
