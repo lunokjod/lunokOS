@@ -14,11 +14,12 @@ compile_commands.json
 # it is the same in every run (docs/80).
 build/
 
-# Working disk of the emulator: it is state, not code.
-emulator/
+# Working disk of the emulator: it is state, not code. Anchored to the root, because an unanchored
+# `emulator/` also hides the package `org.lunokos.emulator` of the Android app (26/12/2026).
+/emulator/
 
 # The card in the slot of the emulated board is a directory of somebody's data, always the same one.
-emulator/sd/
+/emulator/sd/
 
 # What an app writes when the emulator runs (the `data/` of the assembled disk): the app data
 # area of the emulated flash. The code is `apps/` and `data/res`; this is a run.

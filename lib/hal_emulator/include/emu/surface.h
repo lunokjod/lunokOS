@@ -138,6 +138,11 @@ class MemorySurface : public hal::ISurface {
   const Paint* paint_at(uint32_t index) const;
 
  private:
+  // **The panel's own frame** (26/12/2026): the size the glass was born with, which `set_rotation`
+  // turns a quarter and which the Android board takes from the screen of the phone (`--glass`,
+  // docs/85). `width_`/`height_` are the page of the moment and not this.
+  uint16_t panel_w_;
+  uint16_t panel_h_;
   uint16_t width_;
   uint16_t height_;
   uint16_t stride_;

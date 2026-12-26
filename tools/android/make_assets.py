@@ -2,18 +2,21 @@
 """Assembles what the Android APK ships as assets: the disk (littlefs) and the card (SD).
 
 It is the same rule as `tools/make_disk.py`, because the app mounts these two trees as its disk
-and its card: the contents of `data/` at the root of the disk —`res/` with the splash packed into
-the `.e4` planes of the glass, `epub/`—, an empty `data/` for the apps to write, every app of
-`apps/` without the leavings that never reach a disk (`shots`, `shoots`, `source`, `sources`,
-`decks`), and the Card Kingdom decks on the card — without their own `source/` and prompts.
+and its card: the contents of `data/` at the root of the disk —`res/`, `epub/`—, an empty `data/`
+for the apps to write, every app of `apps/` without the leavings that never reach a disk
+(`shots`, `shoots`, `source`, `sources`, `decks`), and the Card Kingdom decks on the card —
+without their own `source/` and prompts.
+
+**The splash keeps its `.bmp` here, and it is the one place it does** (26/12/2026): a `.e4` plane
+is the glass itself and is refused on any other size, and the page of the phone is the size of the
+phone (`--glass`, docs/85). A picture, on the other hand, is decoded and centred on whatever page
+it lands on, so the drawings travel as they were drawn in `data/res/splash/`.
 
 The APK has no symbolic links and its assets are read-only, so here everything is a copy: the
 first run of the app copies these two trees into its own storage (docs/85).
 """
 import os
 import shutil
-import subprocess
-import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "build", "android", "assets")
@@ -22,7 +25,6 @@ SYSTEM = os.path.join(ROOT, "data")
 LEAVINGS = ("shots", "shoots", "source", "sources", "decks")
 DECK_LEAVINGS = ("source", "prompt", "prompts.md", "image-prompt.md")
 DECKS = os.path.join(ROOT, "apps", "card_kingdom", "res", "decks")
-E4PACK = os.path.join(ROOT, "tools", "e4pack.py")
 
 
 def ignore_leavings(_folder, names):
@@ -49,25 +51,6 @@ def copy_decks(target):
                         ignore=shutil.ignore_patterns(*DECK_LEAVINGS))
 
 
-def pack_the_splash(folder):
-    """The `.bmp` of the splash into the plane of the glass, as `make_disk.py` does: the system
-    reads a `.e4` with no arithmetic and the drawing stays out of the bundle."""
-    if not os.path.isdir(folder):
-        return
-    for name in sorted(os.listdir(folder)):
-        if not name.lower().endswith(".bmp"):
-            continue
-        source = os.path.join(folder, name)
-        target = os.path.join(folder, name[:-4] + ".e4")
-        result = subprocess.run([sys.executable, E4PACK, "--page", "540x960", source, target],
-                                capture_output=True, text=True)
-        if result.returncode != 0 or not os.path.isfile(target):
-            why = (result.stderr or result.stdout).strip().splitlines()
-            print("android assets: %s stays as it is: %s" % (name, why[-1] if why else "the tool said nothing"))
-            continue
-        os.remove(source)
-
-
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -86,7 +69,6 @@ def main():
         else:
             shutil.copy2(source, target)
     os.makedirs(os.path.join(disk, "data"))
-    pack_the_splash(os.path.join(disk, "res", "splash"))
     copy_apps(os.path.join(disk, "apps"))
     copy_decks(os.path.join(OUT, "card", "decks"))
     total = 0

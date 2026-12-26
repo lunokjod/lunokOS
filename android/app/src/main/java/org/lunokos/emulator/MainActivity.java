@@ -1,0 +1,182 @@
+package org.lunokos.emulator;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.util.Log;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import org.libsdl.app.SDLActivity;
+
+// The Java face of the emulator on Android (docs/85): SDLActivity starts `SDL_main` of
+// `libmain.so` on its own thread once the surface is ready. Before that, the disk and the card
+// travel in the APK as assets —read-only, with no links— and are copied here the first time;
+// their paths are the emulator's own options. The card lives in `Android/media/<package>/sd`,
+// which the file manager of the phone and the PC over MTP can see and fill without any permission.
+// The board is the fictitious `android-device`, and the battery of its cell is the battery of the
+// phone, read by `BatteryManager` and handed to the emulator through `nativeBattery`.
+public class MainActivity extends SDLActivity {
+    private static final String BOARD = "android-device";
+    // The pixels per millimetre of the system's page (docs/93): 540 x 960 px is the 4.7 inches of
+    // the e-ink glass. A board's page is measured with this ruler and the phone gives its own
+    // millimetres, so an app drawn for the sheet keeps its physical size on the screen.
+    private static final float PX_PER_MM = 9.2f;
+
+    static {
+        System.loadLibrary("main");
+    }
+
+    private File disk;
+    private File state;
+    private File card;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        prepare();
+        super.onCreate(savedInstanceState);
+        registerReceiver(battery, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    }
+
+    @Override
+    protected void onDestroy() {
+        unregisterReceiver(battery);
+        super.onDestroy();
+    }
+
+    private native void nativeBattery(int percent, boolean charging, boolean full, boolean onCable,
+                                      int mv, int ma, int tempC10);
+
+    private native void nativeBack();
+
+    // **The back of the system is the key under the glass** (docs/85): the gesture of Android does not
+    // close the app, it goes back one page of the app and leaves it —the launcher, which is not left—
+    // exactly as the circle of the board does. The system's own answer (closing the activity) is what
+    // the emulator must not do, because the board would go away with the phone's gesture.
+    @Override
+    public void onBackPressed() {
+        nativeBack();
+    }
+
+    private final BroadcastReceiver battery = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (!Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) return;
+            final int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            final int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            if (level < 0 || scale <= 0) return;
+            final int percent = Math.min(100, Math.max(0, level * 100 / scale));
+            final int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            final boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING;
+            final boolean full = status == BatteryManager.BATTERY_STATUS_FULL;
+            final boolean onCable = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            final int mv = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+            final int tempC10 = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+            int ma = 0;
+            final BatteryManager manager = (BatteryManager) getSystemService(BATTERY_SERVICE);
+            if (manager != null) {
+                final int ua = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                if (ua != Integer.MIN_VALUE) ma = ua / 1000;
+                // The gauge of this system counts the current negative while the cell feeds the board.
+                if (!charging && !full && ma > 0) ma = -ma;
+            }
+            nativeBattery(percent, charging, full, onCable, mv, ma, tempC10);
+        }
+    };
+
+    // **The glass of this board is the screen of the phone** (docs/85): the page keeps the 9.2 px/mm
+    // of the system, so 1080 x 2400 px of phone is a sheet of 640 x 1422 px with the same
+    // proportions as the screen and the phone holds it edge to edge. A board declares its glass in
+    // the landscape frame —the T5S3's 960 x 540 is— and the 270 degrees the kernel turns by default
+    // bring it to the portrait page of the phone.
+    private String glass() {
+        final DisplayMetrics dm = getResources().getDisplayMetrics();
+        final float pxPerMm = (dm.xdpi > 0.0f) ? dm.xdpi / 25.4f : 160.0f / 25.4f;
+        final int pageW = Math.max(64, Math.round(dm.widthPixels * PX_PER_MM / pxPerMm));
+        final int pageH = Math.max(64, Math.round(dm.heightPixels * PX_PER_MM / pxPerMm));
+        return pageH + "x" + pageW;
+    }
+
+    @Override
+    protected String[] getArguments() {
+        return new String[] {
+            "--board", BOARD,
+            "--glass", glass(),
+            "--flash", disk.getAbsolutePath(),
+            "--state", state.getAbsolutePath(),
+            "--sd", card.getAbsolutePath(),
+        };
+    }
+
+    private void prepare() {
+        File files = getFilesDir();
+        disk = new File(files, "disk");
+        state = new File(files, "state");
+        File[] media = getExternalMediaDirs();
+        card = new File((media != null && media.length > 0) ? media[0] : files, "sd");
+        // The marker carries the layout, and it changed three times: 1 nested `data/` one level too
+        // deep, 2 is the disk with `res/` and `epub/` at its root as `make_disk.py` assembles it, and
+        // 3 is the splash as the drawings that it is —a `.e4` plane of the old 540 x 960 page has no
+        // size in it and would be the first picture the boot finds on a page that is not its own.
+        final File marker = new File(files, ".prepared-3");
+        if (!marker.exists()) {
+            try {
+                drop_the_old_planes(new File(disk, "res/splash"));
+                copyTree("disk", disk);
+                if (!marker.createNewFile()) {
+                    throw new IOException("cannot write the marker");
+                }
+            } catch (IOException e) {
+                Log.e("lunokOS", "cannot copy the disk: " + e);
+            }
+        }
+        if (!new File(card, "decks").exists()) {
+            try {
+                copyTree("card", card);
+            } catch (IOException e) {
+                Log.e("lunokOS", "cannot copy the card: " + e);
+            }
+        }
+        state.mkdirs();
+        card.mkdirs();
+        // The APK keeps no empty folders: `/data` is made here for the apps to write in.
+        new File(disk, "data").mkdirs();
+    }
+
+    private void drop_the_old_planes(File folder) {
+        final File[] old = folder.listFiles();
+        if (old == null) return;
+        for (File file : old) {
+            if (file.isFile() && file.getName().endsWith(".e4") && !file.delete()) {
+                Log.e("lunokOS", "cannot drop the plane " + file);
+            }
+        }
+    }
+
+    private void copyTree(String asset, File target) throws IOException {
+        String[] children = getAssets().list(asset);
+        if (children == null || children.length == 0) {
+            File parent = target.getParentFile();
+            if (parent != null) parent.mkdirs();
+            try (InputStream in = getAssets().open(asset);
+                 OutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+            }
+            return;
+        }
+        if (!target.mkdirs() && !target.isDirectory()) {
+            throw new IOException("cannot create " + target);
+        }
+        for (String child : children) copyTree(asset + "/" + child, new File(target, child));
+    }
+}

@@ -3,6 +3,7 @@
 #if defined(LUNOK_GUI_SDL)
 
 #include "emu/gui.h"
+#include "emu/hostback.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -633,6 +634,13 @@ void gui_pump() {
       } else {
         redraw();
       }
+#if defined(__ANDROID__)
+    } else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_AC_BACK) {
+      // **The back of the system, which is a key of the board that this model does not have**: Android
+      // hands the back over as a key the window hears, and it is the host that asks the kernel for it
+      // (`emu::ask_the_back`, docs/85). The home and the recent-apps of the phone are not the board's.
+      emu::ask_the_back();
+#endif
     } else if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
       // **Every button does what it does on the board** (0.192.7): `POWER` is a key of the kernel, `RESET` restarts the board, `BOOT` is no
       // key while the board runs and `IO48` is nothing. What is not a key does not go through the path of the keys (docs/50, docs/85).

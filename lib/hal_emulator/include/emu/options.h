@@ -158,6 +158,12 @@ struct Options {
   // blinks and the bus are the panel's, but every paint lands exactly on the level it asked for —no trace of the page
   // before, no dirt and no grain—, which is what a window wants to show the page as the app drew it (docs/85).
   bool ink_clean = false;
+  // **The glass of the run** (`--glass <w>x<h>`, 26/12/2026): the panel's own frame, in the
+  // landscape orientation a board has it (the T5S3 is 960x540) which the kernel turns a quarter to
+  // the page. Zero is the model's glass; the Android band passes the screen of the phone measured
+  // at 9.2 px/mm, so the page has the proportions of the phone and fills it (docs/85).
+  int32_t glass_w = 0;
+  int32_t glass_h = 0;
   // **A board that was never unplugged** (`--persist`): the run starts where the run before it left
   // the board. The key-value store is flash and is kept either way, the FRAM is not volatile and is
   // kept too, but the **RTC RAM** dies with the power —so a model without a coin cell starts it at

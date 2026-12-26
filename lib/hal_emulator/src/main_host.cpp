@@ -12,6 +12,7 @@
 
 #include "emu/gui.h"
 #include "emu/surface.h"
+#include "emu/hostback.h"
 #include "emu/hostbattery.h"
 #include "emu/hosttime.h"
 #include "emu/options.h"
@@ -135,6 +136,8 @@ void usage() {
   printf("  --signs           every icon of the bar on at once, for looking at the whole strip\n");
   printf("  --flush <how>     how the pixels reach the glass: rows (the board's own, 1 100 us a row), burst (the\n");
   printf("                    wire, one transaction per stretch) or 2bit (half of the bytes)\n");
+  printf("  --glass <w>x<h>   the glass of the run in its landscape frame, as 1422x640, which the\n");
+  printf("                    kernel turns a quarter to the page (default: the model's own)\n");
   printf("  --board <name>    which board this emulator is (required): %s", board::model(0));
   for (uint32_t i = 1; i < board::models_count(); ++i) printf(", %s", board::model(i));
   printf("\n");
@@ -488,6 +491,35 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
         return false;
       }
       opts.board = value;
+      continue;
+    }
+    if (strcmp(arg, "--glass") == 0) {
+      // `<w>x<h>`, the panel's own frame in its landscape orientation: the kernel turns it a quarter
+      // to the page (docs/85).
+      if (!next_value(i, argc, argv, value)) return false;
+      const char* times = strchr(value, 'x');
+      if (times == nullptr) times = strchr(value, 'X');
+      long long wide = 0;
+      long long high = 0;
+      if (times == nullptr || times == value || times[1] == '\0') {
+        fprintf(stderr, "--glass wants <w>x<h>, as 1422x640\n");
+        return false;
+      }
+      const size_t digits = static_cast<size_t>(times - value);
+      char wide_text[16];
+      if (digits >= sizeof(wide_text)) {
+        fprintf(stderr, "--glass wants <w>x<h>, as 1422x640\n");
+        return false;
+      }
+      memcpy(wide_text, value, digits);
+      wide_text[digits] = '\0';
+      if (!parse_number(wide_text, wide) || !parse_number(times + 1, high) || wide < 64 || high < 64 ||
+          wide > 4096 || high > 4096) {
+        fprintf(stderr, "--glass wants two sizes between 64 and 4096, as 1422x640\n");
+        return false;
+      }
+      opts.glass_w = static_cast<int32_t>(wide);
+      opts.glass_h = static_cast<int32_t>(high);
       continue;
     }
     if (strcmp(arg, "--script") == 0) {
@@ -979,8 +1011,18 @@ void press_the_reset_pin(uint32_t& shown_frames) {
 // one. The difference is paid here —after the turn, because a turn that has painted has already spent
 // its time (docs/75, docs/85). What is **not** modelled is the instruction: that is the interpreter's
 // business and `--lua-cpu` prices it one block of instructions at a time (docs/85).
+// **The back of the phone's gesture, which is the key under the glass** (docs/85): the system has one
+// road out of a page (`shell::leave_one_page`) and the host asks for it here, between two turns,
+// where the kernel is not in the middle of anything.
+void press_the_back_of_the_phone() {
+  if (!emu::the_back_was_asked()) return;
+  kernel::shell::leave_one_page();
+  if (emu::options().verbose) fprintf(stderr, "gui: the back of the phone\n");
+}
+
 void turn(uint32_t& shown_frames) {
   kernel::poll();
+  press_the_back_of_the_phone();
   pump_gui(shown_frames);
   press_the_reset_pin(shown_frames);
   boot_again_if_the_chip_restarted(shown_frames);

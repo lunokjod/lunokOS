@@ -31,6 +31,12 @@ The screens of the project are **540 × 960 pixels and 4.7 inches of diagonal** 
 When a new board is not this one, **this table is calculated again** (diagonal and inches from the datasheet,
 docs/50) before choosing any number. What is never done is inheriting the pixels of another board.
 
+**The phone is not a new ruler, it is a bigger sheet** (docs/85): the Android board gives itself a page of
+the screen of the phone measured with **the same 9.2 px/mm** and the window zooms it to the screen, so a
+1080×2400 px phone holds a page of 640×1422 and the millimetres of the tables above stay the millimetres
+of the tables above. **A number in pixels belongs to the page it was written for**: an app takes its
+width and its height from the glass it is drawing on and never from the 540×960 of the T5S3.
+
 ## 3. The minimum sizes (at 9.2 px/mm)
 
 | What | Minimum | Recommended | In pixels (minimum) |

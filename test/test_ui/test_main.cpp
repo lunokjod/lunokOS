@@ -1673,6 +1673,22 @@ static void test_a_turn_does_not_keep_the_damage_of_the_old_frame() {
   TEST_ASSERT_EQUAL_UINT16(540, glass().height());
 }
 
+// **The turn is of the glass that was born and not of a number of the code** (docs/85): the glass of the
+// phone is 1422x640 —the screen of the device measured with the 9.2 px/mm of the system— and `--glass` is
+// what makes a surface of that size. A quarter turn of a glass of another size is its own page: before the
+// panel's frame was kept, `set_rotation` turned the 960x540 of the T5S3 whatever the glass was.
+static void test_a_glass_of_another_size_turns_in_its_own_frame() {
+  emu::MemorySurface phone(200, 100);
+  TEST_ASSERT_EQUAL_UINT16(200, phone.width());
+  TEST_ASSERT_EQUAL_UINT16(100, phone.height());
+  TEST_ASSERT_TRUE(phone.set_rotation(270));
+  TEST_ASSERT_EQUAL_UINT16(100, phone.width());
+  TEST_ASSERT_EQUAL_UINT16(200, phone.height());
+  TEST_ASSERT_TRUE(phone.set_rotation(0));
+  TEST_ASSERT_EQUAL_UINT16(200, phone.width());
+  TEST_ASSERT_EQUAL_UINT16(100, phone.height());
+}
+
 // **The strip of the keys is the dial of the board**: a column of buttons whose middle is the middle key,
 // up on top and down at the bottom, on the side the descriptor of the input says —the left face on the
 // Paper— with the gaps between them pressing nothing. A button that presses the wrong key is a bug nobody
@@ -5173,6 +5189,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_button_that_redraws_asks_its_child_to_draw_again);
   RUN_TEST(test_a_label_inside_a_button_is_clipped_to_the_button);
   RUN_TEST(test_a_turn_does_not_keep_the_damage_of_the_old_frame);
+  RUN_TEST(test_a_glass_of_another_size_turns_in_its_own_frame);
   RUN_TEST(test_the_keys_of_the_window_are_the_dial_of_the_board);
   RUN_TEST(test_the_lights_of_the_board_have_their_face_in_the_window);
   RUN_TEST(test_a_click_of_the_mouse_lasts_at_least_one_turn);

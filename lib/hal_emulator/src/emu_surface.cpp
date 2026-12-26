@@ -43,7 +43,11 @@ void write_pgm(const char* path, const uint8_t* bits, uint16_t width, uint16_t h
 }  // namespace
 
 MemorySurface::MemorySurface(uint16_t width, uint16_t height)
-    : width_(width), height_(height), stride_(static_cast<uint16_t>(width / 2)) {
+    : panel_w_(width),
+      panel_h_(height),
+      width_(width),
+      height_(height),
+      stride_(static_cast<uint16_t>(width / 2)) {
   // **The screen is born with the style the run has asked for** (0.189.66): `--flush` and that is it, and what says nothing is born with the path
   // of always.
   style_ = emu::options().flush;
@@ -193,8 +197,8 @@ void MemorySurface::blit(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const u
 bool MemorySurface::set_rotation(uint16_t degrees) {
   if (degrees != 0 && degrees != 90 && degrees != 180 && degrees != 270) return false;
   const bool quarter = (degrees == 90 || degrees == 270);
-  const uint16_t width = quarter ? kPanelHeight : kPanelWidth;
-  const uint16_t height = quarter ? kPanelWidth : kPanelHeight;
+  const uint16_t width = quarter ? panel_h_ : panel_w_;
+  const uint16_t height = quarter ? panel_w_ : panel_h_;
   // **The frame is only forgotten once the new one exists**: a failed allocation leaves the glass and
   // the page it is showing exactly as they were, which is what `ui::set_rotation` rolls back to (docs/50,
   // docs/85).
@@ -607,7 +611,13 @@ uint8_t MemorySurface::level_at(uint16_t x, uint16_t y) const {
 }
 
 MemorySurface* memory_surface() {
-  static MemorySurface panel(kPanelWidth, kPanelHeight);
+  // **The glass is the model's, unless the run asks for another** (`--glass`): the Android board
+  // carries the screen of the phone measured in the system's 9.2 px/mm, in its landscape frame as
+  // the T5S3's 960x540 is, and the 270 degrees of the kernel turn it into the page (docs/85).
+  const Options& opts = options();
+  const uint16_t width = (opts.glass_w > 0) ? static_cast<uint16_t>(opts.glass_w) : kPanelWidth;
+  const uint16_t height = (opts.glass_h > 0) ? static_cast<uint16_t>(opts.glass_h) : kPanelHeight;
+  static MemorySurface panel(width, height);
   return &panel;
 }
 
