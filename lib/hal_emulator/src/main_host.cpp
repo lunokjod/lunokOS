@@ -1290,6 +1290,12 @@ int main(int argc, char** argv) {
   if (emu::model_is("android-device")) (void)emu::the_phone_radio_is_on(hal::emu_nvs());
   kernel::boot(hal::platform());
 
+  // **The orders of the boot are carried out before the run asks for its page** (26/12/2026): `kernel::boot` leaves the line of the
+  // home app in the queue of commands, and a `--run` that asked for its app before that queue was emptied had the boot's launcher
+  // starting in front of it and closing it —the app ended after its first turn, with no error in the log and no page of an error—.
+  // One turn here empties the queue, so what comes next is the page the run asked for (docs/85).
+  if (opts.run_app != nullptr || opts.script != nullptr) turn(shown_frames);
+
   int rc = 0;
   if (opts.run_app != nullptr) {
     // --run is the very sentence the shell understands, nothing more, and it
