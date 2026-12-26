@@ -27,6 +27,7 @@
 #include "kernel/display.h"
 #include "kernel/font.h"
 #include "kernel/log.h"
+#include "kernel/splash.h"
 #include "kernel/touch.h"
 #include "pal/pal.h"
 
@@ -425,6 +426,10 @@ bool it_is_an_answer(uint16_t width, uint16_t height, const char* kind, int32_t 
 void show(const char* id, const char* text) {
   hal::ISurface* surface = display::surface();
   if (surface == nullptr) return;
+  // **The glass is this page's from here** (26/12/2026): a picture of the splash that was on it is gone under the wash of the
+  // error, and a splash that kept the fingers away from the page cannot keep them away from this one — the Dismiss answers a
+  // finger, and that finger has to reach it (docs/30, docs/50).
+  splash::forget_the_picture();
   // **Nobody looks at a glass that sleeps** (0.190.19): a wake for an alarm keeps the panel as it was —nobody in front, the glass not
   // touched— so a page that painted itself here would spend the picture and wait for a finger that is not coming. The crash is in
   // the log, which is where the why of a board with no glass lives too (docs/30, docs/50).

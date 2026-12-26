@@ -129,7 +129,13 @@ void console_give_back(bool replay) {
 
 }  // namespace
 
-void setUp(void) {}
+void setUp(void) {
+  // **The page of an error waits as long as a person takes, and a case has nobody in front** (26/12/2026): a start that does not
+  // happen paints that page too —the manifest of another board, a source past the ceiling, a chunk that does not compile—, and a
+  // case that runs one of those apps would stand there waiting for a Dismiss nobody is going to press. Twenty milliseconds is the
+  // number the cases of a crash already use, and a case that wants the page to wait for itself sets its own (docs/80).
+  kernel::app_error::set_wait_ms(20);
+}
 
 void tearDown(void) {
   // **The console comes back before anything else**: a test that failed with a capture open left stdout pointing at
@@ -24907,11 +24913,17 @@ void test_the_picture_of_an_app_goes_up_before_it_is_read(void) {
 
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
-  const uint16_t at_x = static_cast<uint16_t>((glass->width() - 2) / 2);
-  const uint16_t at_y = static_cast<uint16_t>((glass->height() - 2) / 2);
-  TEST_ASSERT_EQUAL_UINT8(0, glass->level_at(at_x, at_y));
-  TEST_ASSERT_EQUAL_UINT8(0, glass->level_at(static_cast<uint16_t>(at_x + 1), at_y));
-  TEST_ASSERT_EQUAL_UINT8(15, glass->level_at(static_cast<uint16_t>(at_x + 2), at_y));
+  // **And the why goes to the glass and not only to the wire** (26/12/2026): the picture is up before the read —its line
+  // comes first— and the page of the error with its Dismiss is what follows it, which is the order of the two lines of the
+  // log. The picture was the proof of that order and the page of the error covers it (docs/30, docs/40, docs/50).
+  const char* the_picture_was = strstr(g_out, "[I][SPLASH] /apps/halfway/res/start.bmp");
+  const char* the_page_is = strstr(g_out, "the page of halfway is on the glass");
+  TEST_ASSERT_NOT_NULL_MESSAGE(the_picture_was, g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(the_page_is, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(the_picture_was < the_page_is, "the page of the error came before the picture");
+  // **The key the page offers is drawn**, and the frame of its face is the ink of the button.
+  const kernel::app_error::Button dismiss = kernel::app_error::dismiss_button(glass->width(), glass->height());
+  TEST_ASSERT_EQUAL_UINT8(0, glass->level_at(static_cast<uint16_t>(dismiss.x + dismiss.w / 2), dismiss.y));
   // **And the wash was the picture's and not the corner's luck**: the ink of the corner is gone, which is what says the
   // panel was cleaned whole before the two pixels went in (docs/50).
   TEST_ASSERT_EQUAL_UINT8(15, glass->level_at(0, 0));
@@ -24927,6 +24939,106 @@ void test_the_picture_of_an_app_goes_up_before_it_is_read(void) {
   opts.board = nullptr;
   opts.display = false;
   emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **A splash eats the fingers while it is on the glass** (26/12/2026, the owner: *«the splash screens have to eat the touch events
+// while they are visible: the charging one sends the taps to the app and things get touched without meaning to. Make it not pass
+// events until it is closed with a tap or the timeout returns the view to the app»*): a page in front hears nothing while the
+// moment of a charge is over it — neither the tap nor the drag — the picture goes with the contact that ends on it or with its
+// wait, and what the glass shows again is the page of the app (docs/30, docs/50).
+void test_a_splash_eats_the_fingers_while_it_is_on_the_glass(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/res");
+  storage->mkdir("/res/splash");
+  {
+    hal::FileSlot slot;
+    TEST_ASSERT_TRUE(storage->open("/res/splash/charging.bmp", hal::OpenMode::kWrite, slot));
+    TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(sizeof(kTwoByTwoBmp)),
+                            storage->write(slot, kTwoByTwoBmp, sizeof(kTwoByTwoBmp)));
+    storage->close(slot);
+  }
+  // **A page that says every gesture it hears**: what the case reads is that the list stays empty while the picture is up.
+  const char* page =
+      "ui.present('gc16')\n"
+      "while true do\n"
+      "  local gesture = touch.gesture()\n"
+      "  while gesture do\n"
+      "    console.print('heard ' .. gesture.kind)\n"
+      "    gesture = touch.gesture()\n"
+      "  end\n"
+      "  sys.delay(20):await()\n"
+      "end\n";
+  TEST_ASSERT_TRUE(add_app(storage, "ears",
+                           "{\"title\":\"Ears\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+                           "\"permissions\":[\"console\",\"sys\",\"touch\",\"ui\"]}",
+                           page));
+  pump_captured(20, g_out, sizeof(g_out), "run ears");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the page of the case did not come up");
+
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  // **The moment of a charge is over the page**, and the fingers of the glass are the picture's from the first frame.
+  TEST_ASSERT_TRUE(kernel::splash::show_holding(kernel::splash::kCharging));
+  TEST_ASSERT_TRUE(kernel::splash::holding());
+  capture_begin();
+  press_finger(panel, 270, 400);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "heard"), g_out);
+  // **And that same tap is the one that sends the picture away**: the page it was covering is what the glass shows again.
+  TEST_ASSERT_FALSE_MESSAGE(kernel::splash::holding(), "the tap did not send the picture away");
+
+  // **A finger of the page is heard again**, which is what says the events were held by the picture and not lost for ever.
+  capture_begin();
+  press_finger(panel, 270, 400);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "heard tap"), g_out);
+
+  // **And the wait of a picture that nobody touches** (26/12/2026): five seconds is too long for a case, so the wait is the
+  // one the door takes, and what is asked is the same thing a finger asks.
+  kernel::splash::set_holding_ms(200);
+  TEST_ASSERT_TRUE(kernel::splash::show_holding(kernel::splash::kCharging));
+  TEST_ASSERT_TRUE(kernel::splash::holding());
+  pump_turns(400);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::splash::holding(), "the wait of the picture did not end it");
+  kernel::splash::set_holding_ms(0);
+
+  // **The picture an app paints for itself is not this**: the `splash` app shows a moment and waits for the tap that gives the
+  // page back, and that tap is the app's (docs/30).
+  TEST_ASSERT_TRUE(kernel::splash::show(kernel::splash::kCharging));
+  TEST_ASSERT_FALSE_MESSAGE(kernel::splash::holding(), "a picture of the app's own took the fingers of the page");
+  capture_begin();
+  press_finger(panel, 270, 400);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "heard tap"), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(20);
+  storage->remove("/res/splash/charging.bmp");
+  storage->remove("/apps/ears/app.lua");
+  storage->remove("/apps/ears/manifest.json");
+  storage->remove("/apps/ears");
+  emu::Options back = emu::options();
+  back.board = nullptr;
+  back.display = false;
+  back.touch = false;
+  emu::set_options(back);
   kernel::boot(hal::platform());
 }
 
@@ -38035,6 +38147,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_ceiling_of_the_grid_holds_every_app_of_the_disc);
   RUN_TEST(test_the_list_of_networks_takes_the_finger_on_its_rows);
   RUN_TEST(test_the_crypto_door_seals_opens_and_says_why_not);
+  RUN_TEST(test_a_splash_eats_the_fingers_while_it_is_on_the_glass);
   UNITY_END();
   return 0;
 }

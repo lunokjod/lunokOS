@@ -3752,6 +3752,10 @@ namespace {
 // one body so that the view, the counters and the paper can never be reset by one and not the other (docs/30, docs/50).
 void attach_the_view(bool wash) {
   if (root().bits == nullptr) return;
+  // **A picture that kept the fingers of the page before is not this page's** (26/12/2026): the splash of an app that closed
+  // without presenting —or the moment of a charge whose app is gone— is not on the glass any more than it is on this view, and a
+  // glass that eats the fingers of a page nobody painted is a page nobody can touch (docs/30, docs/50).
+  splash::forget_the_picture();
   // **The view of the app that starts is the view of every app** (0.136.0): an app that took the whole glass and ended
   // —by its own will, by an error, or by another app taking the front— does not pass it on to the next one, and the bar
   // of the system comes back with the view (docs/30, docs/46 D1). It is done before the wash below, because the wash is
@@ -12812,6 +12816,9 @@ bool present_all(hal::UpdateMode mode) {  if (!g_attached || root().bits == null
   keyboard_paint();
   g_door = "page";
   const bool ok = paint_root();
+  // **The page is what the glass says again** (26/12/2026): a picture the splash put there is covered by this pass, so the
+  // fingers of the glass are the page's and not the picture's (docs/30, docs/50).
+  if (ok) splash::forget_the_picture();
   // **A whole page is a wash**: whatever the page owed is paid by the pass that covered it, so the budget of quick paints
   // and the levels the wash between two apps reads start again from here (0.179.5, docs/50).
   g_levels = 0;

@@ -1698,8 +1698,10 @@ void announce_the_cable() {
   if (first || !charging || was) return;
   // **And the image, with the person's page behind it**: the splash paints the whole screen, so what was there is owed again
   // whole and the kernel's turn pays for it (`ui::owes_paint` → `ui::idle`), because a quiet app has to do nothing to get back to its page (docs/30).
-  if (splash::show(splash::kCharging)) {
-    ui::owe_the_page();
+  // **And the picture owns the glass until a finger or the wait sends it away** (26/12/2026): the page under it is held —an app
+  // that presents does not paint over the notice— and the fingers of the glass are the picture's, so a tap that was meant for the
+  // splash does not touch the app behind it (docs/30, docs/50).
+  if (splash::show_holding(splash::kCharging)) {
     log_printf(pal::kLogInfo, "POWER", "the cable is in: the glass says the charge");
   } else {
     log_printf(pal::kLogDebug, "SPLASH", "no picture of the charge: %s", splash::last_error());

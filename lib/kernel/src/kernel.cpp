@@ -1594,6 +1594,10 @@ void poll() {
   // otherwise leave the screen of the boot on the glass for ever: it runs and shows nothing. The question is only paid
   // for when something is owed, so a turn that owes nothing costs nothing (docs/50, docs/92 §33).
   if (ui::owes_paint()) ui::idle();
+
+  // **A picture that owns the glass has a wait** (26/12/2026): the moment of a charge is a notice and not a page, so after its
+  // five seconds the page it was covering comes back whole — the same pass a finger asks for (docs/30, docs/50).
+  splash::poll();
 #endif  // LUNOK_GLASS
 
   // A moment of the system that ended gave the app its light back, and the app may have changed

@@ -94,6 +94,32 @@ bool wash();
 // deep sleep ask this **before they go**. True when the glass says the ink is over, false when there is no glass or the
 // ceiling of the wait ran out, because a panel that never answers must not keep a board from restarting (docs/50).
 bool wait();
+// **A picture on the glass is the glass's and not the page's** (26/12/2026, the owner: *«the splash screens have to eat the touch
+// events while they are visible: the charging one sends the taps to the app and things get touched without meaning to. Make it
+// not pass events until it is closed with a tap or the timeout returns the view to the app»*): while a picture that `show()` put
+// on the glass has not been covered by the page, a contact is nobody's — no tap and no gesture reaches the app under it — and the
+// finger that lifts is the one that sends the picture away (docs/30, docs/50).
+bool holding();
+// **The picture of the app that is starting** (26/12/2026): the one of its manifest, which the kernel puts on the glass before
+// the app's first line. While it is there the fingers are nobody's — a tap on a splash is not a tap on the page it is hiding —
+// until the page of the app goes up whole. **A picture an app paints for itself is not this**: the `splash` app shows a moment and
+// waits for the tap that gives the page back (docs/30, docs/50).
+bool show_before_the_app(const char* path);
+// **And the picture the page does not take away**: the moment of a charge is painted over a page that is running, and it owns the
+// glass until a finger sends it away or the wait is over. Then the page comes back whole, which is the debt the picture left.
+bool show_holding(Kind kind);
+// **How long a picture that owns the glass waits for a finger** (26/12/2026): the moment of a charge is a notice and not a page,
+// so the wait is five seconds and the app is back. `set_holding_ms` is for a case of the suite that cannot wait that long (docs/80).
+const int64_t kHoldingMs = 5000;
+void set_holding_ms(int64_t ms);
+// **Something painted the glass whole over the picture** —a page, the page of an error—: the fingers are the page's again.
+void forget_the_picture();
+// **The finger that closes the picture**: the contact that the picture owned ended, so the picture goes and the page comes back.
+// True when there was a picture that owned the glass.
+bool the_fingers_let_go();
+// **The wait of a picture that owns the glass**: the kernel's turn asks it, and when the time is over the page comes back the same
+// way a finger sends it away.
+bool poll();
 // The moment that is on the glass, or `kNone` when the last thing that happened was `hide` or a failure.
 Kind showing();
 // Why the last call that answered false did, in words for a log or a line of the console.

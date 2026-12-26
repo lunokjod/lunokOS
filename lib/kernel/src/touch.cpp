@@ -14,6 +14,7 @@
 #include "kernel/button.h"
 #include "kernel/cfg.h"
 #include "kernel/orientation.h"
+#include "kernel/splash.h"
 #include "kernel/ui.h"
 #include "luabind/luabind.h"
 
@@ -56,7 +57,10 @@ bool g_down = false;
 // **And a quarter that is nobody** (0.189.100): the contact that was on the glass when the page went away. What it would have
 // said —a press and a release at the point it landed, or a gesture— belongs to a page that is not here any more, and the
 // page that is here now has not seen a finger at all (docs/30, docs/50).
-enum : uint8_t { kNoContact = 0, kThePage = 1, kTheKeyboard = 2, kTheSystem = 3, kNobodys = 4, kTheButton = 5 };
+// **And a quarter that is a picture's** (26/12/2026): the splash that is on the glass while the app starts, or the moment of a
+// charge painted over a page that is running. It hears every frame of the contact and says nothing to anybody; what it says is
+// that the contact ended, which is the finger that sends the picture away (docs/30, docs/50).
+enum : uint8_t { kNoContact = 0, kThePage = 1, kTheKeyboard = 2, kTheSystem = 3, kNobodys = 4, kTheButton = 5, kTheSplash = 6 };
 uint8_t g_contact = kNoContact;
 // **And the new page has not seen the empty glass yet** (0.189.100): the chip scans by itself and **keeps the frame of the last
 // scan that found somebody until a read takes it**, and the kernel is not turning while an app is read and compiled. A tap a
@@ -738,6 +742,9 @@ void poll() {
                  static_cast<int>(now_ms() - g_contact_ms));
     }
     if (g_contact == kTheKeyboard) ui::keyboard_touch(0, 0, false);
+    // **The finger that lifts on a picture sends it away** (26/12/2026): the touch ended on the splash, so the picture goes and
+    // the page it was covering comes back whole (docs/30, docs/50).
+    if (g_contact == kTheSplash) splash::the_fingers_let_go();
     // **The contact of a page that is no longer there is said and is delivered to nobody** (0.189.100): the numbers are the contact's,
     // so the log and the tests can see it, and `told` stays `kNothing` because the page that is here now has not heard a
     // finger of its own (docs/30, docs/50).
@@ -831,7 +838,15 @@ void poll() {
     // write any letter or press the fake button; then the band of the keyboard, asked with the row the finger landed on, so a
     // page under it cannot be pressed through it; and everything else is the page. **A card of the system over the page** (0.179.22) is the system's too: a button
     // under a card that acts is a button acting on a page nobody is looking at (docs/30, docs/50).
-    if (g_on_the_bar || ui::page_held()) {
+    if (splash::holding()) {
+      // **A picture on the glass eats the finger** (26/12/2026, the owner: *«the splash screens have to eat the touch events while
+      // they are visible: the charging one sends the taps to the app and things get touched without meaning to»*): the contact is
+      // the picture's from its first frame, no tap and no gesture is queued for the page under it, and the end of the contact is
+      // what sends the picture away (docs/30, docs/50).
+      g_contact = kTheSplash;
+      log_printf(pal::kLogDebug, "TOUCH", "the contact at %u,%u is the picture's: a splash is on the glass",
+                 static_cast<unsigned>(g_frame[0].x), static_cast<unsigned>(g_frame[0].y));
+    } else if (g_on_the_bar || ui::page_held()) {
       g_contact = kTheSystem;
       log_printf(pal::kLogDebug, "TOUCH", "the contact at %u,%u is the system's: bar %d, page held %d",
                  static_cast<unsigned>(g_frame[0].x), static_cast<unsigned>(g_frame[0].y), g_on_the_bar ? 1 : 0,
@@ -900,7 +915,7 @@ void poll() {
   // press nor the click (docs/30, docs/50).
   // **And neither is the contact of a page that is no longer there** (0.189.100): the finger is not a tap, not a drag and not a pair
   // for the page that is here now, and the taps it was counting are not the beginning of a double of this one (docs/30).
-  if (nobody_s_contact) return;
+  if (nobody_s_contact || g_contact == kTheSplash) return;
 
   // A tap waiting for its window: when the window closes it is a tap, and if another one arrived inside
   // it, it is a double (docs/30).

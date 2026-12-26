@@ -3679,6 +3679,32 @@ bool find_entry(const apps::Entry& entry, void* context) {
   return false;  // stop the walk: there is nothing else to look for
 }
 
+// **The why of a start that never became an app** (26/12/2026, the owner: *«why is the modal with the error and Dismiss not shown
+// when the error happens loading the app —too big, not enough memory and things like that—?»*): the page of an error is painted by
+// `app_error::show`, and it was asked for only where the interpreter was already running the app. Everything that happens before
+// that —the manifest, the read of the source, the machine itself, the chunk that does not compile— said it to the console alone,
+// which on a phone nobody reads, and what was left on the glass was the splash picture (the picture goes up before the read) or
+// the page of the app before, with nothing that said why. The sentence is built once here and goes to the two places, the wire
+// and the page, and it is a static of the file because the refusal is written in one function and painted by the one that called
+// it (docs/30, docs/40).
+char g_start_why[256] = {0};
+
+void start_why_begin() { g_start_why[0] = '\0'; }
+
+void start_why_add(const char* piece) {
+  if (piece == nullptr) return;
+  const size_t at = strlen(g_start_why);
+  if (at + 1 >= sizeof(g_start_why)) return;
+  snprintf(g_start_why + at, sizeof(g_start_why) - at, "%s", piece);
+}
+
+// **And the refusal said to the console, as it always was**: the error pipe keeps the line it had.
+void start_why_say() {
+  if (g_start_why[0] == '\0') return;
+  error_out(g_start_why);
+  newline();
+}
+
 // **Where the app is and what its manifest says, with nothing read and no VM**
 // (0.151.17): the picture a start shows is the one the manifest names, so it has
 // to be known *before* anything that costs time begins —the source read and the
@@ -3686,11 +3712,12 @@ bool find_entry(const apps::Entry& entry, void* context) {
 bool find_app(const char* id, RunTarget& target) {
   target.path[0] = '\0';
   target.found = false;
+  start_why_begin();
   apps::for_each(id, &find_entry, &target);
   if (!target.found) {
-    error_out("no such app: ");
-    out(id);
-    newline();
+    start_why_add("no such app: ");
+    start_why_add(id);
+    start_why_say();
     // **Where it was looked for, said once and in full** (0.88.20): the apps live in the door `/apps`, which is the
     // flash's `apps/` and the card's together, so a person who does not find it knows where to look before doubting the
     // name they typed —and a name the flash has and the card also has is the one without the mark— (docs/40, docs/70).
@@ -3704,35 +3731,35 @@ bool find_app(const char* id, RunTarget& target) {
   // which boards it wants and which board this is: a listed app that will not run is
   // the one thing a person must not have to guess (docs/40).
   if (!target.works_here) {
-    out(id);
-    out(" runs on");
+    start_why_add(id);
+    start_why_add(" runs on");
     for (uint32_t i = 0; i < target.board_count; ++i) {
-      out((i == 0) ? " " : ", ");
-      out(target.boards[i]);
+      start_why_add((i == 0) ? " " : ", ");
+      start_why_add(target.boards[i]);
     }
-    out(" and this board is ");
-    out(platform().id());
-    if (platform().emulator()) out(" (the emulator is told with --board)");
-    newline();
+    start_why_add(" and this board is ");
+    start_why_add(platform().id());
+    if (platform().emulator()) start_why_add(" (the emulator is told with --board)");
+    start_why_say();
     return false;
   }
   // **And an app that asks for a table this build does not have** is refused here too, before a machine is built: the app is
   // on the disk and there is nothing a person can do about the radio this board does not carry, so the line says the table
   // and not a suspicion (1.0.0, docs/40).
   if (!target.tables_here) {
-    out(id);
-    out(" ");
-    out(target.why_not);
-    newline();
+    start_why_add(id);
+    start_why_add(" ");
+    start_why_add(target.why_not);
+    start_why_say();
     return false;
   }
   // **And the hardware, which is the third question of the same verdict** (1.0.19): a page that needs the glass on a board of lights is
   // refused here with the piece it is missing, before making any VM and with the same words as the listing and the shop (docs/40).
   if (!target.needs_here) {
-    out(id);
-    out(" ");
-    out(target.why_not);
-    newline();
+    start_why_add(id);
+    start_why_add(" ");
+    start_why_add(target.why_not);
+    start_why_say();
     return false;
   }
   return true;
@@ -3750,38 +3777,41 @@ bool read_source(const RunTarget& target, size_t& len) {
   // start costs has to be what its size says, and the ceiling stays as a ceiling (docs/30, docs/40, docs/75).
   hal::Stat info;
   if (!vfs::stat(target.path, info) || info.type != hal::NodeType::kFile) {
-    error_out("cannot read: ");
-    out(target.path);
-    newline();
+    start_why_add("cannot read: ");
+    start_why_add(target.path);
+    start_why_say();
     return false;
   }
   // **A file that fills the block is refused, as always**: the ceiling is the block and not one byte less, and the question is asked of
   // the size before the read so that a big file is refused without ever being taken into the memory (docs/30, docs/46 D6).
   if (info.size + 1 >= kSourceCap) {
-    out("too big to run: ");
-    out(target.path);
-    newline();
+    start_why_add("too big to run: ");
+    start_why_add(target.path);
+    start_why_say();
     return false;
   }
   // **One byte more to know whether the file grew between the question and the read**: the block is the file's size and the spare byte
   // is what makes a file that grew in between a refusal and not a cut in the middle of a line (docs/70).
   g_source = static_cast<char*>(malloc(info.size + 1));
   if (g_source == nullptr) {
-    out("no memory for the source\r\n");
+    start_why_add("no memory for the source");
+    start_why_say();
     return false;
   }
   if (!vfs::read_file(target.path, g_source, info.size + 1, len)) {
     drop_source();
-    error_out("cannot read: ");
-    out(target.path);
-    newline();
+    start_why_begin();
+    start_why_add("cannot read: ");
+    start_why_add(target.path);
+    start_why_say();
     return false;
   }
   if (len > info.size) {
     drop_source();
-    out("too big to run: ");
-    out(target.path);
-    newline();
+    start_why_begin();
+    start_why_add("too big to run: ");
+    start_why_add(target.path);
+    start_why_say();
     return false;
   }
   return true;
@@ -3820,6 +3850,22 @@ bool g_was_detached = false;
 // Whether the app that asked wants the glass back when the other one ends.
 bool g_run_wanted_back = false;
 
+// **What a start that did not happen leaves on the glass** (26/12/2026): the same as a death of an app —the page of the error
+// with its Dismiss, the view and the bar of the system back— and, when the person has read it, the page that asked for this
+// one returns, which is what takes the splash picture away instead of leaving a board that looks stuck (docs/30, docs/50).
+// The words are the ones `find_app` and `read_source` built, or the compiler's own when the chunk is what failed.
+bool after_a_start_refused(const char* id, const char* why) {
+  const char* words = (why != nullptr && why[0] != '\0') ? why : g_start_why;
+  ui::give_back_the_glass();
+  bar::title("");
+  if (words[0] != '\0') app_error::show(id, words);
+  if (g_run_back[0] != '\0') {
+    start_the_one_that_asked();
+    return true;
+  }
+  return false;
+}
+
 // **The switches of this start, copied in one go** (0.189.163, and the trap found in the review of 17/11): the
 // string of a wish or of a `run` is taken here and the global is cleared **before anything can go wrong**, because a
 // start that fails —an app that is not on the disk— left the switches set and the next app, chosen from wherever, received
@@ -3842,7 +3888,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // start that shows it has to know its name before it pays for the source block
   // and for the interpreter. Only the lookup happens here —a walk of the listing
   // and a string copy— and it is also what refuses an app of another board.
-  if (!find_app(id, target)) return false;
+  if (!find_app(id, target)) return after_a_start_refused(id, nullptr);
 
   // **The switches are taken here and spent with the start**: the wish's own string, or the manifest's `opensArgs`
   // when there is none; a switch of a wish is not a switch of the app, and the next start of it —from the launcher, from the
@@ -3966,7 +4012,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
                          ? snprintf(picture, sizeof(picture), "%s/%s", root, target.splash)
                          : -1;
     if (made > 0 && static_cast<size_t>(made) < sizeof(picture)) {
-      if (!splash::show(picture)) {
+      if (!splash::show_before_the_app(picture)) {
         log_printf(pal::kLogDebug, "SPLASH", "%s: %s", id, splash::last_error());
         // **The page is owed all the same** (0.189.39): the clean page between two apps was not paid and the picture that was
         // going to cover it is not on the glass, so the first page of this app is the one that has to arrive whole and clean
@@ -3999,10 +4045,10 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   if (!read_source(target, len)) {
     // **The view and the bar are already the app's, and the app is not coming**
     // (0.151.17): the attach and the title happened before this read, so a start
-    // that dies here gives both back, as an app that could not compile does.
-    ui::give_back_the_glass();
-    bar::title("");
-    return false;
+    // that dies here gives both back, as an app that could not compile does —and
+    // the why goes to the glass, which until 26/12/2026 was the splash picture
+    // left there for ever (docs/30, docs/50).
+    return after_a_start_refused(id, nullptr);
   }
 
   luabind::Boot boot;
@@ -4063,10 +4109,10 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
     drop_source();  // the text was read and nobody is going to compile it
     // **The view and the bar are already the app's here too** (0.151.17): an
     // interpreter that does not come up is a start that did not happen.
-    ui::give_back_the_glass();
-    bar::title("");
-    error_out("cannot start the interpreter\r\n");
-    return false;
+    start_why_begin();
+    start_why_add("cannot start the interpreter");
+    start_why_say();
+    return after_a_start_refused(id, nullptr);
   }
   // The app is measured on its own from here (docs/30).
   meter::note_app_start(boot.app_id);
@@ -4078,12 +4124,13 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // before the app runs a single line (docs/20, docs/75).
   drop_source();
   if (!compiled) {
+    // **The sentence is the compiler's**: the interpreter has already said it to the console, and it is copied before the
+    // machine goes away, which is what the page of the error reads (docs/30).
+    snprintf(g_start_why, sizeof(g_start_why), "%s", luabind::last_error_text());
     luabind::stop();
     // **An app that did not even start gives back what it was given** (0.136.0, docs/46 D1): the title of the bar and
     // the view, if the text it could not compile had asked for the whole glass before it failed.
-    ui::give_back_the_glass();
-    bar::title("");
-    return false;
+    return after_a_start_refused(id, nullptr);
   }
   // **The app is in front from the moment its first line runs** (0.153.0): the first turn of its entry is a turn like the
   // ones that come after, and an app that asks for another one from its own first lines —`app.run` in the start of a

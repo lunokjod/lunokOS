@@ -71,6 +71,22 @@ bool hide() { return false; }
 // exist on the band is a broken link waiting for the next one that calls it (docs/50, docs/75).
 bool wash() { return false; }
 
+// **And the fingers of a picture that is not there**: a board with no glass has no splash and no contact of one, so nothing owns
+// the glass and nothing is waiting for a finger (26/12/2026, docs/50).
+bool holding() { return false; }
+
+bool show_before_the_app(const char*) { return false; }
+
+bool show_holding(Kind) { return false; }
+
+void set_holding_ms(int64_t) {}
+
+void forget_the_picture() {}
+
+bool the_fingers_let_go() { return false; }
+
+bool poll() { return false; }
+
 const char* last_error() { return kNoGlass; }
 
 bool wait() { return true; }

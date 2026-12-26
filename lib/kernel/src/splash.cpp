@@ -18,6 +18,7 @@
 #include "kernel/font.h"
 #include "kernel/log.h"
 #include "kernel/power.h"
+#include "kernel/ui.h"
 #include "kernel/version.h"
 #include "kernel/vfs.h"
 #include "pal/pal.h"
@@ -123,6 +124,18 @@ struct Variants : hal::ListSink {
 };
 
 Kind g_showing = kNone;
+
+// **A picture that keeps the fingers away from the page** (26/12/2026, the owner: *«the splash screens have to eat the touch
+// events while they are visible: the charging one sends the taps to the app and things get touched without meaning to»*):
+// `g_keeping` is the picture the SYSTEM put on the glass —the one of a manifest before the app's first line, and the moment of a
+// charge over a page that is running— and while it is there the fingers are nobody's. **A picture an app paints for itself is
+// not this**: the `splash` app shows a moment and waits for the tap that gives the page back, and its tap is its own (docs/30).
+// `g_holding` is the narrower one: the moment that also holds the page and has a wait, which is what a finger or five seconds
+// give back (docs/30, docs/50).
+bool g_keeping = false;
+bool g_holding = false;
+int64_t g_holding_since_ms = 0;
+int64_t g_holding_ms = kHoldingMs;
 const char* g_error = "";
 // **The words of a failure that is the panel's**, kept here because `g_error` points at them (docs/50).
 char g_failure[192];
@@ -606,6 +619,9 @@ bool hide() { return wash(); }
 bool wash() {
   g_error = "";
   g_showing = kNone;
+  // **A glass with no picture on it owns no fingers** (26/12/2026): what was holding it is gone with the pass that erased it.
+  g_keeping = false;
+  g_holding = false;
   // **A screen that must not be touched is not washed** (0.192.37): the doors of this file already asked it one by one —`show()` and
   // `wait()`— and `wash()` was the one that did not, so a board that washes its paper at boot erased the image
   // of the sleep on a wake by an alarm that was not to touch a single pixel, and the panel stayed **blank** until someone switched
@@ -647,6 +663,59 @@ bool wash() {
     log_printf(pal::kLogInfo, "SPLASH", "the whole glass, paper, %lld ms", static_cast<long long>(spent));
   }
   return painted;
+}
+
+// **Whether a picture is on the glass right now**: it is the question the fingers ask, and the answer is the page's and not the
+// splash's (docs/30, docs/50).
+bool holding() { return g_keeping; }
+
+bool show_before_the_app(const char* path) {
+  if (!show(path)) return false;
+  g_keeping = true;
+  return true;
+}
+
+bool show_holding(Kind kind) {
+  if (!show(kind)) return false;
+  g_keeping = true;
+  // **The page under it is held and not owed**: an app that presents while the moment is on the glass composes its own canvas
+  // (its page is kept up to date) and nothing of it reaches the panel, and the pass that gives the page back whole is the one
+  // of the finger or of the wait —which is exactly what `hold_the_page` is for, the page under something of the system (docs/30).
+  g_holding = true;
+  g_holding_since_ms = static_cast<int64_t>(pal::system().millis());
+  ui::hold_the_page(true);
+  return true;
+}
+
+void set_holding_ms(int64_t ms) { g_holding_ms = (ms > 0) ? ms : kHoldingMs; }
+
+void forget_the_picture() {
+  g_keeping = false;
+  g_holding = false;
+}
+
+bool the_fingers_let_go() {
+  if (!g_holding) return false;
+  g_holding = false;
+  g_keeping = false;
+  // **The page comes back whole**: it is the debt the picture left, and the pass is the one of a page that was under something
+  // of the system — one `gc16` of the view, with everything the app has drawn since (docs/30, docs/50).
+  const bool back = ui::hold_the_page(false);
+  if (!back) wash();
+  log_printf(pal::kLogInfo, "SPLASH", "a finger sent the picture away: the page is back");
+  return true;
+}
+
+bool poll() {
+  if (!g_holding) return false;
+  const int64_t now = static_cast<int64_t>(pal::system().millis());
+  if (g_holding_ms > 0 && (now - g_holding_since_ms) < g_holding_ms) return false;
+  g_holding = false;
+  g_keeping = false;
+  const bool back = ui::hold_the_page(false);
+  if (!back) wash();
+  log_printf(pal::kLogInfo, "SPLASH", "the wait of the picture is over: the page is back");
+  return true;
 }
 
 Kind showing() { return g_showing; }
