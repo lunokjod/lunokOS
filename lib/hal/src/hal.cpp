@@ -44,6 +44,14 @@ const CapEntry kCaps[] = {
     {"notifications", kCapNotifications},
     // **And the launcher of the phone** (26/12/2026, docs/30, docs/50): the apps of the phone and its home screen.
     {"launcher", kCapLauncher},
+    // **And the accessibility service of the phone** (26/12/2026, docs/30, docs/50): the picture of the screen of the
+    // phone, which is the only thing Android gives through `takeScreenshot`.
+    {"accessibility", kCapAccessibility},
+    // **And the clipboard of the phone** (26/12/2026, docs/30, docs/50): the text the person copied there, which a long
+    // press on a box pastes at the caret.
+    {"clipboard", kCapClipboard},
+    // **And the microphone of the phone** (27/12/2026, docs/30, docs/50): the sound a person speaks, recorded by Android.
+    {"microphone", kCapMicrophone},
 };
 const uint32_t kCapCount = static_cast<uint32_t>(sizeof(kCaps) / sizeof(kCaps[0]));
 

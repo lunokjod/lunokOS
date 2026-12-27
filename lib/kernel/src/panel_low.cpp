@@ -234,6 +234,12 @@ void close_the_card() {
 
 void poll() {
   if (!display::available()) return;
+  // **On the phone the bottom card does not exist and the drag is not its** (26/12/2026, the owner: *«deshabilita també el
+  // desplegable inferior, el gest i la barra inferior no visible»*): the strip that hung it from the glass is not painted
+  // there (`bar::strip_rows` answers zero) and the two keys that are left of it —settings and home— are pages of Android's
+  // own screen, so neither the card nor the rise that pulls it out is answered here. **The gesture stays in the queue and
+  // is the page's** (docs/30, docs/50, docs/85).
+  if (hal::platform().caps().has(hal::kCapLauncher)) return;
   if (g_open && !ui::page_held()) {
     g_open = false;
     log_printf(pal::kLogWarn, "PANEL", "the card of the bottom went with the page it was over");

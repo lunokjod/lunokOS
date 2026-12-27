@@ -1900,7 +1900,10 @@ LoraOps g_lora_ops = {};    // and lora.* — the radio that only listens (0.192
 A2dpOps g_a2dp_ops = {};    // and a2dp.* — the radio that sends sound (0.200.75)
 GpsOps g_gps_ops = {};      // and gps.* — the receiver of the sky (0.192.63)
 NotificationsOps g_notifications_ops = {};  // and notif.* — the notifications of the phone (26/12/2026)
+MicOps g_mic_ops = {};                       // and mic.* — the microphone of the phone (27/12/2026)
 LauncherOps g_launcher_ops = {};            // and launcher.* — the phone as a launcher (26/12/2026)
+AccessOps g_access_ops = {};                // and access.* — the accessibility service of the phone (26/12/2026)
+ClipOps g_clip_ops = {};                    // the clipboard of the phone, which the UI pastes on a long press (26/12/2026)
 LogOps g_log_ops = {};                      // and log.* — the system log (26/12/2026)
 HandOps g_hand_ops = {};    // and hand.* — the letter written by hand and its two models (0.192.71)
 // **The camera, the web service and mDNS** (1.1.0): the three tables of the board that looks and is looked at (docs/30, docs/47).
@@ -2606,6 +2609,8 @@ const char* fs_error_code(FsError err) {
       return "E_NO_HANDLES";
     case FsError::kIo:
       return "E_IO";
+    case FsError::kPerm:
+      return "E_PERM";
     case FsError::kUnsupported:
       return "E_UNSUPPORTED";
     case FsError::kUnavail:
@@ -2629,6 +2634,8 @@ const char* fs_error_message(FsError err) {
       return "every file this system can have open at once is taken";
     case FsError::kIo:
       return "the file system failed";
+    case FsError::kPerm:
+      return "only an administrator may empty a volume";
     case FsError::kUnsupported:
       return "the file system does not do that";
     case FsError::kUnavail:
@@ -4000,13 +4007,17 @@ int l_http_get(lua_State* L) {
   if (max_bytes <= 0) max_bytes = 1;
   if (timeout < 0) timeout = 0;
 
-  const int p = push_promise(L, 0);
   NetRefuse refused = NetRefuse::kNoRadio;
   if (g_net_ops.http_get != nullptr) {
     refused = g_net_ops.http_get(url, static_cast<uint32_t>(max_bytes),
                                  static_cast<uint32_t>(timeout), opts.cert, opts.insecure);
-    if (opts.cert != nullptr) lua_pop(L, 1);
   }
+  // **What was held on the stack goes before the promise is made** (26/12/2026): a `lua_pop` after `push_promise` takes the
+  // promise itself and the call answers nothing —it was the same mistake that kept the body of a POST from arriving— and
+  // the certificate of the page is the kernel's copy from here on (docs/30).
+  if (opts.cert != nullptr) lua_pop(L, 1);
+
+  const int p = push_promise(L, 0);
   if (refused != NetRefuse::kOk) {
     refuse_page(L, refused, p, "there is no address to fetch");
     lua_pushvalue(L, p);
@@ -4031,12 +4042,13 @@ int l_http_download(lua_State* L) {
   lua_Integer timeout = opts.timeout;
   if (timeout < 0) timeout = 0;
 
-  const int p = push_promise(L, 0);
   NetRefuse refused = NetRefuse::kNoRadio;
   if (g_net_ops.download != nullptr) {
     refused = g_net_ops.download(url, path, static_cast<uint32_t>(timeout), opts.cert, opts.insecure);
-    if (opts.cert != nullptr) lua_pop(L, 1);
   }
+  if (opts.cert != nullptr) lua_pop(L, 1);  // the same as a page: the certificate is the kernel's copy now
+
+  const int p = push_promise(L, 0);
   if (refused != NetRefuse::kOk) {
     refuse_page(L, refused, p, "there is no address to fetch or nowhere to put it");
     lua_pushvalue(L, p);
@@ -4050,21 +4062,99 @@ int l_http_download(lua_State* L) {
   return 1;
 }
 
-// http.post(url[, ms]): **a promise of `{status, body, bytes}` for one command** (0.199.3, asked for by the `405` of Jellyfin:
-// *«This system cannot POST: the command did not go»*). The verb is POST and the body is empty —a media server's commands
-// are exactly that—, and the answer comes back by the same door a page does (docs/30).
+// **A POST with a body and its headers** (26/12/2026, the DeepSeek chat): `http.post(url, {body =, headers = {…}, ms =,
+// max_bytes =})`. The second place can still be a number —the deadline of an order that carries nothing, as 0.199.3 asked
+// for— and the two forms are one call because a POST is one verb with what it carries (docs/30).
+struct PostOptions {
+  lua_Integer timeout = kNetTimeoutDefaultMs;
+  lua_Integer max_bytes = kHttpBytesDefault;
+  const char* body = nullptr;
+  size_t body_len = 0;
+  // **The two headers an API asks for**: a list of the same length and no more, because `kHttpHeaders` is two and a
+  // program that sends a third is answered with `E_TOOBIG` instead of a header left behind (docs/30).
+  const char* names[2] = {nullptr, nullptr};
+  const char* values[2] = {nullptr, nullptr};
+  uint8_t count = 0;
+  // **What stays on the stack**: the table of headers and its keys, which the collector may take while the request is
+  // being made (the same rule as the certificate of the page, docs/30).
+  int held = 0;
+};
+
+PostOptions the_post_options(lua_State* L, int at) {
+  PostOptions out;
+  if (lua_isnumber(L, at)) {
+    out.timeout = lua_tointeger(L, at);
+    if (out.timeout < 0) out.timeout = 0;
+    return out;
+  }
+  if (!lua_istable(L, at)) return out;
+  lua_getfield(L, at, "ms");
+  if (lua_isnumber(L, -1)) out.timeout = lua_tointeger(L, -1);
+  lua_pop(L, 1);
+  lua_getfield(L, at, "max_bytes");
+  if (lua_isnumber(L, -1)) out.max_bytes = lua_tointeger(L, -1);
+  lua_pop(L, 1);
+  lua_getfield(L, at, "body");
+  if (lua_isstring(L, -1)) {
+    out.body = lua_tolstring(L, -1, &out.body_len);
+    ++out.held;
+  } else {
+    lua_pop(L, 1);
+  }
+  // **The table of headers stays on the stack with its keys**: the names are the keys of the table and the collector can
+  // take it while the request is being made (the same rule as the certificate of a page, docs/30).
+  lua_getfield(L, at, "headers");
+  if (lua_istable(L, -1)) {
+    ++out.held;
+    lua_pushnil(L);
+    while (lua_next(L, -2) != 0) {
+      const char* name = (lua_type(L, -2) == LUA_TSTRING) ? lua_tostring(L, -2) : nullptr;
+      const char* value = (lua_type(L, -1) == LUA_TSTRING) ? lua_tostring(L, -1) : nullptr;
+      if (name != nullptr && value != nullptr && out.count < 2) {
+        out.names[out.count] = name;
+        out.values[out.count] = value;
+        ++out.count;
+      }
+      lua_pop(L, 1);
+    }
+  } else {
+    lua_pop(L, 1);
+  }
+  return out;
+}
+
+// http.post(url[, ms | options]): **a promise of `{status, body, bytes}` for one POST** (0.199.3, asked for by the `405` of
+// Jellyfin: *«This system cannot POST: the command did not go»*). A number is a command with an empty body —a media
+// server's orders are exactly that— and a table carries the body and the headers (docs/30).
 int l_http_post(lua_State* L) {
   const char* url = luaL_checkstring(L, 1);
-  lua_Integer timeout = luaL_optinteger(L, 2, kNetTimeoutDefaultMs);
-  if (timeout < 0) timeout = 0;
+  const PostOptions opts = the_post_options(L, 2);
+  const lua_Integer timeout = (opts.timeout < 0) ? 0 : opts.timeout;
+  const lua_Integer max_bytes = (opts.max_bytes <= 0) ? 1 : opts.max_bytes;
 
-  const int p = push_promise(L, 0);
   NetRefuse refused = NetRefuse::kNoRadio;
-  if (g_net_ops.http_post != nullptr) {
+  // **A body without headers is still a body**: the wide door is taken whenever the order carries anything (docs/30).
+  if ((opts.body_len > 0 || opts.count > 0) && g_net_ops.http_send != nullptr) {
+    refused = g_net_ops.http_send(url, opts.body, static_cast<uint32_t>(opts.body_len), opts.names, opts.values,
+                                  opts.count, static_cast<uint32_t>(max_bytes), static_cast<uint32_t>(timeout));
+  } else if (g_net_ops.http_post != nullptr) {
     refused = g_net_ops.http_post(url, static_cast<uint32_t>(timeout));
   }
+  // **The body and the headers are the board's copy now**, and the pop goes before the promise: after `push_promise` a
+  // `lua_pop` takes the promise and the call answers nil (docs/30).
+  lua_pop(L, opts.held);
+
+  const int p = push_promise(L, 0);
   if (refused != NetRefuse::kOk) {
-    refuse_page(L, refused, p, "there is no address to send to");
+    if (refused == NetRefuse::kTooBig && (opts.body_len > 0 || opts.count > 0)) {
+      // **A body or a header that does not fit says which**: «the address is longer than the system carries» would be a
+      // sentence about the wrong thing (docs/30).
+      push_error_table(L, "E_TOOBIG", "the body or the headers of the request are longer than the system carries");
+      promise_settle(L, p, kErr, lua_gettop(L));
+      lua_pop(L, 1);
+    } else {
+      refuse_page(L, refused, p, "there is no address to send to");
+    }
     lua_pushvalue(L, p);
     return 1;
   }
@@ -4324,15 +4414,26 @@ int l_qr_caps(lua_State* L) {
 // json: the same pull helpers the system uses for manifests, because there is no
 // document tree here on purpose and an app should not build one behind our back
 // (docs/30).
+// **The value of the key, built where it is read** (26/12/2026): the answer of a language model is a paragraph and two
+// kilobytes is a paragraph, so there is no buffer of a size chosen here — the bytes decoded (`\uXXXX` included, see
+// lib/json) are added to a string of the interpreter as they come (docs/30, docs/75).
+void the_json_string_sink(void* ctx, const char* bytes, size_t count) {
+  luaL_Buffer* buffer = static_cast<luaL_Buffer*>(ctx);
+  if (count > 0) luaL_addlstring(buffer, bytes, count);
+}
+
 int l_json_get_string(lua_State* L) {
   const char* text = luaL_checkstring(L, 1);
   const char* key = luaL_checkstring(L, 2);
-  char value[256];
-  if (!lunok::json::get_string(text, strlen(text), key, value, sizeof(value))) {
+  luaL_Buffer buffer;
+  luaL_buffinit(L, &buffer);
+  if (!lunok::json::get_string_with(text, strlen(text), key, &the_json_string_sink, &buffer)) {
+    luaL_pushresult(&buffer);
+    lua_pop(L, 1);
     lua_pushnil(L);
     return 1;
   }
-  lua_pushstring(L, value);
+  luaL_pushresult(&buffer);
   return 1;
 }
 
@@ -17372,15 +17473,22 @@ int l_launcher_apps(lua_State* L) {
   if (g_launcher_ops.list == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
   }
-  const int kMost = 64;
-  hal::LauncherApp apps[kMost];
+  // **Two hundred and fifty-six apps**: a phone has two hundred launcher entries, and the list of sixty-four this door
+  // gave until 26/12/2026 was a drawer with a hundred and thirty-five apps that nobody could see (docs/30, docs/85). The
+  // shelf lives in the extra memory because a hundred and twenty-eight bytes a record is thirty-two kilobytes, which is
+  // not a stack (docs/75).
+  const int kMost = 256;
+  pal::Scratch shelf(static_cast<size_t>(kMost) * sizeof(hal::LauncherApp), pal::kMemoryKernel);
+  hal::LauncherApp* apps = static_cast<hal::LauncherApp*>(shelf.get());
+  if (apps == nullptr) return push_nil_error(L, "E_NOMEM", "there is no room for the apps of the phone");
   const int count = g_launcher_ops.list(apps, kMost);
   if (count <= 0) {
     lua_createtable(L, 0, 0);
     return 1;
   }
-  lua_createtable(L, count, 0);
-  for (int i = 0; i < count && i < kMost; ++i) {
+  const int kept = (count < kMost) ? count : kMost;
+  lua_createtable(L, kept, 0);
+  for (int i = 0; i < kept; ++i) {
     lua_createtable(L, 0, 2);
     lua_pushstring(L, apps[i].id);
     lua_setfield(L, -2, "id");
@@ -17388,6 +17496,30 @@ int l_launcher_apps(lua_State* L) {
     lua_setfield(L, -2, "label");
     lua_rawseti(L, -2, i + 1);
   }
+  return 1;
+}
+
+// **`launcher.icon(id)`**: **the picture of an app of the phone**, which is the PNG that Android gave for its icon, as a
+// Lua string of bytes; or nothing when the phone has no picture for that app (26/12/2026). The bytes are written by the
+// app into its own ground and packed with `fs.pack`, which is what makes the grid draw them without a decode (docs/30).
+int l_launcher_icon(lua_State* L) {
+  if (g_launcher_ops.icon == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board is not a phone with a launcher");
+  }
+  const char* id = luaL_checkstring(L, 1);
+  if (id == nullptr || id[0] == '\0') return push_nil_error(L, "E_INVAL", "an app needs its name");
+  // **An icon of a phone is a few kilobytes**: the ceiling is here so that a phone that answered something enormous does
+  // not become an allocation of this system that nobody asked for (docs/50, docs/75).
+  const int kMostBytes = 65536;
+  const int bytes = g_launcher_ops.icon(id, nullptr, 0);
+  if (bytes <= 0) return push_nil_error(L, "E_NOTFOUND", "the phone has no picture for that app");
+  if (bytes > kMostBytes) return push_nil_error(L, "E_TOOBIG", "the picture of that app does not fit in this system");
+  pal::Scratch picture(static_cast<size_t>(bytes), pal::kMemoryKernel);
+  uint8_t* into = static_cast<uint8_t*>(picture.get());
+  if (into == nullptr) return push_nil_error(L, "E_NOMEM", "there is no room for the picture of that app");
+  const int got = g_launcher_ops.icon(id, into, bytes);
+  if (got <= 0) return push_nil_error(L, "E_IO", "the phone did not hand over that picture");
+  lua_pushlstring(L, reinterpret_cast<const char*>(into), static_cast<size_t>(got));
   return 1;
 }
 
@@ -17431,6 +17563,110 @@ int l_launcher_ask_home(lua_State* L) {
 // **`notif.caps()`**: whether this board has notifications, whether the person granted the app the access to them —on
 // Android nothing arrives without that— and how many have been posted and lost since the boot, which is what tells
 // «nobody has written to me» from «the access is not given» (docs/30, docs/85).
+// **The microphone of the phone** (27/12/2026, the owner: *«Capturar audio amb el botó del micròfon. Un cop tinguis
+// l'audio (mono) l'envíes a deepseek»*): `mic.caps()` says whether this board records and whether the platform lets it,
+// `mic.start([ms])` opens the recorder for at most that much sound, `mic.pump()` reads what has been said since the last
+// turn —it never waits, which is what lets a page record in its own loop—, `mic.stop()` closes it and `mic.sound()` answers
+// the sound as a WAV file in one string: sixteen bits a sample, one channel, sixteen thousand hertz, the wideband of a
+// voice note of the phone, which is what a recogniser hears well (docs/30, docs/50, docs/86).
+int l_mic_caps(lua_State* L) {
+  if (g_mic_ops.present == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board has no microphone");
+  }
+  lua_createtable(L, 0, 5);
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "present");
+  lua_pushboolean(L, (g_mic_ops.allowed != nullptr && g_mic_ops.allowed()) ? 1 : 0);
+  lua_setfield(L, -2, "allowed");
+  lua_pushinteger(L, static_cast<lua_Integer>((g_mic_ops.hz != nullptr) ? g_mic_ops.hz() : 0));
+  lua_setfield(L, -2, "hz");
+  // **The container one recording is**: `"ogg"` on a phone of Android 10 and on, which writes Ogg Opus, and `"wav"` on a
+  // board of samples — the name of the part of a form and its content type come from it (docs/30, docs/86).
+  lua_pushstring(L, (g_mic_ops.format != nullptr) ? g_mic_ops.format() : "wav");
+  lua_setfield(L, -2, "format");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "microphone");
+  return 1;
+}
+
+int l_mic_start(lua_State* L) {
+  if (g_mic_ops.start == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board has no microphone");
+  }
+  const lua_Integer ms = luaL_optinteger(L, 1, 0);
+  if (ms < 0) return push_nil_error(L, "E_INVAL", "a recording is a length of time above zero");
+  const char* why = nullptr;
+  if (!g_mic_ops.start(static_cast<uint32_t>((ms > 0x7FFFFFFF) ? 0x7FFFFFFF : ms), why)) {
+    return push_nil_error(L, "E_INVAL", (why != nullptr) ? why : "the microphone did not open");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_mic_pump(lua_State* L) {
+  const lua_Integer ms = (g_mic_ops.pump != nullptr) ? static_cast<lua_Integer>(g_mic_ops.pump()) : 0;
+  lua_pushinteger(L, ms);
+  return 1;
+}
+
+int l_mic_stop(lua_State* L) {
+  const lua_Integer ms = (g_mic_ops.stop != nullptr) ? static_cast<lua_Integer>(g_mic_ops.stop()) : 0;
+  lua_pushinteger(L, ms);
+  return 1;
+}
+
+// **The recording as the file that travels**: the Ogg Opus the platform wrote, or the WAV of a board of samples —a
+// header of forty-four bytes and the samples, written here and not in the page because the size in bytes of what was
+// recorded is the kernel's and a page that got it wrong would send a file the service cannot read— (docs/30, docs/86).
+int l_mic_sound(lua_State* L) {
+  if (g_mic_ops.samples == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board has no microphone");
+  }
+  uint32_t bytes = 0;
+  const void* sound = g_mic_ops.samples(bytes);
+  if (sound == nullptr || bytes == 0) {
+    return push_nil_error(L, "E_INVAL", "nothing has been recorded yet");
+  }
+  if (g_mic_ops.format != nullptr && strcmp(g_mic_ops.format(), "ogg") == 0) {
+    lua_pushlstring(L, static_cast<const char*>(sound), bytes);
+    return 1;
+  }
+  const uint32_t hz = (g_mic_ops.hz != nullptr) ? g_mic_ops.hz() : 16000;
+  const uint32_t total = bytes + 36;
+  uint8_t head[44] = {0};
+  memcpy(head, "RIFF", 4);
+  head[4] = static_cast<uint8_t>(total & 0xFF);
+  head[5] = static_cast<uint8_t>((total >> 8) & 0xFF);
+  head[6] = static_cast<uint8_t>((total >> 16) & 0xFF);
+  head[7] = static_cast<uint8_t>((total >> 24) & 0xFF);
+  memcpy(head + 8, "WAVEfmt ", 8);
+  head[16] = 16;  // the size of the fmt chunk
+  head[20] = 1;   // PCM
+  head[22] = 1;   // one channel
+  head[24] = static_cast<uint8_t>(hz & 0xFF);
+  head[25] = static_cast<uint8_t>((hz >> 8) & 0xFF);
+  head[26] = static_cast<uint8_t>((hz >> 16) & 0xFF);
+  head[27] = static_cast<uint8_t>((hz >> 24) & 0xFF);
+  const uint32_t rate = hz * 2;  // bytes a second: sixteen bits a sample and one channel
+  head[28] = static_cast<uint8_t>(rate & 0xFF);
+  head[29] = static_cast<uint8_t>((rate >> 8) & 0xFF);
+  head[30] = static_cast<uint8_t>((rate >> 16) & 0xFF);
+  head[31] = static_cast<uint8_t>((rate >> 24) & 0xFF);
+  head[32] = 2;  // the block alignment
+  head[34] = 16; // sixteen bits a sample
+  memcpy(head + 36, "data", 4);
+  head[40] = static_cast<uint8_t>(bytes & 0xFF);
+  head[41] = static_cast<uint8_t>((bytes >> 8) & 0xFF);
+  head[42] = static_cast<uint8_t>((bytes >> 16) & 0xFF);
+  head[43] = static_cast<uint8_t>((bytes >> 24) & 0xFF);
+  luaL_Buffer buffer;
+  luaL_buffinit(L, &buffer);
+  luaL_addlstring(&buffer, reinterpret_cast<const char*>(head), sizeof(head));
+  luaL_addlstring(&buffer, static_cast<const char*>(sound), bytes);
+  luaL_pushresult(&buffer);
+  return 1;
+}
+
 int l_notif_caps(lua_State* L) {
   if (g_notifications_ops.caps == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
@@ -17453,9 +17689,49 @@ int l_notif_caps(lua_State* L) {
   return 1;
 }
 
-// **`notif.next()`**: the oldest record nobody has read, taken out of the queue, or nothing when there is none. The
-// record is `app`, `title` and `text`, when it was posted in the uptime clock (`at_ms`) and whether the phone took it
-// away (`removed`) (docs/30, docs/85).
+// **One notification as the table a page draws** (26/12/2026, the owner: *«Amplia l'app de Notifications, vull tota
+// l'informació que té la notificació»*): the package that posted it and the name the phone calls that app, what it says
+// —the short `text`, the whole `big_text`, the `lines` of an inbox and the `subtext`—, what the phone says about it —the
+// `channel`, the `category`, the `actions` it offers, the `group`, the `number` of the badge, the bar of `progress` and
+// `progress_max`, the `color`, the `importance`— and the flags as booleans, which is what a page reads instead of a
+// number. `when_ms` is milliseconds since the epoch —zero when the board has no hour— and `removed` is what only the
+// stream of `next` knows (docs/30, docs/50, docs/85).
+void push_a_notification(lua_State* L, const hal::Notification& one) {
+  lua_createtable(L, 0, 24);
+  static const char* const kFields[] = {"app", "label", "title", "text", "big_text", "lines",
+                                        "subtext", "channel", "category", "actions", "group"};
+  const char* values[] = {one.app, one.label, one.title, one.text, one.big_text, one.lines,
+                          one.subtext, one.channel, one.category, one.actions, one.group};
+  for (int i = 0; i < 11; ++i) {
+    lua_pushstring(L, values[i]);
+    lua_setfield(L, -2, kFields[i]);
+  }
+  lua_pushinteger(L, static_cast<lua_Integer>(one.when_ms));
+  lua_setfield(L, -2, "when_ms");
+  lua_pushinteger(L, static_cast<lua_Integer>(one.number));
+  lua_setfield(L, -2, "number");
+  lua_pushinteger(L, static_cast<lua_Integer>(one.progress));
+  lua_setfield(L, -2, "progress");
+  lua_pushinteger(L, static_cast<lua_Integer>(one.progress_max));
+  lua_setfield(L, -2, "progress_max");
+  lua_pushinteger(L, static_cast<lua_Integer>(one.color));
+  lua_setfield(L, -2, "color");
+  lua_pushinteger(L, static_cast<lua_Integer>(one.importance));
+  lua_setfield(L, -2, "importance");
+  static const uint8_t kBits[] = {hal::kNotifOngoing, hal::kNotifClearable, hal::kNotifSilent,
+                                  hal::kNotifGroupSummary, hal::kNotifIndeterminate, hal::kNotifForeground};
+  static const char* const kFlagNames[] = {"ongoing", "clearable", "silent", "summary", "indeterminate",
+                                           "foreground"};
+  for (int i = 0; i < 6; ++i) {
+    lua_pushboolean(L, (one.flags & kBits[i]) != 0 ? 1 : 0);
+    lua_setfield(L, -2, kFlagNames[i]);
+  }
+  lua_pushboolean(L, one.removed ? 1 : 0);
+  lua_setfield(L, -2, "removed");
+}
+
+// **`notif.next()`**: the oldest record nobody has read, taken out of the queue, or nothing when there is none (docs/30,
+// docs/85).
 int l_notif_next(lua_State* L) {
   if (g_notifications_ops.next == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
@@ -17466,17 +17742,47 @@ int l_notif_next(lua_State* L) {
     lua_pushstring(L, "no more notifications");
     return 2;
   }
-  lua_createtable(L, 0, 5);
-  lua_pushstring(L, one.app);
-  lua_setfield(L, -2, "app");
-  lua_pushstring(L, one.title);
-  lua_setfield(L, -2, "title");
-  lua_pushstring(L, one.text);
-  lua_setfield(L, -2, "text");
-  lua_pushinteger(L, static_cast<lua_Integer>(one.at_ms));
-  lua_setfield(L, -2, "at_ms");
-  lua_pushboolean(L, one.removed ? 1 : 0);
-  lua_setfield(L, -2, "removed");
+  push_a_notification(L, one);
+  return 1;
+}
+
+// **`notif.list()`**: **the notifications the phone has right now**, newest first, which is what a page that lists the
+// shade draws (26/12/2026). It is a snapshot and not the stream of `next`: a page that opens when the phone has been
+// quiet for an hour has to show what is there and not what has arrived since the page opened (docs/30, docs/50).
+int l_notif_list(lua_State* L) {
+  if (g_notifications_ops.list == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
+  }
+  // **The whole list is asked for in one call**: a shade is a page of a dozen rows and a list that asked twice for each
+  // one would be a page that crosses to the phone for every row (docs/30, docs/85). **The shelf lives in the extra
+  // memory** because the record of a notification grew to a kilobyte and a quarter with every field of it: twenty-four
+  // of them are thirty kilobytes, which is not a stack (26/12/2026, docs/75).
+  const int kMost = 24;
+  pal::Scratch shelf(static_cast<size_t>(kMost) * sizeof(hal::Notification), pal::kMemoryKernel);
+  hal::Notification* shelf_records = static_cast<hal::Notification*>(shelf.get());
+  if (shelf_records == nullptr) return push_nil_error(L, "E_NOMEM", "there is no room for the notifications");
+  const int count = g_notifications_ops.list(shelf_records, kMost);
+  if (count <= 0) {
+    lua_createtable(L, 0, 0);
+    return 1;
+  }
+  const int kept = (count < kMost) ? count : kMost;
+  lua_createtable(L, kept, 0);
+  for (int i = 0; i < kept; ++i) {
+    push_a_notification(L, shelf_records[i]);
+    lua_rawseti(L, -2, i + 1);
+  }
+  return 1;
+}
+
+// **`notif.ask()`**: opens the page of Android's settings where the person grants the app the access to the
+// notifications of the phone, which is the only way out of a page that has none because nobody gave it (docs/30, docs/85).
+int l_notif_ask(lua_State* L) {
+  if (g_notifications_ops.ask == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
+  }
+  if (!g_notifications_ops.ask()) return push_nil_error(L, "E_IO", "the phone did not open its settings");
+  lua_pushboolean(L, 1);
   return 1;
 }
 
@@ -17486,6 +17792,241 @@ int l_notif_forget(lua_State* L) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not read the notifications of a phone");
   }
   g_notifications_ops.forget();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
+// access: the accessibility service of the phone (26/12/2026)
+// ---------------------------------------------------------------------------
+
+// **`access.caps()`**: whether this board has the service, whether the person turned it on in the settings of Android
+// —without that nothing is given— and whether the service of the phone can take a picture of the screen, which is what
+// its `canTakeScreenshot` says (docs/30, docs/50, docs/85).
+int l_access_caps(lua_State* L) {
+  if (g_access_ops.caps == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  hal::AccessibilityCaps caps;
+  if (!g_access_ops.caps(caps)) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  lua_createtable(L, 0, 3);
+  lua_pushboolean(L, caps.present ? 1 : 0);
+  lua_setfield(L, -2, "present");
+  lua_pushboolean(L, caps.enabled ? 1 : 0);
+  lua_setfield(L, -2, "enabled");
+  lua_pushboolean(L, caps.screenshot ? 1 : 0);
+  lua_setfield(L, -2, "screenshot");
+  lua_pushboolean(L, caps.tree ? 1 : 0);
+  lua_setfield(L, -2, "tree");
+  return 1;
+}
+
+// **`access.screenshot(path)`**: **a picture of the screen of the phone** at `path`, in PNG —`.png` is put on a path that
+// says no extension and any other extension is refused— and it answers how many bytes were written and the name the file
+// has, which is the one a person reads. **The picture goes into the file and not into a string**: a screen of a phone is
+// a megabyte or two of PNG and the free memory of this board is a hundred and sixty kilobytes, so the bytes are written
+// as they arrive (docs/30, docs/50, docs/75).
+int l_access_screenshot(lua_State* L) {
+  if (g_access_ops.screenshot == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  const char* path = luaL_checkstring(L, 1);
+  if (path == nullptr || path[0] == '\0') return push_nil_error(L, "E_INVAL", "a picture needs a path");
+  char written[160];
+  uint32_t bytes = 0;
+  const char* code = "";
+  const char* reason = "";
+  if (!g_access_ops.screenshot(path, written, sizeof(written), bytes, code, reason)) {
+    return push_nil_error(L, (code != nullptr && code[0] != '\0') ? code : "E_IO",
+                          (reason != nullptr && reason[0] != '\0') ? reason : "the phone did not give the screen");
+  }
+  lua_pushinteger(L, static_cast<lua_Integer>(bytes));
+  lua_pushstring(L, written);
+  return 2;
+}
+
+// **The text of the tree of the phone, unescaped into a Lua string**: the three texts of a node travel with a backslash
+// before the backslash, the tab and the return, so that one line of the record is one node (docs/30, docs/50).
+void push_the_field(lua_State* L, const char* at, size_t len) {
+  luaL_Buffer buffer;
+  luaL_buffinit(L, &buffer);
+  for (size_t i = 0; i < len; ++i) {
+    if (at[i] != '\\' || i + 1 >= len) {
+      luaL_addchar(&buffer, at[i]);
+      continue;
+    }
+    const char next = at[++i];
+    if (next == 't') {
+      luaL_addchar(&buffer, '\t');
+    } else if (next == 'n') {
+      luaL_addchar(&buffer, '\n');
+    } else if (next == 'r') {
+      luaL_addchar(&buffer, '\r');
+    } else {
+      luaL_addchar(&buffer, next);
+    }
+  }
+  luaL_pushresult(&buffer);
+}
+
+// **One field of a record of the tree**, up to the next tab or the end of the line, and where the field after it starts.
+void next_the_field(const char*& at, const char* end, const char*& field, size_t& len) {
+  field = at;
+  const char* tab = static_cast<const char*>(memchr(at, '\t', static_cast<size_t>(end - at)));
+  if (tab == nullptr) {
+    len = static_cast<size_t>(end - at);
+    at = end;
+    return;
+  }
+  len = static_cast<size_t>(tab - at);
+  at = tab + 1;
+}
+
+// **`access.tree()`**: **the tree of the window in front of the phone** (27/12/2026, the owner: *«Usem les funcions
+// d'asistencia d'android per obtenir l'estructura de les apps i poder interactuar amb els controls UI enviant-los
+// events»*): one record per node of the screen —its identifier, its parent, the name of its class, the text it says, the
+// description it carries, the name of its resource, its rectangle on the screen of the phone and what it can be told to
+// do— and **the package of the window** in the field `window` of the table. It is what a page of this board draws of an
+// app of the phone and what a model reads to decide where to press (docs/30, docs/50, docs/85).
+int l_access_tree(lua_State* L) {
+  if (g_access_ops.tree == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  const char* text = nullptr;
+  uint32_t bytes = 0;
+  const char* code = "";
+  const char* reason = "";
+  if (!g_access_ops.tree(text, bytes, code, reason)) {
+    return push_nil_error(L, (code != nullptr && code[0] != '\0') ? code : "E_IO",
+                          (reason != nullptr && reason[0] != '\0') ? reason : "the phone gave no tree of its windows");
+  }
+  lua_createtable(L, 0, 4);
+  int at_node = 0;
+  const char* at = text;
+  const char* end = text + bytes;
+  while (at < end) {
+    const char* line_end = static_cast<const char*>(memchr(at, '\n', static_cast<size_t>(end - at)));
+    if (line_end == nullptr) line_end = end;
+    // **The first line says whose window it is**: `w=<package>` and how many nodes there are (docs/30, docs/50).
+    if (at[0] == 'w' && at + 1 < line_end && at[1] == '=') {
+      push_the_field(L, at + 2, static_cast<size_t>(line_end - (at + 2)));
+      lua_setfield(L, -2, "window");
+      at = (line_end < end) ? line_end + 1 : end;
+      continue;
+    }
+    const char* field = nullptr;
+    size_t len = 0;
+    unsigned long values[7] = {0, 0, 0, 0, 0, 0, 0};
+    lua_createtable(L, 0, 16);
+    for (int i = 0; i < 12; ++i) {
+      next_the_field(at, line_end, field, len);
+      if (i == 0 || i == 1 || i == 2 || (i >= 7 && i <= 10)) {
+        const int slot = (i < 3) ? i : (i - 4);
+        char number[12] = {0};
+        const size_t keep = (len < sizeof(number) - 1) ? len : (sizeof(number) - 1);
+        memcpy(number, field, keep);
+        values[slot] = strtoul(number, nullptr, 10);
+        continue;
+      }
+      if (i >= 3 && i <= 6) {
+        push_the_field(L, field, len);
+        lua_setfield(L, -2, (i == 3) ? "class" : ((i == 4) ? "text" : ((i == 5) ? "desc" : "res")));
+        continue;
+      }
+      // **And the flags**: the letters of what a node is and what it can be told to do (docs/30, docs/50).
+      lua_pushboolean(L, memchr(field, 'c', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "click");
+      lua_pushboolean(L, memchr(field, 'l', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "long_click");
+      lua_pushboolean(L, memchr(field, 'e', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "enabled");
+      lua_pushboolean(L, memchr(field, 'k', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "checkable");
+      lua_pushboolean(L, memchr(field, 'v', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "checked");
+      lua_pushboolean(L, memchr(field, 's', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "scroll");
+      lua_pushboolean(L, memchr(field, 'f', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "focusable");
+      lua_pushboolean(L, memchr(field, 'F', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "focused");
+      lua_pushboolean(L, memchr(field, 'd', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "edit");
+      lua_pushboolean(L, memchr(field, 'S', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "selected");
+      lua_pushboolean(L, memchr(field, 'V', len) != nullptr ? 1 : 0);
+      lua_setfield(L, -2, "visible");
+    }
+    lua_pushinteger(L, static_cast<lua_Integer>(values[0]));
+    lua_setfield(L, -2, "id");
+    lua_pushinteger(L, static_cast<lua_Integer>(values[1]));
+    lua_setfield(L, -2, "parent");
+    lua_pushinteger(L, static_cast<lua_Integer>(values[2]));
+    lua_setfield(L, -2, "depth");
+    lua_pushinteger(L, static_cast<lua_Integer>(values[3]));
+    lua_setfield(L, -2, "x");
+    lua_pushinteger(L, static_cast<lua_Integer>(values[4]));
+    lua_setfield(L, -2, "y");
+    lua_pushinteger(L, static_cast<lua_Integer>(values[5]));
+    lua_setfield(L, -2, "w");
+    lua_pushinteger(L, static_cast<lua_Integer>(values[6]));
+    lua_setfield(L, -2, "h");
+    ++at_node;
+    lua_rawseti(L, -2, at_node);
+    at = (line_end < end) ? line_end + 1 : end;
+  }
+  lua_pushinteger(L, at_node);
+  lua_setfield(L, -2, "count");
+  return 1;
+}
+
+// **`access.act(id, what[, text])`**: **an event to a control of the phone** (27/12/2026): `click`, `long_click`,
+// `set_text` (with the words in the third place), `scroll_forward`, `scroll_backward` and `focus`, on the node whose
+// identifier the tree gave (docs/30, docs/85).
+int l_access_act(lua_State* L) {
+  if (g_access_ops.act == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  const lua_Integer id = luaL_checkinteger(L, 1);
+  if (id < 0) return push_nil_error(L, "E_INVAL", "a node of the phone is an identifier of the tree");
+  const char* what = luaL_checkstring(L, 2);
+  const char* text = (lua_type(L, 3) == LUA_TSTRING) ? lua_tostring(L, 3) : nullptr;
+  const char* code = "";
+  const char* reason = "";
+  if (!g_access_ops.act(static_cast<uint32_t>(id), what, text, code, reason)) {
+    return push_nil_error(L, (code != nullptr && code[0] != '\0') ? code : "E_IO",
+                          (reason != nullptr && reason[0] != '\0') ? reason : "the phone refused the action");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`access.global(name)`**: **an action of the system** of the phone (27/12/2026): `back`, `home`, `recents` and
+// `notifications` (docs/30, docs/85).
+int l_access_global(lua_State* L) {
+  if (g_access_ops.global == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  const char* what = luaL_checkstring(L, 1);
+  const char* code = "";
+  const char* reason = "";
+  if (!g_access_ops.global(what, code, reason)) {
+    return push_nil_error(L, (code != nullptr && code[0] != '\0') ? code : "E_IO",
+                          (reason != nullptr && reason[0] != '\0') ? reason : "the phone refused the action");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`access.ask()`**: opens the page of Android's settings where the person turns the service on, which is the only way
+// to get it: the board cannot grant it to itself (docs/30, docs/85).
+int l_access_ask(lua_State* L) {
+  if (g_access_ops.ask == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
+  }
+  if (!g_access_ops.ask()) return push_nil_error(L, "E_IO", "the phone did not open its settings");
   lua_pushboolean(L, 1);
   return 1;
 }
@@ -18072,8 +18613,35 @@ void seal_globals(lua_State* L) {
     lua_newtable(L);
     set_function(L, "caps", l_notif_caps);
     set_function(L, "next", l_notif_next);
+    set_function(L, "list", l_notif_list);
     set_function(L, "forget", l_notif_forget);
+    set_function(L, "ask", l_notif_ask);
     lua_setglobal(L, "notif");
+  }
+
+  // **And the microphone of the phone** (27/12/2026): the sound the person speaks, in a table that does not exist on a
+  // board that has no microphone (docs/30, docs/50, docs/86).
+  if (wants("mic")) {
+    lua_newtable(L);
+    set_function(L, "caps", l_mic_caps);
+    set_function(L, "start", l_mic_start);
+    set_function(L, "pump", l_mic_pump);
+    set_function(L, "stop", l_mic_stop);
+    set_function(L, "sound", l_mic_sound);
+    lua_setglobal(L, "mic");
+  }
+
+  // **And the accessibility service of the phone** (26/12/2026): the picture of its screen, taken with Android's
+  // `takeScreenshot`, which is the only door to the screen of the whole device (docs/30, docs/85).
+  if (wants("access")) {
+    lua_newtable(L);
+    set_function(L, "caps", l_access_caps);
+    set_function(L, "screenshot", l_access_screenshot);
+    set_function(L, "ask", l_access_ask);
+    set_function(L, "tree", l_access_tree);
+    set_function(L, "act", l_access_act);
+    set_function(L, "global", l_access_global);
+    lua_setglobal(L, "access");
   }
 
   // **The system log** (26/12/2026): the ring the kernel keeps in RAM, which until now was only read by the `log` of the
@@ -18094,6 +18662,7 @@ void seal_globals(lua_State* L) {
     lua_newtable(L);
     set_function(L, "caps", l_launcher_caps);
     set_function(L, "apps", l_launcher_apps);
+    set_function(L, "icon", l_launcher_icon);
     set_function(L, "run", l_launcher_run);
     set_function(L, "home", l_launcher_home);
     set_function(L, "ask_home", l_launcher_ask_home);
@@ -18861,7 +19430,9 @@ bool offers(const char* name) {
   if (strcmp(name, "hand") == 0) return g_hand_ops.available != nullptr;
   if (strcmp(name, "gps") == 0) return g_gps_ops.caps != nullptr;
   if (strcmp(name, "notif") == 0) return g_notifications_ops.caps != nullptr;
+  if (strcmp(name, "mic") == 0) return g_mic_ops.present != nullptr;
   if (strcmp(name, "launcher") == 0) return g_launcher_ops.caps != nullptr;
+  if (strcmp(name, "access") == 0) return g_access_ops.caps != nullptr;
   // **The three of the camera** (1.1.0): the tables that only the board carrying the part has, and that an app asks for in its manifest
   // (docs/40, docs/47).
   if (strcmp(name, "camera") == 0) return g_camera_ops.available != nullptr && g_camera_ops.available();
@@ -19310,7 +19881,13 @@ void set_notifications_ops(const NotificationsOps& ops) { g_notifications_ops = 
 
 void set_launcher_ops(const LauncherOps& ops) { g_launcher_ops = ops; }
 
+void set_access_ops(const AccessOps& ops) { g_access_ops = ops; }
+
+void set_clip_ops(const ClipOps& ops) { g_clip_ops = ops; }
+
 void set_log_ops(const LogOps& ops) { g_log_ops = ops; }
+
+void set_mic_ops(const MicOps& ops) { g_mic_ops = ops; }
 
 void set_hand_ops(const HandOps& ops) { g_hand_ops = ops; }
 
@@ -19844,15 +20421,22 @@ int16_t ui_list_of_the_stop(lua_State* L, int objects, int index) {
   lua_rawgeti(L, objects, index + 1);
   int16_t slot = -1;
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(L, -1, kCanvasMeta));
-  if (canvas != nullptr) {
-    if (ui_field_bool(L, -1, "__list", false)) {
-      slot = canvas->slot;
-    } else {
-      const int16_t father = g_ui_ops.canvas_parent(canvas->slot);
-      if (father >= 0 && l_ui_root(L) == 1) {
-        const bool found = ui_push_slot_from(L, base + 2, father, 0);
-        if (found && ui_field_bool(L, -1, "__list", false)) slot = father;
+  if (canvas != nullptr && l_ui_root(L) == 1) {
+    const int root = base + 2;
+    int16_t look = canvas->slot;
+    // **The control that lives inside the row too** (28/12/2026): a switch inside an entry of a list is two levels
+    // under it, and a swipe that begins on the switch turns the page of the list the same as one that begins on the
+    // paper of the row —«the gesture is the list's where the finger fell»— (docs/30, docs/90).
+    for (int up = 0; up < 8 && look >= 0 && slot < 0; ++up) {
+      lua_settop(L, root);
+      if (!ui_push_slot_from(L, root, look, 0)) break;
+      LuaCanvas* one = static_cast<LuaCanvas*>(luaL_testudata(L, -1, kCanvasMeta));
+      if (one == nullptr) break;
+      if (ui_field_bool(L, -1, "__list", false)) {
+        slot = one->slot;
+        break;
       }
+      look = g_ui_ops.canvas_parent(one->slot);
     }
   }
   lua_settop(L, base);
@@ -20108,10 +20692,14 @@ bool ui_invalidate_the_key(lua_State* L, int object, bool lines) {
             lua_settop(L, mark);
           }
           const lua_Integer cursor = ui_field_number(L, object, "cursor", 0);
-          // **The last cell of the window**: two cells of the caret is the room the next block and the frame need, and a
-          // cursor closer to the edge than that means the line is full and the next letter takes the front of the text.
-          const int32_t full = static_cast<int32_t>(box_w) - 2 * static_cast<int32_t>(caret_w);
-          if (cursor >= length && static_cast<int32_t>(caret_x) < full) {
+          // **The last cell of the window is the kernel's own**: `box_w - 2 * caret_w` was the guess of this file and it
+          // is not the room the text has —the frame, the air and the cross that empties the box take theirs—, so a box
+          // whose window was already sliding was marked by the cells of the caret alone and the letters it took from the
+          // front stayed on the glass (27/12/2026, the owner: *«no ho fa amb tota la caixa de text, només amb les últimes
+          // lletres i queda raro»*). The draw says it (docs/30, docs/90).
+          const bool full = (g_ui_ops.textbox_window_is_full != nullptr) &&
+                            g_ui_ops.textbox_window_is_full(canvas->slot);
+          if (cursor >= length && !full) {
             int32_t from_x = static_cast<int32_t>(caret_x) - 2 * static_cast<int32_t>(caret_w);
             if (from_x < 0) from_x = 0;
             int32_t to_x = static_cast<int32_t>(caret_x) + 2 * static_cast<int32_t>(caret_w);
@@ -20991,6 +21579,69 @@ bool ui_turn_the_page_of_a_travel(int objects, FocusTarget* targets, int capacit
 // count anything (docs/30, docs/90).
 const int32_t kAPieceOfTheLine = 12;
 
+// **The clipboard of the phone at the caret of a box** (26/12/2026, the owner: *«La placa android disposa del portapers
+// d'android (has d'implementar poder rebre cadenes de text del portapers d'android al buffer que tingui cursor de
+// lunokOS ("pegar" de tota la vida) … Una polsació llarga a una caixa de text enganxa el portapers a la posició del
+// cursor. Aixó només ha d'estar actiu a la compilació d'android»*).
+//
+// The words go in where the caret of the box is, with the same three pieces and the same `lua_concat` a key uses
+// (`ui_keyboard_typed`), so a box of any size is pasted into and nothing is copied here; the app hears `on_change` with
+// what the box holds now. **The board without a clipboard never reaches this line**: `g_clip_ops.text` is null there and
+// the long press is the gesture it always was (docs/30, docs/50, docs/90).
+//
+// **A box of one line takes one line**: what a person copies in a phone is a paragraph with its returns, and a return in
+// a box of one line is a letter that cannot be drawn there — it becomes a space (docs/90). **A kilobyte of clipboard and
+// not a page**: the words come from outside this system and a clipboard of Android holds a whole document; a kilobyte is
+// a paragraph, and the rest is cut (docs/50, docs/75).
+// **And it is marked whole**: a paragraph pasted into a box of several lines moves every row under the caret, and the
+// window of one row that a key asks for would be a lie (docs/30, docs/90).
+const uint32_t kClipboardCap = 1024;
+
+bool ui_paste_the_clipboard(lua_State* L, int object) {
+  if (g_clip_ops.text == nullptr) return false;
+  if (ui_field_bool(L, object, "readonly", false)) return false;
+  char words[kClipboardCap];
+  const uint32_t gave = g_clip_ops.text(words, sizeof(words));
+  if (gave == 0 || gave >= kClipboardCap) return false;
+  if (!ui_field_bool(L, object, "__textbox_multiline", false)) {
+    for (uint32_t i = 0; i < gave; ++i) {
+      if (words[i] == '\n' || words[i] == '\r' || words[i] == '\t') words[i] = ' ';
+    }
+  }
+  lua_getiuservalue(L, object, 1);
+  if (!lua_istable(L, -1)) {
+    lua_pop(L, 1);
+    return false;
+  }
+  const int fields = lua_gettop(L);
+  lua_getfield(L, fields, "text");
+  const int text_index = lua_gettop(L);
+  size_t bytes = 0;
+  const char* text = lua_isstring(L, text_index) ? lua_tolstring(L, text_index, &bytes) : "";
+  if (text == nullptr) {
+    text = "";
+    bytes = 0;
+  }
+  const int length = static_cast<int>(bytes);
+  const lua_Integer cursor = ui_field_number(L, object, "cursor", length);
+  int at = (cursor < 0) ? 0 : ((cursor > length) ? length : static_cast<int>(cursor));
+  lua_pushlstring(L, text, static_cast<size_t>(at));
+  lua_pushlstring(L, words, static_cast<size_t>(gave));
+  lua_pushlstring(L, text + at, bytes - static_cast<size_t>(at));
+  lua_concat(L, 3);
+  lua_remove(L, text_index);
+  lua_pushvalue(L, -1);
+  lua_setfield(L, fields, "text");
+  at += static_cast<int>(gave);
+  lua_pushinteger(L, at);
+  lua_setfield(L, fields, "cursor");
+  ui_invalidate(L, object);
+  ui_draw_and_present("gld16");
+  ui_call_hook_text(L, object, "on_change", lua_tostring(L, -1));
+  lua_pop(L, 2);
+  return true;
+}
+
 void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press) {
   if (g_state == nullptr) return;
   FocusList list;
@@ -21009,6 +21660,15 @@ void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press)
     const int object = lua_gettop(g_state);
     if (ui_call_hook(g_state, object, "on_long", false, false)) {
       ui_invalidate(g_state, object);
+      lua_settop(g_state, top);
+      return;
+    }
+    // **A long finger on a box of text is the clipboard of the phone** (26/12/2026): the widget that wants the long press
+    // for itself has taken it above; a box of text that does not have `on_long` hears the paste, and the contact ends
+    // here with no page turn and no ring (docs/30, docs/90).
+    if ((ui_field_bool(g_state, object, "__textbox", false) ||
+         ui_field_bool(g_state, object, "__textbox_multiline", false)) &&
+        ui_paste_the_clipboard(g_state, object)) {
       lua_settop(g_state, top);
       return;
     }

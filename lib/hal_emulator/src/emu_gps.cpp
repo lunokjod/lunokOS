@@ -3,6 +3,7 @@
 #include "emu/gps.h"
 
 #include <stdio.h>
+#include <string.h>
 #include "emu/model.h"
 #include "pal/pal.h"
 #include "hal/nmea.h"
@@ -46,7 +47,107 @@ const SkyEntry kSky[] = {
     {23, 14, 44, 22},  {24, 9, 143, 17}, {25, 6, 226, 12}, {29, 4, 337, 9},  {31, 2, 95, 6},
 };
 
+// **The cycle of NMEA of the invented receiver** (26/12/2026, the owner: *«App GPS: vull veure el log NEMEA»*): the model speaks the
+// five sentences that a MIA-M10Q gives from the factory, with the XOR seal that every sentence carries, and it is **the same
+// parser of the board** (`hal::nmea`) that understands them. What a page sees of the emulator is therefore what a T5S3 sees on its
+// cable, and the log of the page is the log of a receiver and not a text written by hand (docs/50, docs/85).
+const size_t kSentenceBytes = 96;
+
+// **A coordinate as the cable writes it**: degrees and minutes with five decimals (`4123.22000`), which is a step of eighteen
+// centimetres —what the receiver gives and what the parser turns back into degrees times ten million (docs/50).
+void put_coordinate(char* out, size_t cap, int32_t e7, int digits) {
+  const int32_t value = (e7 < 0) ? -e7 : e7;
+  const int32_t degrees = value / 10000000;
+  const int32_t rest = value % 10000000;
+  const int32_t minutes = static_cast<int32_t>(static_cast<int64_t>(rest) * 3 / 5);  // minutes × 100 000
+  snprintf(out, cap, "%0*d%02d.%05d", digits, degrees, minutes / 100000, minutes % 100000);
+}
+
+// **The seal of a sentence**: the XOR of everything between the `$` and the `*`, in two hexadecimal digits (docs/50).
+void seal_the_sentence(char* line, size_t cap) {
+  uint8_t sum = 0;
+  for (const char* at = line + 1; *at != '\0'; ++at) sum ^= static_cast<uint8_t>(*at);
+  const size_t len = strlen(line);
+  if (len + 4 >= cap) return;
+  snprintf(line + len, cap - len, "*%02X", sum);
+}
+
+void hand_over_nmea(hal::nmea::State& state, char* line) {
+  seal_the_sentence(line, kSentenceBytes);
+  for (const char* at = line; *at != '\0'; ++at) (void)hal::nmea::feed(state, *at);
+  (void)hal::nmea::feed(state, '\r');
+  (void)hal::nmea::feed(state, '\n');
+}
+
 }  // namespace
+
+// **A second of the receiver, said as it says it**: the time and the date, the position and the movement (RMC), the height and the
+// quality (GGA), the satellites that count (GSA), the sky (GSV) and the course and the speed in the other units (VTG) (docs/50).
+void FakeGps::speak_the_cycle() {
+  const hal::GpsTime& when = fix_.time;
+  const bool ok = fix_.valid;
+  char line[kSentenceBytes];
+  char lat[16];
+  char lon[16];
+  put_coordinate(lat, sizeof(lat), fix_.lat_e7, 2);
+  put_coordinate(lon, sizeof(lon), fix_.lon_e7, 3);
+
+  snprintf(line, sizeof(line), "$GNRMC,%02u%02u%02u.%02u,%c,%s,%c,%s,%c,%.2f,%.1f,%02u%02u%02u,,,A", when.hour, when.minute,
+           when.second, when.hundredths, ok ? 'A' : 'V', lat, (fix_.lat_e7 < 0) ? 'S' : 'N', lon,
+           (fix_.lon_e7 < 0) ? 'W' : 'E', static_cast<double>(fix_.speed_cm_s) / 51.444,
+           static_cast<double>(fix_.course_deg10) / 10.0, when.day, when.month, when.year % 100);
+  hand_over_nmea(nmea_, line);
+
+  snprintf(line, sizeof(line), "$GNGGA,%02u%02u%02u.%02u,%s,%c,%s,%c,%u,%02u,%.1f,%.2f,M,%.2f,M,,", when.hour, when.minute,
+           when.second, when.hundredths, lat, (fix_.lat_e7 < 0) ? 'S' : 'N', lon, (fix_.lon_e7 < 0) ? 'W' : 'E',
+           static_cast<unsigned>(fix_.quality), static_cast<unsigned>(fix_.satellites_used),
+           static_cast<double>(fix_.hdop_x10) / 10.0, static_cast<double>(fix_.altitude_cm) / 100.0,
+           static_cast<double>(fix_.geoid_cm) / 100.0);
+  hand_over_nmea(nmea_, line);
+
+  // **The GSA**: the type of position (1 none, 2, 3) and the satellites that count, twelve slots and then the three dilutions.
+  char gsa[96];
+  int used_in_the_sentence = 0;
+  snprintf(gsa, sizeof(gsa), "$GNGSA,A,%d", ok ? 3 : 1);
+  for (uint8_t i = 0; i < sky_count_ && i < 12; ++i) {
+    if (!sky_[i].used) continue;
+    const size_t len = strlen(gsa);
+    snprintf(gsa + len, sizeof(gsa) - len, ",%02u", static_cast<unsigned>(sky_[i].id));
+    ++used_in_the_sentence;
+  }
+  for (; used_in_the_sentence < 12; ++used_in_the_sentence) {
+    const size_t len = strlen(gsa);
+    snprintf(gsa + len, sizeof(gsa) - len, ",");
+  }
+  {
+    const size_t len = strlen(gsa);
+    snprintf(gsa + len, sizeof(gsa) - len, ",%.1f,%.1f,%.1f", static_cast<double>(fix_.pdop_x10) / 10.0,
+             static_cast<double>(fix_.hdop_x10) / 10.0, static_cast<double>(fix_.vdop_x10) / 10.0);
+  }
+  hand_over_nmea(nmea_, gsa);
+
+  // **The GSV**: the sky in groups of four, with the number of sentences of the batch in front (docs/50).
+  const int most = (sky_count_ + 3) / 4;
+  for (int batch = 1; batch <= most; ++batch) {
+    int at = 0;
+    snprintf(line, sizeof(line), "$GPGSV,%d,%d,%u", most, batch, static_cast<unsigned>(sky_count_));
+    for (int slot = 0; slot < 4; ++slot) {
+      const int i = (batch - 1) * 4 + slot;
+      if (i >= sky_count_) break;
+      const size_t len = strlen(line);
+      snprintf(line + len, sizeof(line) - len, ",%02u,%02u,%03u,%02u", static_cast<unsigned>(sky_[i].id),
+               static_cast<unsigned>(sky_[i].elevation), static_cast<unsigned>(sky_[i].azimuth),
+               static_cast<unsigned>(sky_[i].snr));
+      at = i + 1;
+    }
+    (void)at;
+    hand_over_nmea(nmea_, line);
+  }
+
+  snprintf(line, sizeof(line), "$GNVTG,%.1f,T,,M,%.2f,N,%.2f,K,A", static_cast<double>(fix_.course_deg10) / 10.0,
+           static_cast<double>(fix_.speed_cm_s) / 51.444, static_cast<double>(fix_.speed_cm_s) / 27.778);
+  hand_over_nmea(nmea_, line);
+}
 
 hal::GpsCaps FakeGps::caps() const {
   hal::GpsCaps out;
@@ -197,22 +298,24 @@ bool FakeGps::poll(hal::GpsFix& out) {
   const uint32_t ms = pal::system().millis();
   // **One sentence and that is it at every turn**: what the real driver does is read whatever the UART has; here what is counted are the
   // questions, because a page that calls twelve times a second must not believe that the cable talks twelve times (docs/50, docs/85).
-  ++fix_.sentences;
   ++spoken_;
-  walk_to(ms);
-  out = fix_;
+  // **A cycle per second of the board**, which is what a receiver gives: the questions of the kernel come much faster than that
+  // and a module that answered a full cycle to each one would say forty thousand sentences in a moment and no page would see
+  // the log of a cable (docs/50, docs/85).
+  if (last_cycle_ms_ == 0 || ms - last_cycle_ms_ >= 1000) {
+    last_cycle_ms_ = ms;
+    walk_to(ms);
+    speak_the_cycle();
+  }
+  out = nmea_.fix;
   return true;
 }
 
+// **The sky is the one the GSV said**: on the phone and on the invented receiver alike, because both speak NMEA into the same
+// parser (docs/50, docs/85).
 const hal::GpsSatellite* FakeGps::satellites(uint8_t& count) const {
-#if defined(__ANDROID__)
-  if (emu::model_is("android-device")) {
-    count = nmea_.sky_count;
-    return (nmea_.sky_count > 0) ? nmea_.sky : nullptr;
-  }
-#endif
-  count = sky_count_;
-  return (sky_count_ > 0) ? sky_ : nullptr;
+  count = nmea_.sky_count;
+  return (nmea_.sky_count > 0) ? nmea_.sky : nullptr;
 }
 
 FakeGps* emu_gps() {

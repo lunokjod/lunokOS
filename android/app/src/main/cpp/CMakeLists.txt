@@ -47,7 +47,11 @@ list(APPEND LUNOK_SOURCES
   ${CMAKE_CURRENT_LIST_DIR}/android_gps.cpp
   ${CMAKE_CURRENT_LIST_DIR}/android_http.cpp
   ${CMAKE_CURRENT_LIST_DIR}/android_notifications.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/android_launcher.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/android_launcher.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_access.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_clip.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_log.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/android_mic.cpp)
 
 add_library(main SHARED ${LUNOK_SOURCES})
 
@@ -58,7 +62,11 @@ target_compile_definitions(main PRIVATE
   LUNOK_GUI_SDL=1
   LUNOK_GUI_BY_DEFAULT=1
   LUNOK_HOME_APP="home_eink"
-  LUNOK_DISK_DIR="build/disk/emulator")
+  LUNOK_DISK_DIR="build/disk/emulator"
+  # **The room of a POST on the phone**: half a megabyte, the same the emulator of the PC carries, because the session of
+  # a conversation travels in that body and so does the sound of a recording —sixteen thousand hertz for fifteen seconds
+  # are four hundred and eighty thousand bytes— (27/12/2026, docs/30, docs/86).
+  LUNOK_POST_CAP=524288)
 
 target_compile_options(main PRIVATE -Wall -Wextra)
 

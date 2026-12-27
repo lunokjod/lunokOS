@@ -32,6 +32,21 @@ bool next(hal::Notification& out) {
   return g_notifications->next(out);
 }
 
+// **The shade as it is now**: a snapshot and not a record out of a queue, which is the door a page that lists the
+// notifications of the phone draws (docs/30, docs/50).
+int list(hal::Notification* out, int cap) {
+  if (g_notifications == nullptr) return 0;
+  meter::Scope scope(meter::kNotifList);
+  return g_notifications->list(out, cap);
+}
+
+// **The switch of the phone** where the person grants the access, which is the only thing a page that has no
+// notifications can send them to (docs/30, docs/85).
+bool ask() {
+  if (g_notifications == nullptr) return false;
+  return g_notifications->ask();
+}
+
 void forget() {
   if (g_notifications != nullptr) g_notifications->forget();
 }
@@ -47,7 +62,9 @@ bool boot(hal::IPlatform& platform) {
     ops.available = &available;
     ops.caps = &caps;
     ops.next = &next;
+    ops.list = &list;
     ops.forget = &forget;
+    ops.ask = &ask;
     ops.last_error = &last_error;
   }
   luabind::set_notifications_ops(ops);

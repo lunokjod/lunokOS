@@ -20,6 +20,10 @@
 #include "emu/gt911.h"
 #include "emu/hostnotifications.h"
 #include "emu/hostlauncher.h"
+#include "emu/hostaccess.h"
+#include "emu/hostclip.h"
+#include "emu/hosthttp.h"
+#include "emu/hostmic.h"
 #include "emu/memories.h"
 #include "emu/model.h"
 #include "emu/options.h"
@@ -32,6 +36,8 @@
 #include "kernel/display.h"
 #include "kernel/apps.h"
 #include "kernel/bar.h"
+#include "kernel/bar_icons.h"
+#include "kernel/bluetooth.h"
 #include "kernel/book.h"
 #include "kernel/button.h"
 #include "kernel/calendar.h"
@@ -56,6 +62,7 @@
 #include "kernel/shell.h"
 #include "kernel/touch.h"
 #include "kernel/font.h"
+#include "kernel/gps.h"
 #include "ink/ink.h"
 #include "kernel/ui.h"
 #include "kernel/vfs.h"
@@ -1245,6 +1252,23 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[GESTURE] up"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] /: "), g_out);
 
+  // **A state block the relief has taken does not end the page** (27/12/2026, found on the phone exploring `/sd`): the
+  // app asked for the face of a picture of the screen, the memory was short, the relief gave back the session blocks
+  // —this app's own `state` among them— and the next save raised `the session memory was given back` and the app was
+  // gone. The rule of the state session is asking `alive()` before the block is used, and the page goes on with a block
+  // asked again (docs/30, docs/75).
+  kernel::session::forget("files");
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(lx + 80),
+                                      static_cast<uint16_t>(bar_rows + ly + row / 2)));
+  pump_turns(40);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "session memory was given back"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] /littlefs: "), g_out);
+
   close_any_app();
   storage->remove("/prueba/uno.txt");
   storage->remove("/prueba");
@@ -2199,10 +2223,20 @@ void test_the_notifications_of_the_phone_are_read_one_at_a_time(void) {
   kernel::boot(hal::platform());
   TEST_ASSERT_TRUE_MESSAGE(hal::platform().caps().has(hal::kCapNotifications),
                            "the model of the phone must say it reads the notifications");
+  // **The three radios of the phone are always on** (27/12/2026, the owner: *«revisa si wifi, bluetooth i gps estan
+  // permesos al inici de la versió android-device. Han d'estar en "on" (permetre) ja que android disposa del seu panell
+  // desplegable superior propi amb els seus killswich de les radios i gps. Sería confús usar ambdós alhora»*): the word
+  // a page saved is not read and the system cannot close a switch that is Android's (docs/30, docs/50, docs/86).
+  pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
+  pump_captured(20, g_out, sizeof(g_out), "cfg bt off");
+  pump_captured(20, g_out, sizeof(g_out), "cfg gps off");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::wifi_on(), "the wifi of the phone must be on whatever was saved");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::bt_on(), "the bluetooth of the phone must be on whatever was saved");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::gps_on(), "the gps of the phone must be on whatever was saved");
   emu::forget_notifications();
   emu::set_notifications_enabled(true);
-  emu::post_notification("org.telegram.messenger", "Hawise", "The sheep is out again", false);
-  emu::post_notification("org.telegram.messenger", "Hawise", "The sheep is out again", true);
+  emu::post_notification("org.telegram.messenger", "Telegram", "Hawise", "The sheep is out again", 1767225600000LL, false);
+  emu::post_notification("org.telegram.messenger", "Telegram", "Hawise", "The sheep is out again", 1767225600000LL, true);
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -2218,6 +2252,7 @@ void test_the_notifications_of_the_phone_are_read_one_at_a_time(void) {
                            "print('one ' .. tostring(one ~= nil) .. ' ' .. tostring(one and one.app) .. ' ' ..\n"
                            "  tostring(one and one.title) .. ' ' .. tostring(one and one.text) .. ' ' ..\n"
                            "  tostring(one and one.removed))\n"
+                           "print('named ' .. tostring(one and one.label) .. ' ' .. tostring(one and one.when_ms))\n"
                            "local two = notif.next()\n"
                            "print('two ' .. tostring(two ~= nil) .. ' ' .. tostring(two and two.removed))\n"
                            "print('three ' .. tostring(notif.next() == nil))\n"
@@ -2233,8 +2268,41 @@ void test_the_notifications_of_the_phone_are_read_one_at_a_time(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "two true true"), g_out);
   // **A record is taken out of the queue**: asking again does not give the same one twice.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "three true"), g_out);
+  // **The name the phone calls the app and the moment it was posted** (26/12/2026): a page that lists them says
+  // «Telegram» and not `org.telegram.messenger`, and the hour comes from the phone's own clock.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "named Telegram 1767225600000"), g_out);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+
+  // **The shade**: what the phone has right now, which is a snapshot and not the stream —it is there once the queue has
+  // been read—, the newest first, one per app and title —the same notification posted again is one and not two—, and a
+  // removal takes it out. And the switch of the system where the access is granted is a door of the page.
+  emu::forget_notifications();
+  emu::post_notification("org.telegram.messenger", "Telegram", "Hawise", "The sheep is out again", 1767225600000LL,
+                         false);
+  emu::post_notification("com.android.settings", "Settings", "Battery", "80%", 1767225660000LL, false);
+  emu::post_notification("org.telegram.messenger", "Telegram", "Hawise", "The sheep is out again", 1767225600000LL,
+                         true);
+  TEST_ASSERT_TRUE(add_app(storage, "shadeprobe",
+                           "{\"title\":\"Shade probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"notif\",\"sys\"],"
+                           "\"needs\":[\"notifications\"]}",
+                           "local all = notif.list()\n"
+                           "print('shade ' .. tostring(#all) .. ' ' .. tostring(all[1] and all[1].label) .. ' ' ..\n"
+                           "  tostring(all[1] and all[1].title) .. ' ' .. tostring(all[1] and all[1].app))\n"
+                           "print('ask ' .. tostring(notif.ask() ~= nil))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(80, g_out, sizeof(g_out), "run shadeprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **One left**: the one that was removed is not on the shade, and the newest of what is there is the first.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "shade 1 Settings Battery com.android.settings"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ask true"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(emu::notifications_asked(), "the page must be able to open the switch of the system");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/apps/shadeprobe/app.lua");
+  storage->remove("/apps/shadeprobe/manifest.json");
+  storage->remove("/apps/shadeprobe");
 
   // **The board that is not a phone has no table at all**, which is what `sys.caps().notifications` says: `notif` is
   // nil and a page that reads the notifications does not mount on it (docs/30, docs/50).
@@ -2283,8 +2351,20 @@ void test_the_phone_as_a_launcher_lists_its_apps_and_runs_them(void) {
                            "the model of the phone must say it is a launcher");
   static const char* const kIds[] = {"com.android.settings", "org.telegram.messenger", "com.android.deskclock"};
   static const char* const kLabels[] = {"Settings", "Telegram", "Clock"};
+  // **The picture of an app of the phone** (26/12/2026): a PNG of eight pixels with a black square inside, which is what
+  // Android hands over for the icon of one of its apps.
+  static const uint8_t kIcon[] = {
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x08, 0x08, 0x06, 0x00, 0x00, 0x00, 0xC4, 0x0F, 0xBE,
+      0x8B, 0x00, 0x00, 0x00, 0x2A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xFC, 0xFF, 0xFF, 0x3F,
+      0x03, 0x3E, 0xC0, 0x84, 0x57, 0x96, 0x81, 0x81, 0x81, 0x05, 0xC6, 0x60, 0x64, 0x64, 0x44, 0x31,
+      0xEA, 0xFF, 0xFF, 0xFF, 0x8C, 0x44, 0x99, 0x40, 0xB9, 0x02, 0x46, 0x8A, 0x7D, 0x01, 0x00, 0x97,
+      0x3A, 0x0A, 0x0B, 0xF4, 0xEB, 0x5E, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+      0x42, 0x60, 0x82,
+  };
   emu::forget_launcher();
   emu::set_launcher_apps(kIds, kLabels, 3);
+  emu::set_launcher_icon("com.android.settings", kIcon, static_cast<int>(sizeof(kIcon)));
   emu::set_launcher_is_home(true);
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -2299,6 +2379,11 @@ void test_the_phone_as_a_launcher_lists_its_apps_and_runs_them(void) {
                            "local list = launcher.apps()\n"
                            "print('apps ' .. tostring(#list) .. ' ' .. tostring(list[1].id) .. ' ' ..\n"
                            "  tostring(list[1].label) .. ' ' .. tostring(list[3].id))\n"
+                           "local png = launcher.icon('com.android.settings')\n"
+                           "print('icon ' .. tostring(png ~= nil and #png) .. ' ' ..\n"
+                           "  tostring(png ~= nil and png:sub(1, 4) == '\\137PNG'))\n"
+                           "local none, why = launcher.icon('com.android.deskclock')\n"
+                           "print('noicon ' .. tostring(none == nil) .. ' ' .. tostring(why ~= nil))\n"
                            "print('run ' .. tostring(launcher.run('org.telegram.messenger') ~= nil))\n"
                            "print('run-nothere ' .. tostring(launcher.run('no.such.app') == nil))\n"
                            "print('home ' .. tostring(launcher.home() ~= nil))\n"
@@ -2309,6 +2394,12 @@ void test_the_phone_as_a_launcher_lists_its_apps_and_runs_them(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caps true true 3"), g_out);
   // **The apps of the phone, with the words the phone calls them**: the id is what the door to start one takes.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "apps 3 com.android.settings Settings com.android.deskclock"), g_out);
+  // **The picture of an app is the PNG the phone gave**: the bytes of the file that Android drew, and an app without one
+  // is a no with its reason and not a picture of nothing (docs/30, docs/50).
+  char icon_line[64];
+  snprintf(icon_line, sizeof(icon_line), "icon %u true", static_cast<unsigned>(sizeof(kIcon)));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, icon_line), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "noicon true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "run true"), g_out);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("no.such.app", emu::last_launched_app(),
                                    "the door of the phone must have been asked for the app of the last run");
@@ -2345,6 +2436,1949 @@ void test_the_phone_as_a_launcher_lists_its_apps_and_runs_them(void) {
   opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **On the phone the two cards of the system are not there and the switches are on** (26/12/2026, the owner: *«En la
+// versió android deshabilita el desplegable superior, habilita tot, Bluetooth, wifi i gps per defecte. Recorda a treure el
+// gest també»* and *«deshabilita també el desplegable inferior, el gest i la barra inferior no visible»*): a drag down from
+// the bar and a drag up from the bottom leave no card out on the phone, the two drags stay in the queue and are the
+// page's, the band of twenty rows of the bottom is not there —the page takes the whole glass under the bar—, and a fresh
+// store of the phone comes with `wifi`, `bt` and `gps` on without writing over a decision of the person (docs/30, docs/50,
+// docs/85).
+void test_the_phone_has_no_cards_nor_the_bottom_strip(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  // **No band of the bottom**: the rows of the strip are the page's, and the glass under the bar is all of it.
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(0, kernel::bar::strip_rows(), "the phone must have no strip of the bottom");
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(0, kernel::bar::bottom_height(), "the phone must not be owed a strip of the bottom");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "dragger",
+                           "{\"title\":\"Dragger\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"android-device\"],\"permissions\":[\"console\",\"sys\",\"touch\"]}",
+                           "while true do\n"
+                           "  local g = touch.gesture()\n"
+                           "  if g ~= nil then console.print('gesture ' .. tostring(g.kind)) end\n"
+                           "  sys.delay(20):await()\n"
+                           "end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run dragger");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+
+  // **The strip of the phone**: the title of the window on the left after the hour, and the sight of the sky as its
+  // only icon (27/12/2026, the owner: *«A la barra del sistema hi ha un notch, l'ignorarem per ara, però el que si farem
+  // es posar el títol de la finestra a l'esquerra, rera l'hora amb un espai prudencial»* and *«Ningú està utilitzant
+  // bluetooth i veig l'icona a la barra de tasques... si solucionem això, hi haurá lloc per el gps»*): the notch is
+  // nobody's yet, the radios of the phone are Android's and are on all the time so their two marks only say «in use»,
+  // and the room that frees is what the sight of the sky needs to come out of the middle of the glass —where the camera
+  // hole is— (docs/50, docs/86).
+  {
+    emu::MemorySurface* glass = emu::memory_surface();
+    TEST_ASSERT_NOT_NULL(glass);
+    // **The radio is on and nobody is using it** —which on the phone is the state of a receiver that Android has
+    // switched and that no keyboard, no mouse and no scan is talking to—, and the strip has to say that it is not in use.
+    TEST_ASSERT_TRUE_MESSAGE(kernel::bt::start(nullptr), "the radio of the phone must come up for this case");
+    pump_turns(200);
+    TEST_ASSERT_TRUE_MESSAGE(kernel::bt::is_on(), "the radio of the phone is on and nobody is using it");
+    TEST_ASSERT_TRUE_MESSAGE(kernel::gps::in_use(), "the sky of the phone is talking and the strip must say so");
+    const int text_top = 6;
+    const int text_bottom = 6 + static_cast<int>(kernel::font::system_face().height) * 3;
+    // **The runs of ink of the strip's text rows**, which is where the hour, the title, the icons and the charge are.
+    int rx0[48] = {0};
+    int rx1[48] = {0};
+    int runs = 0;
+    for (uint16_t x = 0; x < glass->width() && runs < 48; ++x) {
+      bool ink = false;
+      for (int y = text_top; y < text_bottom && !ink; ++y) {
+        if (glass->level_at(x, static_cast<uint16_t>(y)) == 0) ink = true;
+      }
+      if (!ink) continue;
+      if (runs > 0 && rx1[runs - 1] == static_cast<int>(x) - 1) {
+        rx1[runs - 1] = static_cast<int>(x);
+        continue;
+      }
+      rx0[runs] = static_cast<int>(x);
+      rx1[runs] = static_cast<int>(x);
+      ++runs;
+    }
+    TEST_ASSERT_GREATER_THAN_MESSAGE(3, runs, "the strip of the phone must carry the hour, the title and the charge");
+    // **The first hole of fifteen rows or more is the air between the hour and the title**: what is left between two
+    // letters of the face is at most six, which is how the colon of the hour is told apart from the air.
+    int air = -1;
+    int after = -1;
+    for (int i = 1; i < runs; ++i) {
+      const int gap = rx0[i] - rx1[i - 1] - 1;
+      if (gap >= 15) {
+        air = gap;
+        after = i;
+        break;
+      }
+    }
+    TEST_ASSERT_GREATER_THAN_MESSAGE(0, after, "the strip of the phone must have the hour and the title");
+    // **The title begins after the hour and not in the middle of the room**: the air is the twenty rows of the phone
+    // plus the breath of the glyph, where a board —which centres the title in the span it has left— would have put it
+    // much further right (docs/50).
+    TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(18, air, "the title of the phone must begin after the hour");
+    TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(40, air, "the title of the phone must not be far from the hour");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Dragger", kernel::bar::the_title(), "the title must be the name of the app in front");
+    // **The title ends at the hole of fifteen rows or more that follows it** —the one that separates it from the
+    // icons—, and between there and the charge there is one icon: with the fan and the rune lit —they are on, nobody is
+    // using them— there would be three, and the one of the sky would be under the camera hole (docs/50, docs/86).
+    int title_end = rx1[after];
+    for (int i = after + 1; i < runs; ++i) {
+      if (rx0[i] - rx1[i - 1] - 1 >= 15) {
+        title_end = rx1[i - 1];
+        break;
+      }
+    }
+    const int charge_w = static_cast<int>(kernel::font::width("100%", 3));
+    const int charge_x = static_cast<int>(glass->width()) - 28 - static_cast<int>(kernel::bar_icons::kBatteryW) - 10 -
+                         charge_w;
+    int icons = 0;
+    int icon_x0 = 0;
+    int icon_x1 = 0;
+    for (int i = after; i < runs; ++i) {
+      if (rx0[i] < title_end || rx0[i] >= charge_x) continue;
+      ++icons;
+      icon_x0 = rx0[i];
+      icon_x1 = rx1[i];
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, icons, "the strip of the phone must have the sight of the sky and no other icon");
+    TEST_ASSERT_INT_WITHIN_MESSAGE(2, 25, icon_x1 - icon_x0 + 1, "the one icon must be the sight of the sky");
+    TEST_ASSERT_TRUE_MESSAGE(icon_x0 > static_cast<int>(glass->width()) / 2,
+                             "the sight of the sky must be clear of the middle of the glass, where the notch is");
+  }
+
+  // **The pull down from the rows of the bar**: no card, and the drag is the page's (docs/30, docs/85).
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, 200, 20));
+  pump_turns(10);
+  for (int y = 60; y <= 200; y += 35) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, 200, static_cast<uint16_t>(y)));
+    pump_turns(10);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE_MESSAGE(kernel::panel::open(), "the phone has no card of the top");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gesture drag"), g_out);
+
+  // **And the rise from the last rows of the glass**: neither the card of the bottom nor a gesture that anybody took.
+  const uint16_t tall = static_cast<uint16_t>(kernel::display::height());
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, 200, static_cast<uint16_t>(tall - 8)));
+  pump_turns(10);
+  for (int y = static_cast<int>(tall) - 40; y >= 80; y -= 40) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, 200, static_cast<uint16_t>(y)));
+    pump_turns(10);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE_MESSAGE(kernel::panel_low::open(), "the phone has no card of the bottom");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gesture drag"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The three switches of the card that is gone**: a store with no word in it comes out with them on, and a word that
+  // the person wrote is not written over (docs/30, docs/85).
+  hal::IKeyValue* nvs = hal::platform().nvs();
+  TEST_ASSERT_NOT_NULL(nvs);
+  nvs->erase("cfg", "wifi");
+  nvs->erase("cfg", "bt");
+  nvs->erase("cfg", "gps");
+  TEST_ASSERT_TRUE(emu::the_phone_switches_are_on(nvs));
+  char word[8] = {0};
+  size_t len = 0;
+  TEST_ASSERT_TRUE(nvs->get("cfg", "wifi", word, sizeof(word) - 1, len));
+  TEST_ASSERT_EQUAL_STRING("on", word);
+  word[0] = '\0';
+  TEST_ASSERT_TRUE(nvs->get("cfg", "bt", word, sizeof(word) - 1, len));
+  TEST_ASSERT_EQUAL_STRING("on", word);
+  word[0] = '\0';
+  TEST_ASSERT_TRUE(nvs->get("cfg", "gps", word, sizeof(word) - 1, len));
+  TEST_ASSERT_EQUAL_STRING("on", word);
+  // **A person who turns one of them off keeps it off**.
+  TEST_ASSERT_TRUE(nvs->set("cfg", "gps", "off", 3));
+  TEST_ASSERT_TRUE(emu::the_phone_switches_are_on(nvs));
+  word[0] = '\0';
+  TEST_ASSERT_TRUE(nvs->get("cfg", "gps", word, sizeof(word) - 1, len));
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("off", word, "the emulator wrote over the decision of a person");
+  nvs->erase("cfg", "wifi");
+  nvs->erase("cfg", "bt");
+  nvs->erase("cfg", "gps");
+
+  storage->remove("/apps/dragger/app.lua");
+  storage->remove("/apps/dragger/manifest.json");
+  storage->remove("/apps/dragger");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The screen of the phone is a picture** (26/12/2026, the owner: *«pots implementar AccessibilityService.takeScreenshot()
+// accesible a Lua ?»*): the accessibility service of the phone model gives the PNG of what the phone is showing and Lua
+// takes it into a file. **The bytes arrive in pieces** and the kernel writes them as they come, because a screen of a
+// phone is a megabyte or two and the free memory of the board is a hundred and sixty kilobytes (docs/30, docs/50,
+// docs/85).
+void test_the_phone_gives_a_picture_of_its_screen(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE_MESSAGE(hal::platform().caps().has(hal::kCapAccessibility),
+                           "the model of the phone must say it has the accessibility service of one");
+  emu::forget_accessibility();
+  // **Un PNG de dotze bytes**: el que es mira és que arribin sencers i en ordre, no que Android sàpiga comprimir.
+  static const uint8_t kPng[] = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x01, 0x02, 0x03};
+  emu::set_screenshot_png(kPng, static_cast<int>(sizeof(kPng)));
+  emu::set_accessibility_enabled(true);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "shotprobe",
+                           "{\"title\":\"Shot probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"access\",\"console\",\"fs\",\"sys\"],"
+                           "\"needs\":[\"accessibility\"]}",
+                           "local c = access.caps()\n"
+                           "print('caps ' .. tostring(sys.caps().accessibility) .. ' ' .. tostring(c.present) .. ' ' ..\n"
+                           "  tostring(c.enabled) .. ' ' .. tostring(c.screenshot))\n"
+                           "fs.mkdir('/data/shotprobe')\n"
+                           "local n, wrote = access.screenshot('/data/shotprobe/screen')\n"
+                           "print('shot ' .. tostring(n) .. ' ' .. tostring(wrote))\n"
+                           "local no, why = access.screenshot('/data/shotprobe/screen.ics')\n"
+                           "print('refused ' .. tostring(no) .. ' ' .. tostring(why and why.message))\n"
+                           "print('ask ' .. tostring(access.ask() ~= nil))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(80, g_out, sizeof(g_out), "run shotprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **What the phone says of its service**: the board has one, the person turned it on and it can give the screen.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caps true true true true"), g_out);
+  // **The picture is written where it was asked, with the extension put on it**, and the answer is how many bytes it is.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "shot 12 /data/shotprobe/screen.png"), g_out);
+  // **And the bytes are the ones the phone gave**, whole and in order: the piece that a board can hold is smaller than
+  // the picture and the file is the whole one.
+  hal::Stat kept;
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/shotprobe/screen.png", kept), "the picture must be on the disk");
+  TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(sizeof(kPng)), kept.size);
+  char picture[32];
+  TEST_ASSERT_TRUE(read_text(storage, "/data/shotprobe/screen.png", picture, sizeof(picture)));
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, memcmp(kPng, picture, sizeof(kPng)), "the bytes of the file are not the picture");
+  // **A picture of the phone is a PNG**: another extension is refused with its reason, and the file is not made.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "refused nil a picture of the phone goes out as .png"), g_out);
+  hal::Stat refused;
+  TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/shotprobe/screen.ics", refused),
+                            "a refused picture must not leave a file behind");
+  // **And the switch of Android is a door of the page** (docs/30, docs/85).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ask true"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(emu::accessibility_asked(), "the page must be able to open the switch of the system");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **A board that is not a phone has no table at all**: `sys.caps().accessibility` is false and `access` is nil.
+  storage->remove("/apps/shotprobe/app.lua");
+  TEST_ASSERT_TRUE(add_app(storage, "shotprobe",
+                           "{\"title\":\"Shot probe\",\"version\":\"0.2.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\"]}",
+                           "print('paper ' .. tostring(sys.caps().accessibility) .. ' ' .. tostring(access))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  emu::Options paper = emu::options();
+  paper.board = "m5stack-paper";
+  paper.display = true;
+  emu::set_options(paper);
+  kernel::boot(hal::platform());
+  pump_captured(80, g_out, sizeof(g_out), "run shotprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paper false nil"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/shotprobe/app.lua");
+  storage->remove("/apps/shotprobe/manifest.json");
+  storage->remove("/apps/shotprobe");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/shotprobe", gone);
+  emu::forget_accessibility();
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The structure of the window in front of the phone and the events sent to its controls** (27/12/2026, the owner:
+// *«Usem les funcions d'asistencia d'android per obtenir l'estructura de les apps i poder interactuar amb els controls
+// UI enviant-los events. També servirà perqué un LLM gstioni el teléfono. Crea una app Lua per provar que funciona»*):
+// `access.tree()` is one record per node —what it says, what it is, where it is and what it can be told to do— and
+// `access.act()` and `access.global()` are the events (docs/30, docs/50, docs/85).
+void test_the_phone_gives_the_tree_of_its_windows_and_takes_its_events(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE_MESSAGE(hal::platform().caps().has(hal::kCapAccessibility),
+                           "the model of the phone must say it has the accessibility service of one");
+  emu::forget_accessibility();
+  // **The tree of a window of the phone**: its package, three nodes and the flags of what each one is —a frame that is
+  // not clickable, a title that says `Battery` and can be clicked, and a button that is described and can be held—.
+  static const char kTree[] =
+      "w=com.android.settings\n"
+      "0\t-1\t0\tandroid.widget.FrameLayout\t\t\t\t0\t0\t1080\t2400\tfeV\n"
+      "1\t0\t1\tandroid.widget.TextView\tBattery\t\tcom.android.settings:id/title\t40\t200\t600\t80\tceV\n"
+      "2\t0\t1\tandroid.widget.Button\t\tOpen settings\tcom.android.settings:id/open\t40\t400\t600\t120\tcleV\n";
+  emu::set_accessibility_tree(kTree);
+  emu::set_accessibility_enabled(true);
+  TEST_ASSERT_TRUE_MESSAGE(emu::emu_accessibility()->caps().tree,
+                           "the phone must say it gives the tree of its windows");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  const auto a_probe = [&](const char* body) {
+    char source[1024];
+    snprintf(source, sizeof(source),
+             "{\"title\":\"Tree probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+             "\"boards\":[\"esp32\"],\"permissions\":[\"access\",\"console\",\"sys\"],"
+             "\"needs\":[\"accessibility\"]}");
+    storage->remove("/apps/treeprobe/app.lua");
+    TEST_ASSERT_TRUE(add_app(storage, "treeprobe", source, body));
+  };
+
+  // **The tree is that of the window of the phone**: the package it belongs to, how many nodes there are and the words
+  // and the rectangle of every one of them (docs/30, docs/50).
+  a_probe("local t = access.tree()\n"
+          "print('window ' .. tostring(t.window) .. ' ' .. tostring(t.count))\n"
+          "for i = 1, #t do\n"
+          "  local n = t[i]\n"
+          "  print(string.format('node %d %d %d %s [%s] [%s] %s %d,%d %dx%d c=%s l=%s e=%s', n.id, n.parent,\n"
+          "    n.depth, tostring(n.class), tostring(n.text), tostring(n.desc), tostring(n.res), n.x, n.y,\n"
+          "    n.w, n.h, tostring(n.click), tostring(n.long_click), tostring(n.enabled)))\n"
+          "end\n"
+          "print('click ' .. tostring(access.act(2, 'click') ~= nil))\n"
+          "while true do sys.delay(20):await() end\n");
+  pump_captured(80, g_out, sizeof(g_out), "run treeprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "window com.android.settings 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "node 0 -1 0 android.widget.FrameLayout [] []  0,0 1080x2400 c=false l=false e=true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "node 1 0 1 android.widget.TextView [Battery] [] com.android.settings:id/title 40,200 600x80 "
+                    "c=true l=false e=true"),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "node 2 0 1 android.widget.Button [] [Open settings] com.android.settings:id/open 40,400 600x120 "
+                    "c=true l=true e=true"),
+      g_out);
+  // **And the click is the event of the control that was named** (docs/30, docs/85).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "click true"), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("click 2", emu::accessibility_action(),
+                                   "the click must be the one of the control named");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The words typed into a control** are the second door: they cross with the event (docs/30, docs/85).
+  a_probe("print('set ' .. tostring(access.act(1, 'set_text', 'hola') ~= nil))\n"
+          "while true do sys.delay(20):await() end\n");
+  pump_captured(80, g_out, sizeof(g_out), "run treeprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "set true"), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("set_text 1 hola", emu::accessibility_action(),
+                                   "the words must travel with the event");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **An action the phone does not know is refused with its reason and nothing leaves the board**: what the phone has
+  // in its hand is still the event of before (docs/30, docs/85).
+  a_probe("local no, why = access.act(1, 'press')\n"
+          "print('refused ' .. tostring(no) .. ' ' .. tostring(why and why.message))\n"
+          "while true do sys.delay(20):await() end\n");
+  pump_captured(80, g_out, sizeof(g_out), "run treeprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "refused nil that is not an action a control of the phone knows"), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("set_text 1 hola", emu::accessibility_action(),
+                                   "a refused action must send nothing to the phone");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And an action of the system** is the third door: the way back, the home, the recent apps and the shade (docs/30).
+  a_probe("print('global ' .. tostring(access.global('back') ~= nil))\n"
+          "while true do sys.delay(20):await() end\n");
+  pump_captured(80, g_out, sizeof(g_out), "run treeprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "global true"), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("global back", emu::accessibility_action(),
+                                   "the action of the system must be the one asked");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The app of the repository reads that tree and presses the control a finger names** (27/12/2026): the page says the
+  // window in front and how many nodes it has, and a finger on the row of a control that can be pressed sends its event
+  // (docs/30, docs/50, docs/85).
+  storage->mkdir("/apps/phoneui");
+  storage->mkdir("/apps/phoneui/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/phoneui/phoneui.lua", "/apps/phoneui/phoneui.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/phoneui/manifest.json", "/apps/phoneui/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/phoneui/res/icon.png", "/apps/phoneui/res/icon.png"));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  use_board_with_fingers("android-device");
+  emu::forget_accessibility();
+  emu::set_accessibility_tree(kTree);
+  emu::set_accessibility_enabled(true);
+  pump_captured(400, g_out, sizeof(g_out), "run phoneui");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "phoneui: 3 nodes of com.android.settings"), g_out);
+  // **A finger on the row of the button makes the phone press it**: the third card of the list is the node 2, which is
+  // the one the tree says can be clicked (docs/30, docs/85).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int line3 = kernel::ui::font_line_height(-1, 3);
+  const int line4 = kernel::ui::font_line_height(-1, 4);
+  const int top = 12 + 56 + line3 + 4 + 2 * line4 + 8;
+  const int row_h = 5 + line4 + 2 + line3 + 5;
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 120),
+               static_cast<uint16_t>(view.y + top + 2 * row_h + row_h / 2));
+  pump_turns(120);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "phoneui: click 2 -> done"), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("click 2", emu::accessibility_action(),
+                                   "the finger on a row must send the event of that control to the phone");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/apps/phoneui/phoneui.lua");
+  storage->remove("/apps/phoneui/manifest.json");
+  storage->remove("/apps/phoneui/res/icon.png");
+  storage->remove("/apps/phoneui/res");
+  storage->remove("/apps/phoneui");
+
+  storage->remove("/apps/treeprobe/app.lua");
+  storage->remove("/apps/treeprobe/manifest.json");
+  storage->remove("/apps/treeprobe");
+  emu::forget_accessibility();
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **A POST that carries something** (26/12/2026, the owner: *«Fer un app de xat per LLM's DeepSeek»*): the JSON of a
+// request and the headers an API asks for reach the wire whole, and a body that does not fit is refused with its own
+// reason and nothing is sent (docs/30, docs/50, docs/85).
+void test_a_post_carries_a_body_and_its_headers(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.wifi_absent = false;
+  opts.wifi_ms = 20;
+  opts.http_fake = true;
+  opts.http_ms = 20;
+  opts.http_status = 200;
+  // **The answer of the model, with the two things a JSON writer does to a paragraph** (26/12/2026): a letter outside
+  // ASCII is sent as `\u00e9` and the answer of two kilobytes is longer than any buffer of a size chosen here, so the
+  // value of `content` has to arrive decoded and whole (docs/30).
+  static char long_answer[2048];
+  int wrote = snprintf(long_answer, sizeof(long_answer),
+                       "{\"choices\":[{\"message\":{\"content\":\"ol\\u00e9 ");
+  for (int i = 0; i < 1200; ++i) long_answer[wrote++] = 'z';
+  snprintf(long_answer + wrote, sizeof(long_answer) - static_cast<size_t>(wrote), " END\"}}]}");
+  opts.http_body = long_answer;
+  emu::set_options(opts);
+  open_the_wifi_key();
+  pump_captured(20, g_out, sizeof(g_out), "wifi forget");
+  pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  // **The body that does not fit is one byte over the cap of this build** (27/12/2026): the cap is `LUNOK_POST_CAP`,
+  // two kilobytes on the boards and sixteen on the emulator and the phone, and a case that says 3000 would be a body
+  // that fits and a red that lies.
+  char too_big[64] = {0};
+  snprintf(too_big, sizeof(too_big), "%d", static_cast<int>(LUNOK_POST_CAP) + 200);
+  char probe[2048];
+  snprintf(probe, sizeof(probe),
+           "local body = '{\"model\":\"deepseek-chat\",\"messages\":"
+           "[{\"role\":\"system\",\"content\":\"be brief\"}]}'\n"
+           "local r = http.post('https://api.deepseek.com/chat/completions', {body = body, ms = 5000,\n"
+           "  headers = {Authorization = 'Bearer sk-test', ['Content-Type'] = 'application/json'}}):await()\n"
+           "print('answer ' .. tostring(r.status))\n"
+           "print('got ' .. tostring(json.get_string(r.body, 'content')))\n"
+           "local ok, why = pcall(function()\n"
+           "  return http.post('https://api.deepseek.com/chat/completions', {body = string.rep('x', %s),\n"
+           "    headers = {Authorization = 'Bearer sk-test'}}):await()\n"
+           "end)\n"
+           "print('refused ' .. tostring(ok) .. ' ' .. tostring(type(why) == 'table' and why.code or why))\n"
+           "while true do sys.delay(20):await() end\n",
+           too_big);
+  TEST_ASSERT_TRUE(add_app(storage, "postprobe",
+                           "{\"title\":\"Post probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"http\",\"json\",\"sys\"]}",
+                           probe));
+  pump_captured(300, g_out, sizeof(g_out), "run postprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "answer 200"), g_out);
+  // **The body and the two headers reached the wire whole**: the JSON with its model and its message, and the key.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(emu::http_asked_body(), "\"model\":\"deepseek-chat\""), emu::http_asked_body());
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(emu::http_asked_body(), "be brief"), emu::http_asked_body());
+  TEST_ASSERT_EQUAL_STRING("Bearer sk-test", emu::http_asked_header("Authorization"));
+  TEST_ASSERT_EQUAL_STRING("application/json", emu::http_asked_header("Content-Type"));
+  // **And the value of `content` arrives decoded and whole**: the `\u00e9` is the letter it is and the last word of a
+  // paragraph of two kilobytes is there (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "got ol"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "u00e9"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "zzz"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " END"), g_out);
+  // **And a body that does not fit is refused with its own reason** and nothing is sent.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "refused false E_TOOBIG"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/postprobe/app.lua");
+  storage->remove("/apps/postprobe/manifest.json");
+  storage->remove("/apps/postprobe");
+  pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
+  opts.wifi_absent = true;
+  opts.http_fake = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The chat app** (26/12/2026, the owner: *«Fer un app de xat per LLM's DeepSeek: A la vista un log de text i una caixa de
+// text, a la roda dentada; settings: URL, api key i prompt»*): the real app of the repository. The page says the
+// conversation is empty and that the key is there (the settings of a phone the test wrote), the gear opens the page of
+// the settings and the back key of the system comes back to the chat (docs/30, docs/93).
+void test_the_chat_app_opens_and_its_settings_come_and_go(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  // **The wire of the case is the fake one** (27/12/2026): the last phase of this case speaks to the speech service, and a
+  // page only leaves a board that has a radio and a network it knows (docs/50, docs/85).
+  emu::Options opts = emu::options();
+  opts.wifi_absent = false;
+  opts.wifi_ms = 20;
+  opts.http_fake = true;
+  opts.http_ms = 20;
+  opts.http_status = 200;
+  opts.http_body = nullptr;
+  emu::set_options(opts);
+  // **The app is of the phone** (27/12/2026, the owner: *«aquesta app es per android-device»*): its manifest names that
+  // board and no other, so the case runs on it —a page of 540x960 with fingers— (docs/40, docs/50).
+  use_board_with_fingers("android-device");
+  open_the_wifi_key();
+  pump_captured(20, nullptr, 0, "wifi forget");
+  pump_captured(400, nullptr, 0, "wifi add casa secret");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/chat");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/chat.lua", "/apps/chat/chat.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/manifest.json", "/apps/chat/manifest.json"));
+  // **The two marks of a message are copies in the room of the app** (docs/70): a page that names `/res/person.png`
+  // reads `/apps/chat/res/person.png`, and without the file the canvas draws nothing and says nothing.
+  storage->mkdir("/apps/chat/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/person.png", "/apps/chat/res/person.png"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/robot.png", "/apps/chat/res/robot.png"));
+  // **The three settings in the ground of the app**: what a person typed once lives in `fs.data` and not in the state
+  // (docs/45, docs/70).
+  storage->mkdir("/data/chat");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\"}"));
+
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 0 messages, key there"), g_out);
+
+  // **The box of the message and its key are ink on the page of the chat**: the band of the bottom has ink, which is what
+  // makes the check after the gear mean something (docs/90).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const auto ink_in_the_row_of_the_message = [&view]() {
+    int count = 0;
+    const uint16_t top = static_cast<uint16_t>(view.height - 114);
+    for (uint16_t y = top; y < static_cast<uint16_t>(top + 80) && y < view.height; ++y) {
+      for (uint16_t x = 20; x < static_cast<uint16_t>(view.width - 20); ++x) {
+        if (page_level(x, y) != 15) ++count;
+      }
+    }
+    return count;
+  };
+  TEST_ASSERT_TRUE_MESSAGE(ink_in_the_row_of_the_message() > 0, "the box of the message must be drawn");
+
+  // **The app opens with the band of the keyboard on the box** (26/12/2026, the owner: *«al obrir l'app posa focus a la
+  // caixa de text»*): a finger on the conversation closes it and the page is whole again (docs/30, docs/90).
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the app must open with the band on the box");
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2), static_cast<uint16_t>(view.y + 200));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed up after a finger on the conversation");
+
+  // **A finger on the box of the message brings the band and the page is made shorter** (26/12/2026, the owner: *«Al xat
+  // en quant toques la caixa, es desplaça sobre el teclat! Revisa com es redueix la vista del programa per encabir el
+  // teclat i al amagar-se es restaura»*): the band is the system's and the app is told with `on_resize`.
+  const uint16_t full = kernel::ui::height();
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2),
+               static_cast<uint16_t>(view.y + view.height - 114 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the message did not bring the band");
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(static_cast<int>(full), static_cast<int>(kernel::ui::height()),
+                                    "the band took no row of the view");
+  // **And the band still types into the box after the page was made shorter**: a page that threw its controls away there
+  // threw away the box that was being written into — no caret, no target, and a band that types nowhere (docs/30, docs/90).
+  TEST_ASSERT_TRUE_MESSAGE(luabind::ui_keyboard_has_target(),
+                           "the band lost the box when the page made room for it");
+  luabind::ui_keyboard_typed('h');
+  pump_turns(60);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **The band goes and the view comes back whole**: a finger far from the box — the conversation herself — closes it.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2), static_cast<uint16_t>(view.y + 200));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed up after a finger far from the box");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(static_cast<int>(full), static_cast<int>(kernel::ui::height()),
+                                "the page did not get its rows back");
+  TEST_ASSERT_TRUE_MESSAGE(ink_in_the_row_of_the_message() > 0, "the box of the message came back without ink");
+
+  // **A finger on the gear** (nine millimetres at the top right) opens the page of the settings.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width - 20 - 42), static_cast<uint16_t>(view.y + 12 + 42));
+  pump_turns(120);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: settings"), g_out);
+  // **And the page before is not under it** (26/12/2026, found on the phone): a control that was not released —a list with
+  // a nil in it and `ipairs` stopping at the hole— left the box of the message and the `Send` key painted under the
+  // settings. The row of the message is paper again (docs/90).
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, ink_in_the_row_of_the_message(), "the chat page is still under the settings");
+  // **And the back key of the system**, nine millimetres at the top left, comes back to the chat.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 16 + 42), static_cast<uint16_t>(view.y + 12 + 42));
+  pump_turns(120);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 0 messages, key there"), g_out);
+
+  // **A word in the box and a finger on the arrow of the right** (26/12/2026, the owner: *«Enlloc d' un botó amb la
+  // paraula "Send" usa una icona d'una fletxa cap a la dreta»*): the conversation is a canvas of the log with the mark of
+  // who wrote beside the words. With the key of the settings empty the app answers with a line of its own instead of
+  // asking the service, which is what lets the test see the log painted (docs/45, docs/90).
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"\","
+                              "\"prompt\":\"be brief\"}"));
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 0 messages, no key"), g_out);
+  const auto ink_in_the_log = [&view]() {
+    int count = 0;
+    const uint16_t top = 108;
+    for (uint16_t y = top; y < static_cast<uint16_t>(top + 68) && y < view.height; ++y) {
+      for (uint16_t x = 20; x < static_cast<uint16_t>(view.width - 20); ++x) {
+        if (page_level(x, y) != 15) ++count;
+      }
+    }
+    return count;
+  };
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, ink_in_the_log(), "the conversation must be empty at first");
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2),
+               static_cast<uint16_t>(view.y + kernel::ui::height() - 114 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the message did not bring the band again");
+  luabind::ui_keyboard_typed('h');
+  pump_turns(60);
+  capture_begin();
+  const auto a_finger_on_the_arrow = [&]() {
+    press_finger(panel, static_cast<uint16_t>(view.x + view.width - 20 - 42),
+                 static_cast<uint16_t>(view.y + kernel::ui::height() - 114 + 42));
+    pump_turns(200);
+  };
+  a_finger_on_the_arrow();
+  // **A finger on the page with the band up closes the band first** (docs/30): the second one is the arrow.
+  if (ink_in_the_log() == 0) a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(ink_in_the_log() > 0, "the message of the conversation must be painted on the canvas");
+  // **And the mark of who wrote it is inside the bubble**, in the square of air at its top left: the picture of an app's
+  // room is `/res/<name>.png` —a page that asks for `/res/icons/<name>.png` asks its own room and there is nothing
+  // there— and the canvas answers nothing at all when the file is not where it says (docs/30, docs/70).
+  const auto ink_of_the_mark = [&view]() {
+    int count = 0;
+    for (uint16_t y = 118; y < static_cast<uint16_t>(172) && y < view.height; ++y) {
+      for (uint16_t x = 20; x < static_cast<uint16_t>(62); ++x) {
+        if (page_level(x, y) != 15) ++count;
+      }
+    }
+    return count;
+  };
+  TEST_ASSERT_TRUE_MESSAGE(ink_of_the_mark() > 0, "the mark of the message must be drawn inside its bubble");
+
+  // **The settings page washes what was under it** (26/12/2026, the owner: *«La vista de Settings de Chat no neteja la
+  // vista abans de dibuixar els controls»*): the band of paper between the box of the URL and the word of the key is a
+  // place no control paints, and the bubbles of the conversation above it are the first thing that stays there when the
+  // page does not wash what was before. The band is asked here and not before, because a conversation with no message
+  // has no ink to leave behind (docs/30, docs/90).
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width - 20 - 42), static_cast<uint16_t>(view.y + 12 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: settings"), g_out);
+  {
+    int count = 0;
+    const int gap_top = 104 + kernel::ui::font_line_height(-1, 3) + 2 + 84;
+    for (uint16_t y = static_cast<uint16_t>(gap_top + 1);
+         y < static_cast<uint16_t>(gap_top + 11) && y < view.height; ++y) {
+      for (uint16_t x = 24; x < static_cast<uint16_t>(view.width - 24); ++x) {
+        if (page_level(x, y) != 15) ++count;
+      }
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, count, "the settings page did not wash what was under it");
+  }
+  // **And the back key of the system brings the conversation back**.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 16 + 42), static_cast<uint16_t>(view.y + 12 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(ink_in_the_log() > 0, "the conversation must come back from the settings");
+
+  // **The conversations are documents** (26/12/2026, the owner: *«El botó "+" obre un xat net. (l'anterior es guarda a
+  // disc i es pot seleccionar al desplegable per recuperar-lo)»*): the conversation that is on the glass is a file of the
+  // ground of the app, the `+` of the top left starts a clean one and the key of the name unfolds the list of the kept
+  // ones and brings one back (docs/45, docs/70).
+  hal::Stat saved;
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/chat/chats/1.txt", saved),
+                           "the conversation must be kept as a document of the app");
+  const auto a_finger_in_the_top = [&](uint16_t x_in_the_view) {
+    press_finger(panel, static_cast<uint16_t>(view.x + x_in_the_view), static_cast<uint16_t>(view.y + 12 + 42));
+    pump_turns(200);
+  };
+  capture_begin();
+  a_finger_in_the_top(20 + 42);
+  if (ink_in_the_log() > 0) a_finger_in_the_top(20 + 42);  // the first finger closed the band of the keyboard
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, ink_in_the_log(), "the + must open a clean conversation");
+
+  // **The field of the top unfolds a card with the pencil and the bin on every row** (26/12/2026, the owner:
+  // *«"NOM SESSIO ACTUAL [Llapis] [escombraríes]" a cada linia del desplegable»*): a card of the app in the middle of the
+  // glass —twelve pixels of air, the title, twelve more and a row of nine millimetres per session— and the name of the
+  // row is the door that opens it (docs/30, docs/90, docs/94).
+  const int line_body = kernel::ui::font_line_height(-1, 4);
+  const int card_w = (static_cast<int>(view.width) - 2 * 20 < 480) ? (static_cast<int>(view.width) - 2 * 20) : 480;
+  const int card_h = 12 + line_body + 12 + 84 + 12;
+  const int card_x = (static_cast<int>(view.width) - card_w) / 2;
+  const int card_y = (static_cast<int>(view.height) - card_h) / 2;
+  const int inside = 12 + 3;
+  const int name_w = card_w - 2 * inside - 2 * 84;
+  const int row_y = 12 + line_body + 12;
+  const auto a_finger_on_the_row = [&](int what) {
+    // 0 is the name of the row, 1 the pencil and 2 the bin.
+    const int at_x = card_x + inside + ((what == 0) ? name_w / 2 : (name_w + (what == 1 ? 42 : 84 + 42)));
+    press_finger(panel, static_cast<uint16_t>(view.x + at_x),
+                 static_cast<uint16_t>(view.y + card_y + row_y + 42));
+    pump_turns(300);
+  };
+  capture_begin();
+  a_finger_in_the_top(view.width / 2);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: chats 1"), g_out);
+
+  // **A finger outside the card closes it** (26/12/2026, the owner: *«Si l' usuari toca fora del recuadre de la llista de
+  // sessions, es tanca el desplegable»*): the card is a stop of the walk like the cards of the system —a canvas says
+  // `focusable` to be one—, so the tap that hits no door is its `on_cancel` and the rings of its frame go back to paper
+  // (docs/30, docs/90).
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, page_level(static_cast<uint16_t>(card_x), static_cast<uint16_t>(card_y)),
+                                "the frame of the card must be ink while it is up");
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 20), static_cast<uint16_t>(view.y + view.height - 20));
+  pump_turns(300);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(15, page_level(static_cast<uint16_t>(card_x), static_cast<uint16_t>(card_y)),
+                                "a finger outside the card must close it");
+  // **And the field opens it again**, since a card that cannot come back is as lost as one that never closes.
+  capture_begin();
+  a_finger_in_the_top(view.width / 2);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, page_level(static_cast<uint16_t>(card_x), static_cast<uint16_t>(card_y)),
+                                "the field must unfold the card again");
+
+  // **The name of the row opens the session and it comes back whole**.
+  capture_begin();
+  a_finger_on_the_row(0);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 1 messages, no key"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(ink_in_the_log() > 0, "the conversation of the file must come back to the glass");
+
+  // **The rename, and the return of the band as its `Keep`** (26/12/2026, the owner: *«Al fer rename del nom de sessió i
+  // polsa <enter> peta»*): the dropdown asks `Rename`, the page opens with the band on the box of the name, a letter goes
+  // in and the enter of the band ends the edition —and the app hears `on_enter` and names the file again— (docs/30).
+  capture_begin();
+  a_finger_in_the_top(view.width / 2);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **The pencil of the row is the door of the rename**.
+  capture_begin();
+  a_finger_on_the_row(1);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: rename 1"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the page of the rename opens with the band on the name");
+  TEST_ASSERT_TRUE_MESSAGE(luabind::ui_keyboard_has_target(), "the band must have the box of the name as its target");
+  luabind::ui_keyboard_typed('x');
+  pump_turns(60);
+  capture_begin();
+  luabind::ui_keyboard_typed(13);
+  pump_turns(300);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "on_enter:"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the enter of the band must end the edition");
+  // **The chat is back and the file of the conversation has the name that was written**, letter by letter.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 1 messages, no key"), g_out);
+  char named[128] = {0};
+  hal::FileSlot named_slot;
+  TEST_ASSERT_TRUE(storage->open("/data/chat/chats/1.txt", hal::OpenMode::kRead, named_slot));
+  storage->read(named_slot, named, sizeof(named) - 1);
+  storage->close(named_slot);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(named, "name=Chat 1x"), named);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The window follows the far end as the conversation fills it and as the band takes the bottom of the glass**
+  // (27/12/2026, the owner: *«Quan el log es va quedant sense espai has de fer scroll del xat per deixar espai a la
+  // seguent interacció. Si una bombolla toca el fons de la vista, ha de pujar tot el xat per poder-hi cabre»*): a
+  // conversation taller than the canvas is walked to its end, and when the band of the keyboard shortens the canvas
+  // the whole chat comes up with it instead of leaving the last bubble under the edge (docs/30, docs/90).
+  {
+    char long_chat[1024];
+    int at = snprintf(long_chat, sizeof(long_chat), "name=Long\n");
+    for (int i = 0; i < 16 && at < static_cast<int>(sizeof(long_chat)) - 40; ++i) {
+      at += snprintf(long_chat + at, sizeof(long_chat) - at, "a\tmessage %d of the log\n", i);
+    }
+    TEST_ASSERT_TRUE(write_text(storage, "/data/chat/chats/1.txt", long_chat));
+  }
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 16 messages, no key"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the app opens with the band on the box");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char state_short[256] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("chat", "state", state_short, sizeof(state_short) - 1) > 0,
+                           "the app must save its state when it closes");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state_short, "skip="), state_short);
+  // **The band goes and comes back and the window is on the far end of the short one again**: the band takes the
+  // bottom, the canvas is shorter, and a window kept from the taller one would leave bubbles under the edge.
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2), static_cast<uint16_t>(view.y + 200));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the finger on the conversation did not close the band");
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2),
+               static_cast<uint16_t>(view.y + kernel::ui::height() - 114 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the message did not bring the band back");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char state_again[256] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(kernel::session::copy("chat", "state", state_again, sizeof(state_again) - 1) > 0,
+                           "the app must save its state when it closes");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state_again, "skip="), state_again);
+  const long skip_short = strtol(strstr(state_short, "skip=") + 5, nullptr, 10);
+  const long skip_again = strtol(strstr(state_again, "skip=") + 5, nullptr, 10);
+  TEST_ASSERT_TRUE_MESSAGE(skip_short > 0, "a conversation taller than the canvas must be walked to its end");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(static_cast<int>(skip_short), static_cast<int>(skip_again),
+                                "the window did not come up when the band took the bottom of the glass");
+
+  // **A letter that slides the window of the box paints the whole box** (27/12/2026, the owner: *«Bug a caixa de text
+  // UI, al omplir de lletres la caixa, el cursor es queda a l'últim lloc i el text va fent scroll cap a l'esquerra
+  // (bieeen!) però no ho fa amb tota la caixa de text, només amb les últimes lletres i queda raro»*): the damage of a key
+  // is the cells around the caret while the line has room, and the whole box from the letter that takes the front of
+  // the text away —the box of the chat is 308x84 and a line that slides under a damage of forty pixels leaves the
+  // letters it dropped on the glass— (docs/30, docs/90).
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the app opens with the band on the box");
+  for (int i = 0; i < 12; ++i) {
+    luabind::ui_keyboard_typed('a');
+    pump_turns(20);
+  }
+  capture_begin();
+  luabind::ui_keyboard_typed('a');
+  pump_turns(120);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(15000, painted_pixels(g_out),
+                                   "a letter that scrolls the window must paint the whole box");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The key of the microphone records and the service writes it down** (27/12/2026, the owner: *«Capturar audio amb el
+  // botó del micròfon. Un cop tinguis l'audio (mono) l'envíes a deepseek … mira bé la documentació per no enviar mes
+  // dades de les necessaries per obtenir la transcripció»*): one `multipart/form-data` request to `/v1/tools/asr` with
+  // the sound in the `file` field, and what travels is the least a transcription needs — sixteen bits a sample, one
+  // channel, sixteen thousand hertz, and only as long as the person spoke (docs/30, docs/86).
+  static const char kSpeech[] = "{\"request_id\":\"r1\",\"text\":\"hola que tal\",\"duration_ms\":2200}";
+  opts = emu::options();
+  opts.http_body = kSpeech;
+  emu::set_options(opts);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\",\"agent\":0}"));
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the app opens with the band on the box");
+  const auto a_finger_on_the_mic = [&]() {
+    press_finger(panel, static_cast<uint16_t>(view.x + 12 + 42),
+                 static_cast<uint16_t>(view.y + kernel::ui::height() - 114 + 42));
+    pump_turns(200);
+  };
+  capture_begin();
+  a_finger_on_the_mic();
+  a_finger_on_the_mic();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: spoken 15000 ms -> hola que tal"), g_out);
+  {
+    const char* spoken = emu::http_asked_body();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("https://api.deepseek.com/v1/tools/asr", emu::http_asked_url(),
+                                     "the recording must go to the speech service");
+    TEST_ASSERT_EQUAL_STRING("Bearer sk-test", emu::http_asked_header("Authorization"));
+    TEST_ASSERT_EQUAL_STRING("multipart/form-data; boundary=lunokos-voice",
+                             emu::http_asked_header("Content-Type"));
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(spoken, "Content-Disposition: form-data; name=\"file\"; filename=\"voice.wav\""),
+                                 spoken);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(spoken, "Content-Type: audio/wav"), spoken);
+    // **The WAV is sixteen bits a sample, one channel and sixteen thousand hertz** — the wideband of a voice note of the
+    // phone, which is what a recogniser hears well (docs/86).
+    const char* wav = strstr(spoken, "RIFF");
+    TEST_ASSERT_NOT_NULL_MESSAGE(wav, spoken);
+    TEST_ASSERT_EQUAL_MEMORY_MESSAGE("WAVEfmt ", wav + 8, 8, "the header of the recording is not a WAV");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, static_cast<int>(static_cast<unsigned char>(wav[22])), "the sound must be mono");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(16000, static_cast<int>(static_cast<unsigned char>(wav[24])) |
+                                             (static_cast<int>(static_cast<unsigned char>(wav[25])) << 8),
+                                  "the sound must be sixteen thousand hertz");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(16, static_cast<int>(static_cast<unsigned char>(wav[34])),
+                                  "the sound must be sixteen bits a sample");
+    // **And no more than what was said**: fifteen seconds at sixteen thousand hertz are four hundred and eighty thousand
+    // bytes of sound and the rest is the envelope of the form (docs/86).
+    TEST_ASSERT_TRUE_MESSAGE(static_cast<int>(strlen(spoken)) < 481000,
+                             "the request carries more sound than the recording has");
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And a phone of Android 10 and on records Ogg Opus** (27/12/2026, the owner: *«I no pot ser que android tingui ja la
+  // possibilitat de rebre en opus?»*): the file the platform wrote travels as it is —sixty-four bytes of a case that
+  // begin with the mark of the container— with no header of a WAV put on it, and the part of the form says `voice.ogg`
+  // and `audio/ogg` (docs/30, docs/86).
+  emu::set_mic_opus(true);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  capture_begin();
+  a_finger_on_the_mic();
+  // **The recorder of an Ogg file is counted by the clock**, and a recording shorter than two hundred milliseconds is
+  // «nothing was recorded» (docs/30, docs/86).
+  {
+    const int64_t until = pal::system().millis() + 400;
+    while (pal::system().millis() < until) pump_turns(10);
+  }
+  a_finger_on_the_mic();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: spoken"), g_out);
+  {
+    const char* spoken = emu::http_asked_body();
+    TEST_ASSERT_NOT_NULL_MESSAGE(
+        strstr(spoken, "Content-Disposition: form-data; name=\"file\"; filename=\"voice.ogg\""), spoken);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(spoken, "Content-Type: audio/ogg"), spoken);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(spoken, "OggS"), "the file of the recording must travel as the platform wrote it");
+    TEST_ASSERT_NULL_MESSAGE(strstr(spoken, "RIFF"), "an Ogg file must not be dressed as a WAV");
+    // **And the bytes are the whole file and nothing else**: forty-four bytes of a WAV header would be there if the
+    // kernel had built one (docs/86).
+    const char* inside = strstr(spoken, "\r\n\r\n");
+    TEST_ASSERT_NOT_NULL_MESSAGE(inside, spoken);
+    TEST_ASSERT_EQUAL_MEMORY_MESSAGE("OggS", inside + 4, 4, "the part must begin where the sound begins");
+  }
+  emu::set_mic_opus(false);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/chat/res/person.png");
+  storage->remove("/apps/chat/res/robot.png");
+  storage->remove("/apps/chat/res");
+  remove_app_lua(storage, "apps/chat", "/apps/chat");
+  storage->remove("/apps/chat/manifest.json");
+  storage->remove("/apps/chat");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/chat", gone);
+  use_board("android-device");
+}
+
+// **The agent mode of the chat** (26/12/2026, the owner: *«a settings vull un toggle que digui "Agent mode" … l' LLM
+// rebrà la llista de tools i podrà fer crides (hem de filtrar bé la resposta per trobar les crides a tools)»*): with the
+// toggle on the app speaks to the Responses API of the service, the answer is read item by item —a `function_call` is
+// found in its own slice and not by the words of the text— and the tool runs inside the folder of the agent. A path that
+// climbs out of it is refused before the disk sees it (docs/30, docs/50, docs/70).
+void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  static const char kCall[] =
+      "{\"id\":\"resp_1\",\"object\":\"response\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_1\","
+      "\"call_id\":\"call_1\",\"name\":\"write_file\",\"arguments\":"
+      "\"{\\\"path\\\":\\\"notes.txt\\\",\\\"text\\\":\\\"hola\\\"}\"}]}";
+  emu::Options opts = emu::options();
+  opts.wifi_absent = false;
+  opts.wifi_ms = 20;
+  opts.http_fake = true;
+  opts.http_ms = 20;
+  opts.http_status = 200;
+  opts.http_body = kCall;
+  emu::set_options(opts);
+  use_board_with_fingers("android-device");
+  open_the_wifi_key();
+  pump_captured(20, nullptr, 0, "wifi forget");
+  pump_captured(400, nullptr, 0, "wifi add casa secret");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/chat");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/chat.lua", "/apps/chat/chat.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/manifest.json", "/apps/chat/manifest.json"));
+  storage->mkdir("/apps/chat/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/person.png", "/apps/chat/res/person.png"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/robot.png", "/apps/chat/res/robot.png"));
+  // **The toggle is on** (`"agent":1` of the settings) and the key of the service is there.
+  storage->mkdir("/data/chat");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\",\"agent\":1}"));
+
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: 0 messages, key there"), g_out);
+
+  // **A word in the box and the arrow**: the app opens with the band of the keyboard up, so the first finger closes it
+  // and the second one is the key (docs/30, docs/90).
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  luabind::ui_keyboard_typed('h');
+  pump_turns(60);
+  const auto a_finger_on_the_arrow = [&]() {
+    press_finger(panel, static_cast<uint16_t>(view.x + view.width - 20 - 42),
+                 static_cast<uint16_t>(view.y + kernel::ui::height() - 114 + 42));
+    pump_turns(200);
+  };
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **The tool ran and the file is in the folder of the agent**, which is the ground of the app.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool write_file {\"path\":\"notes.txt\",\"text\":\"hola\"} -> wrote 4 bytes"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wrote 4 bytes"), g_out);
+  char written[256] = {0};
+  hal::FileSlot slot;
+  TEST_ASSERT_TRUE_MESSAGE(storage->open("/data/chat/agent/notes.txt", hal::OpenMode::kRead, slot),
+                           "the agent must write inside its own folder");
+  storage->read(slot, written, sizeof(written) - 1);
+  storage->close(slot);
+  TEST_ASSERT_EQUAL_STRING("hola", written);
+  // **And the body that went out is the one of the Responses API**: the tools travel in it, and the tool it was told
+  // about is the one of the catalog.
+  const char* asked = emu::http_asked_body();
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "\"tool_search\""), asked);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "\"reasoning\":{\"effort\":\"none\"}"), asked);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "function_call_output"), asked);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **A path that climbs out of the folder of the agent is refused** before the disk sees it: the settings of the app
+  // are the file next door and they come out as they were.
+  static const char kEscape[] =
+      "{\"id\":\"resp_2\",\"output\":[{\"type\":\"function_call\",\"call_id\":\"call_2\",\"name\":\"write_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"../settings\\\",\\\"text\\\":\\\"x\\\"}\"}]}";
+  opts = emu::options();
+  opts.http_body = kEscape;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('j');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool write_file {\"path\":\"../settings\",\"text\":\"x\"} -> refused: a path may not climb"), g_out);
+  // **The conversation above travels with the question** (27/12/2026, the owner: *«Fes que l' LLM obtingui la sessió per
+  // poder continuar fent bé la feina. i poder seguir una conversa»*): DeepSeek is stateless in both formats, so what was
+  // said in the turn before goes in this request —the words of the person and the answer of the model— and the steps of
+  // the tools do not, because a tool that is named in the history of a request that did not load it is a call the
+  // service refuses (docs/30, docs/50).
+  {
+    const char* asked_again = emu::http_asked_body();
+    const char* said_before = strstr(asked_again, "\"role\":\"user\",\"content\":\"h\"");
+    const char* answer_before = strstr(asked_again, "the agent asked for more rounds than the page allows");
+    const char* said_now = strstr(asked_again, "\"role\":\"user\",\"content\":\"j\"");
+    TEST_ASSERT_NOT_NULL_MESSAGE(said_before, asked_again);
+    TEST_ASSERT_NOT_NULL_MESSAGE(answer_before, asked_again);
+    TEST_ASSERT_NOT_NULL_MESSAGE(said_now, asked_again);
+    TEST_ASSERT_TRUE_MESSAGE(said_before < answer_before && answer_before < said_now,
+                             "the dialogue must travel in the order it was said, and the question of now last");
+    TEST_ASSERT_NULL_MESSAGE(strstr(asked_again, "content\":\"write_file"), asked_again);
+  }
+  TEST_ASSERT_TRUE_MESSAGE(storage->open("/data/chat/settings", hal::OpenMode::kRead, slot),
+                           "the settings of the app are still there");
+  memset(written, 0, sizeof(written));
+  storage->read(slot, written, sizeof(written) - 1);
+  storage->close(slot);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(written, "\"agent\":1"), written);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The folders of the app are the model's too** (27/12/2026, the owner: *«a les tools falta un "mkdir" i "rmdir"»*):
+  // `mkdir` makes the folder with the ones on the way, and `rmdir` takes an empty one and refuses the one that still
+  // holds something —a model that asked for a folder to go is not asking for its files to go without a word— (docs/70).
+  static const char kFolders[] =
+      "{\"id\":\"resp_3\",\"output\":["
+      "{\"type\":\"function_call\",\"call_id\":\"call_3\",\"name\":\"mkdir\","
+      "\"arguments\":\"{\\\"path\\\":\\\"sub/dir\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_4\",\"name\":\"rmdir\","
+      "\"arguments\":\"{\\\"path\\\":\\\"sub\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_5\",\"name\":\"rmdir\","
+      "\"arguments\":\"{\\\"path\\\":\\\"sub/dir\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_6\",\"name\":\"rmdir\","
+      "\"arguments\":\"{\\\"path\\\":\\\"sub\\\"}\"}]}";
+  opts = emu::options();
+  opts.http_body = kFolders;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('h');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool mkdir {\"path\":\"sub/dir\"} -> made the folder"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool rmdir {\"path\":\"sub\"} -> the folder is not empty"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool rmdir {\"path\":\"sub/dir\"} -> removed the folder"), g_out);
+  hal::Stat there;
+  TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/chat/agent/sub", there),
+                            "the folder the model removed must be gone from the disk");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The search of the model hears a question asked in Catalan** (27/12/2026, the owner: *«L'LLM no troba totes les
+  // tools, només read file i list files ????»*): the name and the description of a tool are in English, so the search
+  // reads the keywords of each one and answers `mkdir` to «crear una carpeta» — and the definitions that travel still
+  // fit in the two kilobytes of a POST, because a body that does not fit goes nowhere (docs/30, docs/50).
+  static const char kSearch[] =
+      "{\"id\":\"resp_6\",\"output\":[{\"type\":\"tool_search_call\",\"id\":\"tsc_1\",\"call_id\":"
+      "\"call_31\",\"execution\":\"client\",\"status\":\"completed\",\"arguments\":"
+      "{\"query\":\"crear una carpeta\"}}]}";
+  opts = emu::options();
+  opts.http_body = kSearch;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('s');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool_search crear una carpeta -> mkdir"), g_out);
+  {
+    const char* asked_search = emu::http_asked_body();
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_search, "\"tool_search_output\""), asked_search);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_search, "\"description\":\"Make a folder of the app"), asked_search);
+    TEST_ASSERT_TRUE_MESSAGE(strlen(asked_search) <= LUNOK_POST_CAP,
+                             "the body of the request must fit in a POST of this system");
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The eight tools of the catalog answer** (27/12/2026, the owner: *«i que les tools son totes funcionals ?»*): every
+  // one of them is called with its own arguments and the console says what it did —the folder and the file on the disk
+  // are the proof and not only the words of the tool—, so a catalog that promises eight doors has eight (docs/30).
+  static const char kWriting[] =
+      "{\"id\":\"resp_4\",\"output\":["
+      "{\"type\":\"function_call\",\"call_id\":\"call_11\",\"name\":\"mkdir\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_12\",\"name\":\"write_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d/a.txt\\\",\\\"text\\\":\\\"hola\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_13\",\"name\":\"append_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d/a.txt\\\",\\\"text\\\":\\\"!\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_14\",\"name\":\"read_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d/a.txt\\\"}\"}]}";
+  opts = emu::options();
+  opts.http_body = kWriting;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('m');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool mkdir {\"path\":\"d\"} -> made the folder"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "chat: tool write_file {\"path\":\"d/a.txt\",\"text\":\"hola\"} -> wrote 4 bytes"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool append_file {\"path\":\"d/a.txt\",\"text\":\"!\"} -> appended 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool read_file {\"path\":\"d/a.txt\"} -> hola!"), g_out);
+  {
+    char read_back[64] = {0};
+    hal::FileSlot got;
+    TEST_ASSERT_TRUE_MESSAGE(storage->open("/data/chat/agent/d/a.txt", hal::OpenMode::kRead, got),
+                             "the folder the model made must hold the file it wrote");
+    storage->read(got, read_back, sizeof(read_back) - 1);
+    storage->close(got);
+    TEST_ASSERT_EQUAL_STRING_LEN("hola!", read_back, 5);
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  static const char kReading[] =
+      "{\"id\":\"resp_5\",\"output\":["
+      "{\"type\":\"function_call\",\"call_id\":\"call_21\",\"name\":\"list_files\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_22\",\"name\":\"trunc_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d/a.txt\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_23\",\"name\":\"remove_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d/a.txt\\\"}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_24\",\"name\":\"rmdir\","
+      "\"arguments\":\"{\\\"path\\\":\\\"d\\\"}\"}]}";
+  opts = emu::options();
+  opts.http_body = kReading;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('m');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool list_files {\"path\":\"d\"} -> a.txt"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool trunc_file {\"path\":\"d/a.txt\"} -> the file is empty"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool remove_file {\"path\":\"d/a.txt\"} -> removed"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool rmdir {\"path\":\"d\"} -> removed the folder"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/chat/agent/d", there),
+                            "the folder of the model and its file must be gone");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The strip of the tools of the settings** (28/12/2026, the owner: *«A l'app Chat vull una tira de toggles amb
+  // cadascuna de les tools exposades al Agent. L'usuari pot desactivar-les (no surten a les cerques de tools i no les
+  // poden cridar si estan desactivades per toggle)»*): a toggle of nine millimetres per tool under the switch of the
+  // agent, the decision in the settings file with the other three —it is a preference and not the shape of the page—,
+  // and a tool that is off neither travels in a search nor runs when the model names it (docs/30, docs/45, docs/94).
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\",\"agent\":1}"));
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const auto a_finger_on_the_gear = [&]() {
+    press_finger(panel, static_cast<uint16_t>(view.x + view.width - 20 - 42), static_cast<uint16_t>(view.y + 12 + 42));
+    pump_turns(200);
+  };
+  if (strstr(g_out, "chat: settings") == nullptr) {
+    capture_begin();
+    a_finger_on_the_gear();  // the first finger closes the band of the keyboard, the second opens the page
+    a_finger_on_the_gear();
+    capture_end(g_out, sizeof(g_out));
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: settings"), g_out);
+  }
+  {
+    // **Where the strip is**: the three boxes, the switch of the agent and then the rows of the list, whose first one
+    // is `list_files`, which is the order of the catalog (docs/30, docs/94).
+    const int line3 = kernel::ui::font_line_height(-1, 3);
+    const int line4 = kernel::ui::font_line_height(-1, 4);
+    int row_y = 104;
+    row_y += (line3 + 2) + 84 + 12;                 // the URL
+    row_y += (line3 + 2) + 84 + 12;                 // the API key
+    row_y += (line3 + 2) + (line4 * 4 + 20) + 12;   // the prompt
+    row_y += 84 + 12;                                // the switch of the agent
+    row_y += line3 + 2;                              // the label of the strip
+    capture_begin();
+    press_finger(panel, static_cast<uint16_t>(view.x + 20 + 200), static_cast<uint16_t>(view.y + row_y + 42));
+    pump_turns(200);
+    capture_end(g_out, sizeof(g_out));
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool list_files off"), g_out);
+    char kept[256] = {0};
+    hal::FileSlot mine;
+    TEST_ASSERT_TRUE_MESSAGE(storage->open("/data/chat/settings", hal::OpenMode::kRead, mine),
+                             "the settings of the app are still there");
+    storage->read(mine, kept, sizeof(kept) - 1);
+    storage->close(mine);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(kept, "\"off\":\"list_files\""), kept);
+    // **And a second finger turns it back on**: the toggle is a switch and not a door of one way.
+    capture_begin();
+    press_finger(panel, static_cast<uint16_t>(view.x + 20 + 200), static_cast<uint16_t>(view.y + row_y + 42));
+    pump_turns(200);
+    capture_end(g_out, sizeof(g_out));
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool list_files on"), g_out);
+    memset(kept, 0, sizeof(kept));
+    TEST_ASSERT_TRUE(storage->open("/data/chat/settings", hal::OpenMode::kRead, mine));
+    storage->read(mine, kept, sizeof(kept) - 1);
+    storage->close(mine);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(kept, "\"off\":\"\""), kept);
+    // **And a swipe that begins on a switch turns the page of the list** (28/12/2026): the toggle lives inside the row
+    // of the list and the gesture is the list's where the finger fell —a strip of eight tools that could only be walked
+    // from the paper between the rows would be a strip nobody can walk— (docs/30, docs/90).
+    const auto swipe_on_the_strip = [&](int walk) {
+      const int mid = 20 + 200;
+      const uint16_t at_y = static_cast<uint16_t>(view.y + row_y + 42);
+      if (!panel->finger_down(0, static_cast<uint16_t>(view.x + mid), at_y)) return false;
+      pump_turns(40);
+      for (int step = 1; step <= 4; ++step) {
+        if (!panel->finger_move(0, static_cast<uint16_t>(view.x + mid + (walk * step) / 4), at_y)) return false;
+        pump_turns(40);
+      }
+      if (!panel->finger_up(0)) return false;
+      pump_turns(400);
+      return true;
+    };
+    capture_begin();
+    TEST_ASSERT_TRUE(swipe_on_the_strip(-160));
+    capture_end(g_out, sizeof(g_out));
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tools page 2"), g_out);
+    capture_begin();
+    TEST_ASSERT_TRUE(swipe_on_the_strip(160));
+    capture_end(g_out, sizeof(g_out));
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tools page 1"), g_out);
+  }
+  // **The back key of the system** brings the conversation back, and the app closes on the chat page.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 16 + 42), static_cast<uint16_t>(view.y + 12 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "messages"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **A tool that is off is not called**: the service answers with a call to `write_file` —the answer is the
+  // service's— and this app refuses it instead of writing the file (docs/30, docs/45).
+  static const char kOffCall[] =
+      "{\"id\":\"resp_7\",\"output\":[{\"type\":\"function_call\",\"call_id\":\"call_41\",\"name\":\"write_file\","
+      "\"arguments\":\"{\\\"path\\\":\\\"off.txt\\\",\\\"text\\\":\\\"x\\\"}\"}]}";
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\",\"agent\":1,\"off\":\"write_file\"}"));
+  opts = emu::options();
+  opts.http_body = kOffCall;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('h');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "chat: tool write_file {\"path\":\"off.txt\",\"text\":\"x\"} -> refused: write_file is switched off"),
+      g_out);
+  {
+    hal::Stat there_it_is;
+    TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/chat/agent/off.txt", there_it_is),
+                              "a tool that is switched off must not touch the disk");
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And a search does not offer it**: the query sounds like writing a file and `write_file` is off, so the
+  // definitions that travel back to the model are the other ones (docs/30, docs/45).
+  static const char kOffSearch[] =
+      "{\"id\":\"resp_8\",\"output\":[{\"type\":\"tool_search_call\",\"id\":\"tsc_2\",\"call_id\":\"call_42\","
+      "\"execution\":\"client\",\"status\":\"completed\",\"arguments\":{\"query\":\"escriure un fitxer\"}}]}";
+  opts = emu::options();
+  opts.http_body = kOffSearch;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('s');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: tool_search escriure un fitxer -> "), g_out);
+  {
+    const char* asked_without = emu::http_asked_body();
+    TEST_ASSERT_NULL_MESSAGE(strstr(asked_without, "\"name\":\"write_file\""),
+                             "a tool that is switched off must not travel in the answer of a search");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_without, "\"name\":\"read_file\""), asked_without);
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And the chat without the agent sends the same session** (27/12/2026): the body of `/chat/completions` carries the
+  // dialogue of before in front of the message of the moment, in the order it was said and with no step of a tool in
+  // it —the file of the conversation keeps them with an `a` of their own — (docs/30, docs/50).
+  static const char kReply[] = "{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}";
+  opts = emu::options();
+  opts.http_body = kReply;
+  emu::set_options(opts);
+  // **The prompt carries a letter of the glass** (27/12/2026, found on the phone as *«peta al enviar»*): an `é` of
+  // this system is one byte, 0xE9, and it travels to the service as the two bytes of UTF-8 —the phone's Java aborts on
+  // a string that is not UTF-8 and the service reads UTF-8 JSON (docs/30, docs/85).
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief \xE9\",\"agent\":0}"));
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "messages, key there"), g_out);
+  luabind::ui_keyboard_typed('k');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  {
+    const char* asked_plain = emu::http_asked_body();
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_plain, "\"model\":\"deepseek-chat\""), asked_plain);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_plain, "\"role\":\"system\",\"content\":\"be brief \xC3\xA9\""),
+                                 asked_plain);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_plain, "\"role\":\"user\",\"content\":\"h\"}"),
+                                 asked_plain);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_plain, "\"role\":\"assistant\",\"content\":\"the agent asked"),
+                                 asked_plain);
+    // **The prompt first, the dialogue in the order it was said and the question of now last**: the history is the tail
+    // of the conversation —what does not fit in the body gives way from the oldest— and the roles alternate, which a
+    // message twice in the body would break (docs/30, docs/50).
+    char roles[24] = {0};
+    int how_many = 0;
+    for (const char* at = asked_plain; (at = strstr(at, "\"role\":\"")) != nullptr; ++at) {
+      if (how_many < static_cast<int>(sizeof(roles))) roles[how_many] = *(at + strlen("\"role\":\""));
+      ++how_many;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(how_many >= 3 && how_many <= static_cast<int>(sizeof(roles)), asked_plain);
+    TEST_ASSERT_TRUE_MESSAGE(roles[0] == 's', asked_plain);
+    for (int i = 1; i < how_many; ++i) {
+      TEST_ASSERT_TRUE_MESSAGE(roles[i] != roles[i - 1], asked_plain);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(roles[how_many - 1] == 'u', asked_plain);
+    // **And what travels is the end of the conversation**: the words of the turn before are there.
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_plain, "\"role\":\"user\",\"content\":\"m\""), asked_plain);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("{\"role\":\"user\",\"content\":\"k\"}]}",
+                                     asked_plain + strlen(asked_plain) - strlen("{\"role\":\"user\",\"content\":\"k\"}]}"),
+                                     "the question of now must be the last message of the body");
+    TEST_ASSERT_NULL_MESSAGE(strstr(asked_plain, "wrote 4 bytes"), asked_plain);
+    TEST_ASSERT_TRUE_MESSAGE(strlen(asked_plain) <= LUNOK_POST_CAP,
+                             "the body of the request must fit in a POST of this system");
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  opts = emu::options();
+  opts.wifi_absent = true;
+  opts.http_fake = false;
+  emu::set_options(opts);
+  storage->remove("/apps/chat/res/person.png");
+  storage->remove("/apps/chat/res/robot.png");
+  storage->remove("/apps/chat/res");
+  remove_app_lua(storage, "apps/chat", "/apps/chat");
+  storage->remove("/apps/chat/manifest.json");
+  storage->remove("/apps/chat");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/chat", gone);
+  use_board("android-device");
+}
+
+// **The Screenshot app** (26/12/2026, the owner: *«pots implementar AccessibilityService.takeScreenshot() accesible a Lua
+// ?»*): the real app of the repository on the phone model over the fake accessibility service of a test. The page says
+// what the service says, a finger on its key of nine millimetres takes the picture, and **the picture is the file of the
+// card** with the name and the number of bytes the page says (docs/30, docs/85).
+void test_the_screenshot_app_takes_the_picture_of_the_phone(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  emu::forget_accessibility();
+  static const uint8_t kPng[] = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x01, 0x02, 0x03};
+  emu::set_screenshot_png(kPng, static_cast<int>(sizeof(kPng)));
+  emu::set_accessibility_enabled(true);
+  make_card();
+  static char card_path[96];
+  snprintf(card_path, sizeof(card_path), "%s/sd", root());
+  TEST_ASSERT_TRUE_MESSAGE(card_on(card_path), "no card in the slot of the emulator");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/screenshot");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/screenshot/screenshot.lua", "/apps/screenshot/screenshot.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/screenshot/manifest.json", "/apps/screenshot/manifest.json"));
+
+  pump_captured(200, g_out, sizeof(g_out), "run screenshot");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **What the phone says of its service**, which is what the page draws: turned on and able to give the screen.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "screenshot: caps true true"), g_out);
+
+  // **A finger on `Take the picture`**, which is the first key of the page: the title at scale 5, twelve pixels of air,
+  // the line of the page and twelve more, and the middle of a key of nine millimetres (docs/93).
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int above = 12 + kernel::ui::font_line_height(-1, 5) + 2 + 12 + kernel::ui::font_line_height(-1, 4) + 12;
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 120), static_cast<uint16_t>(view.y + above + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "screenshot: /data/screenshot/shot.png 12 bytes"), g_out);
+  // **The file is the picture**, with the bytes the phone gave, and it is in the ground of the app: with a card in the
+  // slot the ground of every app is `/sd/data/<id>` (`auto` of docs/70), so that is the disk it lands on — and not the
+  // root of the card, which a page only reads.
+  hal::IStorage* card = hal::platform().storage("/sd");
+  TEST_ASSERT_NOT_NULL(card);
+  hal::Stat kept;
+  TEST_ASSERT_TRUE_MESSAGE(card->stat("/data/screenshot/shot.png", kept),
+                           "the picture must be in the ground of the app");
+  TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(sizeof(kPng)), kept.size);
+  hal::Stat not_there;
+  TEST_ASSERT_FALSE_MESSAGE(card->stat("/shot.png", not_there), "the root of the card is not a place a page writes");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/screenshot/screenshot.lua");
+  storage->remove("/apps/screenshot/manifest.json");
+  storage->remove("/apps/screenshot");
+  emu::forget_accessibility();
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The clipboard of the phone at the caret of a box** (26/12/2026, the owner: *«La placa android disposa del portapers
+// d'android (has d'implementar poder rebre cadenes de text del portapers d'android al buffer que tingui cursor de lunokOS
+// ("pegar" de tota la vida) … Una polsació llarga a una caixa de text enganxa el portapers a la posició del cursor.
+// Aixó només ha d'estar actiu a la compilació d'android»*): a long finger on a box of text pastes the words where the
+// caret is, the app hears `on_change` with what the box holds now, a box of one line takes one line, a box that is read
+// only takes nothing — and a board that is not a phone has no clipboard at all (docs/30, docs/50, docs/85).
+void test_a_long_press_pastes_the_clipboard_of_the_phone_into_a_box(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  emu::forget_clipboard();
+  emu::set_clipboard_text("XYZ\nQ");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "pasteprobe",
+                           "{\"title\":\"Paste probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"android-device\",\"m5stack-paper\"],"
+                           "\"permissions\":[\"console\",\"sys\",\"ui\"]}",
+                           "console.print('clip ' .. tostring(sys.caps().clipboard))\n"
+                           "local box = ui.textbox(300, 84)\n"
+                           "box:place(20, 60)\n"
+                           "box.text = 'abc'\n"
+                           "box.cursor = 3\n"
+                           "box.on_change = function(self, text) console.print('typed ' .. tostring(text)) end\n"
+                           "local sheet = ui.textbox_multiline(300, 200)\n"
+                           "sheet:place(20, 200)\n"
+                           "sheet.readonly = true\n"
+                           "sheet.text = 'kept'\n"
+                           "ui.present()\n"
+                           "while true do sys.delay(20):await() end\n"));
+
+  pump_captured(200, g_out, sizeof(g_out), "run pasteprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **The board says it has a clipboard**: it is the capability that tells an app the phone is there (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clip true"), g_out);
+
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t box_x = static_cast<uint16_t>(view.x + 20 + 150);
+  const uint16_t box_y = static_cast<uint16_t>(view.y + 60 + 42);
+  // **A finger that stays a second on the box of one line**: the paste lands where the caret is —'abc' plus the words of
+  // the clipboard—, the return becomes a space and the caret ends behind what was pasted (docs/30, docs/90).
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, box_x, box_y));
+  pump_turns(1200);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed abcXYZ Q"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, count_of(g_out, "typed "), g_out);
+
+  // **And a box that is read only takes nothing**: the sheet of a page that is read is not a place to write in.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, box_x, static_cast<uint16_t>(view.y + 200 + 100)));
+  pump_turns(1200);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "typed"), g_out);
+
+  // **A board that is not a phone has no clipboard**: the same app, the same long finger and the same words in the
+  // emulator do nothing at all, because the words of a phone are the phone's (docs/50, docs/85).
+  close_any_app();
+  opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  pump_captured(200, g_out, sizeof(g_out), "run pasteprobe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "clip false"), g_out);
+  panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& other = kernel::ui::canvas();
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(other.x + 20 + 150),
+                                      static_cast<uint16_t>(other.y + 60 + 42)));
+  pump_turns(1200);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "typed"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/pasteprobe/app.lua");
+  storage->remove("/apps/pasteprobe/manifest.json");
+  storage->remove("/apps/pasteprobe");
+  emu::forget_clipboard();
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  use_board("m5stack-paper");
+}
+
+// **Every piece of a notification** (26/12/2026, the owner: *«Amplia l'app de Notifications, vull tota l'informació que
+// té la notificació»*): a record of the phone carries what the notification says —the short line, the whole body, the
+// lines of an inbox, the subtext— and what the phone says about it —the channel, the category, the buttons, the group,
+// the badge, the bar of progress, the colour, the importance and the flags as booleans—, and Lua reads all of it.
+void test_the_notification_of_the_phone_carries_every_piece(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  emu::forget_notifications();
+  emu::set_notifications_enabled(true);
+  hal::Notification one;
+  snprintf(one.app, sizeof(one.app), "org.telegram.messenger");
+  snprintf(one.label, sizeof(one.label), "Telegram");
+  snprintf(one.title, sizeof(one.title), "Hawise");
+  snprintf(one.text, sizeof(one.text), "2 new messages");
+  snprintf(one.big_text, sizeof(one.big_text), "The sheep is out again and it has taken the whole flock with it");
+  snprintf(one.lines, sizeof(one.lines), "Hawise: the sheep is out | Aline: I can see it");
+  snprintf(one.subtext, sizeof(one.subtext), "2 new messages");
+  snprintf(one.channel, sizeof(one.channel), "Messages");
+  snprintf(one.category, sizeof(one.category), "msg");
+  snprintf(one.actions, sizeof(one.actions), "Reply | Mark as read");
+  snprintf(one.group, sizeof(one.group), "org.telegram.messenger|1");
+  one.when_ms = 1767225600000LL;
+  one.number = 3;
+  one.progress = 40;
+  one.progress_max = 100;
+  one.color = 0x00FF8800;
+  one.importance = 4;
+  one.flags = hal::kNotifOngoing | hal::kNotifClearable | hal::kNotifSilent | hal::kNotifIndeterminate;
+  emu::post_notification(one, false);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "fullprobe",
+                           "{\"title\":\"Full probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"notif\",\"sys\"],"
+                           "\"needs\":[\"notifications\"]}",
+                           "local all = notif.list()\n"
+                           "local one = all[1]\n"
+                           "print('shown ' .. tostring(one.big_text))\n"
+                           "print('more ' .. tostring(one.lines) .. ' / ' .. tostring(one.subtext))\n"
+                           "print('where ' .. tostring(one.channel) .. ' ' .. tostring(one.category) .. ' ' ..\n"
+                           "  tostring(one.actions) .. ' ' .. tostring(one.group))\n"
+                           "print('counts ' .. tostring(one.number) .. ' ' .. tostring(one.progress) .. ' ' ..\n"
+                           "  tostring(one.progress_max) .. ' ' .. tostring(one.importance))\n"
+                           "print('look ' .. tostring(one.color))\n"
+                           "print('flags ' .. tostring(one.ongoing) .. ' ' .. tostring(one.clearable) .. ' ' ..\n"
+                           "  tostring(one.silent) .. ' ' .. tostring(one.summary) .. ' ' ..\n"
+                           "  tostring(one.indeterminate) .. ' ' .. tostring(one.foreground))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(80, g_out, sizeof(g_out), "run fullprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **The whole body is not the short line**: the record carries both, and the lines of the inbox with them.
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "shown The sheep is out again and it has taken the whole flock with it"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "more Hawise: the sheep is out | Aline: I can see it / 2 new messages"),
+                                g_out);
+  // **What the phone says about it**: the channel it belongs to, what kind it is, what a person could do with it and to
+  // which family it belongs.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "where Messages msg Reply | Mark as read org.telegram.messenger|1"),
+                                g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "counts 3 40 100 4"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "look 16746496"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "flags true true true false true false"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/fullprobe/app.lua");
+  storage->remove("/apps/fullprobe/manifest.json");
+  storage->remove("/apps/fullprobe");
+  emu::forget_notifications();
+  emu::set_notifications_enabled(false);
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The app drawer of the phone** (26/12/2026, the owner: *«Fes una app lua que llisti les apps android, obtingui les
+// seves icones i les mostri en una graella UI»*): the real app of the repository, on the phone model, over a fake phone of
+// three apps. The page is built, one picture arrives from the phone, it is packed into the ground of the app —the
+// `ICS1` the grid draws— and the PNG it came from is thrown away.
+void test_the_app_drawer_packs_the_pictures_of_the_phone(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  static const char* const kIds[] = {"com.android.settings", "org.telegram.messenger", "com.android.deskclock"};
+  static const char* const kLabels[] = {"Settings", "Telegram", "Clock"};
+  static const uint8_t kIcon[] = {
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x08, 0x08, 0x06, 0x00, 0x00, 0x00, 0xC4, 0x0F, 0xBE,
+      0x8B, 0x00, 0x00, 0x00, 0x2A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xFC, 0xFF, 0xFF, 0x3F,
+      0x03, 0x3E, 0xC0, 0x84, 0x57, 0x96, 0x81, 0x81, 0x81, 0x05, 0xC6, 0x60, 0x64, 0x64, 0x44, 0x31,
+      0xEA, 0xFF, 0xFF, 0xFF, 0x8C, 0x44, 0x99, 0x40, 0xB9, 0x02, 0x46, 0x8A, 0x7D, 0x01, 0x00, 0x97,
+      0x3A, 0x0A, 0x0B, 0xF4, 0xEB, 0x5E, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+      0x42, 0x60, 0x82,
+  };
+  emu::forget_launcher();
+  emu::set_launcher_apps(kIds, kLabels, 3);
+  emu::set_launcher_icon("com.android.settings", kIcon, static_cast<int>(sizeof(kIcon)));
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/appdrawer");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/appdrawer/appdrawer.lua", "/apps/appdrawer/appdrawer.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/appdrawer/manifest.json", "/apps/appdrawer/manifest.json"));
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/appdrawer", gone);
+
+  pump_captured(200, g_out, sizeof(g_out), "run appdrawer");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **The drawer of the phone**: every app of it is a cell of the grid.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "appdrawer: 3 of 3 apps"), g_out);
+  // **The picture of the app that has one is packed where the grid draws it**: the four-bit picture of this system, in
+  // the ground of the app, and the PNG it came from is not left behind (docs/30, docs/70).
+  hal::Stat packed;
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/appdrawer/icons/com.android.settings.ics", packed),
+                           "the picture of the app of the phone must be packed in the ground of the app");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(8, packed.size, "a packed picture has a header of eight bytes and its pixels");
+  hal::Stat left;
+  TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/appdrawer/icons/com.android.settings.png", left),
+                            "the PNG that the phone gave is thrown away once it is packed");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  remove_app_lua(storage, "apps/appdrawer", "/apps/appdrawer");
+  storage->remove("/apps/appdrawer/manifest.json");
+  storage->remove("/apps/appdrawer");
+  kernel::vfs::drop_tree("/littlefs/data/appdrawer", gone);
+  emu::forget_launcher();
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The notifications app** (26/12/2026, the owner: *«Fes una app lua que obtingui les notificacions d'android i les
+// mostri en una llista (amb tots els detalls útils)»*): the real app of the repository on the phone model. The page
+// lists the shade —two notifications, the newest first— and, when the person has not granted the access, it says so
+// instead of drawing an empty list.
+void test_the_notifications_app_lists_the_shade_of_the_phone(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "android-device";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  emu::forget_notifications();
+  emu::set_notifications_enabled(true);
+  emu::post_notification("org.telegram.messenger", "Telegram", "Hawise", "The sheep is out again", 1767225600000LL,
+                         false);
+  emu::post_notification("com.android.settings", "Settings", "Battery", "80%", 1767225660000LL, false);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/notifications");
+  TEST_ASSERT_TRUE(
+      copy_a_host_file(storage, "apps/notifications/notifications.lua", "/apps/notifications/notifications.lua"));
+  TEST_ASSERT_TRUE(
+      copy_a_host_file(storage, "apps/notifications/manifest.json", "/apps/notifications/manifest.json"));
+
+  pump_captured(200, g_out, sizeof(g_out), "run notifications");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "notifications: 2 on the shade"), g_out);
+
+  // **A finger on a row opens the notification whole** (0.2.0): the page of one notification is a view of its own, with
+  // the back key of the system at the top left and every piece of the record in a sheet that the finger scrolls
+  // (docs/93 §5). The newest is the first, which is the one of the settings.
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int row_h = 6 + kernel::ui::font_line_height(-1, 3) + 2 + kernel::ui::font_line_height(-1, 4) + 2 +
+                    2 * kernel::ui::font_line_height(-1, 3) + 6;
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 120), static_cast<uint16_t>(view.y + 68 + row_h / 2));
+  pump_turns(120);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "notifications: open com.android.settings Battery"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And without the access the page says it**: an empty list would be a page that says that nobody has written, which
+  // is not what has happened (docs/30, docs/85).
+  emu::set_notifications_enabled(false);
+  pump_captured(200, g_out, sizeof(g_out), "run notifications");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "notifications: the access to the notifications is not granted"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/notifications/notifications.lua");
+  storage->remove("/apps/notifications/manifest.json");
+  storage->remove("/apps/notifications");
+  emu::forget_notifications();
+  emu::set_notifications_enabled(false);
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **Lua perf** (26/12/2026, the owner: *«Revisa l'app "Lua perf" segur pots modernitzar-la, fer mes proves i donar mes
+// informacio. Tens les dades d'stats sobre lua i pots posar botons per fer test de rendiment.»*): the real app of the
+// repository on a board with glass and fingers. The instruction is measured as the page opens and said on the console
+// with the turn that the budget is worth; the page fits the 892 pixels under the bar —four rows of keys did not, and the
+// last counter of the system fell out of the glass—; and a finger on the `Calls` key makes that probe run in the turn of
+// the app and say its number.
+void test_the_lua_perf_app_measures_and_counts(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/luaperf");
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/luaperf", "/apps/luaperf"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/luaperf/manifest.json", "/apps/luaperf/manifest.json"));
+
+  pump_captured(1200, g_out, sizeof(g_out), "run luaperf");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ns an instruction"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "a turn of "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "a key waits at most"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the page does not fit"), g_out);
+  // **Nor a line wider than the page**, which is a word a person reads cut with `...` (`kernel.loop` and the count of
+  // turns did, docs/93).
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "does not fit the page"), g_out);
+
+  // **A finger on the first key**, which is the probe of the Lua call: the header is the app's own arithmetic (docs/93),
+  // the keys are nine millimetres high —84 px— and a third of the page wide since 0.2.0, and the finger goes to the
+  // middle of the first of them.
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int header = 12 + kernel::ui::font_line_height(-1, 5) + 2 + kernel::ui::font_line_height(-1, 3) + 12 +
+                     kernel::ui::font_line_height(-1, 4) + 2 + kernel::ui::font_line_height(-1, 4) + 12;
+  const uint16_t finger_x = static_cast<uint16_t>(view.x + 20 + 80);
+  const uint16_t finger_y = static_cast<uint16_t>(view.y + header + 42);
+  capture_begin();
+  press_finger(panel, finger_x, finger_y);
+  pump_turns(600);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "calls: "), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  remove_app_lua(storage, "apps/luaperf", "/apps/luaperf");
+  storage->remove("/apps/luaperf/manifest.json");
+  storage->remove("/apps/luaperf");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/luaperf", gone);
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
   emu::set_options(opts);
   kernel::boot(hal::platform());
 }
@@ -20976,10 +23010,15 @@ void test_the_dungeon_o_clock_the_people_have_names_and_bonds(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
 
-  // **The names of the room**: a name of the medieval pool is written on the person and saved in the record.
-  int named = 0, bonded = 0;
+  // **The names of the room**: a name of the medieval pool is written on the person and saved in the record, and so is
+  // **the surname of his house** (26/12/2026): every person with a name has one, it is kept in the room and it comes back
+  // the same when the room is read again.
+  int named = 0, bonded = 0, with_house = 0;
   char first_name[32] = {0};
+  char first_house[32] = {0};
   for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] npc ")) != nullptr; at += 8) {
+    // **The dog and the cat carry a name and no house**: a pet answers to a word and is not of anybody's blood.
+    if (strstr(at, "] npc npc_dog ") != nullptr || strstr(at, "] npc npc_cat ") != nullptr) continue;
     const char* name_at = strstr(at, " name=");
     if (name_at == nullptr) continue;
     name_at += 6;
@@ -20995,8 +23034,25 @@ void test_the_dungeon_o_clock_the_people_have_names_and_bonds(void) {
       memcpy(first_name, name_at, static_cast<size_t>(len));
       first_name[len] = 0;
     }
+    const char* house_at = strstr(at, " surname=");
+    if (house_at != nullptr) {
+      house_at += 9;
+      int hlen = 0;
+      while (house_at[hlen] != '\0' && house_at[hlen] != ' ' && house_at[hlen] != '\r' &&
+             house_at[hlen] != '\n' && hlen < 31) {
+        ++hlen;
+      }
+      if (hlen > 0 && house_at[0] != '-') {
+        ++with_house;
+        if (first_house[0] == 0) {
+          memcpy(first_house, house_at, static_cast<size_t>(hlen));
+          first_house[hlen] = 0;
+        }
+      }
+    }
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, named, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(named, with_house, "every person with a name has the surname of his house");
   for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] npc ")) != nullptr; at += 8) {
     const char* rel = strstr(at, " friends=");
     if (rel == nullptr) continue;
@@ -21007,6 +23063,7 @@ void test_the_dungeon_o_clock_the_people_have_names_and_bonds(void) {
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
                            "the room must be saved");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels, first_name), "the name of the person must be saved with the room");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels, first_house), "the surname of the house must be saved with the room");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   kernel::vfs::Dropped again;
@@ -21014,6 +23071,7 @@ void test_the_dungeon_o_clock_the_people_have_names_and_bonds(void) {
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=2811199872 room=16\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, first_name), "the same room gives the same names again");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, first_house), "the same room gives the same houses again");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 }
@@ -38339,7 +40397,19 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
   RUN_TEST(test_the_tamagotchi_draws_its_tiles_from_the_card);
   RUN_TEST(test_the_notifications_of_the_phone_are_read_one_at_a_time);
+  RUN_TEST(test_the_notification_of_the_phone_carries_every_piece);
+  RUN_TEST(test_the_phone_has_no_cards_nor_the_bottom_strip);
+  RUN_TEST(test_a_post_carries_a_body_and_its_headers);
+  RUN_TEST(test_a_long_press_pastes_the_clipboard_of_the_phone_into_a_box);
+  RUN_TEST(test_the_chat_app_opens_and_its_settings_come_and_go);
+  RUN_TEST(test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it);
+  RUN_TEST(test_the_phone_gives_a_picture_of_its_screen);
+  RUN_TEST(test_the_phone_gives_the_tree_of_its_windows_and_takes_its_events);
+  RUN_TEST(test_the_screenshot_app_takes_the_picture_of_the_phone);
   RUN_TEST(test_the_phone_as_a_launcher_lists_its_apps_and_runs_them);
+  RUN_TEST(test_the_app_drawer_packs_the_pictures_of_the_phone);
+  RUN_TEST(test_the_notifications_app_lists_the_shade_of_the_phone);
+  RUN_TEST(test_the_lua_perf_app_measures_and_counts);
   RUN_TEST(test_the_log_of_the_system_is_read_from_a_page);
   RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
   RUN_TEST(test_the_rubik_turns_a_layer_and_solves_again);

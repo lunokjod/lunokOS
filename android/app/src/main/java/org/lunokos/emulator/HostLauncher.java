@@ -4,8 +4,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.provider.Settings;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -60,6 +64,71 @@ public final class HostLauncher {
             out.add(id + "\t" + words);
         }
         return out.toArray(new String[0]);
+    }
+
+    // **The picture of an app of the phone** (26/12/2026, the owner: *«Fes una app lua que llisti les apps android,
+    // obtingui les seves icones i les mostri en una graella»*): the icon Android draws for its launcher entry, rasterised
+    // at the size a cell of this glass holds —96 pixels, which is ten millimetres— and given as a PNG, the one format of
+    // a picture the kernel of this system reads whole (docs/30, docs/85). What is drawn is the drawable of the entry and
+    // not a bitmap of it: an adaptive icon of Android 8 and up is two layers and a mask, and the mask is applied here.
+    private static final int kIconSide = 96;
+
+    public static byte[] icon(String id) {
+        final Context ctx = context();
+        if (ctx == null || id == null || id.isEmpty()) return null;
+        final PackageManager pm = ctx.getPackageManager();
+        Drawable mark = null;
+        try {
+            final Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.addCategory(Intent.CATEGORY_LAUNCHER);
+            intent.setPackage(id);
+            final List<ResolveInfo> found = pm.queryIntentActivities(intent, 0);
+            if (found != null) {
+                for (ResolveInfo one : found) {
+                    if (one == null) continue;
+                    mark = one.loadIcon(pm);
+                    if (mark != null) break;
+                }
+            }
+            if (mark == null) mark = pm.getApplicationIcon(id);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+        if (mark == null) return null;
+        try {
+            final Bitmap bmp = Bitmap.createBitmap(kIconSide, kIconSide, Bitmap.Config.ARGB_8888);
+            final Canvas canvas = new Canvas(bmp);
+            // **The shape of the icon is its own**: an icon that is not square is centred in the cell and not stretched.
+            final int wide = mark.getIntrinsicWidth();
+            final int high = mark.getIntrinsicHeight();
+            int left = 0;
+            int top = 0;
+            int right = kIconSide;
+            int bottom = kIconSide;
+            if (wide > 0 && high > 0 && wide != high) {
+                if (wide > high) {
+                    final int tall = Math.max(1, kIconSide * high / wide);
+                    top = (kIconSide - tall) / 2;
+                    bottom = top + tall;
+                } else {
+                    final int broad = Math.max(1, kIconSide * wide / high);
+                    left = (kIconSide - broad) / 2;
+                    right = left + broad;
+                }
+            }
+            mark.setBounds(left, top, right, bottom);
+            mark.draw(canvas);
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) return null;
+            bmp.recycle();
+            return out.toByteArray();
+        } catch (RuntimeException e) {
+            return null;
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
     }
 
     // **Starting an app of the phone by its package name**, with the intent its launcher entry asks for. The flag of a

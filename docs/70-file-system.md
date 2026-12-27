@@ -257,7 +257,9 @@ Rules that follow from it and that are easy to break if they are not stated:
 
 **The door is `fs.format(path)` and it is the only one in the system that reaches outside an app's ground**, and it is
 like that on purpose: wiping a volume is not done with `remove` from an app, it is done here, with a door and an
-answer (docs/30).
+answer (docs/30). **And since 26/12/2026 it is the administrator's**: a page whose manifest does not carry `admin`
+reads `E_PERM` and nothing is erased —the prompt is not a page and goes on emptying any volume—, which is what `wipe`
+was given that permission for (docs/40).
 
 - **The path must be a volume and not a folder**, and it is looked for in the mount table and not on the disk:
   `/sd/notes` is not a volume and answers `E_INVAL`, and a path that belongs to no mount too. **And a

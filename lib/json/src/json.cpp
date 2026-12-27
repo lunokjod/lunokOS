@@ -41,36 +41,149 @@ size_t find_value(const char* text, size_t len, const char* key) {
   return len;
 }
 
+// **The digits of a `\u` escape**: the four hex digits that follow the `u`, or false when they are not four.
+bool four_hex(const char* text, size_t len, size_t at, uint32_t& out) {
+  if (at + 4 > len) return false;
+  uint32_t value = 0;
+  for (size_t i = 0; i < 4; ++i) {
+    const char c = text[at + i];
+    uint32_t digit = 0xFF;
+    if (c >= '0' && c <= '9') digit = static_cast<uint32_t>(c - '0');
+    if (c >= 'a' && c <= 'f') digit = static_cast<uint32_t>(c - 'a' + 10);
+    if (c >= 'A' && c <= 'F') digit = static_cast<uint32_t>(c - 'A' + 10);
+    if (digit > 0xF) return false;
+    value = (value << 4) | digit;
+  }
+  out = value;
+  return true;
+}
+
+// **A code point as a letter of UTF-8**: one byte below 0x80, two below 0x800, three below 0x10000 and four above.
+size_t utf8_of(uint32_t cp, char* out) {
+  if (cp < 0x80) {
+    out[0] = static_cast<char>(cp);
+    return 1;
+  }
+  if (cp < 0x800) {
+    out[0] = static_cast<char>(0xC0 | (cp >> 6));
+    out[1] = static_cast<char>(0x80 | (cp & 0x3F));
+    return 2;
+  }
+  if (cp < 0x10000) {
+    out[0] = static_cast<char>(0xE0 | (cp >> 12));
+    out[1] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out[2] = static_cast<char>(0x80 | (cp & 0x3F));
+    return 3;
+  }
+  out[0] = static_cast<char>(0xF0 | (cp >> 18));
+  out[1] = static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+  out[2] = static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+  out[3] = static_cast<char>(0x80 | (cp & 0x3F));
+  return 4;
+}
+
+// **One escape, and the bytes it is worth** (26/12/2026): a service that writes its JSON with the ASCII of the document
+// escapes every letter outside it — `\u00e9` for `é`, and an emoji as the two surrogates of a pair —, and a reader that
+// left the `u` and the four digits behind gave a word of hex in the middle of the answer. `i` comes in at the letter
+// after the backslash and comes out past what the escape takes. **The others are the ones the system already knew**:
+// `\n`, `\t`, `\r`, `\b`, `\f`, `\"`, `\\` and `\/`.
+size_t one_escape(const char* text, size_t len, size_t& i, char bytes[4]) {
+  const char letter = text[i];
+  switch (letter) {
+    case 'n':
+      ++i;
+      bytes[0] = '\n';
+      return 1;
+    case 't':
+      ++i;
+      bytes[0] = '\t';
+      return 1;
+    case 'r':
+      ++i;
+      bytes[0] = '\r';
+      return 1;
+    case 'b':
+      ++i;
+      bytes[0] = '\b';
+      return 1;
+    case 'f':
+      ++i;
+      bytes[0] = '\f';
+      return 1;
+    case 'u': {
+      uint32_t cp = 0;
+      if (!four_hex(text, len, i + 1, cp)) {
+        ++i;
+        bytes[0] = 'u';
+        return 1;
+      }
+      i += 5;
+      // **A letter of four bytes is two code units**: a high surrogate is only a letter with the low one that follows
+      // it, and half of a letter is worse than the hex it was.
+      if (cp >= 0xD800 && cp <= 0xDBFF && i + 5 < len && text[i] == '\\' && text[i + 1] == 'u') {
+        uint32_t low = 0;
+        if (four_hex(text, len, i + 2, low) && low >= 0xDC00 && low <= 0xDFFF) {
+          cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+          i += 6;
+        }
+      }
+      return utf8_of(cp, bytes);
+    }
+    default:
+      ++i;
+      bytes[0] = letter;
+      return 1;
+  }
+}
+
+// **The bytes of the string value of `key`**, in the order they are decoded: the reader above returns where the value
+// starts, or `len` when the key is not there.
+bool the_string_value(const char* text, size_t len, const char* key, size_t& at) {
+  if (text == nullptr || key == nullptr) return false;
+  at = find_value(text, len, key);
+  if (at >= len || text[at] != '"') return false;
+  ++at;
+  return true;
+}
+
 }  // namespace
+
+bool get_string_with(const char* text, size_t len, const char* key, StringSink sink, void* ctx) {
+  size_t i = 0;
+  if (!the_string_value(text, len, key, i)) return false;
+  while (i < len && text[i] != '"') {
+    char bytes[4];
+    size_t count = 1;
+    if (text[i] == '\\' && i + 1 < len) {
+      ++i;
+      count = one_escape(text, len, i, bytes);
+    } else {
+      bytes[0] = text[i];
+      ++i;
+    }
+    if (sink != nullptr) sink(ctx, bytes, count);
+  }
+  return true;
+}
 
 bool get_string(const char* text, size_t len, const char* key, char* out, size_t out_cap) {
   if (text == nullptr || key == nullptr || out == nullptr || out_cap == 0) return false;
-  size_t i = find_value(text, len, key);
-  if (i >= len || text[i] != '"') return false;
-  ++i;
-
+  size_t i = 0;
+  if (!the_string_value(text, len, key, i)) return false;
   size_t used = 0;
   while (i < len && text[i] != '"') {
-    char c = text[i];
-    if (c == '\\' && i + 1 < len) {
+    char bytes[4];
+    size_t count = 1;
+    if (text[i] == '\\' && i + 1 < len) {
       ++i;
-      switch (text[i]) {
-        case 'n':
-          c = '\n';
-          break;
-        case 't':
-          c = '\t';
-          break;
-        case 'r':
-          c = '\r';
-          break;
-        default:
-          c = text[i];
-          break;
-      }
+      count = one_escape(text, len, i, bytes);
+    } else {
+      bytes[0] = text[i];
+      ++i;
     }
-    if (used + 1 < out_cap) out[used++] = c;
-    ++i;
+    for (size_t k = 0; k < count; ++k) {
+      if (used + 1 < out_cap) out[used++] = bytes[k];
+    }
   }
   out[used] = '\0';
   return true;
@@ -86,30 +199,22 @@ bool read_an_item(const char* text, size_t len, size_t& i, char* item, size_t ca
   ++i;
   size_t used = 0;
   while (i < len && text[i] != '"') {
-    char c = text[i];
-    if (c == '\\' && i + 1 < len) {
+    char bytes[4];
+    size_t count = 1;
+    if (text[i] == '\\' && i + 1 < len) {
       ++i;
-      switch (text[i]) {
-        case 'n':
-          c = '\n';
-          break;
-        case 't':
-          c = '\t';
-          break;
-        case 'r':
-          c = '\r';
-          break;
-        default:
-          c = text[i];
-          break;
+      count = one_escape(text, len, i, bytes);  // the same escapes as a value of its own, `\uXXXX` included
+    } else {
+      bytes[0] = text[i];
+      ++i;
+    }
+    for (size_t k = 0; k < count; ++k) {
+      if (used + 1 >= cap) {
+        cut = true;
+      } else {
+        item[used++] = bytes[k];
       }
     }
-    if (used + 1 >= cap) {
-      cut = true;
-    } else {
-      item[used++] = c;
-    }
-    ++i;
   }
   if (i >= len) return false;  // the item was never closed
   item[used] = '\0';

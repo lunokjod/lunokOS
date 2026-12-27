@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The service of the phone that takes a picture of its screen and reads the tree of its windows (26/12/2026 and
+     27/12/2026, docs/85): `canTakeScreenshot` is what `AccessibilityService.takeScreenshot` asks for, `canRetrieveWindowContent`
+     is what the tree of a window asks for, and `flagReportViewIds` is what makes `getViewIdResourceName()` answer with the
+     name of a control instead of null. The event of the windows is named because Android wants one; nobody reads it
+     yet. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/accessibility_what"
+    android:notificationTimeout="100" />

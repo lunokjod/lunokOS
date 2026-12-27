@@ -270,6 +270,15 @@ void draw_keys() {
   }
 }
 
+// **The page the texture holds is uploaded again when the window comes back** (26/12/2026, the owner: *«Al tornar a lunokOS
+// des d'una altra app... l'app lunokOS es queda en negre»*): the graphics context of Android is lost while the app is behind
+// another one and the texture is left without its content, while the plane of the window (`g_pixels`) is kept here. Uploading
+// it again is what makes the page that was there show at once, and not when the clock of the bar paints it again (docs/85).
+void upload_the_page() {
+  if (g_texture == nullptr || g_pixels == nullptr || g_page_w <= 0 || g_page_h <= 0) return;
+  SDL_UpdateTexture(g_texture, nullptr, g_pixels, g_page_w * static_cast<int>(sizeof(uint32_t)));
+}
+
 void redraw() {
   if (g_renderer == nullptr) return;
   set_colour(kCaseR, kCaseG, kCaseB);
@@ -478,6 +487,13 @@ bool gui_open(uint16_t width, uint16_t height, const Button* buttons, uint8_t co
     height = 0;
   }
   if (width == 0 && count == 0 && lights == 0) return false;
+#if defined(__ANDROID__)
+  // **The board goes on running when the phone puts the app behind** (27/12/2026): SDL2 blocks its event loop while the
+  // activity is paused, and a board that stops is a board that cannot do anything for the phone —an app of this system
+  // reads the tree of the window in front and sends it an event, and the window in front is another app only while this
+  // one is behind (docs/30, docs/85, docs/86). The hint has to be set before SDL is initialized.
+  SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
+#endif
   if (SDL_Init(SDL_INIT_VIDEO) != 0) return false;
 
 #if !defined(__ANDROID__)
@@ -626,14 +642,16 @@ void gui_pump() {
   while (SDL_PollEvent(&event) != 0) {
     if (event.type == SDL_QUIT) {
       g_close_requested = true;
-    } else if (event.type == SDL_WINDOWEVENT &&
-               (event.window.event == SDL_WINDOWEVENT_CLOSE ||
-                event.window.event == SDL_WINDOWEVENT_EXPOSED)) {
-      if (event.window.event == SDL_WINDOWEVENT_CLOSE) {
-        g_close_requested = true;
-      } else {
-        redraw();
-      }
+    } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) {
+      g_close_requested = true;
+    } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED) {
+      // **The window that comes back asks for the page**: the texture has lost its content and the plane has it (docs/85).
+      upload_the_page();
+      redraw();
+    } else if (event.type == SDL_APP_DIDENTERFOREGROUND) {
+      // **And when the app comes back from behind another one** (Android): the same, which is what stops the black screen.
+      upload_the_page();
+      redraw();
 #if defined(__ANDROID__)
     } else if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_AC_BACK) {
       // **The back of the system, which is a key of the board that this model does not have**: Android

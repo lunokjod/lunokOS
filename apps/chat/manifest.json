@@ -1,0 +1,11 @@
+{
+  "title": "Chat",
+  "author": "@lunokjod",
+  "version": "1.0.0",
+  "entry": "chat.lua",
+  "icon": "res/icon.png",
+  "boards": ["android-device"],
+  "permissions": ["console", "fs", "http", "json", "mic", "sys", "touch", "ui"],
+  "needs": ["display", "microphone"],
+  "description": "A conversation with a language model of DeepSeek, for the phone: the conversation is a canvas of bubbles the finger walks, every message with the mark of who wrote it, and under it a row of three keys of nine millimetres —a microphone, the box where the person writes with the keyboard of the system, and an arrow that sends. The row of the top is the chat: a plus that starts a clean one, the name of the one that is open —a dropdown of the system that unfolds a card with a row per conversation kept as a document of the app, with the name that opens it, a pencil that renames it and a bin that deletes it— and the gear of the settings, the three of them with no frame. The gear opens the settings —the URL of the service, the API key, the prompt and the switch of the agent mode, which lets the model load and call eight tools over a folder of the app— which are kept in the ground of the app, with the back key of the system at the top left. What goes out to the model is the prompt, the dialogue of before and the message of the moment —the service keeps no session of its own—, as far as the half megabyte of a POST of the phone allows, and the answer is read out of the JSON of the service, translated from UTF-8 to the letters the glass carries, and written in the log; a key that is not there, a server that says no or a network that is off are said on the page and never swallowed. The key of the microphone records —Ogg Opus on a phone of Android 10 and on, a WAV of sixteen thousand hertz and mono on one before, fifteen seconds at most— and posts the sound to the speech service of DeepSeek, whose words land in the box of the message. It is an app of the phone: a conversation is kept whole up to half a megabyte of text, which is memory the boards of paper do not have."
+}

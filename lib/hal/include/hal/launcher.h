@@ -34,6 +34,11 @@ class ILauncher {
   // **The apps, copied into `out`** —up to `cap`— and the number of them that were copied. It is a list and not a
   // stream because it is asked to draw a grid and not to walk a queue (docs/30, docs/50).
   virtual int list(LauncherApp* out, int cap) = 0;
+  // **The picture of one app of the phone** (26/12/2026): the PNG the phone gave for its icon, copied into `out` —up to
+  // `cap` bytes— and the answer is how many bytes the picture has, which is zero when the phone has no picture for that
+  // app. With `cap` zero the question is how many bytes it has and nothing is copied, which is how a caller that does not
+  // know the size asks it before bringing the whole picture into a block of its own (docs/30, docs/50).
+  virtual int icon(const char* id, uint8_t* out, int cap) = 0;
   // **Starting an app of the phone** by its package name, and the door back to the home screen of the phone.
   virtual bool launch(const char* id) = 0;
   virtual bool home() = 0;

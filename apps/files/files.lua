@@ -101,7 +101,13 @@ local kStateBytes = 1024
 local kLayout = 'v1'        -- bumped when the shape of the block changes, and never migrated
 
 local state_block = nil
+-- **A block the allocator has taken is not a block**: it raises on `clear` and on `write`, and the page that was walking
+-- the tree ended there with `the session memory was given back` (found on the phone, 27/12/2026: exploring `/sd` asked
+-- for the face of a picture of the screen, the memory was short and the relief took this app's own state). The guard
+-- goes next to the request and the page that asks again gets a block or `nil`, which is a page that runs without one
+-- (docs/30, docs/75).
 local function the_state()
+  if state_block ~= nil and not state_block:alive() then state_block = nil end
   if state_block == nil then
     local block = sys.session('state', kStateBytes)
     if block == nil then return nil end

@@ -2,8 +2,8 @@
 // android board. To be able to act as a launcher, list apps, run them...»*).
 //
 // The other direction of `android_gps.cpp`: here the kernel asks and Java answers —`HostLauncher.apps()`,
-// `HostLauncher.run(id)`, `isHome()`, `home()` and `askHome()`— through the class and the methods taken once from a
-// thread that has a JVM (docs/50, docs/85).
+// `HostLauncher.icon(id)`, `HostLauncher.run(id)`, `isHome()`, `home()` and `askHome()`— through the class and the
+// methods taken once from a thread that has a JVM (docs/50, docs/85).
 #include <jni.h>
 
 #include <string.h>
@@ -15,6 +15,7 @@ namespace {
 JavaVM* g_vm = nullptr;
 jclass g_class = nullptr;
 jmethodID g_apps = nullptr;
+jmethodID g_icon = nullptr;
 jmethodID g_run = nullptr;
 jmethodID g_is_home = nullptr;
 jmethodID g_home = nullptr;
@@ -85,6 +86,29 @@ int bridge_list(hal::LauncherApp* out, int cap) {
   return (out == nullptr || cap <= 0) ? static_cast<int>(count) : made;
 }
 
+// **The picture of an app of the phone**: Java rasterises its icon and hands over a PNG, which is copied into the block
+// the caller gave —and with `cap` zero only how many bytes it has is answered— (docs/50, docs/85).
+int bridge_icon(const char* id, uint8_t* out, int cap) {
+  JNIEnv* env = current_env();
+  if (env == nullptr || g_icon == nullptr || id == nullptr || id[0] == '\0') return 0;
+  jstring name = env->NewStringUTF(id);
+  if (name == nullptr) return 0;
+  jbyteArray png = static_cast<jbyteArray>(env->CallStaticObjectMethod(g_class, g_icon, name));
+  env->DeleteLocalRef(name);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return 0;
+  }
+  if (png == nullptr) return 0;
+  const jsize bytes = env->GetArrayLength(png);
+  if (out != nullptr && cap > 0) {
+    const jsize keep = (bytes < cap) ? bytes : static_cast<jsize>(cap);
+    env->GetByteArrayRegion(png, 0, keep, reinterpret_cast<jbyte*>(out));
+  }
+  env->DeleteLocalRef(png);
+  return static_cast<int>(bytes);
+}
+
 bool bridge_launch(const char* id) {
   JNIEnv* env = current_env();
   if (env == nullptr || g_run == nullptr || id == nullptr) return false;
@@ -145,12 +169,14 @@ extern "C" JNIEXPORT void JNICALL Java_org_lunokos_emulator_MainActivity_nativeL
   g_vm = vm;
   g_class = global;
   g_apps = env->GetStaticMethodID(g_class, "apps", "()[Ljava/lang/String;");
+  g_icon = env->GetStaticMethodID(g_class, "icon", "(Ljava/lang/String;)[B");
   g_run = env->GetStaticMethodID(g_class, "run", "(Ljava/lang/String;)Z");
   g_is_home = env->GetStaticMethodID(g_class, "isHome", "()Z");
   g_home = env->GetStaticMethodID(g_class, "home", "()Z");
   g_ask_home = env->GetStaticMethodID(g_class, "askHome", "()Z");
   emu::LauncherBridge bridge;
   bridge.list = &bridge_list;
+  bridge.icon = &bridge_icon;
   bridge.launch = &bridge_launch;
   bridge.is_home = &bridge_is_home;
   bridge.home = &bridge_home;

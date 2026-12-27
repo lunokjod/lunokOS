@@ -34,6 +34,12 @@
 #include "hal/camera.h"
 #include "hal/notifications.h"
 #include "hal/launcher.h"
+// **And the accessibility service of the phone** (26/12/2026): the picture of its screen, through `takeScreenshot`.
+#include "hal/accessibility.h"
+// **And the clipboard of the phone** (26/12/2026): the words the person copied, which a long press on a box of text
+// pastes at the caret (docs/50, docs/85).
+#include "hal/clipboard.h"
+#include "hal/microphone.h"
 #include "hal/mdns.h"
 #include "hal/web.h"
 
@@ -90,7 +96,17 @@ enum Capability : uint32_t {
   // **The phone as a launcher** (26/12/2026): the board that is a phone can list its apps, start them and be its home
   // screen. Every other board of this project has none of that, so an app asks `sys.caps().launcher` first (docs/30,
   // docs/50, docs/85).
-  kCapLauncher = 1u << 24
+  kCapLauncher = 1u << 24,
+  // **The accessibility service of the phone** (26/12/2026): the door Android opens to the screen of the whole device —
+  // its picture and, later, its windows—. Only the board that is a phone has it (docs/30, docs/50, docs/85).
+  kCapAccessibility = 1u << 25,
+  // **The clipboard of the phone** (26/12/2026): the text a person copied in the phone, which a long press on a box of
+  // text pastes at the caret. Only the board that is a phone has one, and with no clipboard a long press is the same
+  // gesture it was (docs/30, docs/50, docs/85).
+  kCapClipboard = 1u << 26,
+  // **The microphone of the phone** (27/12/2026): only the board that is a phone records sound, which is what an app asks
+  // before offering a key of it (docs/30, docs/50, docs/85).
+  kCapMicrophone = 1u << 27
 };
 
 struct Caps {
@@ -282,9 +298,17 @@ struct HttpOpts {
   IStorage* sink = nullptr;
   const char* sink_path = nullptr;
   // **The method, which until now was always GET** (0.199.3): a POST **without a body** and that is it, which is what all the orders
-  // of a media server are and what a command needs; an order with a body has not been asked for by anyone and is not there
-  // (docs/30, docs/50).
+  // of a media server are and what a command needs (docs/30, docs/50). **And since 26/12/2026 a POST carries a body and the
+  // headers it needs**, which is what an API of a language model asks for —a JSON and an `Authorization`— and what no door of
+  // this system could send before (docs/30, docs/50, docs/85).
   bool post = false;
+  // **What the POST carries**: the bytes of the body and the headers, `name` and `value` in two lists of the same length.
+  // They belong to whoever calls and are read while the call lasts: the board copies them into its own work.
+  const char* post_body = nullptr;
+  uint32_t post_len = 0;
+  const char* const* header_names = nullptr;
+  const char* const* header_values = nullptr;
+  uint8_t header_count = 0;
   // **The certificate with which it has to talk, if whoever asks has it** (1.1.7, docs/47): a server with a self-signed certificate —the
   // camera of this system— is not under any authority and the bundle of the build refuses it, which is what it has to do. What it can
   // do is say which certificate is expected: the client verifies the session **against this PEM and against no other**, that is,
@@ -1558,6 +1582,15 @@ class IPlatform {
   // **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and the home screen.
   // `nullptr` on every board that is not a phone (docs/50, docs/85).
   virtual ILauncher* launcher() { return nullptr; }
+  // **And the accessibility service of the phone** (26/12/2026): the picture of its screen, which is what Android gives
+  // through `takeScreenshot` and nothing else can. `nullptr` on every board that is not a phone (docs/50, docs/85).
+  virtual IAccessibility* accessibility() { return nullptr; }
+  // **And the clipboard of the phone** (26/12/2026): the words the person copied there. `nullptr` on every board that is
+  // not a phone, and that is what keeps `kCapClipboard` from turning on (docs/50, docs/85).
+  virtual IClipboard* clipboard() { return nullptr; }
+  // **And the microphone of the phone** (27/12/2026): the sound the person speaks, recorded by Android. `nullptr` on
+  // every board that is not a phone, and that is what keeps `kCapMicrophone` from turning on (docs/50, docs/85).
+  virtual IMicrophone* microphone() { return nullptr; }
   // **And the web service and the mDNS** (1.1.0): they are not hardware, they are network stack, and that is why they are not a `kCap*`. Null where the build
   // does not carry them, which is what an app has to be able to ask before mounting a server (docs/47, docs/50).
   virtual IWebServer* web() { return nullptr; }

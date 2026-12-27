@@ -9,12 +9,21 @@
 namespace emu {
 namespace {
 
-const int kMostApps = 64;
+// **Two hundred and fifty-six**: a phone has two hundred launcher entries and a list of sixty-four was a list with a
+// hundred and thirty-five apps missing and nothing that said so (26/12/2026, the owner: *«perquè no surten totes les
+// apps?»*) (docs/85).
+const int kMostApps = 256;
+// **The picture of the phone of a test**: one at a time, because it is what a case gives and asks for, and the bytes it
+// holds are the ones Android writes (docs/85).
+const int kIconBytes = 32768;
 
 LauncherBridge g_bridge = {};
 char g_ids[kMostApps][64];
 char g_labels[kMostApps][64];
 int g_count = 0;
+char g_icon_id[64] = {0};
+uint8_t g_icon[kIconBytes];
+int g_icon_len = 0;
 bool g_is_home = false;
 bool g_asked_home = false;
 bool g_went_home = false;
@@ -60,6 +69,19 @@ class TheLauncher : public hal::ILauncher {
     return made;
   }
 
+  int icon(const char* id, uint8_t* out, int cap) override {
+    if (id == nullptr || id[0] == '\0') return 0;
+    if (g_bridge.icon != nullptr) return g_bridge.icon(id, out, cap);
+    // **The phone of a test has the picture it was given**: an app without one is a cell with its first letter, which is
+    // what a grid draws before the picture arrives (docs/85).
+    if (strcmp(g_icon_id, id) != 0 || g_icon_len <= 0) return 0;
+    if (out != nullptr && cap > 0) {
+      const int keep = (g_icon_len < cap) ? g_icon_len : cap;
+      memcpy(out, g_icon, static_cast<size_t>(keep));
+    }
+    return g_icon_len;
+  }
+
   bool launch(const char* id) override {
     if (id == nullptr || id[0] == '\0') return false;
     copy_into(g_last_launched, sizeof(g_last_launched), id);
@@ -101,6 +123,15 @@ void set_launcher_apps(const char* const* ids, const char* const* labels, int co
 
 void set_launcher_is_home(bool on) { g_is_home = on; }
 
+void set_launcher_icon(const char* id, const uint8_t* png, int len) {
+  g_icon_len = 0;
+  g_icon_id[0] = '\0';
+  if (id == nullptr || id[0] == '\0' || png == nullptr || len <= 0) return;
+  copy_into(g_icon_id, sizeof(g_icon_id), id);
+  g_icon_len = (len < kIconBytes) ? len : kIconBytes;
+  memcpy(g_icon, png, static_cast<size_t>(g_icon_len));
+}
+
 const char* last_launched_app() { return g_last_launched; }
 
 void forget_launcher() {
@@ -109,6 +140,8 @@ void forget_launcher() {
   g_asked_home = false;
   g_went_home = false;
   g_last_launched[0] = '\0';
+  g_icon_len = 0;
+  g_icon_id[0] = '\0';
 }
 
 hal::ILauncher* emu_launcher() {

@@ -1283,11 +1283,12 @@ int main(int argc, char** argv) {
   if (opts.host_time && opts.now_epoch == 0 && !emu::remember_host_zone(hal::emu_nvs())) {
     fprintf(stderr, "time: the zone of this PC did not reach the store of the board\n");
   }
-  // **The Wi-Fi key of the panel is on in the phone** (26/12/2026): the radio of `android-device` is
-  // the network of the phone, so a fresh state does not start with the firewall of the panel closed
-  // and the apps have internet the moment they ask for it. It is written once and a person who turns
-  // the key off in the card of the bar keeps it off (docs/85).
-  if (emu::model_is("android-device")) (void)emu::the_phone_radio_is_on(hal::emu_nvs());
+  // **Bluetooth, wifi and gps are on in the phone** (26/12/2026, the owner: *«En la versió android deshabilita el
+  // desplegable superior, habilita tot, Bluetooth, wifi i gps per defecte»*): the card that held the three switches does
+  // not exist on a phone, so a fresh state does not start with them closed and the apps have the network, the keyboard
+  // and the sky the moment they ask for them. It is written once and a person who turns one of them off in the Settings
+  // app keeps it off (docs/30, docs/85).
+  if (emu::model_is("android-device")) (void)emu::the_phone_switches_are_on(hal::emu_nvs());
   kernel::boot(hal::platform());
 
   // **The orders of the boot are carried out before the run asks for its page** (26/12/2026): `kernel::boot` leaves the line of the

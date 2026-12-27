@@ -464,6 +464,8 @@ function M.spawn(E)
       if M.named(E, name, made) then
         e.name = kNames.for_npc((tonumber(E.seed) or 0) * 31 + room * 977 + made * 131, name, taken)
         taken[e.name] = true
+        -- **The surname of his house comes with the bonds of the room** (`kin.name_the_houses`): a brother and a sister
+        -- share it and two houses of a room do not, so it is drawn once the family is known.
       end
     else
       E.combat.at[idx] = nil
@@ -1689,7 +1691,8 @@ do
     local words = kind ~= nil and tostring(kind):gsub('_', ' ') or nil
     local trade = title or words or ''
     local named = obj ~= nil and obj.name ~= nil and obj.name ~= ''
-    social.name = named and obj.name or trade
+    -- **The card of the person says the whole name** (26/12/2026): the first name and the surname of his house.
+    social.name = named and kNames.full_name(obj, trade) or trade
     social.trade = named and trade or ''
     social.photo = nil
     -- **The picture of the kind**: its own `npc_<kind>.png`, and the monk of the house while the fat and the old

@@ -30,10 +30,15 @@ class FakeGps : public hal::IGps {
   // (docs/85).
   void wake_up_if_needed();
   void walk_to(uint32_t ms);
+  // **The cycle of sentences of a second** (26/12/2026): RMC, GGA, GSA, the GSV of the sky and VTG, with their XOR seal, fed to the
+  // parser of `hal::nmea`, which is what makes the fix, the sky and the time of the model come out of the sentences and not of a
+  // struct written by hand (docs/50, docs/85).
+  void speak_the_cycle();
 
   bool powered_ = false;
   uint32_t on_ms_ = 0;
   uint32_t spoken_ = 0;  // the questions that have been answered, which is what counts as a sentence read
+  uint32_t last_cycle_ms_ = 0;  // when the invented receiver last said a full cycle of sentences (one per second)
   hal::GpsFix fix_;
   hal::GpsSatellite sky_[12];
   uint8_t sky_count_ = 0;

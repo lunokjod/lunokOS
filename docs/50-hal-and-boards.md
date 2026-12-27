@@ -4,20 +4,91 @@
 
 **`INotifications`** (`hal/notifications.h`): a device of the model that is a phone and of no other board, so
 `IPlatform::notifications()` answers `nullptr` everywhere else and `kCapNotifications` does not turn on. It is **a stream
-and not a state**: `next()` takes the oldest record out of the queue (`app`, `title`, `text`, `at_ms`, `removed`),
-`forget()` throws the rest away and `caps()` says whether the person granted the app the access to the notifications of
-the phone, which is the difference between «nobody has written to me» and «the access is not given». On Android the
-queue is filled by a `NotificationListenerService` (`HostNotifications.java`); in the emulator it is
-`emu::post_notification` (docs/85).
+and a state**: `next()` takes the oldest record out of the queue and `forget()` throws the rest away, and `list()` is
+**the shade** —the notifications the phone has right now, newest first, the snapshot a page that lists them draws—.
+`caps()` says whether the person granted the app the access to the notifications of the phone, which is the difference
+between «nobody has written to me» and «the access is not given», and `ask()` opens the switch of the system where it is
+granted. On Android the queue is filled by a `NotificationListenerService` (`HostNotifications.java`) and the shade is
+its `getActiveNotifications()`; in the emulator both are fed by `emu::post_notification` (docs/85).
+
+**A record carries every piece the phone gives** (26/12/2026, the owner: *«Amplia l'app de Notifications, vull tota
+l'informació que té la notificació»*): `app` (the package), `label` (the name the phone calls it), `title`, `text` (the
+short line), `big_text` (the whole body of a big text), `lines` (the lines of an inbox, joined with ` | `), `subtext`,
+`channel` (the name of the channel of Android, or its id), `category`, `actions` (the labels of its buttons, joined with
+` | `), `group`, `when_ms` —the moment it was posted, in milliseconds since the epoch—, `number` (the badge),
+`progress`/`progress_max`, `color`, `importance` (0 `none` … 5 `max`, -1 when the phone does not say), the bits of
+`flags` —`kNotifOngoing`, `kNotifClearable`, `kNotifSilent`, `kNotifGroupSummary`, `kNotifIndeterminate`,
+`kNotifForeground`— and `removed`. A record is a kilobyte and a quarter, which is why the shelf that `notif.list()` fills
+lives in the extra memory and not on the stack (docs/30, docs/75).
 
 ### The launcher of the phone (26/12/2026, docs/30, docs/85)
 
 **`ILauncher`** (`hal/launcher.h`): the second device of the model that is a phone, `IPlatform::launcher()` and
 `kCapLauncher`. It answers what a home screen needs: `list()` copies the apps that have a launcher entry into records
-of `{id, label}` —a list and not a stream, because a page draws a grid of them—, `launch(id)` starts one by its package
-name, `home()` goes back to the home screen of the phone, `ask_home()` opens the switch where the person chooses it and
-`caps()` says whether this app already is that home. On Android it is `HostLauncher.java` over `PackageManager`; in the
-emulator, `emu::set_launcher_apps` is the phone a test pretends to have (docs/85).
+of `{id, label}` —a list and not a stream, because a page draws a grid of them—, **`icon(id, out, cap)`** copies the PNG
+the phone drew for the icon of one of them —with `cap` zero it is only how many bytes it has—, `launch(id)` starts one by
+its package name, `home()` goes back to the home screen of the phone, `ask_home()` opens the switch where the person
+chooses it and `caps()` says whether this app already is that home. On Android it is `HostLauncher.java` over
+`PackageManager`; in the emulator, `emu::set_launcher_apps` and `emu::set_launcher_icon` are the phone a test pretends to
+have (docs/85).
+
+### The accessibility service of the phone (26/12/2026, docs/30, docs/85)
+
+**`IAccessibility`** (`hal/accessibility.h`): the third device of the model that is a phone, `IPlatform::accessibility()`
+and `kCapAccessibility` — so `sys.caps().accessibility` and the `access` table exist on the phone and nowhere else.
+`caps()` says whether the person turned the service on in the settings of Android and whether it can give a picture of the
+screen, `ask()` opens the switch where it is turned on and `screenshot(sink)` gives **the PNG of the whole screen written
+into a sink as it arrives**. **A sink and not a buffer** (docs/75): a screen of a phone is a megabyte or two and the free
+memory of this board is a hundred and sixty kilobytes, so the kernel opens the file and writes the pieces; the JNI of the
+phone copies them from the block of Java four kilobytes at a time. On Android it is `HostAccessibility.java`, an
+`AccessibilityService` whose file (`res/xml/accessibility_service.xml`) declares `canTakeScreenshot`; in the emulator a
+case gives a PNG and `emu::set_screenshot_png` is the phone it pretends to have (docs/85).
+
+**And the tree of its windows** (27/12/2026, the owner: *«Usem les funcions d'asistencia d'android per obtenir
+l'estructura de les apps i poder interactuar amb els controls UI enviant-los events. També servirà perqué un LLM gstioni
+el teléfono»*): the same service declares `canRetrieveWindowContent` and `flagReportViewIds`, and `tree(out, cap, wrote)`
+gives the walk of the window in front as **text**, one line per node —`id`, parent, depth, class, text, description,
+resource, rectangle and flags— because the tree of a screen is a hundred nodes and a table of C structs would be a
+format of this board and not what the phone says (docs/30, docs/50). `act(id, what, text)` is `performAction` of the
+node with that identifier —`click`, `long_click`, `set_text`, `scroll_forward`, `scroll_backward`, `focus`— and
+`global(what)` is `performGlobalAction` —`back`, `home`, `recents`, `notifications`—. The identifier is the place of the
+node in that same walk, so the traversal of `tree` and the one of `act` are one function of the file of Java. In the
+emulator a case gives a tree and `emu::set_accessibility_tree` is the phone it pretends to have, `emu::accessibility_action`
+is the last event it was told to send (docs/85).
+
+**And the picture of the phone is not the phone's tree**: the rectangle of a node is in the pixels of the screen of the
+phone (1080 × 2400) and the page of this board is 540 × 960, so the page that draws the tree prints the rectangle and
+the picture is the job of the Screenshot app (docs/85, docs/86).
+
+### The clipboard of the phone (26/12/2026, docs/30, docs/85, docs/90)
+
+**`IClipboard`** (`hal/clipboard.h`): the last device of the model that is a phone, `IPlatform::clipboard()` and
+`kCapClipboard` — so `sys.caps().clipboard` is true on the phone and false on every other board of this project.
+**One call and nothing else**: `text(out, cap)` writes the words a person copied in the phone as a C string, cut at the
+ceiling of the caller, and answers how many bytes it wrote —zero when there is nothing copied or the phone does not give
+it—. A `ClipboardManager` of Android gives them only to the app that is in front, and that is exactly when a finger is on
+the page of this board: the long press of a box of text asks for them (`HostClipboard.java`, the JNI in
+`android_clip.cpp`, and the emulator's `emu::set_clip_bridge`). **The emulator keeps the words of a case**:
+`emu::set_clipboard_text` is the phone a test pretends to have, and a run of the PC with no such thing has an empty
+clipboard, so a long press does what it always did (docs/85).
+
+### The microphone of the phone (27/12/2026, docs/30, docs/85, docs/86)
+
+**`IMicrophone`** (`hal/microphone.h`): the fifth device of the model that is a phone, `IPlatform::microphone()` and
+`kCapMicrophone` — so `sys.caps().microphone` is true on the phone and false on every other board of this project.
+**The calls**: `allowed()` —the `RECORD_AUDIO` of Android, which the person grants once—, `start(hz)` —open the
+recorder at that rate, one channel and sixteen bits a sample—, `read(out, frames)` —what has been said since the last
+call, and it never waits, which is what lets a page record in its own loop—, `stop()` and `recording()`. **And the two of
+Ogg Opus** (27/12/2026): `opus()` —whether one recording is a file of Ogg Opus and not samples— and `file(out, room)` —
+the bytes of the file once the recorder has closed—, which is what the phone of Android 10 and on answers. On Android it
+is `HostAudio.java`: `MediaRecorder` with `OutputFormat.OGG` and `AudioEncoder.OPUS` writing `voice.ogg` in the cache of
+the app, and on a phone of before API 29 an `AudioRecord` on a thread of its own with the samples in one array; the JNI
+is `android_mic.cpp` and the emulator keeps a **square wave of a case**: `emu::set_mic_tone` is the sound a test pretends
+to hear, `emu::set_mic_allowed` the permission it pretends to have and `emu::set_mic_opus` the phone that writes Ogg —
+sixty-four bytes that begin with the mark of the container— (docs/85, docs/86). **The sound is not a static array of the
+kernel**: the block of a recording —a hundred and twenty-eight thousand bytes for an Ogg file, four hundred and eighty
+thousand for the samples of a WAV— is asked from the extra memory at the first `start` of a board that has a microphone
+—no firmware of paper pays for a part it has not got— and given back on the next boot (docs/75).
 
 ### The camera, the web server and mDNS (1.1.0, docs/47)
 
@@ -1324,6 +1395,13 @@ the job. The kernel asks `http_poll` on every turn and gives the answer as a pro
 - **If nobody wants it** (`http_release` with the job half done, or `wifi stop`), the task frees by
   itself what it had asked for.
 - **`HttpResult` carries no headers**: nobody has asked for them and a list costs memory (docs/75).
+- **A POST carries a body and its headers since 26/12/2026** (the chat app of DeepSeek): `hal::HttpOpts` grew
+  `post_body`, `post_len`, `header_names`, `header_values` and `header_count`, and the board writes them with
+  `esp_http_client_open(client, post_len)` + `esp_http_client_write` and one `esp_http_client_set_header` for each
+  header. The caps are the kernel's (docs/30): a kilobyte of body and two headers, which is what a request of a chat
+  needs and what fits in the static block of `lib/hal_esp32/src/net.cpp` — the job is one `static HttpJob`, not a
+  thing of the kernel's stack, because a kilobyte of body on that stack is a stack that does not come back. **Two
+  kilobytes since 26/12/2026**: the agent mode of the chat carries the definition of the tools in the same body.
 
 ## Power: sleep and speed
 
@@ -3925,7 +4003,18 @@ one more drawing, and it disappears with it when an app asks for the whole glass
   0.189.56 said since 1.0.12 a keyboard, a mouse or the beacon also turn it on, and since 1.0.16 the panel's key closes **everything**
   the radio can turn on (keyboard, beacon, battery, console over BLE and the host side), that is, the mark goes away with it—, the port mark is **the cable** —the board
   is being powered or an app holds the port— and the figure's bolt is the battery being charged. The title is centred **on the span it has left** between the time and the icons, which is exactly the paper project's
-  rule (`titleRect`).
+  rule (`titleRect`). **And on a phone it is written where it begins and not centred** (27/12/2026, the owner: *«A la
+  barra del sistema hi ha un notch, l'ignorarem per ara, però el que si farem es posar el títol de la finestra a
+  l'esquerra, rera l'hora amb un espai prudencial»*): the strip of a phone reads from the hour outwards, the notch is
+  nobody's for now and the air between the hour and the name is `kPhoneTitleGap` —twenty rows, a little over two
+  millimetres of that glass— in place of the eight of a board (docs/86). **And the two radio marks of a phone mean «in
+  use»** (27/12/2026, the owner: *«Ningú està utilitzant bluetooth i veig l'icona a la barra de tasques... si solucionem
+  això, hi haurá lloc per el gps»*): its two radios are Android's and are on all the time —they are its own switches, and
+  this board does not let anybody close them—, so the fan is lit while a request is on the wire (`net::busy()`) and the
+  rune while somebody is at the other end of the radio or a host side is up (`bt::a_peer_is_there()`,
+  `bt::host_is_up()`). On a board of paper they still say «the radio is on», which is what a person turns off from its own
+  panel. The room that frees is the room of the sight of the sky, which on the phone was landing under the camera hole of
+  the top edge (docs/86).
 - **And the sky's sight** (1.0.12, the owner: *"The GPS will show an icon in the system bar like wifi, serial, bluetooth...
   Review the code to make sure the icons are shown when they should be"*): `bar_icons::kGps` is a drawing of lines of its own —a
   ring of nine pixels of radius, four marks outside and the dot in the middle, **25 × 25**—, and it is the same sight as the `gps` app's icon

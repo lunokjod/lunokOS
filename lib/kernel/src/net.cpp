@@ -257,6 +257,28 @@ const uint32_t kSinkPathCap = 96;
 // every node of the queue (docs/75).
 const size_t kNetCertCap = 1024;
 char g_cert_pem[kNetCertCap] = {0};
+// **What a POST carries** (26/12/2026, the DeepSeek chat): the body and the headers live here and not in the block of the
+// queue, because **a page is one at a time** —a second one is refused with `E_BUSY` before it is pushed— and a kilobyte of
+// body inside every job would be a kilobyte paid by the pages that carry nothing (docs/30, docs/75). **Two kilobytes
+// since 26/12/2026** (the agent mode of the chat): the request of a tool round trip carries the prompt, the message and
+// the definition of the tools, which is twice what a plain conversation carries (docs/30, docs/50).
+// **How much a POST may carry is the build's** (27/12/2026, the owner: *«l' espai del cos esta limitat?»* and then
+// *«fes-ho»*): two kilobytes on the boards, where the RAM is the `.bss` of a chip that is already counting, and sixteen
+// on the emulator and the phone —`LUNOK_POST_CAP`, set in `platformio.ini` and in the CMake of the APK—, where the
+// conversation with the model travels in this body and a session of ten turns does not fit in two (docs/30, docs/50, docs/86).
+#ifndef LUNOK_POST_CAP
+#define LUNOK_POST_CAP 2048
+#endif
+const uint32_t kHttpPostCap = LUNOK_POST_CAP;
+const uint8_t kHttpHeaders = 2;
+const uint8_t kHttpHeaderNameCap = 32;
+const uint8_t kHttpHeaderValueCap = 160;
+// **One byte more than the cap** (26/12/2026): a body of exactly `kHttpPostCap` is allowed and the `'\0'` goes after it.
+char g_post_body[kHttpPostCap + 1] = {0};
+uint32_t g_post_len = 0;
+char g_header_name[kHttpHeaders][kHttpHeaderNameCap] = {{0}};
+char g_header_value[kHttpHeaders][kHttpHeaderValueCap] = {{0}};
+uint8_t g_header_count = 0;
 
 struct Request {
   RequestKind kind = kReqNone;
@@ -926,6 +948,23 @@ bool begin(Request& request) {
       opts.insecure = request.insecure;
       opts.sink = request.sink;
       opts.sink_path = (request.sink != nullptr) ? request.sink_rel : nullptr;
+      // **The body and the headers go to the board**, which copies them into its own work: these buffers are the
+      // kernel's and outlive the call (docs/50).
+      if (request.post && g_post_len > 0) {
+        opts.post_body = g_post_body;
+        opts.post_len = g_post_len;
+      }
+      if (request.post && g_header_count > 0) {
+        static const char* names[kHttpHeaders];
+        static const char* values[kHttpHeaders];
+        for (uint8_t i = 0; i < g_header_count && i < kHttpHeaders; ++i) {
+          names[i] = g_header_name[i];
+          values[i] = g_header_value[i];
+        }
+        opts.header_names = names;
+        opts.header_values = values;
+        opts.header_count = g_header_count;
+      }
       g_http_op = g_net->http_get_start(request.url, opts);
       if (g_http_op == 0) return false;
       g_phase = kHttp;
@@ -1234,6 +1273,42 @@ luabind::NetRefuse http_post(const char* url, uint32_t timeout_ms, bool person) 
   return http_request(url, 512, nullptr, timeout_ms, person, true, nullptr, false);
 }
 
+// **A POST with a body and its headers** (26/12/2026): the body is copied into the kernel's own buffer and the headers
+// with it, because the block of the queue is given back before the board is asked (docs/30, docs/75). What does not fit is
+// said with `E_TOOBIG` and never cut: half a JSON is a request the server cannot read.
+luabind::NetRefuse http_send(const char* url, const char* body, uint32_t body_len, const char* const* header_names,
+                             const char* const* header_values, uint8_t header_count, uint32_t max_bytes,
+                             uint32_t timeout_ms) {
+  if (body_len > kHttpPostCap) return luabind::NetRefuse::kTooBig;
+  if (header_count > kHttpHeaders) return luabind::NetRefuse::kTooBig;
+  for (uint8_t i = 0; i < header_count; ++i) {
+    const char* name = (header_names != nullptr) ? header_names[i] : nullptr;
+    const char* value = (header_values != nullptr) ? header_values[i] : nullptr;
+    if (name == nullptr || name[0] == '\0' || value == nullptr) return luabind::NetRefuse::kInval;
+    if (strlen(name) >= kHttpHeaderNameCap || strlen(value) >= kHttpHeaderValueCap) return luabind::NetRefuse::kTooBig;
+  }
+  // **The body and the headers before the page**, so a page refused is a page that left them behind all the same: they
+  // are written only when the request goes in, and a page is one at a time (docs/30).
+  g_post_len = 0;
+  g_header_count = 0;
+  if (body != nullptr && body_len > 0) {
+    memcpy(g_post_body, body, body_len);
+    g_post_body[body_len] = '\0';
+    g_post_len = body_len;
+  }
+  for (uint8_t i = 0; i < header_count; ++i) {
+    snprintf(g_header_name[i], sizeof(g_header_name[i]), "%s", header_names[i]);
+    snprintf(g_header_value[i], sizeof(g_header_value[i]), "%s", header_values[i]);
+  }
+  g_header_count = header_count;
+  const luabind::NetRefuse refused = http_request(url, max_bytes, nullptr, timeout_ms, false, true, nullptr, false);
+  if (refused != luabind::NetRefuse::kOk) {
+    g_post_len = 0;
+    g_header_count = 0;
+  }
+  return refused;
+}
+
 // The same for an app, which writes where `fs.write` lets it and nowhere else (docs/70). It is not in the
 // header because the only caller is the interpreter, through the operations installed below.
 luabind::NetRefuse download_from_app(const char* url, const char* path, uint32_t timeout_ms, const char* cert_pem,
@@ -1317,6 +1392,7 @@ void boot(hal::IPlatform& platform) {
   ops.ntp_start = &ntp;
   ops.http_get = &http_get;
   ops.http_post = &http_post_app;
+  ops.http_send = &http_send;
   ops.download = &download_from_app;
   ops.cancel = &cancel;
   ops.disconnect = &drop;

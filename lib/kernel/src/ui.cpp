@@ -3706,7 +3706,10 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      // the turn, the camera and the two inks the page says, at the end for the same reason (docs/30, docs/90).
                                      view3d::draw,
                                      view3d::load,
-                                     view3d::forget});
+                                     view3d::forget,
+                                     // **And the window of a box of one line** (27/12/2026): whether one more letter at the
+                                     // caret takes the front of the text away, at the end for the same reason (docs/30, docs/90).
+                                     textbox_window_is_full});
   // **And the pictures of the moments of the system** (0.183.0): one call of a page can put the picture of the boot, of the way
   // down, of the battery or of the error on the glass, which is what a page that offers them needs and what it cannot do
   // by drawing: the wash of a moment is the whole panel and the picture is a file of the disk (docs/30, docs/50).
@@ -5666,10 +5669,14 @@ struct Icon {
 // **And the plus** (1.1.46, the owner: *«The New button also has to be an icon like the one we have used in other apps»*): the key that adds
 // an event to the agenda, which is not the circle of starting again of the games —there the New gives back a game and here it adds one
 // new, and the drawing says it— (docs/30, docs/45).
+// **And the two of the chat** (27/12/2026, the owner: *«Canvia l'icona de l'LLM (un movil negre) per un de mes simpàtic»*
+// and *«Canvia l'icona del "+" per una icona d'una fulla en blanc»*): the robot that answers and the blank sheet of a new
+// conversation, which are glyphs of `tools/iconart.py` like the rest and are drawn here for a board with no disk
+// (docs/30, docs/45, docs/92).
 const Icon kIcons[] = {
     {"back"}, {"close"}, {"settings"}, {"reboot"}, {"poweroff"}, {"home"}, {"lock"}, {"deepsleep"},
     {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"}, {"plus"},
-    {"book"},
+    {"book"}, {"robot"}, {"sheet"},
 };
 const uint8_t kIconCount = static_cast<uint8_t>(sizeof(kIcons) / sizeof(kIcons[0]));
 
@@ -5975,6 +5982,55 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_line(view, cx, top + dip, cx + reach, top, stroke, level, mode);
     icon_line(view, cx + reach, top, cx + reach, bottom, stroke, level, mode);
     icon_line(view, cx + reach, bottom, cx, bottom - dip, stroke, level, mode);
+  } else if (strcmp(name, "sheet") == 0) {
+    // **A blank sheet** (27/12/2026): the page with the corner folded, as the `file` of the clipart —the four sides of the
+    // box, the top one cut at the fold and the diagonal that closes it—, which says «a clean conversation» where the
+    // cross said «close» (docs/30, docs/45, docs/92).
+    const int32_t fold = (reach * 78) / 100;
+    const int32_t left = cx - reach;
+    const int32_t right = cx + reach;
+    const int32_t top = cy - reach;
+    const int32_t bottom = cy + reach;
+    const int32_t cut = right - fold;
+    icon_line(view, left, top, cut, top, stroke, level, mode);
+    icon_line(view, left, top, left, bottom, stroke, level, mode);
+    icon_line(view, left, bottom, right, bottom, stroke, level, mode);
+    icon_line(view, right, bottom, right, cy - reach + fold, stroke, level, mode);
+    icon_line(view, cut, top, right, cy - reach + fold, stroke, level, mode);
+  } else if (strcmp(name, "robot") == 0) {
+    // **The robot that answers** (27/12/2026): the head with two round eyes, the mouth of three teeth and the aerial on
+    // top —the `robot` of the clipart—, which is the machine on the other side and not the phone of the person reading
+    // (docs/30, docs/45, docs/92).
+    const int32_t head_w = (reach * 168) / 100;
+    const int32_t head_h = (reach * 150) / 100;
+    const int32_t head_x = cx - head_w / 2;
+    const int32_t head_y = cy - (reach * 62) / 100;
+    const int32_t sides = (reach * 30) / 100;
+    icon_line(view, head_x, head_y + (reach * 22) / 100, head_x + sides, head_y + (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, head_x + head_w - sides, head_y + (reach * 22) / 100, head_x + head_w,
+              head_y + (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, head_x + sides, head_y, head_x + head_w - sides, head_y, stroke, level, mode);
+    icon_line(view, head_x + sides, head_y, head_x, head_y + (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, head_x + head_w - sides, head_y, head_x + head_w, head_y + (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, head_x, head_y + (reach * 22) / 100, head_x, head_y + head_h - (reach * 22) / 100, stroke, level,
+              mode);
+    icon_line(view, head_x + head_w, head_y + (reach * 22) / 100, head_x + head_w,
+              head_y + head_h - (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, head_x + sides, head_y + head_h, head_x + head_w - sides, head_y + head_h, stroke, level, mode);
+    icon_line(view, head_x + sides, head_y + head_h, head_x, head_y + head_h - (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, head_x + head_w - sides, head_y + head_h, head_x + head_w,
+              head_y + head_h - (reach * 22) / 100, stroke, level, mode);
+    icon_line(view, cx, head_y - (reach * 26) / 100, cx, head_y, stroke, level, mode);
+    draw_disc(view, cx, head_y - (reach * 30) / 100, (reach * 8) / 100, level, mode);
+    const int32_t eye_y = head_y + (reach * 60) / 100;
+    const int32_t eye_r = (reach * 16) / 100;
+    draw_disc(view, cx - (reach * 36) / 100, eye_y, eye_r, level, mode);
+    draw_disc(view, cx + (reach * 36) / 100, eye_y, eye_r, level, mode);
+    const int32_t mouth_y = head_y + (reach * 100) / 100;
+    for (uint8_t tooth = 0; tooth < 3; ++tooth) {
+      const int32_t tooth_x = cx - (reach * 42) / 100 + tooth * (reach * 30) / 100;
+      icon_line(view, tooth_x, mouth_y, tooth_x + (reach * 18) / 100, mouth_y, stroke, level, mode);
+    }
   } else if (strcmp(name, "play") == 0) {
     // **The triangle of play** (0.192.26): the same filled tip the restart uses for its head, and it is the same triangle function
     // —a game that resumes is a thing that walks again, and the drawing says it with the shape this file already has (docs/30).
@@ -7318,6 +7374,13 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
                                                     : static_cast<int32_t>(sizeof(head)) - 1));
   head[(taken < static_cast<int32_t>(sizeof(head))) ? taken : static_cast<int32_t>(sizeof(head)) - 1] = '\0';
   const int32_t before = static_cast<int32_t>(font::width(face, head, scale));
+  // **The window is at its end when the next letter takes the front away** (27/12/2026, the owner: *«el text va fent
+  // scroll cap a l'esquerra (bieeen!) però no ho fa amb tota la caixa de text, només amb les últimes lletres i queda
+  // raro»*): from here on a key moves the whole line, so the system marks the whole box and not the cells around the
+  // caret —a line that slides under a damage of forty pixels leaves its letters behind— (docs/30, docs/90).
+  // It is the canvas that painted the line —the control itself, or the page it draws on when it has no buffer of its
+  // own, which is what `painting_holder` answers when the key asks— (docs/30, docs/90).
+  window.canvas->window_full = (from > 0) || (before + 2 * caret_w > inner_w);
   // What is on the glass is the window and the caret: the tail is cut at the frame by the same width budget, or a
   // long text would run under the border of the box (docs/90).
   //
@@ -7827,6 +7890,15 @@ bool textbox_caret_box(int16_t slot, uint16_t& x, uint16_t& y, uint16_t& w, uint
   w = static_cast<uint16_t>(canvas.caret_w);
   h = static_cast<uint16_t>(canvas.caret_h);
   return true;
+}
+
+// **Whether one more letter at the caret slides the window** (27/12/2026): the flag the last draw left, and false for a
+// control that never drew —a box that owes a whole paint anyway— (docs/30, docs/90).
+bool textbox_window_is_full(int16_t slot) {
+  if (!live(slot)) return false;
+  const int16_t holder = painting_holder(slot);
+  if (holder < 0) return false;
+  return g_canvases[holder].window_full;
 }
 
 uint16_t textbox_column_at(int16_t slot, const char* text, uint8_t scale, uint16_t x) {
@@ -10529,6 +10601,19 @@ const uint8_t kRowUnits = 20;
 // keyboard, and a margin that answered "not mine" would be a hidden door that closes the keyboard (docs/92).
 const int32_t kKeyMargin = 12;
 
+// **The three sizes of a key of the band** (27/12/2026, the owner: *«Fer que el teclat pugui créixer o encongir-se segons
+// les necessitats del usuari. Només farem 1 pas més petit i un dit més llarg»*): the sixty-four pixels it has always had
+// —seven millimetres— and one step each way, forty-eight and eighty-four, which is nine millimetres and the finger of
+// the rule (docs/90, docs/93). The band still never takes more than two fifths of the view: a glass too short for the
+// step the person asked for keeps the band it can hold (docs/90).
+const int32_t kKeyHeights[] = {48, 64, 84};
+const uint8_t kKeySteps = 3;
+const uint8_t kTheUsualStep = 1;
+
+// **How far a finger walks on the band and stops being a press** (27/12/2026): four millimetres and a little, which is
+// a thumb that slipped on a key and not a swipe —the swipe is a gesture of the whole band and types no letter— (docs/90).
+const int32_t kKeySwipePx = 40;
+
 // **Where the keys live**, which is not the whole strip: the margin on the three sides that are a border of the glass
 // —the left, the right and the bottom; the top is the page an app has— and the rows sharing the height of what is
 // left. One place, so the paint, the finger and the damage read the same rectangle (docs/90, docs/92).
@@ -10597,6 +10682,16 @@ class Keyboard {
   uint8_t kind() const { return kind_; }
   uint16_t height() const;
   bool touch(uint16_t x, uint16_t y, bool down);
+  // **The finger lifts off the band** (27/12/2026): the key it was pressing is pressed here and not when it landed, so a
+  // swipe that begins on a key is not a letter (docs/30, docs/90).
+  bool let_go();
+  // **And the band forgets the finger without pressing anything**: what a lost lift and a new contact ask for.
+  void forget();
+  // **One step of the size of the band**, up or down, and the page hears that its view is another one (docs/30, docs/90).
+  void step_by(int32_t by);
+  // **A swipe that ends over the band is the band's** (27/12/2026): a finger that came down from the page and ended on
+  // the keys makes the band one step shorter; the page hears nothing of that contact (docs/30, docs/90).
+  bool took_the_swipe(uint16_t y, int32_t dx, int32_t dy);
   bool key(const char* kind, uint32_t key_id);
   void paint();
   void page_cleared() { needs_paint_ = true; }
@@ -10642,6 +10737,18 @@ class Keyboard {
   // **A warning per contact and not per frame** (0.192.87): the finger of a band of keys stays inside a margin for a hundred frames
   // and each of them would print the same line (docs/50).
   bool noted_a_miss_ = false;
+  // **The press is decided when the finger lifts** (27/12/2026): the point it came down on, the last point it was seen
+  // at, and the key under the first one, which is what a tap presses and a swipe does not (docs/30, docs/90).
+  int8_t down_row_ = -1;
+  int8_t down_index_ = -1;
+  uint16_t down_x_ = 0;
+  uint16_t down_y_ = 0;
+  uint16_t last_x_ = 0;
+  uint16_t last_y_ = 0;
+  bool wandered_ = false;
+  // **The size of the band is the person's** (27/12/2026): an index of `kKeyHeights` and not a boolean, and it stays
+  // while the board is on —the box of the next app comes up with the keyboard the person chose— (docs/30, docs/90).
+  uint8_t step_ = kTheUsualStep;
   uint16_t key_h_ = 0;
   bool needs_paint_ = true;
   // **The first paint of the band cleans and the others do not** (0.179.82): the band comes up **over the page**, and the ink under it is
@@ -11847,7 +11954,7 @@ void Keyboard::measure() {
   // polsar»*—. This panel reads a finger at about six pixels a millimetre, so a key of sixty-four is a little over a
   // centimetre, which is the smallest a thumb presses without looking (docs/90). The band still never takes more than
   // two fifths of the view, so a small glass shrinks it instead of eating the page.
-  int32_t key_h = 64;
+  int32_t key_h = kKeyHeights[step_];
   const int32_t room = (static_cast<int32_t>(view.height) * 2) / 5;
   if (key_h * rows > room) key_h = room / rows;
   if (key_h < 32) key_h = 32;
@@ -12032,6 +12139,9 @@ bool Keyboard::show(uint8_t kind) {
   if (key_h_ == 0) return false;
   shown_ = true;
   held_ = false;
+  down_row_ = -1;
+  down_index_ = -1;
+  wandered_ = false;
   // **The band arrives on top of a page and what is under it is not its own** (0.179.82): its first paint is the one that has to land on
   // the level, so it takes the clean of the band's own rectangle and not the reduced pass (docs/50, docs/90).
   clean_ = true;
@@ -12061,6 +12171,9 @@ bool Keyboard::hide() {
   const bool was = shown_;
   shown_ = false;
   held_ = false;
+  down_row_ = -1;
+  down_index_ = -1;
+  wandered_ = false;
   // **The promise of a page ends with the band** (1.1.82): `kb.keep` is the page saying that the band is its paper, and a page
   // that goes away cannot leave it said for the one that comes next —the pause of an app with the band on top belongs to the system and not to an object that
   // outlives the page that asked for it— (docs/30, docs/90).
@@ -12252,6 +12365,75 @@ void Keyboard::paint() {
   }
 }
 
+// **The finger lifts**: what it was pressing is pressed now, and a finger that walked is a swipe of the band and no
+// letter at all (27/12/2026, the owner: *«Swipe amunt començant sobre el teclat => ampliar teclat»*) (docs/30, docs/90).
+bool Keyboard::let_go() {
+  const bool was = held_;
+  held_ = false;
+  noted_a_miss_ = false;
+  if (!was) return false;
+  const int8_t row = down_row_;
+  const int8_t index = down_index_;
+  down_row_ = -1;
+  down_index_ = -1;
+  if (!wandered_) {
+    const LayoutDef& current = current_layout();
+    if (row >= 0 && index >= 0 && row < static_cast<int8_t>(current.count) &&
+        index < static_cast<int8_t>(current.rows[row].count)) {
+      press_key(current.rows[row].keys[index]);
+    }
+    return true;
+  }
+  // **El dit ha caminat**: the band is the bottom of the glass, so the way a swipe goes is up and that is what makes the
+  // keys one step taller (docs/30, docs/90).
+  const int32_t walked = static_cast<int32_t>(last_y_) - static_cast<int32_t>(down_y_);
+  if (walked <= -kKeySwipePx) step_by(1);
+  return true;
+}
+
+void Keyboard::forget() {
+  // **The band that draws itself has its own finger** (0.192.71): a stroke of the hand band ends where the glass says the
+  // finger is gone, and that is what the kernel does with the band of keys (docs/30, docs/90).
+  if (paints_itself()) {
+    (void)own_touch(0, 0, false);
+    return;
+  }
+  held_ = false;
+  noted_a_miss_ = false;
+  wandered_ = false;
+  down_row_ = -1;
+  down_index_ = -1;
+}
+
+// **One step of the size of the band** (27/12/2026): the key is measured again, the band is painted whole and the page is
+// told, because the rows the band takes are rows the page does not have (docs/30, docs/90).
+void Keyboard::step_by(int32_t by) {
+  const int32_t next = static_cast<int32_t>(step_) + by;
+  if (next < 0 || next >= static_cast<int32_t>(kKeySteps)) return;
+  if (static_cast<uint8_t>(next) == step_) return;
+  const uint16_t before = height();
+  step_ = static_cast<uint8_t>(next);
+  if (shown_) measure();
+  if (shown_ && key_h_ == 0) return;
+  clean_ = true;
+  note_the_whole_band();
+  invalidate(0);
+  tell_the_app(before);
+}
+
+// **A swipe down that ends over the band** (27/12/2026, the owner: *«Swipe avall que acaba sobre el teclat => encongir
+// teclat»*): the contact began on the page and is the band's from the moment it ends on the keys, and the page under it
+// hears neither the drag nor a tap. **At the smallest step the band keeps nothing**: the contact is the page's again.
+bool Keyboard::took_the_swipe(uint16_t y, int32_t dx, int32_t dy) {
+  if (!shown_ || is_the_wire() || paints_itself()) return false;
+  if (dy < kKeySwipePx || dx > kKeySwipePx || dx < -kKeySwipePx) return false;
+  const int32_t top = band_top();
+  if (top < 0 || static_cast<int32_t>(y) < top) return false;
+  if (step_ == 0) return false;
+  step_by(-1);
+  return true;
+}
+
 bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
   // **No hi ha res a tocar**: the band of the wire is the other end of a cable (0.189.21).
   if (is_the_wire()) return false;
@@ -12265,16 +12447,29 @@ bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
   // finger landed, because one press is one key; a surface a letter is drawn on needs **every frame of the path**, and the band
   // that draws knows where its surfaces are (docs/30, docs/90).
   if (paints_itself()) return own_touch(x, y, down);
-  if (!down) {
-    const bool was = held_;
-    held_ = false;
-    noted_a_miss_ = false;
-    return was;
-  }
+  if (!down) return let_go();
   // **One press is one key**: the glass hands a frame over once per scan while the finger is there, and a
   // keyboard that typed on every one of them would type a letter per scan of a held finger (docs/50,
   // docs/90). The finger of the emulator is the same: a click is a frame and a held button is a run of them.
-  if (held_) return true;
+  // **And the frames are the path of the finger** (27/12/2026): a finger that walks more than the slop is a swipe of the
+  // band —the keys grow and a key pressed on the way is no letter—, which is why the press waits for the lift (docs/90).
+  if (held_) {
+    last_x_ = x;
+    last_y_ = y;
+    const int32_t moved_x = static_cast<int32_t>(x) - static_cast<int32_t>(down_x_);
+    const int32_t moved_y = static_cast<int32_t>(y) - static_cast<int32_t>(down_y_);
+    if (moved_x > kKeySwipePx || moved_x < -kKeySwipePx || moved_y > kKeySwipePx || moved_y < -kKeySwipePx) {
+      wandered_ = true;
+    }
+    return true;
+  }
+  down_x_ = x;
+  down_y_ = y;
+  last_x_ = x;
+  last_y_ = y;
+  wandered_ = false;
+  down_row_ = -1;
+  down_index_ = -1;
   int8_t row = 0;
   int8_t index = 0;
   if (!key_at(x, y, row, index)) {
@@ -12299,12 +12494,14 @@ bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
     return inside;
   }
   held_ = true;
+  down_row_ = row;
+  down_index_ = index;
   // **THE FINGER WRITES AND MOVES NOTHING OF THE BAND** (0.179.36): the chosen cell of the band is the pointer of the dial, and a
   // finger is its own pointer. Moving it on the key a finger pressed repainted **two cells of the band for every letter
   // written** —a `gld16` of four hundred and fifty milliseconds on the one thing on this glass that is written with—,
   // and the letter arriving in the box is the answer a finger needs. What a finger may still change is the case or the
   // alphabet, which is a band painted again and what the owner asked to keep (docs/50, docs/90).
-  press_key(current_layout().rows[row].keys[index]);
+  // **And the key is pressed when the finger lifts** (27/12/2026): what is kept here is which one it is (docs/30, docs/90).
   return true;
 }
 
@@ -12356,6 +12553,15 @@ void keyboard_paint() { g_keyboard->paint(); }
 bool keyboard_owes_paint() { return g_keyboard->owes(); }
 
 bool keyboard_touch(uint16_t x, uint16_t y, bool down) { return g_keyboard->touch(x, y, down); }
+
+// **The finger of the band, when it is a reset and when it is a swipe** (27/12/2026): the band presses its key when the
+// finger lifts, so the two calls of the router that only say «there is no finger here any more» must not press the key
+// of the contact before (docs/30, docs/90).
+void keyboard_forget() { g_keyboard->forget(); }
+
+bool keyboard_took_the_swipe(uint16_t y, int32_t dx, int32_t dy) {
+  return g_keyboard->took_the_swipe(y, dx, dy);
+}
 
 uint8_t keyboard_count() { return kKeyboardCount; }
 

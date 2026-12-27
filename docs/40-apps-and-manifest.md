@@ -189,8 +189,10 @@ Validation rules, all with a clear error and the field name:
   checked at scan time, not at `run`: an app that cannot be opened **does not appear in `apps`**, and the log
   says `[W][APPS] <id> has no entry file (<path>)`. An app listed that then does not start would be a lie.
 - **Every name in `boards` is a board and nothing else** (1.0.5, the owner: *""esp32" is too generic"*): `m5stack-atom`,
-  `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev` and, since 1.0.20,
-  **`m5-timer-camera-f`** (the TimerCamera-F, the first board with a camera: no screen, no keys and a single light, docs/50). Up to 1.0.4 a
+  `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev`, since 1.0.20
+  **`m5-timer-camera-f`** (the TimerCamera-F, the first board with a camera: no screen, no keys and a single light, docs/50)
+  and, since 26/12/2026, **`android-device`** (the phone: the seventh model of the emulator, the only board that is a
+  launcher and that reads the notifications of a phone, docs/85; the two apps that are only of a phone name it). Up to 1.0.4 a
   manifest could name the family (`esp32`) and it meant any board of the chip, and what that did was make an app that
   only makes sense on a screen and one that wants an LED say the same thing. An app that runs on every board of the chip
   names the seven, and the detail of what it **needs** is said by `permissions` and `needs` (see further down). The **build** does not

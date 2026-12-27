@@ -1,0 +1,11 @@
+{
+  "title": "Notifications",
+  "author": "@lunokjod",
+  "version": "0.2.0",
+  "entry": "notifications.lua",
+  "icon": "res/icon.png",
+  "boards": ["android-device"],
+  "permissions": ["app", "console", "notif", "sys", "time", "ui"],
+  "needs": ["display", "notifications"],
+  "description": "The notifications the phone has right now, in a list of pages that is read from the shade and asked again every second, and each one of them whole on a page of its own: a finger on a row opens the message —the short line, the whole body, the lines of an inbox, the subtext— and everything the phone says about it —the package, the channel, the category, the buttons it offers, the group, the badge, the bar of progress, the importance, the colour, the flags and the moment it was posted—, read on a sheet that the finger scrolls with the system back key at the top left. Without the access to the notifications of the phone the page says so and takes the person to the switch of Android with a key of nine millimetres. It exists only on the phone, which is the only board that reads the notifications of one."
+}

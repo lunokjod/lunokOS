@@ -57,8 +57,11 @@ public final class HostHttp {
         return info != null && info.isConnected();
     }
 
+    // **A POST that carries something** (26/12/2026): the body and the headers, each header as the pair of an array of
+    // `Name: value` —what an API of a language model asks for—. The two can be empty when the POST is a command.
     public static int fetch(String url, String userAgent, boolean post, boolean insecure,
-                            String certPath, int timeoutMs, long ceiling, String outPath) {
+                            String certPath, int timeoutMs, long ceiling, String outPath,
+                            byte[] body, String[] headers) {
         final File target = new File(outPath);
         try {
             final SSLSocketFactory pinned = (certPath != null && certPath.length() > 0)
@@ -74,6 +77,15 @@ public final class HostHttp {
                 conn.setInstanceFollowRedirects(false);
                 conn.setUseCaches(false);
                 conn.setRequestProperty("User-Agent", userAgent);
+                // **The headers the caller named**, each one as `Name: value` (docs/85).
+                if (headers != null) {
+                    for (String one : headers) {
+                        if (one == null) continue;
+                        final int colon = one.indexOf(':');
+                        if (colon <= 0) continue;
+                        conn.setRequestProperty(one.substring(0, colon).trim(), one.substring(colon + 1).trim());
+                    }
+                }
                 if (conn instanceof HttpsURLConnection) {
                     final HttpsURLConnection https = (HttpsURLConnection) conn;
                     if (pinned != null) {
@@ -84,12 +96,20 @@ public final class HostHttp {
                         https.setHostnameVerifier(anyName);
                     }
                 }
+                byte[] payload = null;
                 if (post) {
                     conn.setRequestMethod("POST");
                     conn.setDoOutput(true);
-                    // A POST with no body, which is what the kernel's `post` is: the header says zero
-                    // and nothing is written (docs/30).
-                    conn.setFixedLengthStreamingMode(0);
+                    // **The bytes of the page, as they came** (27/12/2026): the body of a POST is bytes and a JSON of
+                    // the service is UTF-8, so nothing is re-encoded here —a `String` of Java could not even carry
+                    // a byte that is not UTF-8— (docs/85).
+                    payload = (body != null) ? body : new byte[0];
+                    // **A POST with a body or without one** (26/12/2026): the length is said and the bytes are written
+                    // before the answer is asked for, which is what `HttpURLConnection` wants (docs/30, docs/85).
+                    conn.setFixedLengthStreamingMode(payload.length);
+                    try (java.io.OutputStream into = conn.getOutputStream()) {
+                        into.write(payload);
+                    }
                 }
                 final int code = conn.getResponseCode();
                 if (code < 0) {
@@ -103,15 +123,15 @@ public final class HostHttp {
                     at = new URL(parsed, location).toString();
                     continue;
                 }
-                InputStream body = null;
+                InputStream answer = null;
                 try {
-                    body = conn.getInputStream();
+                    answer = conn.getInputStream();
                 } catch (IOException e) {
                     // A page that is not a 2xx has its words in the error stream, and the board reads
                     // them the same way (docs/30).
-                    body = conn.getErrorStream();
+                    answer = conn.getErrorStream();
                 }
-                final int failed = copy(body, target, ceiling);
+                final int failed = copy(answer, target, ceiling);
                 conn.disconnect();
                 return (failed != 0) ? failed : code;
             }

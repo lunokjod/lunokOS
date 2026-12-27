@@ -9,6 +9,9 @@
 --     is the angle, the elevation is the distance to the centre) and the strength of each one. A receiver that complains without saying what it sees is a receiver
 --     that leaves the person looking at an empty page; a sky map says at once whether the problem is the covered sky or the antenna.
 --
+--   · **how much it says** —**the count of the lines of the cable**: the sentences that have arrived and the ones whose seal did
+--     not add up, which is what tells «the module is silent» from «the module talks and nobody understands it» (26/12/2026).
+--
 -- **And the hour**: the one of the sky (UTC), the one the system believes and whether it has believed it —when and how much the clock has moved—, because the
 -- synchronisation is something that can be seen and not a promise of a switch (docs/30, docs/60).
 --
@@ -16,9 +19,9 @@
 -- without a sky shows nothing— and **it does not turn it off when it closes when the switch of Settings says that the clock believes the GPS**: the module is
 -- the system's and not this page's (docs/30, docs/50).
 
--- **`v2`** (1.0.12): the shape of this page, which was born at `v1` (0.192.63) and grows with **the switch of the receiver** —one
--- more control means a new shape, and a shape of another version is thrown away— (docs/30, docs/45).
-local kLayout = 'v2'
+-- **`v3`** (26/12/2026): the switch of the receiver and the foot of the clock went away, so the shape of the page is another
+-- and a block of `v2` is thrown away (docs/30, docs/45).
+local kLayout = 'v3'
 local kStateBytes = 256
 
 -- **The sizes are chosen in millimetres and then made into pixels** (docs/93, and the owner: *«make the letter of the GPS app bigger, the buttons
@@ -30,10 +33,9 @@ local MARGIN = 28
 local TITLE_H = 56             -- the title at scale 5 (35 px) and its air
 local SUB_H = 40               -- the subtitle at scale 4
 local GAP = 14                 -- 1,5 mm between two blocks
-local NOTE_H = 40              -- the foot at scale 4
--- **The switch of the receiver** (1.0.12): a row of button above the foot, because it is something that is pressed and not a reading
--- (docs/30, docs/45). **9 mm**: 84 px and the word at scale 4 (docs/93).
-local RECEIVER_H = 84
+-- **The letter of the lines that say the rest of what the receiver knows**: scale 3, the secondary line of this house, because
+-- what is read from afar is the position and there is a lot to say under it (docs/93).
+local kDetailScale = 3
 
 -- **How often the sky is read again and how often it is repainted** (0.192.63): the kernel reads the receiver at every turn —it has no
 -- interrupt to do it better—, so this page only has to decide when it draws. **A second for the numbers and six for the
@@ -48,7 +50,7 @@ local kSkyMs = 6000
 local kDopX = 136
 
 local wid, hei = 540, 892
-local title, dop_label, subtitle, sky_canvas, info_canvas, footer, receiver
+local title, dop_label, subtitle, sky_canvas, info_canvas
 
 local state_block = nil
 
@@ -111,12 +113,12 @@ end
 
 -- **The hour of the sky, which is UTC**: it is said like this and it is not converted, because a page that shows the hour of the satellite as if it were the one of
 -- the person would not let one see whether the clock of the board is right (docs/30, docs/60).
-local function sky_time(time)
-  if time == nil or not time.valid then return 'no date from the sky' end
+local function sky_time(when)
+  if when == nil or not when.valid then return 'no date from the sky' end
   -- **The short date, which at scale 4 is what fits** (docs/93): `2026-11-26 13:30:08 UTC` are twenty-three letters and the page has
   -- twenty; the day and the month and the whole hour say the same and they fall inside.
-  return string.format('%02d/%02d %02d:%02d:%02d UTC', time.day or 0, time.month or 0, time.hour or 0, time.minute or 0,
-                       time.second or 0)
+  return string.format('%02d/%02d %02d:%02d:%02d UTC', when.day or 0, when.month or 0, when.hour or 0, when.minute or 0,
+                       when.second or 0)
 end
 
 -- **The quality of the position, with the name the receiver gives**: 0 is none, 1 GPS, 2 differential, 4 RTK fix, 5 RTK float and 6
@@ -134,8 +136,10 @@ local kQuality = {
 -- The eight points of the course, because a number of degrees does not say where anybody is going.
 local kPoints = { 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' }
 
-local function course_name(deg10)
-  local point = (math.floor((deg10 or 0) / 10) + 22) // 45
+-- **The degrees and not the tenths** (26/12/2026): `gps.info()` gives the course in degrees —10.0 and not 100— and this function
+-- divided by ten again, so a course of 45° came out as `N` instead of `NE` (docs/30, docs/90).
+local function course_name(degrees)
+  local point = (math.floor(degrees or 0) + 22) // 45
   if point < 0 then point = 0 end
   if point > 7 then point = 7 end
   return kPoints[point + 1]
@@ -271,11 +275,12 @@ local kSplit = ' - '
 -- **A sentence that does not fit is split by words and is not made small** (docs/93): at scale 4 this glass holds twenty letters, so a
 -- long text —the reason for having no position, which is what a person has to read— is spread in lines of the size that is read in
 -- stead of going down the scale to the blot the owner complained about.
-local function a_lines(text, wide)
+local function a_lines(text, wide, scale)
+  scale = scale or 4
   local out, line = {}, ''
   for word in tostring(text or ''):gmatch('%S+') do
     local try = (line == '') and word or (line .. ' ' .. word)
-    if line ~= '' and ui.text_width(try, 4) > wide then
+    if line ~= '' and ui.text_width(try, scale) > wide then
       out[#out + 1] = line
       line = word
     else
@@ -284,6 +289,18 @@ local function a_lines(text, wide)
   end
   if line ~= '' then out[#out + 1] = line end
   return out
+end
+
+-- **The module and the rate of its cable** (26/12/2026): the name of the chip and the bauds it answered at are the two numbers the
+-- driver knows and that a person looks at first when nothing arrives —a MIA-M10Q listens at 38 400 and a L76K at another one— and
+-- the page had them only inside the log of the system (docs/30, docs/50).
+local function the_module()
+  local ok, about = pcall(gps.caps)
+  if not ok or type(about) ~= 'table' then return 'no module' end
+  local chip = tostring(about.chip or 'unknown')
+  local baud = tonumber(about.baud) or 0
+  if baud <= 0 then return chip end
+  return string.format('%s at %d bauds', chip, baud)
 end
 
 local function paint_the_numbers(canvas)
@@ -308,7 +325,9 @@ local function paint_the_numbers(canvas)
     local hint = 'the sky has not closed the circle'
     if not powered() then
       headline = 'the receiver is off'
-      hint = 'the switch below opens the service'
+      -- **The key of the panel is the switch** (26/12/2026): the button of this page went away with the NMEA log, and the fence is
+      -- still the same one —`cfg gps on|off`, the GPS key of the panel and of Settings (docs/30, docs/50).
+      hint = 'the key of the panel opens the service'
     elseif (fix.sentences or 0) == 0 then
       headline = 'the module is silent'
       -- **And what the module has said of itself** (0.1.19): the driver knows whether the wire came up, at which rate the module
@@ -333,14 +352,16 @@ local function paint_the_numbers(canvas)
     y = y + ui.line_height(head) + 8
     -- **Never below scale 4 and never in grey** (docs/93): the reason for having no position is the one line a person has to
     -- read, and the one that was there was scale 3 and level 8 — «text en gris i PETIT». What does not fit in a line is split by words.
-    local words = a_lines(hint, box.width)
+    local words = a_lines(hint, box.width, kDetailScale)
     if powered() then
-      local more = a_lines(string.format('%d sats in view, %d sent', fix.satellites_seen or 0, fix.sentences or 0), box.width)
+      local more = a_lines(string.format('%d sats in view, %d sent, %d bad', fix.satellites_seen or 0,
+                                         fix.sentences or 0, fix.bad_sentences or 0), box.width, kDetailScale)
       for i = 1, #more do words[#words + 1] = more[i] end
+      words[#words + 1] = the_module()
     end
     for i = 1, #words do
-      canvas:text(0, y, words[i], 4, 0)
-      y = y + ui.line_height(4) + 4
+      canvas:text(0, y, words[i], kDetailScale, 0)
+      y = y + ui.line_height(kDetailScale) + 4
     end
     return
   end
@@ -357,20 +378,21 @@ local function paint_the_numbers(canvas)
   canvas:text(0, y, lon, head, 0)
   y = y + ui.line_height(head) + 8
 
-  -- **One thing per line** (0.192.63): at the scale that is read from afar, a line only fits if it says three or four things, and what
-  -- is cut is not a detail but the last number of the row. Every line is a question —how much, how, with what, when— and so none is lost
-  -- (docs/30, docs/90).
-  -- **Three lines and short, because at scale 4 only about twenty letters fit** (docs/93): a page read on a 4,7" glass holds twenty
-  -- characters at the size a person can read, so what is said is chosen —the short hour and not the `AAAA-MM-DD`— and what does not fit
-  -- (the `dop`, the age of the position) goes to the subtitle, which is wide, or outside.
+  -- **All of what the sentences carry, and each line says what it is** (26/12/2026, the owner: *«Posa tota la informació que rebis del
+  -- NEMEA de forma visual»*): the height and the speed of the RMC, the course and the separation of the geoid of the GGA, the quality
+  -- and the satellites that count, the health of the cable —the sentences that arrived and the ones whose seal did not add up— and
+  -- the module with the rate of its wire. The dilutions stay in the label of the title and the hour of the sky in the subtitle,
+  -- which are the two places with room (docs/30, docs/90, docs/93).
   local lines = {
-    string.format('%s%s%s', metres(fix.altitude), kSplit, kmh_short(fix.speed)),
-    string.format('%s %0.1f deg', course_name(fix.course), fix.course or 0),
-    string.format('%s %d/%d', kQuality[fix.quality or 0] or 'quality ?', fix.satellites_used or 0,
-                  fix.satellites_seen or 0),
+    string.format('alt %s%s%s', metres(fix.altitude), kSplit, kmh_short(fix.speed)),
+    string.format('crs %s %0.1f deg', course_name(fix.course), fix.course or 0),
+    string.format('geoid %s%s%s %d/%d', metres(fix.geoid), kSplit, kQuality[fix.quality or 0] or 'quality ?',
+                  fix.satellites_used or 0, fix.satellites_seen or 0),
+    string.format('%d lines%s%d bad', fix.sentences or 0, kSplit, fix.bad_sentences or 0),
+    the_module(),
   }
   -- **All the lines at the same size and in ink, and the one that does not fit shortened and not in grey** (docs/93).
-  local small = a_scale_that_fits(lines, box.width, 4)
+  local small = a_scale_that_fits(lines, box.width, kDetailScale)
   local lh = ui.line_height(small)
   for i = 1, #lines do
     canvas:text(0, y, lines[i], small, 0)
@@ -394,39 +416,19 @@ local function the_subtitle()
   return 'waiting for a fix'
 end
 
-local function the_footer()
-  local fix = the_fix
-  local said
-  if fix ~= nil and fix.synced_ms ~= nil then
-    said = string.format('%d s', (fix.synced_ms or 0) // 1000)
-  elseif fix ~= nil and fix.fix then
-    said = 'not yet'
-  else
-    said = 'no position'
-  end
-  local ok, sync = pcall(cfg.gps_sync)
-  -- **Twenty letters at scale 4 and no more** (docs/93): the foot said forty-two and the system cut it with a `…` — «sky clock 2 s ago,
-  -- syn…» was seen on the glass.
-  if ok and sync == true then return 'clock ' .. said .. ', sync on' end
-  return 'clock ' .. said .. ', sync off'
-end
-
 -- **The sizes are computed once and both halves use them** (0.192.63): a canvas with a buffer **cannot be
 -- resized** —its pixels are a block asked for with one size and another size is another canvas—, so the size that is
 -- given to `ui.canvas` has to be the definitive one and not the one of a trial. With the sizes half done the canvas kept the height of the
 -- trial and the last lines of the numbers fell outside, which is what was seen in the first capture (docs/30, docs/90).
 local function sizes()
   local top = MARGIN + TITLE_H + SUB_H + GAP
-  local switch_h = RECEIVER_H + GAP
-  local room = hei - top - MARGIN - NOTE_H - GAP - switch_h
-  -- **The height of the numbers is not chosen: it is the one its lines ask for** (docs/30, docs/93): the position at scale 6, the four
-  -- lines below at scale 4 and the air of each one. A canvas with a buffer cannot be resized, so what is given to it has to
+  local room = hei - top - MARGIN
+  -- **The height of the numbers is not chosen: it is the one its lines ask for** (docs/30, docs/93): the position at scale 6, the five
+  -- lines below at scale 3 and the air of each one. A canvas with a buffer cannot be resized, so what is given to it has to
   -- be the definitive one; and what the sky map gets is what is left.
   local head = 2 * ui.line_height(6) + 8     -- the position, at scale 6
-  local rows = 3 * (ui.line_height(4) + 4)   -- and the three lines that accompany the position, at scale 4
+  local rows = 5 * (ui.line_height(kDetailScale) + 4)   -- and the five lines that say the rest, at scale 3
   local info_h = head + rows + 4
-  -- **The air between the sky and the numbers is counted** (docs/93): before, the canvas of the numbers ate the `GAP` and its last line
-  -- stayed under the switch — it was seen on the glass with `143 sent, 0 bad` touching the button.
   local sky_h = room - GAP - info_h
   if sky_h < 200 then
     sky_h = 200
@@ -461,14 +463,6 @@ local function layout()
   if info_canvas ~= nil then
     info_canvas:place(MARGIN, y)
   end
-  if receiver ~= nil then
-    receiver:resize(wid - 2 * MARGIN, RECEIVER_H)
-    receiver:place(MARGIN, hei - MARGIN - NOTE_H - GAP - RECEIVER_H)
-  end
-  if footer ~= nil then
-    footer:resize(wid - 2 * MARGIN, NOTE_H)
-    footer:place(MARGIN, hei - MARGIN - NOTE_H)
-  end
 end
 
 -- **A word that is shortened leaves the tail of the previous one on the glass** (0.1.10, the owner: *«I never get the position»* and the
@@ -496,28 +490,6 @@ local function refresh_the_words()
       words_changed = true
     end
   end
-  if footer ~= nil then
-    local said = the_footer()
-    if said ~= footer.text then
-      footer.text = said
-      words_changed = true
-    end
-  end
-end
-
--- **`cfg.gps()` is the fence** (1.0.12, and since 1.0.16 it is what decides whether this page reads the sky): the saved word of the
--- key of the panel, which is the same one that answers `gps.caps().powered`; the page has no other (docs/30, docs/50).
-local function the_switch()
-  local ok, on = pcall(cfg.gps)
-  return ok and on == true
-end
-
--- **The button says two things and nothing else** (1.0.12, and two since 1.0.16): the switch is **the service** —the same one as the key of the panel and
--- as `cfg gps on|off`—, so either the receiver works or it does not work, and there is no third thing that is «on while this
--- page is here»: with the key closed this page cannot read the sky (docs/30, docs/50).
-local function name_the_switch()
-  if receiver == nil then return end
-  receiver.title = the_switch() and 'Receiver: on' or 'Receiver: off'
 end
 
 local function build()
@@ -550,43 +522,6 @@ local function build()
   local sky_h, info_h = sizes()
   sky_canvas = ui.canvas(wid - 2 * MARGIN, sky_h)
   info_canvas = ui.canvas(wid - 2 * MARGIN, info_h)
-  footer = ui.label(wid - 2 * MARGIN, NOTE_H)
-  if footer ~= nil then
-    footer.scale = 4
-    footer.align = 'left'
-    footer.color = 0
-    footer.background = 15
-  end
-  -- **The switch of the receiver** (1.0.12, the owner: *«Make the GPS keep working in the background … a button like the one of
-  -- bluetooth and wifi is the way»*): it is the same saved switch as `cfg gps on|off` and the one the icon of the bar reads, so
-  -- turning it on here means that the system goes on writing the position to the card when this page has closed
-  -- (docs/30, docs/50).
-  receiver = ui.button(wid - 2 * MARGIN, RECEIVER_H)
-  if receiver ~= nil then
-    receiver.background = 15
-    receiver.border = 0
-    -- **The word of the button at scale 4** and the button of 9 mm (docs/93): it was a button of 4,8 mm with the letter of 1,5 mm, so neither the
-    -- finger found it nor could one read what it does.
-    receiver.scale = 4
-    receiver.on_click = function()
-      local want = not the_switch()
-      local ok = pcall(cfg.gps, want)
-      if not ok then
-        console.print('gps: the switch does not answer')
-      end
-      -- **And nothing else** (1.0.16): the button opens or closes the service, which is the same as the key of the panel and `cfg gps on|off`; with the key
-      -- closed this page is left without a sky and it says so, which is what has to happen in a fence (docs/30, docs/50).
-      read_the_sky()
-      name_the_switch()
-      refresh_the_words()
-      if info_canvas ~= nil then
-        paint_the_numbers(info_canvas)
-        info_canvas:invalidate()
-      end
-      ui.present('gl16')
-    end
-    name_the_switch()
-  end
 end
 
 -- ------------------------------------------------------------------ the app
@@ -596,9 +531,8 @@ build()
 layout()
 
 -- **The page does not turn anything on** (1.0.16, the owner: *«These buttons are circuit breakers, if these are not ON, no app can use the services»*):
--- the receiver's key of the panel is the switch, and a page that opened it by itself would be a page that goes round the fence —and it
--- was: opening the GPS turned the module on and closing it turned it off, so the switch said one thing and the glass did another. What
--- this page does is **read** what the service gives it, and the button below is the one that opens the service when the person wants it (docs/30, docs/50).
+-- the receiver's key of the panel is the switch, and a page that opened it by itself would be a page that goes round the fence. What
+-- this page does is **read** what the service gives it (docs/30, docs/50).
 read_the_sky()
 refresh_the_words()
 if sky_canvas ~= nil then paint_the_sky(sky_canvas) end
@@ -651,7 +585,6 @@ while true do
     if words_changed then
       words_changed = false
       if subtitle ~= nil then subtitle:invalidate() end
-      if footer ~= nil then footer:invalidate() end
       ui.present('gld16')
     end
   end
@@ -661,8 +594,6 @@ while true do
       paint_the_numbers(info_canvas)
       info_canvas:invalidate()
     end
-    -- **The foot goes with the numbers**: it says when the sky has been believed, and it is a number that changes on its own (docs/30, docs/60).
-    if footer ~= nil then footer.text = the_footer() end
     ui.present('gl16')
   end
   if now - last_sky >= kSkyMs then

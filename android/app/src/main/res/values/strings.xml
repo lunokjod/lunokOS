@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">lunokOS</string>
+    <string name="accessibility_what">Lets the lunokOS board take a picture of the screen of this phone.</string>
 </resources>

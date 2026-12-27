@@ -142,6 +142,13 @@ luabind::NetRefuse http_download(const char* url, const char* path, uint32_t tim
 // the network brought up and let go, and the deadline (docs/30).
 luabind::NetRefuse http_post(const char* url, uint32_t timeout_ms, bool person);
 
+// **A POST that carries something** (26/12/2026, the DeepSeek chat): the body —a JSON of a chat— and the headers that an
+// API asks for —`Authorization` and `Content-Type`—. `http_post` above is the order of a media server, which carries
+// nothing; this one is the door that a language model needs (docs/30, docs/50).
+luabind::NetRefuse http_send(const char* url, const char* body, uint32_t body_len, const char* const* header_names,
+                             const char* const* header_values, uint8_t header_count, uint32_t max_bytes,
+                             uint32_t timeout_ms);
+
 // The answer of the page that has just arrived. Valid while the answer is being
 // given and no longer: the shell prints it there, the interpreter copies it into a
 // string, and the buffer goes back to the board right after (docs/75).

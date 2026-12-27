@@ -22,6 +22,9 @@
 #include "emu/hostbattery.h"
 #include "emu/hostnotifications.h"
 #include "emu/hostlauncher.h"
+#include "emu/hostaccess.h"
+#include "emu/hostclip.h"
+#include "emu/hostmic.h"
 #include "emu/hosttime.h"
 #if defined(__ANDROID__)
 #include "emu/hosthttp.h"
@@ -45,6 +48,22 @@ namespace emu {
 namespace {
 
 Options g_options;
+
+// **What the last page that went out carried** (26/12/2026, the DeepSeek chat): the body of a POST and its headers, kept
+// as they were sent so a case can say the JSON and the `Authorization` went out whole (docs/85).
+const int kAskedHeaders = 2;
+// **The same cap the kernel was given** (27/12/2026): the two buffers of a POST of this board are the size the build
+// says, which is two kilobytes by default and sixteen on the emulator and the phone (docs/30, docs/50).
+#ifndef LUNOK_POST_CAP
+#define LUNOK_POST_CAP 2048
+#endif
+char g_asked_body[LUNOK_POST_CAP + 1] = {0};  // the cap and the terminator
+// **And the address it went to** (27/12/2026): the speech service is a path of its own and a case that only weighed the
+// body could not say the recording went to `/v1/tools/asr` and not to the chat (docs/86).
+char g_asked_url[192] = {0};
+int g_asked_header_count = 0;
+char g_asked_name[kAskedHeaders][32] = {{0}};
+char g_asked_value[kAskedHeaders][160] = {{0}};
 
 }  // namespace
 
@@ -258,13 +277,37 @@ bool remember_host_zone(hal::IKeyValue* store) {
   return store->set("cfg", "tz", tz, strlen(tz)) && store->set("cfg", "dst", "off", 3);
 }
 
-bool the_phone_radio_is_on(hal::IKeyValue* store) {
+const char* http_asked_body() { return g_asked_body; }
+
+// **The address the last page went to** (27/12/2026): the speech service of the chat is a path of its own and a case says
+// so with this instead of weighing the body and hoping (docs/86).
+const char* http_asked_url() { return g_asked_url; }
+
+int http_asked_headers() { return g_asked_header_count; }
+
+const char* http_asked_header(const char* name) {
+  if (name == nullptr || name[0] == '\0') return "";
+  for (int i = 0; i < g_asked_header_count && i < kAskedHeaders; ++i) {
+    if (strcmp(g_asked_name[i], name) == 0) return g_asked_value[i];
+  }
+  return "";
+}
+
+bool the_phone_switches_are_on(hal::IKeyValue* store) {
   if (store == nullptr) return false;
-  char word[8] = {0};
-  size_t len = 0;
-  // **A store that has the key is a person's decision** and it is not written over (docs/30, docs/85).
-  if (store->get("cfg", "wifi", word, sizeof(word) - 1, len) && len > 0) return true;
-  return store->set("cfg", "wifi", "on", 2);
+  // **The three switches of the card of the bar** —the radio, the keyboard and the sky— are the ones that a phone has
+  // already on: the radio is the network of the phone and its receiver is the one the phone carries (docs/30, docs/50,
+  // docs/85). **A store that has the word is a person's decision** and it is not written over, so one of the three that
+  // was turned off from the Settings app stays off.
+  static const char* const kKeys[] = {"wifi", "bt", "gps"};
+  bool all = true;
+  for (int i = 0; i < 3; ++i) {
+    char word[8] = {0};
+    size_t len = 0;
+    if (store->get("cfg", kKeys[i], word, sizeof(word) - 1, len) && len > 0) continue;
+    if (!store->set("cfg", kKeys[i], "on", 2)) all = false;
+  }
+  return all;
 }
 
 }  // namespace emu
@@ -1406,6 +1449,29 @@ class HostNet : public INet {
       snprintf(http_sink_path_, sizeof(http_sink_path_), "%s", opts.sink_path);
     }
     if (http_sink_ != nullptr && http_sink_path_[0] == '\0') return 0;
+    http_post_len_ = 0;
+    http_header_count_ = 0;
+    emu::g_asked_body[0] = '\0';
+    snprintf(emu::g_asked_url, sizeof(emu::g_asked_url), "%s", url);
+    emu::g_asked_header_count = 0;
+    if (opts.post && opts.post_body != nullptr && opts.post_len > 0) {
+      const size_t keep = (opts.post_len < sizeof(http_post_body_)) ? opts.post_len : sizeof(http_post_body_) - 1;
+      memcpy(http_post_body_, opts.post_body, keep);
+      http_post_body_[keep] = '\0';
+      http_post_len_ = static_cast<uint32_t>(keep);
+      memcpy(emu::g_asked_body, opts.post_body, keep);
+      emu::g_asked_body[keep] = '\0';
+    }
+    if (opts.post && opts.header_count > 0 && opts.header_names != nullptr && opts.header_values != nullptr) {
+      for (uint8_t i = 0; i < opts.header_count && i < kHttpHeaders; ++i) {
+        snprintf(http_header_name_[i], sizeof(http_header_name_[i]), "%s", opts.header_names[i]);
+        snprintf(http_header_value_[i], sizeof(http_header_value_[i]), "%s", opts.header_values[i]);
+        ++http_header_count_;
+        snprintf(emu::g_asked_name[i], sizeof(emu::g_asked_name[i]), "%s", opts.header_names[i]);
+        snprintf(emu::g_asked_value[i], sizeof(emu::g_asked_value[i]), "%s", opts.header_values[i]);
+        emu::g_asked_header_count = i + 1;
+      }
+    }
     http_started_ms_ = mono_ms();
     http_real_ = !emu::options().http_fake;
     if (http_real_) {
@@ -1511,8 +1577,11 @@ class HostNet : public INet {
       http_cert_path_[0] = '\0';
     }
     if (http_meta_path_[0] != '\0') unlink(http_meta_path_);
+    if (http_post_path_[0] != '\0') unlink(http_post_path_);
     http_body_path_[0] = '\0';
     http_meta_path_[0] = '\0';
+    http_post_path_[0] = '\0';
+    http_post_file_arg_[0] = '\0';
     http_real_ = false;
     http_bad_scheme_ = false;
     http_sink_ = nullptr;
@@ -1597,9 +1666,14 @@ class HostNet : public INet {
     // **The phone has no `curl` to run** (26/12/2026): the request goes to its own client on a thread
     // of its own, the body lands in the same file `curl -o` writes and the poll is a look at that
     // thread instead of a `waitpid` (docs/85).
+    // **The names and the values as the list of pointers the bridge asks for**: the buffers are arrays of chars and a
+    // list of them is not a `const char* const*` (found by this phone build, 26/12/2026, docs/85).
+    const char* header_names[kHttpHeaders] = {http_header_name_[0], http_header_name_[1]};
+    const char* header_values[kHttpHeaders] = {http_header_value_[0], http_header_value_[1]};
     if (!emu::http_start(url, kWhoAsks, opts.post, opts.insecure, http_cert_path_,
-                         static_cast<int>(opts.timeout_ms), static_cast<long long>(limit),
-                         http_body_path_)) {
+                         static_cast<int>(opts.timeout_ms), static_cast<long long>(limit), http_body_path_,
+                         http_post_body_, static_cast<int>(http_post_len_), header_names, header_values,
+                         http_header_count_)) {
       unlink(http_body_path_);
       http_body_path_[0] = '\0';
       if (http_cert_path_[0] != '\0') {
@@ -1618,6 +1692,33 @@ class HostNet : public INet {
     }
     char seconds[16];
     snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((opts.timeout_ms + 999) / 1000));
+    // **The body of a POST in a file of its own** (26/12/2026): `curl` sends it with `--data-binary @file`, which is the
+    // only form that carries a JSON with its newlines and its quotes as they were written (docs/85).
+    if (http_post_len_ > 0) {
+      if (!make_temp(http_post_path_, sizeof(http_post_path_))) {
+        unlink(http_body_path_);
+        http_body_path_[0] = '\0';
+        return false;
+      }
+      const int post_fd = open(http_post_path_, O_WRONLY | O_TRUNC);
+      if (post_fd < 0) {
+        unlink(http_post_path_);
+        http_post_path_[0] = '\0';
+        unlink(http_body_path_);
+        http_body_path_[0] = '\0';
+        return false;
+      }
+      const bool wrote = write(post_fd, http_post_body_, http_post_len_) == static_cast<ssize_t>(http_post_len_);
+      close(post_fd);
+      if (!wrote) {
+        unlink(http_post_path_);
+        http_post_path_[0] = '\0';
+        unlink(http_body_path_);
+        http_body_path_[0] = '\0';
+        return false;
+      }
+      snprintf(http_post_file_arg_, sizeof(http_post_file_arg_), "@%s", http_post_path_);
+    }
     char ceiling[24];
     snprintf(ceiling, sizeof(ceiling), "%llu", limit);
     const int meta_fd = open(http_meta_path_, O_WRONLY | O_TRUNC);
@@ -1652,7 +1753,7 @@ class HostNet : public INet {
       // not an option of the tool (docs/85).
       // **And the method is an option and not another path** (0.199.3): `-d ""` is a POST with `Content-Length: 0`, which is
       // exactly what the board's client does with `esp_http_client_set_method` and no body (docs/30, docs/85).
-      char* argv[24];
+      char* argv[40];
       int n = 0;
       argv[n++] = const_cast<char*>("curl");
       argv[n++] = const_cast<char*>("-q");
@@ -1670,9 +1771,22 @@ class HostNet : public INet {
       // here and fail there (docs/40, docs/85).
       argv[n++] = const_cast<char*>("-A");
       argv[n++] = const_cast<char*>(kWhoAsks);
-      if (opts.post) {
+      // **A POST with a body or without one** (26/12/2026): the body goes in a file and `--data-binary` sends it exactly
+      // as it is —the JSON of a chat carries newlines and quotes that `-d` would eat—, and without a body it is the empty
+      // form `-d ""` of 0.199.3 (docs/30, docs/85).
+      if (http_post_len_ > 0) {
+        argv[n++] = const_cast<char*>("--data-binary");
+        argv[n++] = http_post_file_arg_;
+      } else if (opts.post) {
         argv[n++] = const_cast<char*>("-d");
         argv[n++] = const_cast<char*>("");
+      }
+      // **And the headers the caller named**, each one as `-H 'Name: value'` (docs/85).
+      for (int h = 0; h < http_header_count_; ++h) {
+        snprintf(http_header_arg_[h], sizeof(http_header_arg_[h]), "%s: %s", http_header_name_[h],
+                 http_header_value_[h]);
+        argv[n++] = const_cast<char*>("-H");
+        argv[n++] = http_header_arg_[h];
       }
       // **The certificate is not checked if whoever asks says so** (1.2.5): `-k` is exactly what the board does with
       // `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, no more and no less (docs/30, docs/85).
@@ -1987,6 +2101,22 @@ class HostNet : public INet {
   // of `esp_http_client` and here it goes with `--cacert`, so the same thing that happens on the board happens on the PC and a self-signed
   // camera can really be tried before having it at hand.
   char http_cert_path_[256] = {0};
+  // **What a POST carries** (26/12/2026): the body in a file so that `curl` can send it exactly as it is
+  // (`--data-binary @file`) and the headers in two short lists, which is what an API of a language model asks for.
+  char http_post_path_[256] = {0};
+  char http_post_body_[LUNOK_POST_CAP + 1] = {0};
+  uint32_t http_post_len_ = 0;
+  static const int kHttpHeaders = 2;
+  char http_header_name_[kHttpHeaders][32] = {{0}};
+  char http_header_value_[kHttpHeaders][160] = {{0}};
+  int http_header_count_ = 0;
+  // **The two things `curl` reads on its command line**: the path of the body as `@file` and each header as
+  // `Name: value`. They live as long as the child does, because `argv` points at them (docs/85). On the phone there is
+  // no `curl` and no `argv`: the headers go to the phone's client as pairs (docs/85).
+  char http_post_file_arg_[288] = {0};
+#if !defined(__ANDROID__)
+  char http_header_arg_[kHttpHeaders][200] = {{0}};
+#endif
 };
 
 // ---- the fake radio (0.190.200) ----
@@ -2405,6 +2535,16 @@ class EmulatorPlatform : public IPlatform {
       // **And the launcher of the phone** (26/12/2026): the capability says that this board can list the apps of its
       // phone and be its home screen, which is what an app asks before making a page of them (docs/30, docs/50).
       if (emu::emu_launcher() != nullptr) caps_.add(kCapLauncher);
+      // **And the accessibility service of the phone** (26/12/2026): the capability says that this board can ask the
+      // phone for a picture of its screen, which is what an app asks before mounting a page of it (docs/30, docs/50,
+      // docs/85).
+      if (emu::emu_accessibility() != nullptr) caps_.add(kCapAccessibility);
+      // **And the clipboard of the phone** (26/12/2026): the text a person copied in the phone, which a long press on a
+      // box of text pastes at the caret. Only the model that is a phone has it (docs/30, docs/50, docs/85).
+      if (emu::emu_clipboard() != nullptr) caps_.add(kCapClipboard);
+      // **And the microphone of the phone** (27/12/2026): the sound the person speaks, recorded by Android. Only the model
+      // that is a phone has it (docs/30, docs/50, docs/85).
+      if (emu::emu_microphone() != nullptr) caps_.add(kCapMicrophone);
       // **And the image sensor, if the model carries it** (1.1.0, docs/47): the TimerCamera-F is the only board of this emulator
       // with a camera, and the model says it so that an app can say «this board does not take photos» before setting anything up (docs/85).
       if (emu::model().camera && !emu::options().camera_absent) caps_.add(kCapCamera);
@@ -2499,6 +2639,11 @@ class EmulatorPlatform : public IPlatform {
   // **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and its home screen.
   // `nullptr` on every model that is not a phone (docs/50, docs/85).
   ILauncher* launcher() override { return emu::emu_launcher(); }
+  // **And the accessibility service of the phone** (26/12/2026): null on every board that is not a phone (docs/50, docs/85).
+  IAccessibility* accessibility() override { return emu::emu_accessibility(); }
+  // **And the clipboard of the phone** (26/12/2026): null on every board that is not a phone (docs/50, docs/85).
+  IClipboard* clipboard() override { return emu::emu_clipboard(); }
+  IMicrophone* microphone() override { return emu::emu_microphone(); }
   IImu* imu() override {
     if (!emu::model().imu) return nullptr;
     static FakeImu instance;

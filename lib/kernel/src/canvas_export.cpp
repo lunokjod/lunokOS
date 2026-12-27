@@ -8,6 +8,7 @@
 #include "kernel/canvas_export.h"
 
 #include "img/img.h"
+#include "kernel/fs_ops.h"
 #include "kernel/ui.h"
 #include "kernel/vfs.h"
 #include "hal/log.h"
@@ -41,6 +42,16 @@ bool export_a_png(int16_t slot, const char* path, const char*& code, const char*
     reason = "a file needs a path";
     return false;
   }
+  // **The path is an app's and it goes through the door of the filesystem** (26/12/2026, found in the review the agent
+  // mode asked for): the picture used to land wherever `vfs::resolve` found it —`/littlefs/...` included— because this
+  // function took the path the page gave it. A page writes where it could write a file and nowhere else (docs/30, docs/70).
+  char target[128];
+  luabind::FsError err = luabind::FsError::kOk;
+  if (!write_path(path, target, sizeof(target), false, err)) {
+    code = "E_INVAL";
+    reason = "an app writes only inside its own ground";
+    return false;
+  }
   uint16_t width = 0;
   uint16_t height = 0;
   uint32_t stride = 0;
@@ -53,7 +64,7 @@ bool export_a_png(int16_t slot, const char* path, const char*& code, const char*
   // and no way to tell it from a whole one, so what does not fit is said beforehand and nothing is touched (docs/70, docs/75).
   hal::IStorage* storage = nullptr;
   char rel[96];
-  if (!vfs::resolve(path, storage, rel, sizeof(rel)) || storage == nullptr) {
+  if (!vfs::resolve(target, storage, rel, sizeof(rel)) || storage == nullptr) {
     code = "E_INVAL";
     reason = "there is no ground at that path";
     return false;

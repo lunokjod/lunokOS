@@ -25,6 +25,12 @@ int list(hal::LauncherApp* out, int cap) {
   return g_launcher->list(out, cap);
 }
 
+int icon(const char* id, uint8_t* out, int cap) {
+  if (g_launcher == nullptr || id == nullptr || id[0] == '\0') return 0;
+  meter::Scope scope(meter::kLauncherIcon);
+  return g_launcher->icon(id, out, cap);
+}
+
 bool launch(const char* id) {
   if (g_launcher == nullptr) return false;
   meter::Scope scope(meter::kLauncherRun);
@@ -52,6 +58,7 @@ bool boot(hal::IPlatform& platform) {
     ops.available = &available;
     ops.caps = &caps;
     ops.list = &list;
+    ops.icon = &icon;
     ops.launch = &launch;
     ops.home = &home;
     ops.ask_home = &ask_home;

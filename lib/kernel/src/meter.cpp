@@ -103,9 +103,13 @@ bool available(uint8_t id) {
     // **And the two of the phone**: only the board that is a phone has them, like the three of the radio and the two of
     // the sky (docs/30, docs/85).
     case kNotifNext:
+    case kNotifList:
     case kLauncherList:
     case kLauncherRun:
-      return caps.has(hal::kCapNotifications) || caps.has(hal::kCapLauncher);
+    case kLauncherIcon:
+    case kAccessShot:
+    case kAccessTree:
+      return caps.has(hal::kCapNotifications) || caps.has(hal::kCapLauncher) || caps.has(hal::kCapAccessibility);
     case kNetWifi:
     case kNetNtp:
       return caps.has(hal::kCapWifi);
@@ -179,8 +183,12 @@ const char* const kNames[kCount] = {
     "gps.on",
     "gps.poll",
     "notif.next",
+    "notif.list",
     "launcher.list",
     "launcher.run",
+    "launcher.icon",
+    "access.shot",
+    "access.tree",
 };
 char g_app[32] = {0};
 Entry g_app_start = {0, 0, 0, 0, 0};

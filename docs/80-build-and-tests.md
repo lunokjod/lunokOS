@@ -71,6 +71,7 @@ two lines you could not read, so the plan is `m5-atom-lite-idf` and the one with
 | `m5-paper-idf` | espressif32 + **ESP-IDF** (5.1.2) | **The M5 Paper with the `sdkconfig` in our hands** (0.190.166, the owner: *"Make a new board, the m5-paper-idf, we will migrate this board to esp_idf"*): the Paper's HAL already spoke IDF and the panel is the system's `esp32_it8951`, so what changes is the environment —`boards/m5stack-paper.json` declares both frameworks and the configuration is `sdkconfig.defaults.m5-paper-idf`, which cannot be confused with the generated `sdkconfig.m5-paper-idf`—. The WiFi goes **outside the IRAM** because this build did not fit by 624 bytes | **And since 0.190.201 this environment carries Bluetooth** —NimBLE, with the controller in BLE-only mode, which on the classic ESP32 does exist— and that was paid for with IRAM: `region iram0_0_seg overflowed by 21296 bytes` until the chip's **revision 3** was declared (the `ESP32-D0WDQ6-V3` of docs/50), which removes `CONFIG_SPIRAM_CACHE_WORKAROUND` and the half libc that went to the IRAM, and until the IDF was compiled with `-Os`. Today the image is **smaller** than before the radio: 2 006 397 B.
 | `emulator` | native | The same code compiled for the PC |
 | `test` | native | The native tests (Unity) |
+| `android-apk` | native | **The APK of the phone** (26/12/2026): no sources and one target, `apk` (`targets = apk`), which is `tools/android/build_apk.py` running gradle on `android/`. It is the emulator's own code for Android, and the environment exists so that building it is a `pio run` like the others (docs/86) |
 
 ```ini
 [platformio]
@@ -263,6 +264,7 @@ emulator and in the tests, the `main()` is in `lib/hal_emulator/`.
 
 ```
 pio run -e emulator        # binary for the PC
+pio run -e android-apk     # the APK of the phone (gradle on android/, docs/86)
 pio test                   # native tests (and `pio test -e test`, what the CI runs)
 
 # **The eight environments** (0.190.171; the seventh since 0.200.75 and the eighth since 1.0.20): all of them are ESP-IDF and the name says so;

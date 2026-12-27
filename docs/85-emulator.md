@@ -95,6 +95,13 @@ a test that must not depend on the network wants. And each run says it once on t
 that begins with `emulator:` and says that `http` really downloads the page—, because a request that leaves
 this machine must not be a surprise.
 
+**A POST that carries something, on this machine** (26/12/2026, the chat app of DeepSeek): the body is written to a
+temporary file that `curl --data-binary @<file>` reads —it does not pass through the argument list, so a body with a
+zero inside and a body of a kilobyte arrive whole— and each header is one `-H "Name: value"`. The answers of a fake
+server show what left: `emu::http_asked_body()`, `emu::http_asked_headers()` and `emu::http_asked_header(<name>)`, which
+are what a test asks to know that the JSON and the key reached the wire. **And it is the same door on the board**
+(`esp_http_client_set_header` and `esp_http_client_write`, docs/50) and on the phone (docs/85 § the phone).
+
 **An emulator that only knows how to answer one page cannot test a chain** (4/11, 0.88.6): `repo install <app>`
 asks for the app's listing, the listing of each folder and each file, and all of them are different answers from the same
 server. That is why the fake network has, besides the page of the `--http-*`, **a table of answers per address**:
@@ -1271,7 +1278,7 @@ each one tested is said by the tables of docs/50 and docs/92.
 | **`run wipe`** | **the eraser** (0.171.0, and the flash door since 0.171.1): the page that empties the **key store**, **the card** and **the system flash**, the three doors with a warning card that the person must answer yes to —and the dial starts on the safe door—, the bar that says "I don't know yet" while the call works and the 100 when the answer arrives, and the final card that offers to restart with `sys.reboot` | that the card of the warning is drawn **whole** (title, five lines of message and the foot), that without a card in the slot the SD button comes out weak and the dial passes it by, that a `run wipe boxes` gives the three boxes and which of the three hatches is open, and that **nothing is written before the accept**: afterwards, the log says `wipe: nvs erased N` or `wipe: lfs erased N` and the volume is empty (docs/30, docs/70) |
 | **`run fonts`** | **the face viewer** (0.174.1): the shelf of everything there is in `/fonts` —the faces of the disk, those of the card and, if the app carries them, its own— with the format and the bytes of each file, and the page of a face with its name, what the kernel has made of it and the same words drawn with its letters at the sizes that belong to it | that the four readers of the kernel come out with their name —`BDF`, `PCF`, `lunokOS` and `TrueType`— and that **a file that is not a face is not a row**: the reason is said by the console (`fonts: LICENCE.txt none 8 147 not a face`) and the page counts those it has left out, that a finger on a row opens the face and draws it with itself, that `run fonts shelf` gives the place of each row, that **a page of the shelf is turned with a finger to the left or upwards** (0.179.51, `fonts: page 2`) and that the way back is the button and the pinch (`fonts: back`) |
 | **`run tz`** | **the person's time on a world map** (0.170.0): the map of 500 x 250 with the zones marked as a graph —a band at the top and one at the bottom with a line at every hour—, the sentence `Selected timezone: +01:00` that a touch updates, the NTP button, the **summer time** box (0.179.50, which adds one hour to the zone) and the drop-down of the first day of the week | that the touch on a band says the time it is and **does not save it** (it is saved on closing, and the log says `tz: saved +04:00` with summer time on), that the summer box moves the band and the sentence and that the drop-down changes the system calendar at once (`cfg week` says so), and that `run tz zones` gives the map, the place of each hour and that of each widget so that a test puts its finger there (docs/30, docs/60) |
-| **`run luaperf`** | **the price of a Lua instruction** (0.169.3): a loop of three instructions counted in the bytecode, the minimum of three throws with the glass still and half a second of turns to say what a batch of the instructions that a turn is worth is worth —the ones `sys.turn()` says, 20 000 by default since 0.174.7— against the 120 ms of a page of ink and against the 10 ms that a hand does not notice | that the two lengths give the ns per round that the model says (66 ns per instruction here, which are 60 of model and the turn of 850 µs inside), that the page says the same as the console and that the number is the one that decides whether the budget is cut or not (docs/95, E-9) |
+| **`run luaperf`** | **the price of a Lua instruction** (0.169.3, remade 0.2.0 on 26/12/2026): a loop of three instructions counted in the bytecode, the count grown x4 until the clock of the millisecond sees twenty of them and the smallest of three runs with the glass still —a paint only ever adds time—, then what a batch of the instructions that a turn is worth is worth —the ones `sys.turn()` says, 20 000 by default since 0.174.7— against the 10 ms that a hand does not notice. **Four more probes since 0.2.0** —a Lua call, a table write and its read back, a `string.format` and a call into the system—, each one with a key of nine millimetres, and **the four meters of `sys.stats` that are about Lua** on the page (`lua.call`, `lua.own`, `lua.run`, `kernel.loop`, since the boot) | that the lap gives the ns per instruction that the model says (120 ns here with the slice of 20 000, which are 60 of model, the turn of 850 µs inside and 9.6 turns, and 66 ns with the slice of 100 000 that 0.169.3 measured), that the page says the same as the console, that the five probes answer a number and that the number is the one that decides whether the budget is cut or not (docs/95, E-9) |
 | **`cfg keyboard`** | **the keyboards** (0.93.0): `cfg keyboard` gives the list —`qwerty`, `azerty` and `serial`— and `cfg keyboard azerty` chooses one, saves it in the NVS (`cfg/keyboard`) and the start puts it back; `cfg` shows what is there with the rest of the settings | that the first key of the top row is a `q` with qwerty and an `a` with azerty, that the list refuses a name that is not there, and that the choice survives a restart |
 | **`cfg turn`** | **the Lua slice that a turn is worth** (0.174.7): `cfg turn` says the number in force and the build's default, `cfg turn 50000` changes it **at once** (the next turn of the app already uses it) and saves it in the NVS (`cfg/turn`) as decimal text; the range is from 2 000 (one block) to 200 000 and what stays in force is the whole block above, that is, `cfg turn 20001` leaves 22 000 and `cfg turn` says so | that `run luaperf` says `a turn of 50000 instructions` after the change and `a turn of 20000` after a restart, that the number is the one of `cfg turn` and of `sys.turn()` at the same time, and that a number outside the range is refused with the range on the line (docs/20, docs/75) |
 | **`cfg cursor delay`** | **the blink of all the cursors** (0.189.34, the owner: *"Create a new cfg option called "cursor delay" Make the cursor blink longer, at 850milis. This value is common to all the cursors of the system"*): `cfg cursor delay` says the milliseconds in force and the build's default, `cfg cursor delay 1200` changes them **at once** (the next blink already uses it) and saves them in the NVS (`cfg/cursor`) as decimal text; the range is from 100 to 5 000 ms and the number lives in `luabind`, which is the module that has the cursor clock | that the box of one line, the one of several and the shell's terminal blink at the same rate, that `cfg` (with nothing) says `cursor delay: 850 ms`, that a number outside the range or a word that is not a number is refused with both ends on the line and **moves nothing** of what is there, and that `cfg cursor speed 300` is not an option (docs/30, docs/90) |
@@ -1421,9 +1428,11 @@ hours that turn, because a sky that always said the same minute would make the b
 (1.0.17)—. The path is **centimetres converted to seven digits of a degree** and not some tenths: with the divisor from before the walk went
 a hundred times more slowly than this paragraph says, and the GPS log written by the emulator looked like that of a still board.
 
-**There is no UART and no NMEA**: what is imitated is `hal::IGps` and not the cable, that is, the six seconds, the polling of bauds
-and the chopping of the sentences belong to the board's driver and not to the emulator. What is the same is the contract: the module is called
-`MIA-M10Q`, it answers at 38 400 baud and `gps.poll` counts one sentence per question. **And since the clock of the sky is another one than the
+**And it speaks NMEA** (26/12/2026): the model writes the five sentences that a MIA-M10Q gives from the factory —RMC, GGA, GSA,
+GSV and VTG, with their XOR seal— once per second of the board, from the fix and the sky it has invented, and it hands them to **the
+same parser of `hal::nmea` that reads the cable of the board**, which is where the fix, the sky, the time and the count of
+sentences of the emulator come from. What is not imitated is the UART —the six seconds and the polling of bauds belong to the
+board's driver— and what is the same is everything else: the module is called `MIA-M10Q` and it answers at 38 400 baud. **And since the clock of the sky is another one than the
 board's** —the model puts it at 26 November 2026 at 13:30 UTC—, the synchronisation of Settings→Clock can really be seen:
 `cfg gpssync on` brings out `[I][GPS] the clock is the sky's: …` with the number that has moved (docs/30, docs/60).
 
@@ -1476,8 +1485,9 @@ blink of the panel — the paint is instant and exact, the page is the one that 
 `BatteryManager` (percentage, the voltage it says, the current, its temperature, the cable and whether
 it is charging) and hands it to `emu::set_device_battery` through `nativeBattery` (JNI,
 `android/app/src/main/cpp/android_device.cpp`); the `IPower` of the model answers from those live
-values. No manifest names `android-device`, so the model answers to the names of the six boards and of
-the bare ESP32 (`EmulatorPlatform::board_count/board_name`) and the apps arrive as on the PC.
+values. The model answers to the names of the six boards, of the bare ESP32 and of `android-device` itself
+(`EmulatorPlatform::board_count/board_name`), so an app of the others arrives as on the PC and **an app that is only of the
+phone names it** —`"boards": ["android-device"]`—, which is what `tools/check_permissions.py` accepts since 26/12/2026.
 
 **And what Android does not say is not invented** (26/12/2026): `EXTRA_PLUGGED` gives the kind of
 supply (AC, USB, wireless or a dock) and `EXTRA_STATUS` the state of the charge, so the charger of
@@ -1538,17 +1548,13 @@ over MTP or by `adb push … /sdcard/Android/media/org.lunokos.emulator/sd/`** i
 once (tried with a deck copied by `adb shell` and listed by `files` and `card_kingdom`, 26/12/2026).
 The flash and the state stay in `filesDir`, which is the app's own private place.
 
-**Build it** (with `ANDROID_HOME` or `android/local.properties` pointing at the SDK, and a JDK that
-has `javac` — the one this machine has by default is 25 and Gradle 8.11.1 needs 21):
-
-```
-tools/android/sdl2.sh
-cd android && ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+**Build it** —`tools/android/sdl2.sh` one time and then `pio run -e android-apk`, or gradle by hand—, with
+the SDK, the NDK 28.2, CMake 3.31.6 and a JDK that has `javac` (the one this machine has by default is
+25 and Gradle 8.11.1 needs 21). **The whole recipe, what the build does and what each failure means are
+in docs/86**; what belongs here is what the APK is.
 
 On a HyperOS phone the install is refused with `INSTALL_FAILED_USER_RESTRICTED` until **Instal·lació per USB**
-is turned on in the developer options. **Tried on a Xiaomi 2312DRAABG (Android 15, 1080×2400 at 440 dpi, 26/12/2026)**:
+is turned on in the developer options; the whole procedure of putting it on the phone is docs/86. **Tried on a Xiaomi 2312DRAABG (Android 15, 1080×2400 at 440 dpi, 26/12/2026)**:
 `SDLActivity` runs `SDL_main` of `libmain.so`, a tap opens an app and the board boots to its launcher,
 with no error in the log. Until the page became the phone the 540×960 sheet landed 911 px wide (59 mm,
 the 4.7 inches of the panel) with black bands above and below; since `--glass` the page is 640×1422
@@ -1560,14 +1566,23 @@ request goes to `HttpURLConnection` through JNI (`org.lunokos.emulator.HostHttp`
 same temporary file `curl -o` writes —`TMPDIR` is the cache of the app, because `/tmp` does not exist
 on a phone—, so the rest of the path (the bytes to memory, to a volume, the causes `kTls`, `kTooBig`,
 `kStorage`) is the one of the PC. The client speaks https with the trust store of the system, `-k`
-what `insecure` asks, the pin of `cert_pem`, ten redirects, GET and the POST without a body, and the
+what `insecure` asks, the pin of `cert_pem`, ten redirects, GET and the POST with its body and its headers
+(`setFixedLengthStreamingMode` and `getOutputStream`, the headers one by one), and the
 `usesCleartextTraffic` of the manifest is what lets a page in the clear through. **The Wi-Fi key of the
 panel is the same firewall it is on every board**: on a fresh state it is off and no app reaches the
 network —`E_NORADIO`—, and the switch is in the card of the bar, where the board's radios are
-switched on. **On the phone the key comes on** (26/12/2026): the radio of `android-device` is the
-network of the phone and there is nothing to switch on for it, so the emulator writes `cfg/wifi = on`
-in the store of the board when it has no word there —once, so a person who turns the key off in the
-panel keeps it off—. **The radio of
+switched on. **On the phone the three switches come on** (26/12/2026, the owner: *«En la versió
+android deshabilita el desplegable superior, habilita tot, Bluetooth, wifi i gps per defecte. Recorda
+a treure el gest també»*): the radio of `android-device` is the network of the phone, the keyboard is
+the Bluetooth of the phone and the receiver is the one it carries, so the emulator writes
+`cfg/wifi`, `cfg/bt` and `cfg/gps` as `on` in the store of the board when it has no word there —once,
+so a person who turns one of them off in the Settings app keeps it off—. **And the two cards of the
+system do not exist on a phone**: `panel::poll` and `panel_low::poll` answer nothing when the board
+is a phone, so neither the drop-down card of the top nor the one of the bottom, nor the two gestures
+that pull them out, are the system's there —the two drags stay in the queue and are the page's, which
+is what a finger that walks the top or the bottom of an app on a phone expects—. **And the band of the
+bottom is not painted either**: `bar::strip_rows()` answers zero on a phone, so the twenty rows of the
+strip that hangs the bottom card are the page's and the glass under the bar is all of it. **The radio of
 `android-device` is the network of the phone**: `wifi_state()` asks `ConnectivityManager` (a second
 of cache) and answers `kUp` while the phone is on a network and `kFailed` when it is not, because the
 board has no antenna of its own to be configured with (`--no-wifi` and `--wifi-fail` still take it
@@ -1578,6 +1593,21 @@ answers is what the phone has. A Wi-Fi with no way out (a captive portal) claims
 the same; the request fails with `E_HTTP` and `NET_CAPABILITY_VALIDATED` is what would tell them
 apart the day that matters. Tried on the phone: the Map downloads its eighteen tiles of Barcelona from
 `tile.openstreetmap.org` and draws the city.
+
+**The clipboard of the phone is where a box of text pastes from** (26/12/2026, the owner: *«La placa android
+disposa del portapers d'android (has d'implementar poder rebre cadenes de text del portapers d'android al
+buffer que tingui cursor de lunokOS ("pegar" de tota la vida) Haurás d'ampliar l'UI per aquesta versió. Una
+polsació llarga a una caixa de text enganxa el portapers a la posició del cursor. Aixó només ha d'estar actiu a
+la compilació d'android»*): a finger that stays a second on a box of text pastes the words of the clipboard at
+the caret —`ui_paste_the_clipboard` in the interpreter, on the `long` the kernel already makes out of a still
+finger— and the app hears `on_change` with what the box holds now (docs/30, docs/94). The words come from
+`HostClipboard.java`, which reads the `ClipboardManager` of the phone **on its main thread** and waits for the
+answer with a latch of two seconds, because Android 10 and up give the clipboard only to the app that is in
+front; `android_clip.cpp` copies them into the buffer of the caller. **A kilobyte of clipboard**: a phone's
+holds a whole document and the box of this system is not that big (docs/50, docs/75). **And it is the phone's
+alone**: on every other board `IPlatform::clipboard()` is `nullptr`, `sys.caps().clipboard` is false and the
+long press is the gesture it always was; the model `android-device` of the emulator is the only one with the
+device, and there `emu::set_clipboard_text` is the phone a test pretends to have (docs/50, docs/85).
 
 **The GPS of the phone is the receiver of the board** (26/12/2026): the GPS model of `android-device`
 answers from the phone's GNSS instead of the invented sky. `LocationManager.addNmeaListener` delivers
@@ -1598,12 +1628,45 @@ notification; I think it was a NotificationListenerService, implement it in the 
 the only door Android opens to the notifications of the whole phone— and the manifest declares it with
 `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`. Every notification it hears posted or removed
 crosses through `android_notifications.cpp` to `emu::post_notification`, which keeps a queue of sixteen
-records (`app`, `title`, `text`, `at_ms`, `removed`); the kernel reads it as the device
-`hal::INotifications` and Lua as the table `notif` (`notif.caps()`, `notif.next()`, `notif.forget()`,
-docs/30). **The access is the person's**: Android answers nothing until the app is granted «notification
-access» in the settings of the system, and `notif.caps().enabled` says whether it has been granted.
-`emu::forget_notifications()` and `emu::post_notification(...)` are what a test uses to be a phone with
-notifications of its own.
+records and **the shade** —what the phone has right now, the same notification posted twice being one—; the kernel reads
+it as the device `hal::INotifications` and Lua as the table `notif` (`notif.caps()`, `notif.list()`, `notif.next()`,
+`notif.forget()`, `notif.ask()`, docs/30). **The shade of the phone is `getActiveNotifications()`** and it is asked on
+every call, with the label of each package and the sign of its group summary left out —Android posts one to hold a
+conversation together and it has no text of its own—; the moment the phone says is brought to the clock of the board
+there.
+
+**A record carries every piece the phone gives** (26/12/2026, the owner: *«Amplia l'app de Notifications, vull tota
+l'informació que té la notificació»*): `HostNotifications.fieldsOf(StatusBarNotification)` fills **eighteen words** and
+they cross as a flat `String[]` —`kFields = 18` on both sides, the same order, one place to read it— which is what
+`android_notifications.cpp` turns into a `hal::Notification`: the label, the package, the title, the short text, the
+moment, the whole body (`EXTRA_BIG_TEXT`), the lines of an inbox (`EXTRA_TEXT_LINES` joined with ` | `), the subtext,
+the channel of Android —its name, looked up in the `NotificationManager` of the phone, or its id— and its importance, the
+category, the labels of the actions, the group, the badge (`number`), the bar of progress (`EXTRA_PROGRESS` and its
+maximum, or `kNotifIndeterminate`), the colour, and the flags of the record —ongoing, clearable, silent, summary,
+foreground—. **The short line of a notification that gives none** is filled from the summary, the lines or the whole body,
+in that order: a row of the page that said nothing is a row that lies. The two doors —a notification posted or removed,
+and the shade— hand over the same words. **The access is the person's**: Android answers nothing until the app is
+granted «notification access» in the settings of the system, and `notif.caps().enabled` says whether it has been granted;
+`notif.ask()` is the door to that switch, which `HostNotifications.openSettings()` opens with SDL's context. **And the
+service is asked to bind again at the start of the activity** (`HostNotifications.askToBind`, `requestRebind`): with the
+access granted and the app closed by Android —or stopped from the settings— the system does not bind the listener on its
+own, and the shade is empty although the permission is there (found on the phone).
+`emu::forget_notifications()` and `emu::post_notification(...)` are what a test uses to be a phone with notifications of
+its own, and `emu::notifications_asked()` says whether the switch was opened from a page.
+
+**And the phone gives a picture of its screen** (26/12/2026, the owner: *«pots implementar
+AccessibilityService.takeScreenshot() accesible a Lua ?»*): `HostAccessibility.java` is an `AccessibilityService` —the only
+door Android opens to the screen of the whole device— declared in the manifest with
+`android.permission.BIND_ACCESSIBILITY_SERVICE` and with `android/app/src/main/res/xml/accessibility_service.xml`, which is
+where `android:canTakeScreenshot="true"` says that the service can take the picture; the person turns it on in the
+settings of the system and the system binds it. **The picture is `takeScreenshot`**: Android hands it over in a
+`HardwareBuffer` on a thread of the caller, `Bitmap.wrapHardwareBuffer` reads it without a copy and the PNG is compressed
+out of it; `HostAccessibility.screenshot()` waits for that callback —a latch of five seconds— because the other end is a C
+call that has to answer, and `android_access.cpp` copies the bytes into the sink of the kernel four kilobytes at a time
+(docs/50). `MainActivity` calls `nativeAccessibilityInit()` with the class and its four methods, the same way as the
+notifications. In the emulator `emu::forget_accessibility()`, `emu::set_screenshot_png(...)`,
+`emu::set_accessibility_enabled(...)` and `emu::accessibility_asked()` are what a case uses to be a phone of its own, and
+the picture a case gives is written into a file by the kernel with the same code a real phone's is.
 
 **And the phone is a launcher** (26/12/2026, the owner: *«add a HOME intent to the android board. To be able to act as
 a launcher, list apps, run them...»*): the activity declares a second intent-filter with
@@ -1612,8 +1675,22 @@ the settings; `HostLauncher.java` answers the rest over `PackageManager` —the 
 `packageName<TAB>label`, `getLaunchIntentForPackage` to start one, `resolveActivity` of a HOME intent to know whether
 this app is that home, and the two intents of going home and of opening the switch—. `android_launcher.cpp` takes that
 class and its methods once and calls them for the kernel, which reads it as the device `hal::ILauncher` and Lua as the
-table `launcher` (`launcher.caps()`, `launcher.apps()`, `launcher.run(id)`, `launcher.home()`,
-`launcher.ask_home()`, docs/30). `emu::set_launcher_apps(...)` is the phone a test pretends to have.
+table `launcher` (`launcher.caps()`, `launcher.apps()`, `launcher.icon(id)`, `launcher.run(id)`, `launcher.home()`,
+`launcher.ask_home()`, docs/30). **The picture of an app** (`launcher.icon`, 26/12/2026) is the drawable of its launcher
+entry —adaptive icons of Android 8 and up are two layers and a mask, and the mask is applied there— rasterised at ninety-six
+pixels a side and compressed as a PNG, which crosses as the bytes of the picture and which the app writes into its own
+ground. `emu::set_launcher_apps(...)` and `emu::set_launcher_icon(...)` are the phone a test pretends to have. **And the whole list
+needs the question written in the manifest** (26/12/2026, the owner: *«perquè no surten totes les apps?»*): from Android 11 an
+app sees only the packages it asks for, so a drawer that does not declare `<queries>` with the `MAIN`/`LAUNCHER` intent gets
+the dozen apps that are visible by accident —its own and the ones it shares something with— instead of the two hundred the
+phone has. The door gives up to 256 apps (the shelf of the records lives in the extra memory, docs/75).
+
+**And the page comes back from behind another app** (26/12/2026, the owner: *«Al tornar a lunokOS des d'una altra app... l'app
+lunokOS es queda en negre»*): while an app of the phone is in front, SDL backs the EGL context of the window up and tries to
+restore it on return, and what the texture of the page held is lost —while the plane of the window (`g_pixels`), the last page
+the band drew, is this emulator's own memory—. `gui_sdl.cpp` uploads that plane again into the texture when the window is
+exposed and when SDL says `SDL_APP_DIDENTERFOREGROUND`, and redraws: before, nobody asked for a page and the drawer came out
+when the clock of the bar happened to paint the minute.
 
 **What the phone does not have yet.** The console is stdin/stdout and Android has no tty: the shell is the
 `shell` app on the glass. Only the first finger arrives (SDL's synthetic mouse); the GT911 of the

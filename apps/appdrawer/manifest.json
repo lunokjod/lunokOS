@@ -1,0 +1,11 @@
+{
+  "title": "App Drawer",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "appdrawer.lua",
+  "icon": "res/icon.png",
+  "boards": ["android-device"],
+  "permissions": ["console", "fs", "launcher", "sys", "touch", "ui"],
+  "needs": ["display", "launcher"],
+  "description": "The apps of the phone in a grid of pictures and names: one cell per app that has a launcher entry, with the name Android calls it and the picture it draws for it —the PNG is asked to the phone, written into the ground of this app and packed once into the four-bit picture the grid draws without decoding—, and a finger on a cell starts that app. It exists only on the phone, which is the only board that has a launcher."
+}

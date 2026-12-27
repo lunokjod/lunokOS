@@ -2971,9 +2971,17 @@ void test_a_textbox_keeps_the_caret_on_the_glass() {
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, ink_of_the_letter, "the letter under the cursor is not on the glass with the block off");
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, ink_of_the_block, "the cell of the caret came out with no ink in it");
 
+  // **A text that fits is not a window that slides** (27/12/2026): the damage of a key is the cells around the caret
+  // while the line has room, and the whole box from the letter that takes the front of the text away —a line that
+  // slides under the cells of one letter leaves the letters it dropped on the glass, which is the owner's
+  // *«no ho fa amb tota la caixa de text, només amb les últimes lletres i queda raro»* (docs/30, docs/90).
+  TEST_ASSERT_TRUE(ui::textbox_draw(box, "abc", 3, true, false, 0, 15, 0, 2));
+  TEST_ASSERT_FALSE_MESSAGE(ui::textbox_window_is_full(box), "a box with room for its text has no window to slide");
   // **A text longer than the frame with the caret at its end**: the caret ends up against the right side of the
   // inside and not past the border, which is the whole point of the window.
   TEST_ASSERT_TRUE(ui::textbox_draw(box, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26, true, false, 0, 15, 0, 2));
+  TEST_ASSERT_TRUE_MESSAGE(ui::textbox_window_is_full(box),
+                           "a box whose text has lost its front must mark the whole box for a key");
   int32_t widest = -1;
   // **The frame of the box is a solid column of ink too**, so the scan stays inside it: what is looked for is the caret.
   for (uint16_t x = 12; x < 198; ++x) {
@@ -3131,7 +3139,10 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // on, and the count is the one of the set and not a number of this file (docs/30, docs/45). **Thirteen since 0.192.26** (the pause and the
   // play of the three games) **and fifteen since 0.192.47**: the bucket and the brush of the drawing app are marks of this set and not
   // numbers of this file —**and sixteen since 1.1.46**, the plus of the agenda— (docs/30, docs/45, docs/92).
-  TEST_ASSERT_EQUAL_UINT8(16, ui::icon_count());
+  // **And nineteen with the two of the chat** (27/12/2026): the robot that answers and the blank sheet of a new
+  // conversation. The number had stayed at sixteen with the book of the diary already in the table (found here, while
+  // this pair was added) (docs/30, docs/45, docs/92).
+  TEST_ASSERT_EQUAL_UINT8(19, ui::icon_count());
   TEST_ASSERT_TRUE(ui::an_icon_named("back"));
   TEST_ASSERT_TRUE(ui::an_icon_named("close"));
   TEST_ASSERT_TRUE(ui::an_icon_named("settings"));
@@ -3149,6 +3160,9 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   TEST_ASSERT_TRUE(ui::an_icon_named("play"));
   // **And the plus of the New of the agenda** (1.1.46).
   TEST_ASSERT_TRUE(ui::an_icon_named("plus"));
+  // **And the two of the chat** (27/12/2026): the robot of the answers and the blank sheet of a clean conversation.
+  TEST_ASSERT_TRUE(ui::an_icon_named("robot"));
+  TEST_ASSERT_TRUE(ui::an_icon_named("sheet"));
   TEST_ASSERT_FALSE(ui::an_icon_named("a-mark-that-is-not-one"));
   TEST_ASSERT_FALSE(ui::an_icon_named(nullptr));
 
@@ -5016,6 +5030,79 @@ static bool runs_now(const char* name) {
     }                                             \
   } while (0)
 
+// **The band grows and shrinks with a swipe of the finger** (27/12/2026, the owner: *«Fer que el teclat pugui créixer o
+// encongir-se segons les necessitats del usuari. Només farem 1 pas més petit i un dit més llarg · Swipe amunt començant
+// sobre el teclat => ampliar teclat · Swipe avall que acaba sobre el teclat => encongir teclat»*): a swipe down that ends on
+// the keys makes them one step shorter —and gives rows back to the page—, a swipe up that begins on them makes them
+// taller again, and a swipe that crosses a key types no letter at all: the key is pressed when the finger lifts and not
+// when it lands (docs/30, docs/90).
+static void test_the_band_grows_and_shrinks_with_a_swipe() {
+  fresh_view();
+  TEST_ASSERT_TRUE(ui::keyboard_show(ui::kKeyboardAlpha));
+  TEST_ASSERT_TRUE(ui::present());
+  const uint16_t normal = ui::keyboard_height();
+  const uint16_t page_before = ui::height();
+  const auto top_now = [&]() { return static_cast<uint16_t>(ui::canvas().height - ui::keyboard_height()); };
+  const auto ink_in = [&](uint16_t x0, uint16_t y0) {
+    int ink = 0;
+    for (uint16_t x = x0; x < x0 + 96; ++x) {
+      for (uint16_t y = y0; y < y0 + 36; ++y) {
+        if (view_level(x, y) == 0) ++ink;
+      }
+    }
+    return ink;
+  };
+  // **A swipe up that begins on a key of the band grows it and types nothing**: the finger comes down on the capitals key
+  // of the third row and walks sixty pixels up before it lifts (docs/90). The band is at its two fifths on this glass, so
+  // the size does not change here —what changes is the step it is at— and the letters are the ones of before.
+  const int lower = ink_in(192, static_cast<uint16_t>(top_now() + 4));
+  TEST_ASSERT_GREATER_THAN(0, lower);
+  const uint16_t row = static_cast<uint16_t>(ui::keyboard_height() / 4);
+  const uint16_t top = top_now();
+  TEST_ASSERT_TRUE(ui::keyboard_touch(72, static_cast<uint16_t>(top + 2 * row + 20), true));
+  TEST_ASSERT_TRUE(ui::keyboard_touch(72, static_cast<uint16_t>(top + 2 * row + 0), true));
+  TEST_ASSERT_TRUE(ui::keyboard_touch(72, static_cast<uint16_t>(top + 2 * row - 60), true));
+  ui::keyboard_touch(0, 0, false);
+  TEST_ASSERT_TRUE(ui::present());
+  TEST_ASSERT_EQUAL_INT_MESSAGE(lower, ink_in(192, static_cast<uint16_t>(top_now() + 4)),
+                                "a swipe that began on a key typed its letter");
+  // **The swipe down that ends over the band gives the page its rows back**: the finger came down on the page, walked
+  // down and ended on the keys (docs/30, docs/90).
+  TEST_ASSERT_TRUE_MESSAGE(ui::keyboard_took_the_swipe(static_cast<uint16_t>(top_now() + 20), 0, 60),
+                           "a swipe down that ended over the band did not take it");
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(normal, ui::keyboard_height(), "the first step down is the one the glass was holding");
+  TEST_ASSERT_TRUE_MESSAGE(ui::keyboard_took_the_swipe(static_cast<uint16_t>(top_now() + 20), 0, 60),
+                           "the band did not take the smallest step");
+  const uint16_t shrunk = ui::keyboard_height();
+  TEST_ASSERT_LESS_THAN_MESSAGE(normal, shrunk, "the band did not shrink");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(page_before, ui::height(), "the page did not get its rows back");
+  // **At the smallest step there is nothing to take**: the swipe down is the page's again, so a page that is scrolled
+  // down to the band keeps its drag (docs/30, docs/90).
+  TEST_ASSERT_FALSE_MESSAGE(ui::keyboard_took_the_swipe(static_cast<uint16_t>(top_now() + 20), 0, 60),
+                            "the band kept a swipe with nothing to shrink");
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(shrunk, ui::keyboard_height(), "the band went below its smallest size");
+  // **And a swipe up from the smallest step grows it back**, one step, to the size the glass allows (docs/90).
+  TEST_ASSERT_TRUE(ui::keyboard_touch(72, static_cast<uint16_t>(top_now() + 2 * static_cast<uint16_t>(shrunk / 4) + 20),
+                                      true));
+  TEST_ASSERT_TRUE(ui::keyboard_touch(72, static_cast<uint16_t>(top_now() + 2 * static_cast<uint16_t>(shrunk / 4) - 60),
+                                      true));
+  ui::keyboard_touch(0, 0, false);
+  TEST_ASSERT_TRUE(ui::present());
+  TEST_ASSERT_GREATER_THAN_MESSAGE(shrunk, ui::keyboard_height(), "the swipe up did not grow the band");
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(normal, ui::keyboard_height(), "the band did not come back to its own size");
+  // **And a finger that only rests on the key presses it when it lifts** (27/12/2026): the capitals turn on, which is the
+  // same key a swipe just crossed without typing anything (docs/30, docs/90).
+  TEST_ASSERT_TRUE(ui::keyboard_took_the_swipe(static_cast<uint16_t>(top_now() + 20), 0, 60));
+  const int small_lower = ink_in(192, static_cast<uint16_t>(top_now() + 4));
+  TEST_ASSERT_TRUE(ui::keyboard_touch(72, static_cast<uint16_t>(top_now() + 2 * static_cast<uint16_t>(ui::keyboard_height() / 4) + 20),
+                                      true));
+  ui::keyboard_touch(0, 0, false);
+  TEST_ASSERT_TRUE(ui::present());
+  TEST_ASSERT_GREATER_THAN_MESSAGE(small_lower, ink_in(192, static_cast<uint16_t>(top_now() + 4)),
+                                   "the finger that rested on the key pressed nothing");
+  TEST_ASSERT_TRUE(ui::keyboard_hide());
+}
+
 // **The band of the letter written by hand** (0.192.71, the owner: *«You have to create a new keyboard for software: "Handwrite". The keyboard has two
 // panels over its whole surface, one band for numbers and symbols, the other for letters … The user makes the stroke letter by letter»*):
 // the band is not a grid of keys but two surfaces where a finger draws: what is looked at here is that the contact of the two
@@ -5194,6 +5281,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_lights_of_the_board_have_their_face_in_the_window);
   RUN_TEST(test_a_click_of_the_mouse_lasts_at_least_one_turn);
   RUN_TEST(test_the_keyboard_is_a_qwerty_the_finger_and_the_glass_agree_on);
+  RUN_TEST(test_the_band_grows_and_shrinks_with_a_swipe);
   RUN_TEST(test_the_hand_band_keeps_the_finger_of_its_surfaces_and_the_foot_is_keys);
   RUN_TEST(test_the_two_symbols_of_the_band_are_one_piece_each);
   RUN_TEST(test_the_cleaner_between_apps_follows_the_page);

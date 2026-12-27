@@ -5,6 +5,7 @@
 #include <atomic>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "emu/hosthttp.h"
 #include "pal/pal.h"
@@ -26,7 +27,41 @@ struct Job {
   bool insecure = false;
   int timeout_ms = 10000;
   long long ceiling = 0;
+  // **What a POST carries** (26/12/2026): the body and the headers as `Name: value`, which is what the Java method takes.
+  std::string body;
+  std::vector<std::string> headers;
 };
+
+// **A string of the glass to Java as valid UTF-8** (27/12/2026, found on the phone as *«peta al enviar»*):
+// `NewStringUTF` takes Modified UTF-8 and **aborts the whole app** on a byte that is not —and the text of a page is one
+// byte a character, so an `é` of a conversation is 0xE9—, so what is not the UTF-8 of itself goes as `?` here instead
+// of taking the phone down. **The body is not this**: it is bytes and travels as bytes (docs/85).
+std::string as_java_text(const std::string& in) {
+  std::string out;
+  out.reserve(in.size());
+  for (size_t i = 0; i < in.size();) {
+    const unsigned char b = static_cast<unsigned char>(in[i]);
+    if (b < 0x80) {
+      out.push_back((b == 0) ? '?' : static_cast<char>(b));
+      ++i;
+      continue;
+    }
+    const size_t need = (b >= 0xF0) ? 4 : (b >= 0xE0) ? 3 : (b >= 0xC2) ? 2 : 0;
+    bool ok = (need != 0) && (i + need <= in.size());
+    for (size_t k = 1; ok && k < need; ++k) {
+      const unsigned char c = static_cast<unsigned char>(in[i + k]);
+      if (c < 0x80 || c > 0xBF) ok = false;
+    }
+    if (!ok || need == 4) {
+      out.push_back('?');
+      ++i;
+      continue;
+    }
+    out.append(in, i, need);
+    i += need;
+  }
+  return out;
+}
 
 Job g_job;
 std::thread g_worker;
@@ -39,15 +74,39 @@ void fetch_it() {
   JNIEnv* env = nullptr;
   const bool attached = (g_vm != nullptr) && (g_vm->AttachCurrentThread(&env, nullptr) == JNI_OK);
   if (attached && env != nullptr && g_class != nullptr && g_fetch != nullptr) {
-    jstring url = env->NewStringUTF(g_job.url.c_str());
-    jstring agent = env->NewStringUTF(g_job.user_agent.c_str());
-    jstring cert = env->NewStringUTF(g_job.cert_path.c_str());
-    jstring out = env->NewStringUTF(g_job.out_path.c_str());
-    if (url != nullptr && agent != nullptr && cert != nullptr && out != nullptr) {
+    const std::string url_text = as_java_text(g_job.url);
+    const std::string agent_text = as_java_text(g_job.user_agent);
+    const std::string cert_text = as_java_text(g_job.cert_path);
+    const std::string out_text = as_java_text(g_job.out_path);
+    jstring url = env->NewStringUTF(url_text.c_str());
+    jstring agent = env->NewStringUTF(agent_text.c_str());
+    jstring cert = env->NewStringUTF(cert_text.c_str());
+    jstring out = env->NewStringUTF(out_text.c_str());
+    // **The body goes as bytes and not as a String**: a JSON of the service is UTF-8 and a String would be re-encoded
+    // through Modified UTF-8 —which aborts on a byte it does not like— with nothing to gain (docs/85).
+    jbyteArray body = env->NewByteArray(static_cast<jsize>(g_job.body.size()));
+    if (body != nullptr && !g_job.body.empty()) {
+      env->SetByteArrayRegion(body, 0, static_cast<jsize>(g_job.body.size()),
+                              reinterpret_cast<const jbyte*>(g_job.body.data()));
+    }
+    jclass strings = env->FindClass("java/lang/String");
+    jobjectArray headers = nullptr;
+    if (strings != nullptr) {
+      headers = env->NewObjectArray(static_cast<jsize>(g_job.headers.size()), strings, nullptr);
+      for (size_t i = 0; headers != nullptr && i < g_job.headers.size(); ++i) {
+        const std::string header_text = as_java_text(g_job.headers[i]);
+        jstring one = env->NewStringUTF(header_text.c_str());
+        if (one == nullptr) continue;
+        env->SetObjectArrayElement(headers, static_cast<jsize>(i), one);
+        env->DeleteLocalRef(one);
+      }
+      env->DeleteLocalRef(strings);
+    }
+    if (url != nullptr && agent != nullptr && cert != nullptr && out != nullptr && body != nullptr) {
       answer = static_cast<int>(env->CallStaticIntMethod(
           g_class, g_fetch, url, agent, g_job.post ? JNI_TRUE : JNI_FALSE,
           g_job.insecure ? JNI_TRUE : JNI_FALSE, cert, static_cast<jint>(g_job.timeout_ms),
-          static_cast<jlong>(g_job.ceiling), out));
+          static_cast<jlong>(g_job.ceiling), out, body, headers));
       if (env->ExceptionCheck()) {
         env->ExceptionClear();
         answer = emu::kHttpConnectFailed;
@@ -57,6 +116,8 @@ void fetch_it() {
     if (agent != nullptr) env->DeleteLocalRef(agent);
     if (cert != nullptr) env->DeleteLocalRef(cert);
     if (out != nullptr) env->DeleteLocalRef(out);
+    if (body != nullptr) env->DeleteLocalRef(body);
+    if (headers != nullptr) env->DeleteLocalRef(headers);
     g_vm->DetachCurrentThread();
   }
   g_answer.store(answer);
@@ -77,7 +138,9 @@ void android_http_attach(void* vm, void* cls, void* fetch) {
 }
 
 bool http_start(const char* url, const char* user_agent, bool post, bool insecure,
-                const char* cert_path, int timeout_ms, long long ceiling, const char* out_path) {
+                const char* cert_path, int timeout_ms, long long ceiling, const char* out_path,
+                const char* body, int body_len, const char* const* header_names, const char* const* header_values,
+                int header_count) {
   if (g_vm == nullptr || g_class == nullptr || g_fetch == nullptr) return false;
   if (g_state.load() == 1) return false;
   if (g_worker.joinable()) g_worker.join();
@@ -89,6 +152,13 @@ bool http_start(const char* url, const char* user_agent, bool post, bool insecur
   g_job.insecure = insecure;
   g_job.timeout_ms = (timeout_ms > 0) ? timeout_ms : 1;
   g_job.ceiling = ceiling;
+  g_job.body.assign((body != nullptr && body_len > 0) ? body : "", (body != nullptr && body_len > 0) ? body_len : 0);
+  g_job.headers.clear();
+  for (int i = 0; i < header_count; ++i) {
+    if (header_names == nullptr || header_values == nullptr) break;
+    if (header_names[i] == nullptr || header_values[i] == nullptr) continue;
+    g_job.headers.push_back(std::string(header_names[i]) + ": " + header_values[i]);
+  }
   g_answer.store(0);
   g_state.store(1);
   g_worker = std::thread(fetch_it);
@@ -146,9 +216,13 @@ extern "C" JNIEXPORT void JNICALL Java_org_lunokos_emulator_MainActivity_nativeH
   jclass global = static_cast<jclass>(env->NewGlobalRef(local));
   env->DeleteLocalRef(local);
   if (global == nullptr) return;
+  // **The signature of the method has to be the one the Java class has now** (26/12/2026, found on the phone as
+  // `NoSuchMethodError` at the start: the body and the headers of a POST were added to `HostHttp.fetch` and this string was
+  // left with the eight arguments it used to have) (docs/85).
   jmethodID fetch = env->GetStaticMethodID(
       global, "fetch",
-      "(Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;IJLjava/lang/String;)I");
+      "(Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;IJLjava/lang/String;"
+      "[B[Ljava/lang/String;)I");
   if (fetch == nullptr) return;
   emu::android_http_attach(vm, global, fetch);
 }

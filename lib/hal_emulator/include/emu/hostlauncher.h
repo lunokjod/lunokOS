@@ -13,10 +13,11 @@
 
 namespace emu {
 
-// **What the phone does**: five answers, each one a call into Java. A field that is null answers «this run has no
+// **What the phone does**: six answers, each one a call into Java. A field that is null answers «this run has no
 // phone» and the emulator falls back to the list of a test (docs/85).
 struct LauncherBridge {
   int (*list)(hal::LauncherApp* out, int cap);
+  int (*icon)(const char* id, uint8_t* out, int cap);
   bool (*launch)(const char* id);
   bool (*is_home)();
   bool (*home)();
@@ -28,6 +29,8 @@ void set_launcher_bridge(const LauncherBridge& bridge);
 // **The phone a test pretends to have**: the apps it would list, whether this app is its home screen, and what was
 // launched last —so a case says «the door ran that package» and not only «the door said yes»— (docs/85).
 void set_launcher_apps(const char* const* ids, const char* const* labels, int count);
+// **And the picture of one of those apps**: the bytes of a PNG, which is what the phone's own band writes (docs/85).
+void set_launcher_icon(const char* id, const uint8_t* png, int len);
 void set_launcher_is_home(bool on);
 const char* last_launched_app();
 void forget_launcher();

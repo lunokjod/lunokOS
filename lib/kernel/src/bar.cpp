@@ -44,9 +44,20 @@ const uint16_t kBottomHeight = 20;
 const uint8_t kScale = 3;
 // Where the text starts, above and to the left, leaving air at the edges.
 const uint16_t kPaddingX = 12;
+// **And the air of the two ends of a phone** (26/12/2026, the owner: *«Deixa més espai a l'esquerra per l'hora, es una pantalla amb
+// vores arrodonides i es talla el primer numero. Desplaça una mica a l' esquerra tota la banda dreta»*): the glass of a phone has
+// rounded corners, which is where the hour on the left and the charge on the right sit, so both margins grow —the hour a little
+// more than the figure of the battery, which is shorter and does not reach so far up— and the whole band of the right moves to
+// the left with it (docs/50, docs/90).
+const uint16_t kPhonePaddingX = 28;
 // The air between the hour, the title and the charge: two things that touch are two things nobody can
 // tell apart (docs/30).
 const uint16_t kTitleGap = 8;
+// **And on a phone the title is written after the hour and not centred** (27/12/2026, the owner: *«posar el títol de la
+// finestra a l'esquerra, rera l'hora amb un espai prudencial»*): the notch of the glass is ignored for now, the strip of
+// a phone reads from the hour outwards, and the air between the two is the one of a thing that begins and not the one of
+// two neighbours (docs/50, docs/86).
+const uint16_t kPhoneTitleGap = 20;
 // **The air between the icons and the figure** (0.189.56): the four icons and the battery figure come from the paper project at
 // 40 × 28 and 46 × 26 —their own size, not scaled to a bar that is 48 rows— and they are separated by this, which is the
 // `gap` the paper project's right column has.
@@ -203,6 +214,11 @@ Status read_status(bool clock_due, bool battery_due) {
   return status;
 }
 
+// **This board is a phone** (26/12/2026): what the strip of the system has to say on a phone is not what it says on a
+// board, and what changes is the air of the ends of the bar, the band of the bottom —which on a phone does not exist at
+// all— and the two radio marks, which on a phone say «in use» (docs/50, docs/85).
+bool a_phone() { return g_platform != nullptr && g_platform->caps().has(hal::kCapLauncher); }
+
 // **The states, read from the kernel** (0.189.56): the fan says the radio is on —whatever it is doing—, the rune says a
 // provisioning is running over Bluetooth, the mark of the port says there is a cable (the board is being fed or an app has
 // the wire), the hourglass says something is counting down and the alarm clock that an alarm is set (0.189.57). They are
@@ -217,6 +233,16 @@ Signs read_signs(const Status& status) {
   // a keyboard switched on, a mouse or the beacon left the bar without the mark even though the radio was working. What the
   // rune says is what the wifi fan says: the radio can work (docs/30, docs/50).
   signs.bluetooth = bt::available() && bt::is_on();
+  // **And on a phone the two marks mean «in use»** (27/12/2026, the owner: *«Ningú està utilitzant bluetooth i veig
+  // l'icona a la barra de tasques... si solucionem això, hi haurá lloc per el gps»*): the two radios of a phone are
+  // Android's and they are on all the time —they are its own switches—, so a fan and a rune that only said «there is a
+  // radio» were two marks that lied and took the room of the sight of the sky, which is the one mark a phone has to
+  // give. Here they say what the sight of the sky says: a request on the wire, and somebody at the other end of the
+  // radio or a host side that is up (docs/50, docs/86).
+  if (a_phone()) {
+    signs.wifi = net::available() && net::busy();
+    signs.bluetooth = bt::available() && bt::is_on() && (bt::a_peer_is_there() || bt::host_is_up());
+  }
   // **And the sight of the sky, only when someone is looking at it** (1.0.12, and 1.0.15 the owner: *«the GPS icon in the bar only when the GPS is in
   // use»*): it is not enough for the module to have power —the sky clock leaves it on and a manual `gps on` too—, so the
   // mark says that the receiver is working for someone: the background switch or a page that has just asked for the position (docs/30, docs/50).
@@ -317,6 +343,10 @@ int32_t place_icon(const Signs& signs, bar_icons::Kind kind, int32_t edge, int32
   return x;
 }
 
+// **The air of the two ends of the strip on this board**: a phone has the corners of the glass rounded and they eat the first
+// number of the hour, so the two margins are wider there and the only place that decides it is here (docs/50).
+uint16_t padding_x() { return a_phone() ? kPhonePaddingX : kPaddingX; }
+
 Layout layout_of(uint16_t panel_w, const Signs& signs) {
   // **The height of a line is the height of the face** (0.96.0): a face of outlines says eight pixels of body for every
   // step of `scale` and the table of the flash says seven, so a bar that counted seven would draw its text four pixels
@@ -326,12 +356,13 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
   const uint16_t charge_w = font::width("100%", kScale);
   Layout out = {};
   out.panel_w = panel_w;
-  out.time = Box{kPaddingX, kTextTop, time_w, glyph_h};
+  const uint16_t pad = padding_x();
+  out.time = Box{pad, kTextTop, time_w, glyph_h};
   // **La dreta del full, de marge cap endins** (0.189.56): the figure of the battery against the margin —it is a readout with
   // a number beside it— and then the number, the fan, the port, the rune and the hourglass. **A box that does not fit a
   // narrow glass is left out from the left**: the hourglass is the first to go, and the figure and the number, which are
   // what a person looks at, are the last.
-  int32_t right = static_cast<int32_t>(panel_w) - kPaddingX;
+  int32_t right = static_cast<int32_t>(panel_w) - pad;
   const int32_t figure_x = right - static_cast<int32_t>(bar_icons::kBatteryW);
   out.figure = Box{static_cast<uint16_t>((figure_x > 0) ? figure_x : 0), kFigureTop, bar_icons::kBatteryW,
                    bar_icons::kBatteryH};
@@ -343,7 +374,7 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
   // each one only while it has something to say.
   static const bar_icons::Kind kRight[4] = {bar_icons::kWifi, bar_icons::kSerial, bar_icons::kBluetooth,
                                             bar_icons::kGps};
-  const int32_t floor_x = static_cast<int32_t>(kPaddingX + time_w);
+  const int32_t floor_x = static_cast<int32_t>(pad + time_w);
   for (uint8_t i = 0; i < 4; ++i) {
     right = place_icon(signs, kRight[i], right, floor_x, &out.icons[kRight[i]]);
   }
@@ -352,7 +383,7 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
   // the strip reads from the hour outwards. **If they do not fit they stay out of the strip before the title**: a box that
   // would leave the title with nothing is not drawn, and a person who wants to see one takes something else off the glass.
   const int32_t title_room = static_cast<int32_t>(font::width("MMMM", kScale));
-  int32_t left = static_cast<int32_t>(kPaddingX + time_w);
+  int32_t left = static_cast<int32_t>(pad + time_w);
   static const bar_icons::Kind kLeft[2] = {bar_icons::kAlarm, bar_icons::kHourglass};
   for (uint8_t i = 0; i < 2; ++i) {
     const bar_icons::Ink ink = bar_icons::ink_of(kLeft[i]);
@@ -363,7 +394,8 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
     out.icons[kLeft[i]] = Box{static_cast<uint16_t>(x), kIconTop, ink.w, bar_icons::kIconH};
     left = x + ink.w;
   }
-  const int32_t title_left_now = left + kTitleGap;
+  const int32_t title_gap = a_phone() ? static_cast<int32_t>(kPhoneTitleGap) : static_cast<int32_t>(kTitleGap);
+  const int32_t title_left_now = left + title_gap;
   const int32_t title_right = right - kTitleGap;
   out.title = Box{static_cast<uint16_t>(title_left_now), kTextTop,
                   static_cast<uint16_t>((title_right > title_left_now) ? (title_right - title_left_now) : 0), glyph_h};
@@ -391,8 +423,11 @@ void draw_title(hal::ISurface& surface, const Layout& at) {
   // box between the hour and them is not the middle of the glass, and a title centred on the glass landed under the fan and
   // was cut whole —an empty middle is what the first dump of the port showed—. The box is the room the title has, so it is
   // the box the title is centred in.
+  // **On a phone the title begins at the left of its box** and on a board it is centred in it: the strip of the phone
+  // reads from the hour outwards (docs/50, docs/86).
   const int32_t centred = static_cast<int32_t>(at.title.x) +
-                          (static_cast<int32_t>(at.title.w) - static_cast<int32_t>(title_w)) / 2;
+                          (a_phone() ? 0
+                                     : (static_cast<int32_t>(at.title.w) - static_cast<int32_t>(title_w)) / 2);
   font::Clip box;
   box.x0 = static_cast<int32_t>(at.title.x);
   box.x1 = static_cast<int32_t>(at.title.x + at.title.w);
@@ -456,9 +491,10 @@ void paint_ground(hal::ISurface& surface) {
   const uint16_t panel_w = surface.width();
   surface.fill_rect(0, 0, panel_w, kBarHeight, 15);
   surface.fill_rect(0, static_cast<uint16_t>(kBarHeight - kLineHeight), panel_w, kLineHeight, 0);
-  if (!g_visible || surface.height() <= kBottomHeight) return;
-  const uint16_t top = static_cast<uint16_t>(surface.height() - kBottomHeight);
-  surface.fill_rect(0, top, panel_w, kBottomHeight, 15);
+  const uint16_t bottom = strip_rows();
+  if (!g_visible || bottom == 0 || surface.height() <= bottom) return;
+  const uint16_t top = static_cast<uint16_t>(surface.height() - bottom);
+  surface.fill_rect(0, top, panel_w, bottom, 15);
   surface.fill_rect(0, top, panel_w, kLineHeight, 0);
 }
 
@@ -519,9 +555,13 @@ void paint_boxes(hal::UpdateMode mode, const Status& status, bool time, bool tit
 
 uint16_t height() { return kBarHeight; }
 
-uint16_t bottom_height() { return g_visible ? kBottomHeight : 0; }
+uint16_t bottom_height() { return g_visible ? strip_rows() : 0; }
 
-uint16_t strip_rows() { return kBottomHeight; }
+// **On the phone the strip of the bottom does not exist** (26/12/2026, the owner: *«deshabilita també el desplegable
+// inferior, el gest i la barra inferior no visible»*): the card that hangs from it is gone with its gesture, so the band
+// of twenty rows is not painted and those rows are the page's, which is the same answer a board with the whole glass gives
+// (docs/30, docs/50, docs/85).
+uint16_t strip_rows() { return a_phone() ? 0 : kBottomHeight; }
 
 void demo(bool on) { g_demo_signs = on; }
 

@@ -417,6 +417,12 @@ const uint32_t kHttpUrlCap = 192;
 // **The certificate of a camera fits in a kilobyte** (1.1.7, docs/47): an EC P-256 in PEM is seven hundred-odd bytes, and what does not
 // fit is refused with the word of the place and is not cut, because half a certificate verifies nothing.
 const uint32_t kHttpCertCap = 1024;
+// **What a POST carries** (26/12/2026, the DeepSeek chat): the body of the request and the two headers an API asks for
+// —`Authorization` and `Content-Type`—, with the same sizes the kernel refuses above (docs/30, docs/50).
+const uint32_t kHttpPostCap = 2048;
+const uint8_t kHttpHeaders = 2;
+const uint8_t kHttpHeaderNameCap = 32;
+const uint8_t kHttpHeaderValueCap = 160;
 const uint32_t kHttpStack = 10240;  // the TLS handshake runs on this stack
 
 // What the task works on. The flags live outside it so that the whole request can
@@ -442,6 +448,13 @@ struct HttpJob {
   // del cridador i la feina sobreviu a la crida.
   char cert_pem[kHttpCertCap] = {0};
   bool insecure = false;
+  // **What a POST carries** (26/12/2026, the DeepSeek chat): the body and the headers, copied into the work of the task
+  // because the option is the caller's and the work outlives the call (docs/30, docs/50).
+  char post_body[kHttpPostCap + 1] = {0};  // one more for the '\0' of a body of exactly the cap
+  uint32_t post_len = 0;
+  uint8_t header_count = 0;
+  char header_name[kHttpHeaders][kHttpHeaderNameCap] = {{0}};
+  char header_value[kHttpHeaders][kHttpHeaderValueCap] = {{0}};
 };
 
 portMUX_TYPE g_http_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -564,6 +577,11 @@ void http_fetch(HttpJob& job) {
   // **The method is set before opening** (0.199.3): the client of the system is born with GET, and a `POST` with no body is what opens
   // with zero bytes of body and `Content-Length: 0` (docs/30, docs/50).
   if (job.post) esp_http_client_set_method(client, HTTP_METHOD_POST);
+  // **And what it carries**: the headers that were named and the body, which the client writes after the head of the
+  // request (docs/30, docs/50).
+  for (uint8_t i = 0; i < job.header_count; ++i) {
+    esp_http_client_set_header(client, job.header_name[i], job.header_value[i]);
+  }
   // **The page says who is asking** (1.0.10): a service that gives its tiles away for free —the OpenStreetMap is the one that
   // matters here— refuses the client with no name, and it is right to: the name is what lets it see who is being rude. One line
   // for every page of this system and not one per app, because it is the board that asks (docs/40, docs/50).
@@ -572,7 +590,20 @@ void http_fetch(HttpJob& job) {
   uint32_t saved = 0;  // what is in the file
   hal::FileSlot slot;
   bool file_open = false;
-  esp_err_t err = esp_http_client_open(client, 0);
+  esp_err_t err = esp_http_client_open(client, static_cast<int>(job.post_len));
+  if (err == ESP_OK && job.post_len > 0) {
+    // **The body goes right after the head of the request**, and a body that does not go is a POST the server will not
+    // read: it is said here and the page does not arrive (docs/30, docs/50).
+    if (esp_http_client_write(client, job.post_body, static_cast<int>(job.post_len)) !=
+        static_cast<int>(job.post_len)) {
+      esp_http_client_close(client);
+      esp_http_client_cleanup(client);
+      page_block_free(body);
+      job.error = HttpError::kConnect;
+      snprintf(job.note, sizeof(job.note), "the body of the request did not go");
+      return;
+    }
+  }
   if (err != ESP_OK) {
     // **And the numbers again when it fails**, because the reason it fails is almost always a block that is not there:
     // a TLS handshake asks the chip's own memory for some forty kilobytes in pieces, and `-0x7F00` is
@@ -1255,11 +1286,29 @@ class Esp32Net : public INet {
     const bool taken = (g_http_op != 0);
     const uint32_t open_op = g_http_op;
     if (!taken) {
-      HttpJob job;
+      // **The work is a block of this file and not of the stack of the turn** (26/12/2026): the body of a POST took it
+      // to a kilobyte and a half, which is not a frame of the kernel (docs/75).
+      static HttpJob job;
+      job = HttpJob();
       snprintf(job.url, sizeof(job.url), "%s", url);
       job.timeout_ms = opts.timeout_ms;
       job.max_bytes = opts.max_bytes;
       job.post = opts.post;
+      job.post_len = 0;
+      job.header_count = 0;
+      if (opts.post && opts.post_body != nullptr && opts.post_len > 0 && opts.post_len <= kHttpPostCap) {
+        memcpy(job.post_body, opts.post_body, opts.post_len);
+        job.post_body[opts.post_len] = '\0';
+        job.post_len = opts.post_len;
+      }
+      if (opts.post && opts.header_names != nullptr && opts.header_values != nullptr) {
+        for (uint8_t i = 0; i < opts.header_count && i < kHttpHeaders; ++i) {
+          if (opts.header_names[i] == nullptr || opts.header_values[i] == nullptr) continue;
+          snprintf(job.header_name[i], sizeof(job.header_name[i]), "%s", opts.header_names[i]);
+          snprintf(job.header_value[i], sizeof(job.header_value[i]), "%s", opts.header_values[i]);
+          ++job.header_count;
+        }
+      }
       if (opts.cert_pem != nullptr) snprintf(job.cert_pem, sizeof job.cert_pem, "%s", opts.cert_pem);
       job.insecure = opts.insecure;
       job.sink = opts.sink;

@@ -37,8 +37,14 @@ PERMISSIONS = [
     "notif",
     # **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and its home screen.
     "launcher",
+    # **And the accessibility service of the phone** (26/12/2026): the picture of its screen, taken with Android's
+    # `takeScreenshot` (docs/30, docs/85).
+    "access",
     # **And the system log** (26/12/2026): the ring of the kernel read from a page (`syslog.lines`, `syslog.dump`).
     "syslog",
+    # **And the microphone of the phone** (27/12/2026): the sound a person speaks, which only the phone records through
+    # `mic.caps`, `mic.start`, `mic.pump`, `mic.stop` and `mic.sound` (docs/30, docs/86).
+    "mic",
 ]
 
 # **The six boards that this system can flash, and the name of the chip is no longer any of them** (1.0.5, the owner: *«"esp32" is too
@@ -54,6 +60,10 @@ BOARDS = [
     # **And the first board with a camera** (1.0.20): the M5Stack TimerCamera-F, a board of the family with no screen and no
     # key, so an app names it like any other one and what decides whether it runs there is its `needs` (docs/40, docs/50).
     "m5-timer-camera-f",
+    # **And the phone** (26/12/2026): the seventh model of the emulator, the one the APK carries, and the only board that
+    # is a phone —it has the launcher and the notifications of one—. An app that is only of a phone names it and that is
+    # it; the six above it runs on answer to the model, which stands in for all of them (docs/40, docs/85).
+    "android-device",
 ]
 
 # **The hardware and the services that a manifest can ask for apart from the tables** (1.0.5): the capabilities of the table of the HAL
@@ -70,6 +80,11 @@ NEEDS = [
     "notifications",
     # **And the launcher of the phone**: not a chip but what the phone the board stands in for has (docs/85).
     "launcher",
+    # **And its accessibility service**: not a chip either but a switch of Android that the person turns on (docs/85).
+    "accessibility",
+    # **And the microphone of the phone** (27/12/2026): the sound the person speaks, which Android records through
+    # `HostAudio` (docs/85, docs/86).
+    "microphone",
 ]
 
 # **A table that is not on all the bands asks for its hardware** (1.0.5): what the manifest says twice has to say it right
@@ -87,7 +102,7 @@ NEEDS = [
 # `energy` ask for a sensor it does not use and be refused on five of the six boards (docs/40, docs/50).
 TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "env": "env",
                "camera": "camera", "web": "net_web", "mdns": "net_mdns", "notif": "notifications",
-               "launcher": "launcher"}
+               "launcher": "launcher", "access": "accessibility", "mic": "microphone"}
 
 NAME = re.compile(r"(?<![\w.:])([A-Za-z_]\w*)\b")
 

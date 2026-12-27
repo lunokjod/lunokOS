@@ -996,6 +996,13 @@ bool format_volume(const char* path, uint32_t& removed, luabind::FsError& err) {
     err = luabind::FsError::kInval;
     return false;
   }
+  // **A volume is the person's or an administrator's** (26/12/2026, the review the agent mode asked for): this is the one
+  // door that reaches outside the ground of the app, and a page that is not an administrator gets `E_PERM` and nothing
+  // erased. The prompt is not an app and goes on emptying any volume (docs/30, docs/70).
+  if (ground_app()[0] != '\0' && !luabind::app_is_admin()) {
+    err = luabind::FsError::kPerm;
+    return false;
+  }
 
   // **Only the root of a mount is a volume**: emptying `/sd/apps` is emptying one folder, which `fs.remove` is for, and a
   // call that took a folder for a volume would be a call that erases a card by accident (docs/30). **And only a mount that

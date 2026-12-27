@@ -794,7 +794,14 @@ void poll() {
       g_last_contact.y = g_start_y;
       g_last_contact.frames = static_cast<uint8_t>((g_contact_frames > 255) ? 255 : g_contact_frames);
       g_last_contact.ms = static_cast<uint16_t>((now_ms() - g_contact_ms > 65535) ? 65535 : (now_ms() - g_contact_ms));
-      if (!g_moved && !g_long_said) {
+      // **A swipe down that ends over the band is the band's** (27/12/2026, the owner: *«Swipe avall que acaba sobre el
+      // teclat => encongir teclat»*): the page hears neither the drag nor a tap, and the keyboard takes one step less of
+      // the glass (docs/30, docs/90).
+      if (ui::keyboard_took_the_swipe(g_last_y, walked_x, walked_y)) {
+        g_last_contact.told = Told::kAGesture;
+        g_last_contact.dx = walked_x;
+        g_last_contact.dy = walked_y;
+      } else if (!g_moved && !g_long_said) {
         g_last_contact.told = Told::kAPress;
         luabind::ui_touch_progress(g_start_x, g_start_y, true);
         luabind::ui_touch_progress(0, 0, false);
@@ -821,8 +828,9 @@ void poll() {
     // paint held the turns, which this panel does by the hundred— left it set for ever; from that moment the band answered
     // `true` to every finger and typed **none** of them, and the dial was refused with the same word (`held_`). A contact
     // that begins is a contact that is not the one before, so the band is told its finger is over before it is asked whose
-    // this one is (docs/30, docs/90).
-    ui::keyboard_touch(0, 0, false);
+    // this one is. **And it is told to forget and not that the finger lifts** (27/12/2026): a key of the band is pressed
+    // when the finger goes up, and a contact that begins is no lift of the one before (docs/30, docs/90).
+    ui::keyboard_forget();
     // **The first finger on a dark glass only turns it on** (0.190.118, the owner: *«the backlight goes off and comes back on when they touch the panel»*).
     // The contact is nobody's: neither the bar, nor the page, nor the button under the glass hear it, because what is under a dark glass has not been seen and
     // pressing blind is not pressing (docs/30, docs/50). **Without `dimidle` this never happens**: the light was not off and `wake_the_light` says no.

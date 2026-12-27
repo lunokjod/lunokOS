@@ -16,6 +16,9 @@
 #include "kernel/gps.h"
 #include "kernel/notifications.h"
 #include "kernel/launcher.h"
+#include "kernel/accessibility.h"
+#include "kernel/clipboard.h"
+#include "kernel/microphone.h"
 #include "kernel/hand.h"
 #include "kernel/lora.h"
 #include "kernel/imu.h"
@@ -1091,6 +1094,18 @@ void boot(hal::IPlatform& platform) {
   // **And the phone as a launcher** (26/12/2026): the apps of the phone, the door to start one and its home screen.
   // On every board that is not a phone there is no device and no `launcher` table (docs/30, docs/50, docs/85).
   launcher::boot(platform);
+  // **And the accessibility service of the phone** (26/12/2026): the picture of its screen through Android's
+  // `takeScreenshot`. On every board that is not a phone there is no device and no `access` table (docs/30, docs/50,
+  // docs/85).
+  accessibility::boot(platform);
+  // **And the clipboard of the phone** (26/12/2026): the words a person copied there, which a long press on a box of text
+  // pastes at the caret. On every board that is not a phone there is no clipboard and nothing here costs a byte
+  // (docs/30, docs/50, docs/85).
+  clipboard::boot(platform);
+  // **And the microphone of the phone** (27/12/2026): the sound a person speaks, which the key of the Chat records and
+  // posts to the speech service. On every board that is not a phone there is no microphone and no `mic` table
+  // (docs/30, docs/50, docs/86).
+  microphone::boot(platform);
   // **And the system log, as an app reads it** (26/12/2026): the ring of the kernel behind `log.lines()`, which was a
   // contract of docs/30 and only the `log` of the prompt could read (docs/30).
   log_install_ops();

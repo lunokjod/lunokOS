@@ -15,6 +15,11 @@ namespace kernel {
 namespace thumb {
 namespace {
 
+// **A face is an optional cache and does not take the memory of the sessions** (27/12/2026, found on the phone exploring
+// `/sd` with the Files app): the two blocks of a decode —the file and the scratch of the decoder— are asked with
+// `try_allocate`, so a picture that does not fit the extra memory says so and leaves the blocks of the apps where they
+// are. With `allocate`, a 1080x2400 screenshot asked for ten megabytes of scratch, the relief gave back seven session
+// blocks —the app in front's own `state` among them— and the decode then failed all the same (docs/75, docs/86).
 // **The ceiling of a photo is the view's** (`ui::kImageFileBytes`): what a page can draw is what this module can
 // scaling, and two different numbers would be two answers to the same question (docs/30, docs/75).
 const uint32_t kPictureFileBytes = 2u << 20;
@@ -149,7 +154,7 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
   void* file = nullptr;
   {
     meter::Scope scope(meter::kExtraAlloc);
-    file = pal::extra_memory().allocate(static_cast<size_t>(info.size) + 1, true);
+    file = pal::extra_memory().try_allocate(static_cast<size_t>(info.size) + 1, true);
   }
   if (file == nullptr) {
     fail(why, "there is no memory for the file");
@@ -177,7 +182,7 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
   void* scratch = nullptr;
   if (scratch_bytes > 0) {
     meter::Scope scope(meter::kExtraAlloc);
-    scratch = pal::extra_memory().allocate(scratch_bytes, true);
+    scratch = pal::extra_memory().try_allocate(scratch_bytes, true);
   }
   if (scratch_bytes > 0 && scratch == nullptr) {
     pal::extra_memory().release(file);
@@ -361,7 +366,7 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
   void* file = nullptr;
   {
     meter::Scope scope(meter::kExtraAlloc);
-    file = pal::extra_memory().allocate(static_cast<size_t>(info.size) + 1, true);
+    file = pal::extra_memory().try_allocate(static_cast<size_t>(info.size) + 1, true);
   }
   if (file == nullptr) {
     fail(why, "there is no memory for the file");
@@ -401,7 +406,7 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
   void* scratch = nullptr;
   if (scratch_bytes > 0) {
     meter::Scope scope(meter::kExtraAlloc);
-    scratch = pal::extra_memory().allocate(scratch_bytes, true);
+    scratch = pal::extra_memory().try_allocate(scratch_bytes, true);
   }
   if (scratch_bytes > 0 && scratch == nullptr) {
     pal::extra_memory().release(file);

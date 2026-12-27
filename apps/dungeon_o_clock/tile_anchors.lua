@@ -52,6 +52,14 @@ local sboxes, smissing = {}, {}
 local bushboxes, bushmising = {}, {}
 local aboxes, amissing = {}, {}
 local bboxes, bmissing = {}, {}
+-- **A prop of another zone** (26/12/2026, the owner: *«els items de la cuadrícula desapareixen al redibuixar»*): the bread and the
+-- ale of the drawer are pictures of the feast pack and the cheese one of the castle, so a room of the wood —whose pack carries
+-- none of them— left the cells of the drawer empty and a loaf lying on the forest floor with no drawing at all. What is not
+-- in the pack of the zone is looked for in the packs of the other zones, in a fixed order so the same name always finds the
+-- same picture, and the one that has it is kept until the app ends (docs/75).
+local kOtherZones = { 'feast', 'kitchen', 'castle', 'stable', 'alchemy', 'dorm', 'barracks', 'throne',
+                      'catacombs', 'abbey', 'courtyard', 'forest' }
+local elsewhere, elsewhere_pack, elsewhere_missing = {}, {}, {}
 
 -- **Only the current zone's names are kept** (docs/75): the boxes of a zone are asked again when it is entered
 -- again, so visiting all twelve zones does not grow the heap.
@@ -146,6 +154,21 @@ local function locate(name)
   if g ~= nil then cboxes[name] = g; return kCreatures, g, name end
   g = box_in(kItems, name)
   if g ~= nil then itemboxes[name] = g; return kItems, g, name end
+  -- **And the packs of the other zones**: a picture of the feast that the wood does not carry.
+  if elsewhere[name] ~= nil then return elsewhere_pack[name], elsewhere[name], name end
+  if not elsewhere_missing[name] then
+    for i = 1, #kOtherZones do
+      local file = pack_of(kOtherZones[i])
+      if file ~= pack_of(M.zone) then
+        g = box_in(file, name)
+        if g ~= nil then
+          elsewhere[name], elsewhere_pack[name] = g, file
+          return file, g, name
+        end
+      end
+    end
+    elsewhere_missing[name] = true
+  end
   zone_missing[name] = true
   return nil
 end

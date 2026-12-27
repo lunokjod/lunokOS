@@ -435,6 +435,21 @@ letter keeps its shape. The cell is the width of the character under the cursor 
 the text, the one of an `M`; an empty box has it too, the cursor never leaves the box's frame, and
 the letter under the cursor is drawn with the text (docs/30).
 
+**And the band grows and shrinks with a swipe of the finger** (27/12/2026, the owner: *«Fer que el
+teclat pugui créixer o encongir-se segons les necessitats del usuari. Només farem 1 pas més petit i un
+dit més llarg · Swipe amunt començant sobre el teclat => ampliar teclat · Swipe avall que acaba sobre
+el teclat => encongir teclat»*): **three sizes of key** —48, 64 and 84 pixels, the last one nine
+millimetres and the finger of the rule— and two gestures. A swipe **up** that begins on the keys
+(`kKeySwipePx`, forty pixels, is what makes a finger a swipe and not a thumb that slipped) takes the
+band one step taller; a swipe **down** that began on the page and **ends over the band** —asked by the
+router of `touch.cpp` when a page contact is over— takes it one step shorter. **A key is pressed when
+the finger lifts** (`let_go`): it had to be, or the letter the swipe crossed would be typed, and the
+two calls of the router that only say «there is no finger here any more» are now `keyboard_forget`.
+The band still never takes more than two fifths of the view, so a glass too short for the step the
+person asked for keeps the band it can hold, and the page is told with `on_resize` because the rows
+the band takes are rows the page does not have. At the smallest step the swipe down is the page's
+again (docs/30, docs/90, docs/93).
+
 **And the keyboard is a class with a common parent** (0.93.0): `Keyboard` has the band, the finger,
 the dial, the chosen block, the face and the geometry, and the children only say their id and their
 rows. `QwertyKeyboard` is the usual keyboard and `AzertyKeyboard` the second, with the `a` and the

@@ -1,0 +1,11 @@
+{
+  "title": "Phone UI",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "phoneui.lua",
+  "icon": "res/icon.png",
+  "boards": ["android-device"],
+  "permissions": ["access", "console", "launcher", "sys", "ui"],
+  "needs": ["display", "accessibility", "launcher"],
+  "description": "The structure of the app that the phone has in front, read with Android's accessibility service: one row per control of its screen —the words it says, the description it carries, the name of the class it is and whether it can be pressed— and a finger on a row sends it the event of a click. The four keys of the bottom send the actions of the system —back, home, the recent apps and the shade of the notifications—, and while lunokOS is in front the page says so and points to Home, which is what makes the phone's own screen the window it reads: the same tree is what a language model reads to decide where to press. The key Agent makes the whole round by itself —start Android's settings, read the tree of the phone, press the control that says Battery, read whether the screen changed and come back— which is the proof that the events reach another app. It exists only on the phone, which is the only board with that service."
+}

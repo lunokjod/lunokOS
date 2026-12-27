@@ -91,6 +91,52 @@ function M.sentence(entry, pick)
   return (line:gsub('{name}', function() return who end))
 end
 
+-- **The house of each person** (26/12/2026, the owner: *«Afegeix cognom als NPCs amb nom del joc Dungeon o'clock. Assegura't de
+-- tenir molts cognoms medievals per no repetir cognom (a menys que siguin família)»*): every named person of the room carries a
+-- surname from the pool of `names.lua`, **the two of a house share it** —the brothers and sisters that the draw of the room has
+-- just paired— and two houses never repeat one while the pool holds. It is the same draw on every load and it is written on the
+-- person and in the record of the room (`enemy.pack`), so a room read again has the same houses.
+local function name_the_houses(people, seed, room)
+  local houses = {}
+  local named = {}
+  for i = 1, #people do
+    local e = people[i]
+    if e.name ~= nil and e.name ~= '' then
+      named[#named + 1] = e
+      if e.surname ~= nil and e.surname ~= '' then houses[e.surname] = true end
+    end
+  end
+  -- The surname of the brother or the sister of a house that already has one, or nothing.
+  local function house_of_a_sibling(e)
+    if e.kin == nil then return nil end
+    for i = 1, #e.kin do
+      local bond = e.kin[i]
+      if bond.bond == 'brother' or bond.bond == 'sister' then
+        for j = 1, #named do
+          local other = named[j]
+          if other ~= e and other.uid ~= nil and other.uid == bond.uid and other.surname ~= nil and
+             other.surname ~= '' then
+            return other.surname
+          end
+        end
+      end
+    end
+    return nil
+  end
+  for i = 1, #named do
+    local e = named[i]
+    if e.surname == nil or e.surname == '' then
+      local shared = house_of_a_sibling(e)
+      if shared ~= nil then
+        e.surname = shared
+      else
+        e.surname = kNames.surname(seed * 31 + room * 977 + i * 131, houses)
+        houses[e.surname] = true
+      end
+    end
+  end
+end
+
 -- **The bonds of a room**, given the people of it: the animals are taken by the named people of the room and the
 -- rest are paired two by two. **The web is drawn again on every load** of the room: a record of `levels.txt` keeps
 -- the names and the relations by `uid` and not the words of a bond, so the brother of the first visit would be
@@ -202,6 +248,7 @@ function M.apply(E)
     if pick == 'brother' or pick == 'sister' then pick = 'friend' end
     bond(last, first, pick)
   end
+  name_the_houses(people, seed, room)
   return made
 end
 

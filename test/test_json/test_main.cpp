@@ -111,6 +111,55 @@ void test_key_text_inside_a_value_is_not_a_key(void) {
   TEST_ASSERT_EQUAL_STRING("Real", out);
 }
 
+// **The letters that the escapes hide** (26/12/2026, the owner: *«hi ha problemes de decodificació de la resposta de
+// DeepSeek»*): a service that writes its JSON with the ASCII of the document sends an `é` as `\u00e9` and an emoji as
+// the two surrogates of a pair, and a reader that left the `u` and the four digits behind put a word of hex in the
+// middle of the answer of a model.
+void test_reads_the_unicode_escapes(void) {
+  const char text[] = "{\"content\":\"hola \\u00e9s \\u4f60\\u597d \\ud83d\\ude00!\"}";
+  char out[64];
+  TEST_ASSERT_TRUE(lunok::json::get_string(text, sizeof(text) - 1, "content", out, sizeof(out)));
+  TEST_ASSERT_EQUAL_STRING("hola \xC3\xA9s \xE4\xBD\xA0\xE5\xA5\xBD \xF0\x9F\x98\x80!", out);
+}
+
+// **And the escapes the reader already knew are what they were**: a return, a quote, a backslash and a slash inside the
+// answer of a model.
+void test_reads_the_escapes_of_a_sentence(void) {
+  const char text[] = "{\"content\":\"one\\ntwo \\\"three\\\" \\\\ four\\/five\"}";
+  char out[64];
+  TEST_ASSERT_TRUE(lunok::json::get_string(text, sizeof(text) - 1, "content", out, sizeof(out)));
+  TEST_ASSERT_EQUAL_STRING("one\ntwo \"three\" \\ four/five", out);
+}
+
+namespace {
+struct Counted {
+  size_t bytes;
+  char text[4096];
+};
+void count_the_bytes(void* ctx, const char* bytes, size_t count) {
+  Counted* counted = static_cast<Counted*>(ctx);
+  for (size_t i = 0; i < count && counted->bytes + 1 < sizeof(counted->text); ++i) {
+    counted->text[counted->bytes++] = bytes[i];
+  }
+}
+}  // namespace
+
+// **The answer of a model does not fit in a buffer of a size chosen here** (26/12/2026): the value is handed over in
+// pieces to whoever asks, so a paragraph of two kilobytes arrives whole.
+void test_hands_a_long_value_over_in_pieces(void) {
+  static char text[4096];
+  int at = snprintf(text, sizeof(text), "{\"content\":\"start ");
+  for (int i = 0; i < 2000; ++i) text[at++] = 'z';
+  snprintf(text + at, sizeof(text) - static_cast<size_t>(at), " end\"}");
+  static Counted counted;
+  memset(&counted, 0, sizeof(counted));
+  TEST_ASSERT_TRUE(lunok::json::get_string_with(text, strlen(text), "content", &count_the_bytes, &counted));
+  TEST_ASSERT_EQUAL_UINT32(2010, static_cast<uint32_t>(counted.bytes));
+  counted.text[counted.bytes] = '\0';
+  TEST_ASSERT_NOT_NULL(strstr(counted.text, "start zzz"));
+  TEST_ASSERT_EQUAL_STRING(" end", counted.text + counted.bytes - 4);
+}
+
 void test_reads_an_integer(void) {
   const char text[] = "{\"mem_kb\":64}";
   long value = 0;
@@ -223,6 +272,9 @@ int main(int argc, char** argv) {
   RUN_TEST(test_reads_a_field_in_the_middle);
   RUN_TEST(test_missing_key_fails);
   RUN_TEST(test_key_text_inside_a_value_is_not_a_key);
+  RUN_TEST(test_reads_the_unicode_escapes);
+  RUN_TEST(test_reads_the_escapes_of_a_sentence);
+  RUN_TEST(test_hands_a_long_value_over_in_pieces);
   RUN_TEST(test_reads_an_integer);
   RUN_TEST(test_non_numeric_value_is_not_an_integer);
   RUN_TEST(test_reads_a_boolean);

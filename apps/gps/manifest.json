@@ -1,11 +1,11 @@
 {
   "title": "GPS",
   "author": "@lunokjod",
-  "version": "0.1.13",
+  "version": "0.2.1",
   "entry": "gps.lua",
   "icon": "res/icon.png",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
-  "permissions": ["admin", "cfg", "console", "gps", "sys", "time", "ui"],
+  "permissions": ["console", "gps", "sys", "ui"],
   "needs": ["display", "gps"],
-  "description": "The sky as the receiver sees it: the position in degrees and metres with the quality of the fix, the speed and the course, and a map of the sky with every satellite of the last GSV placed by its azimuth and its elevation, sized by whether the receiver counts it and toned by its signal. It also says what the sky's clock says and whether the board's clock has believed it, which is the switch of Settings->Clock."
+  "description": "The sky as the receiver sees it: the position in degrees and metres with the quality of the fix, the height, the speed, the course, the separation of the geoid, the dilutions, the count of the NMEA sentences that have arrived and the ones whose seal did not add up, the module with its bauds, and a map of the sky with every satellite of the last GSV placed by its azimuth and its elevation, sized by whether the receiver counts it and toned by its signal."
 }

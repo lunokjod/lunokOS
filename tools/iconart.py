@@ -35,7 +35,7 @@ import os
 import sys
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 except ImportError:  # pragma: no cover
     sys.exit("Pillow is needed:  pip install Pillow")
 
@@ -84,7 +84,11 @@ MARKS = {
     # sixty, and it says «back» without a tail to lose (docs/45, docs/92).
     "back": (0xF104, "angle-left: the way back"),
     "close": (0xF00D, "times: the way out"),
-    "settings": (0xF013, "cog: the things of the system"),
+    # **The cog of contour** (27/12/2026, the owner: *«L'icona de settings es massa fosc»*): Font Awesome has the gear in the
+    # solid family only, and beside the outline sheet of a new conversation the filled cog was a dark blot on the paper of
+    # the key. It is the same glyph of the same family drawn hollow —a band around its silhouette and around the hole of its
+    # centre— so the seven apps that call the mark and the card keep the same drawing of lines (docs/45, docs/92).
+    "settings": (0xF013, "cog: the things of the system", "solid", "outline"),
     "reboot": (0xF01E, "redo: a circle that starts again"),
     "poweroff": (0xF011, "power-off: the switch"),
     # **La lluna** (0.189.25): the board is still on, drawing current, and asleep until a key is pressed —which is neither the
@@ -160,6 +164,42 @@ MARKS = {
     # drawing of the book was a set of lines of `ui.cpp` and at forty pixels it read as a box; the book of the reader
     # app is a drawing with a clasp, a bookmark and four tones that the ink of a key of the page cannot carry (docs/45, docs/92).
     "book": (0xF518, "book-open: the diary of the run"),
+    # **The four of the chat** (26/12/2026, the owner: *«Enlloc d' un botó amb la paraula "Send" usa una icona d'una fletxa
+    # cap a la dreta · Afegeix un botó icona d'un micrófon a la part esquerra · enlloc de "you:" has d'utlitzar una
+    # silueta de persona en pla de foto carnet (prova amb fontawesome), Quan sigui l' LLM qui respón has de mostrar una
+    # icona d'un telefon móbil»*): the arrow that sends, the microphone, the head and the shoulders of the person who
+    # wrote and the phone that answered — four glyphs of the same clipart and the same weight as the marks of the card,
+    # so a message reads who said it with a shape and not with a word (docs/45, docs/92).
+    # **The paper plane** (27/12/2026, the owner: *«La fletxa d'enviar es massa bàsica, jo preferiria un avió de paper»*):
+    # `U+F1D8` is `paper-plane`, the drawing the whole world presses to send and the one a chat asks for; the arrow of the
+    # whole world said «next» and not «this goes out» (docs/45, docs/92).
+    "send": (0xF1D8, "paper-plane: the message goes out"),
+    "mic": (0xF130, "microphone: the voice of the person"),
+    "person": (0xF007, "user: the head and the shoulders of the person who wrote"),
+    # **The solid phone and not the outlined one** (26/12/2026, seen on the phone): `mobile-alt` (`U+F3CD`) is an
+    # outline of two thin strokes and at 28 px beside the bold words of a bubble it read as a grey rectangle; `mobile`
+    # (`U+F10B`) is the same silhouette in solid, which is the weight of the `user` of the person who wrote (docs/45, docs/92).
+    "phone": (0xF10B, "mobile: the phone that answered"),
+    # **The two of the list of chats** (26/12/2026, the owner: *«afegeix un botó al desplegable per esborrar i unaltre per
+    # reanomenar»*): the pencil that renames (`U+F303`, `pencil-alt`) and the chevron that unfolds
+    # (`U+F107`, `angle-down`). **The chevron is the sister of `angle-left`, which is already the mark of the way back** —
+    # the same family, the same weight, the same drawing turned—, which is what the sketch `[+][______\/][s]` asks for
+    # (docs/45, docs/92).
+    "pencil": (0xF303, "pencil-alt: the name is written again"),
+    "down": (0xF107, "angle-down: the list unfolds"),
+    # **The robot of the answers** (27/12/2026, the owner: *«Canvia l'icona de l'LLM (un movil negre) per un de mes simpàtic»*):
+    # the mobile said «a phone answered», which is the board a person is holding and not the machine on the other side;
+    # `U+F544` is `robot` —the head, the two eyes and the aerial—, which is the one drawing everybody reads as «the model»
+    # and is the friendlier silhouette of the set (docs/45, docs/92).
+    "robot": (0xF544, "robot: the machine that answers"),
+    # **The blank sheet of a new conversation** (27/12/2026, the owner: *«Canvia l'icona del "+" per una icona d'una fulla
+    # en blanc, fes una ullada a fontawesome»*): `U+F15B` is `file`, the page with the corner folded and nothing written
+    # on it, which is what the key of the chat does —a clean conversation, and a cross says «close» to a person who has
+    # just read the three of the bar— (docs/45, docs/92).
+    # **The sheet with its contour** (27/12/2026, the owner: *«La fulla negra que representa una nova conversa es massa fosca,
+    # pots fer-la blanca amb vores negres?»*): the same `file` of the fifth family in its **regular** weight, which is the
+    # page drawn as its edge —paper inside and a black contour— instead of a filled blot (docs/45, docs/92).
+    "sheet": (0xF15B, "file: the blank sheet of a new conversation", "regular"),
 }
 
 
@@ -171,12 +211,28 @@ FONTS_BRANDS = (
     "/usr/share/fonts/truetype/fontawesome/fa-brands-400.ttf",
 )
 
+# **And the family of the outline** (27/12/2026, the owner: *«La fulla negra que representa una nova conversa es massa fosca,
+# pots fer-la blanca amb vores negres?»*): the **regular** set is the same clipart drawn with a contour instead of a silhouette
+# —the sheet of a new conversation is the same `file` with the paper inside—, and it is the third family of the tool. It
+# carries a hundred and fifty marks and not the three thousand of the solid one: a mark that asks for the regular family and
+# has no glyph there fails as loudly as one of the brands (docs/45, docs/92).
+FONTS_REGULAR = (
+    os.path.join(HERE, "fontawesome", "fa-regular-400.ttf"),
+    "/home/sharek/mnt/node0_bak/node0/public/external/fontawesome-free-5.15.4-web/webfonts/fa-regular-400.ttf",
+    "/usr/share/fonts/truetype/fontawesome/fa-regular-400.ttf",
+)
+
+# **The width of the contour of a mark of lines** (27/12/2026): pixels of the glyph of 400, which at the sixty-four of the key
+# are two or three —the same weight as the outline of `fa-regular-400.ttf`— (docs/45, docs/92).
+OUTLINE = 17
+
 
 def the_font(family: str = "solid") -> str:
-    for path in (FONTS_BRANDS if family == "brands" else FONTS):
+    known = {"brands": FONTS_BRANDS, "regular": FONTS_REGULAR, "solid": FONTS}
+    for path in known.get(family, FONTS):
         if os.path.isfile(path):
             return path
-    name = "fa-brands-400.ttf" if family == "brands" else "fa-solid-900.ttf"
+    name = {"brands": "fa-brands-400.ttf", "regular": "fa-regular-400.ttf"}.get(family, "fa-solid-900.ttf")
     sys.exit(f"the clipart of the {family} family is not here: put {name} in tools/fontawesome/ "
              "(Font Awesome Free 5.15.4, SIL OFL 1.1)")
 
@@ -194,14 +250,31 @@ def glyph(code: int, px: int, family: str = "solid") -> Image.Image:
     return probe.crop(box)
 
 
+def contour(art: Image.Image) -> Image.Image:
+    """**The same glyph hollow**, a band of `OUTLINE` pixels around its silhouette: the difference between the glyph
+    grown and the glyph shrunk, which leaves the outline of the shape and of its holes (docs/45, docs/92)."""
+    pad = OUTLINE
+    big = Image.new("L", (art.width + 2 * pad, art.height + 2 * pad), 0)
+    big.paste(art, (pad, pad))
+    ring = ImageChops.subtract(big.filter(ImageFilter.MaxFilter(OUTLINE)), big.filter(ImageFilter.MinFilter(OUTLINE)))
+    box = ring.getbbox()
+    return ring.crop(box) if box is not None else ring
+
+
 def draw(name: str) -> Image.Image:
     """**El mestre de 448**: the ink of the glyph, fitted to eighty per cent of
     the box and centred on paper, in one tone. The twenty per cent that is left
     is the air a key of the card needs —a mark that fills its key is a key with a
     frame of ink— and the two ends of the fourteen levels are the paper of the
     card and its ink (docs/45, docs/92)."""
-    code, _, *family = MARKS[name]
-    art = glyph(code, 400, family[0] if family else "solid")
+    code, _, *rest = MARKS[name]
+    family = "solid"
+    for one in rest:
+        if one in ("solid", "brands", "regular"):
+            family = one
+    art = glyph(code, 400, family)
+    if "outline" in rest:
+        art = contour(art)
     room = int(SIZE * 0.80)
     scale = min(room / art.width, room / art.height)
     art = art.resize((max(1, int(art.width * scale)), max(1, int(art.height * scale))), Image.LANCZOS)

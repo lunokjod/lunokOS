@@ -4,6 +4,19 @@ The panel of the system's settings, a tab per subject: the hour and the calendar
 
 Every row is a control of the system and every write goes through the doors of cfg, and what a row shows is what the system accepted.
 
+## On a phone (26/12/2026)
+
+**A board that is a phone —`sys.caps().launcher`— runs Android underneath**, and what Android keeps is not set from this
+panel. The strip shows **three tabs** in one row —**CPU**, **Input** and **System**— and the other four are not there:
+**Clock** (the hour and its zone), **Disk** (the mounts and the erase of the flash), **Battery** (the cell, the sleep)
+and **Privacy** (the lock of the screen). A tab that is not on the strip makes no row at all, so its controls are not
+made and the ring never stops on something nobody sees.
+
+And two rows of the tabs that are left go away on a phone: on **CPU** the switch `Automatic scaling`, the boxes
+`Allow 80/160/240 MHz` and the dropdown `Speed` (the policy of the processor is Android's — what is left is how much Lua
+a turn is worth and what the system is really costing), and on **Input** the switch `Adaptative touch scan` and the
+`Bluetooth keyboard` (docs/30, docs/45).
+
 ## The page
 
 The controls it makes are the system's:

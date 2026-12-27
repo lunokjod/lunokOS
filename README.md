@@ -188,6 +188,7 @@ the rest of the project there is none. It is checked with a `grep`.
 | [75 · Memory budget](docs/75-memory-budget.md) | Allocation rules and what is measured |
 | [80 · Build and tests](docs/80-build-and-tests.md) | Environments, native tests, what cannot be tested without hardware |
 | [85 · Emulator](docs/85-emulator.md) | How it is used and what it does not simulate |
+| [86 · Building the Android APK](docs/86-android-apk.md) | What the phone build needs, how it is asked of PlatformIO and of gradle, what ends up inside the APK, how it is installed on the phone and what each failure means |
 | [90 · Roadmap](docs/90-roadmap.md) | What remains, milestone by milestone, with the criterion to close it |
 | [92 · The UI of the old project](docs/92-ui-of-the-old-project.md) | Review of `OLD/PaperOS`: the widgets, the e-ink rules and what is worth porting |
 | [93 · Interface design](docs/93-interface-design.md) | The size and contrast rule: millimetres, minimum sizes, ink on paper, the back door of every page, and how a size is checked |

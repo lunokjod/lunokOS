@@ -33,14 +33,22 @@ None of this is invented: if a number is not found in the original, it is not pu
     units, 2,1 px at 64; with 8 the reduction eats it—, and the palette has a name: body from 8 to 13, border at 4, paper at 15.
   - **And for the system marks nothing is drawn**: `tools/iconart.py` rasterises the glyphs of **Font Awesome Free
     5.15.4** (`angle-left`, `times`, `cog`, `redo`, `power-off`, `moon`, `house`, **`lock`** and, since 0.190.219, **`bluetooth-b`
-    and `wifi`**, and since 0.192.26 **`pause` and `play`** —the two of the game buttons—; `--only <name>` redoes a single
+    and `wifi`**, and since 0.192.26 **`pause` and `play`** —the two of the game buttons—, **the four of the chat** and **the two of the list of chats** on
+    26/12/2026 (`arrow-right`, `microphone`, `user`, `mobile-alt`, `pencil-alt` and `angle-down` —the chevron is the
+    sister of the `angle-left` of the way back—); `--only <name>` redoes a single
     one, which is how the house was added on 16/11, the padlock on 17/11, the two radio ones on 22/11 and the two game ones on 25/11
     without touching the ones already there —and **`crosshairs`** on 7/12, when the radio's third key became the GPS and the mesh
     left the system: `location-crosshairs`, which would be the good sister, is from the paid family and Free does not have the glyph—, fits them to 80 % of
     the box and saves the master to `tools/icons/system/` and the 64 icon to `data/res/icons/`, which is what the disc carries and
-    what `ui::picture_of_a_mark` reads (docs/30, docs/92). **And a mark can say its family** (0.190.219): Font Awesome has the
+    what `ui::picture_of_a_mark` reads (docs/30, docs/92). **And a mark can say its family** (0.190.219, and the **regular** one since 27/12/2026): Font Awesome has the
     commercial marks in `fa-brands-400.ttf` and not in `fa-solid-900.ttf`, so the Bluetooth —which is the rubble of a company— is looked up
-    there, and the `MARKS` table of `tools/iconart.py` carries the family of each entry. **Licences**: the glyphs are SIL OFL 1.1 and the
+    there, and the `MARKS` table of `tools/iconart.py` carries the family of each entry. **The regular family is the same clipart drawn
+    as its contour**, and it is what the owner asked for the sheet of a new conversation (*«La fulla negra que representa una nova
+    conversa es massa fosca, pots fer-la blanca amb vores negres?»*) and for the gear (*«L'icona de settings es massa fosc»*): the sheet
+    is `file` of `fa-regular-400.ttf`, and the cog —which Free has only solid— is the same glyph of the solid family hollowed by the
+    tool, a band of seventeen pixels of the glyph around its silhouette and around the hole of its centre, which is what `"outline"`
+    in an entry of `MARKS` says. The send key stopped being an arrow the same day (*«La fletxa d'enviar es massa bàsica, jo preferiria
+    un avió de paper»*): `paper-plane` (`U+F1D8`) in its solid weight, beside the solid microphone of the same row. **Licences**: the glyphs are SIL OFL 1.1 and the
     icons CC BY 4.0, with the credit in the `README`.
   - **And the eighteen of the sky of the Weather app are clipart and alpha** (1.0.12, the owner: *"The weather images to the left of the
     temperature come out colour-inverted? can you make the icons yourself? use fontawesome for the base of the icons"*): `tools/make_weather_icons.py`
@@ -266,7 +274,10 @@ said in the file and not an oversight.
 | `tetris` | `paused` and, when the game is the demo, `game` (points, lines, level and the piece that comes) and `well` (the well) (0.1.9; the saving of the demo could not see the well until 0.1.11, docs/30). **And the piece that comes is again the one in the box** (0.1.12): the `state` says which one it is, so `lastPiece` has to say the same when it is restored or the first birth can take out again the piece that the box shows (the owner: *"next piece does not change? they do not match"*). **And a restored game is reproducible** (0.1.13): the seed of `seed=N` is planted **before** reading the block and making the demo come back, because the first drawing of a game that returns already throws a piece from the box and a seed that arrived later did not fix that first throw |
 | `contacts` | `folder` (the open label, empty at the root), `page` of the list and `focus` = the **name** of the row with the circle; **the contacts are not there** —they are a file of the app's `data/` and the disc is the only truth— (0.1.0). **And the two corners at the top are the system's** (0.1.1): the arrow that leaves a folder is the `back` mark and the key that makes a new card is the `plus`, both with the circle in the list and not in the header (docs/30) |
 | `weather` | `page`, `focus`, `appid` and `lat`/`lon` (the place); **the responses and the history are in `fs.data`** |
-| `2048`, `brokenapp`, `camera_on_demand`, `device_lock`, `elise`, `luaperf`, `rainbow`, `speaker`, `tones` | **nothing**: nine apps that have no widget with a circle and no page to return to (the sixteen cells of 2048 are the game, `rainbow` does not even have `ui`, `brokenapp` is a sheet of seven buttons that remembers nothing, the padlock is a page that closes itself, `luaperf` is an instrument of measurement, `elise` plays a melody and that is it, `speaker` and `tones` have no page —the key of the camera, in `camera_on_demand`, lives in `fs.data` because it has to survive a reboot—). An empty block would be a kilobyte to say nothing |
+| `luaperf` | **`key`**, the key of the page that had the focus (0.2.0); the numbers are not there, since they are of the boot and a new boot measures again |
+| `notifications` | **`page`** of the list and **`open`**, the notification whose page is on the glass (0.2.0), named by its package, its title and the moment it was posted: the shade moves its rows every second and a page that kept the number of a row would open onto another one |
+| `appdrawer` | **`page`** of the grid of the phone's apps (0.1.0); the pictures of the apps are in `fs.data` and not in the block |
+| `2048`, `brokenapp`, `camera_on_demand`, `device_lock`, `elise`, `rainbow`, `speaker`, `tones` | **nothing**: eight apps that have no widget with a circle and no page to return to (the sixteen cells of 2048 are the game, `rainbow` does not even have `ui`, `brokenapp` is a sheet of seven buttons that remembers nothing, the padlock is a page that closes itself, `elise` plays a melody and that is it, `speaker` and `tones` have no page —the key of the camera, in `camera_on_demand`, lives in `fs.data` because it has to survive a reboot—). An empty block would be a kilobyte to say nothing |
 
 **And what made it possible for all of these to come back for real** (0.189.52): the block was read with the trailing zeros
 —`read(0, 1024)` returns the thousand and twenty-four bytes and what is written in it is shorter—, so the last line was
@@ -363,8 +374,8 @@ by hand**.
   is instructions of the virtual LUA machine it can execute per turn … if possible take the timings of the lua apps from the
   statistics, so the magic number can be valued"*). The switch is `power.cpu_auto()`, the three checkboxes are
   `cfg.freq(<mhz>, on)` —the steps between which the governor can move—, the drop-down of the speed fixes a step
-  (`power.cpu`) and the one of the turn gives **three speeds with a name** (Slow 5 000, Normal 20 000 and Fast 50 000) and
-  not a number alone, because the number is **the instructions of the Lua machine that a turn is worth before the system
+  (`power.cpu`) and the one of the turn gives **four speeds with a name** (Slow 5 000, Normal 20 000, Fast 50 000 and Ultra-fast 100 000, under the
+  ceiling of 200 000 of the door) and not a number alone, because the number is **the instructions of the Lua machine that a turn is worth before the system
   takes it back for the screen and the keys**.
 - **And the figures come out from two sides, both measured on this board**: a round of `k = k + 1` is three instructions
   and the time of eight thousand rounds (the cheapest of three) says what one instruction costs with the turn of the kernel

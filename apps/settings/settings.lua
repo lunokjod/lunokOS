@@ -46,8 +46,29 @@ local kCheapMode = 'du'
 -- buttons are the same request and a person should not wait longer on one page than on the other (docs/30, docs/60).
 local kSyncTimeoutMs = 8000
 
-local TABS = { 'Clock', 'CPU', 'Disk', 'Input', 'System', 'Battery', 'Privacy' }
+-- **The settings of a phone** (26/12/2026, the owner: *«A l'app settings per la placa android no han de sortir les següents
+-- opcions … Pestanya Clock amagada … Pestanya Disk amagada … Pestanya battery: amagada … Pestanya privacy: amagada»*): a board
+-- that is a phone —`caps.launcher`, the door to the apps of the phone— runs Android underneath, and the hour and its zone,
+-- the disk and the erase of the flash, the cell and the sleep and the lock of the screen are Android's and not set from
+-- here. What is left is the processor, the finger and the keyboard, and the apps the system opens: three tabs of the seven
+-- (docs/30, docs/45).
+local phone = caps.launcher == true
+-- **The seven tabs the code builds rows for** and where each of them lands on the strip: a tab with no place on the strip
+-- makes no row at all, so its controls are not made and the ring never stops on something nobody sees.
+local kClockTab, kCpuTab, kDiskTab, kInputTab, kSystemTab, kBatteryTab, kPrivacyTab = 1, 2, 3, 4, 5, 6, 7
+local ALL_TABS = { 'Clock', 'CPU', 'Disk', 'Input', 'System', 'Battery', 'Privacy' }
+local TABS, place_of = {}, {}
+if phone then
+  TABS = { 'CPU', 'Input', 'System' }
+  place_of = { [kCpuTab] = 1, [kInputTab] = 2, [kSystemTab] = 3 }
+else
+  TABS = ALL_TABS
+  for i = 1, #ALL_TABS do place_of[i] = i end
+end
 local MARGIN, GAP, ROW, NOTE_H, TABS_H = 12, 8, 56, 56, 156
+-- **The strip of the phone is one row** (26/12/2026): three tabs make a row of three and the seven make three rows of
+-- three on a board of 540 px (docs/30, docs/90). One row and not three leaves the page to the rows that are left under it.
+local kTabRow = 52
 
 local page = 1
 local hint = ''
@@ -87,11 +108,13 @@ local SPEEDS, SPEED_MHZ = { '80 MHz', '160 MHz', '240 MHz' }, { 80, 160, 240 }
 -- a ceiling and picks the frequencies of the middle itself, so 80 and 240 are the only two toggles and the `Speed` list keeps
 -- the three values because with the scale off it is one speed and that is all (docs/50, docs/60).
 local STEP_MHZ = { 80, 240 }
--- **The three gears of the turn, with a name and not with a number** (0.189.107, the owner: *«Number of instructions per cycle …
+-- **The gears of the turn, with a name and not with a number** (0.189.107, the owner: *«Number of instructions per cycle …
 -- Measurements must be made with Lua per turn, giving slow, normal, fast speed»*): a turn of the interpreter is the latency of the
 -- glass and the keys, so a person chooses how long a finger may wait and not how many instructions the hook counts. The
 -- milliseconds of each one are measured on this board when the tab is opened, and the numbers are the hook's own.
-local TURNS, TURN_VALUE = { 'Slow', 'Normal', 'Fast' }, { 5000, 20000, 50000 }
+-- **And `Ultra-fast`** (26/12/2026, the owner: *«Afegeix "ultra-fast" com a opció del desplegable "Lua per turn"»*): a hundred
+-- thousand instructions, twice the one of `Fast`, and the ceiling of the door is two hundred thousand (docs/30, docs/45).
+local TURNS, TURN_VALUE = { 'Slow', 'Normal', 'Fast', 'Ultra-fast' }, { 5000, 20000, 50000, 100000 }
 local CURSORS, CURSOR_MS = { '600 ms', '850 ms', '1 100 ms' }, { 600, 850, 1100 }
 local UNITS = { 'auto', 'sd', 'littlefs' }
 -- **The three times of quiet before the deep sleep** (0.190.9, the owner: *«add a time selector for the idle of settings->battery
@@ -172,7 +195,7 @@ end
 -- paper to tap (docs/30, docs/90).
 local kTapStrip = 40
 
-local function card_top() return MARGIN + TABS_H + GAP end
+local function card_top() return MARGIN + ((phone and kTabRow) or TABS_H) + GAP end
 
 local function card_height()
   return math.max(240, hei - MARGIN - NOTE_H - kTapStrip - card_top())
@@ -260,6 +283,7 @@ end
 
 -- **A checkbox row**: the control of the system with the word inside, which is how `life` uses it (docs/45).
 local function check_row(tab, name, label, get, put)
+  if place_of[tab] == nil then return nil end
   local box, why = ui.checkbox(2, 2)
   if box == nil then
     console.print('settings: no box for ' .. name .. ' (' .. tostring(why and why.code or 'the memory') .. ')')
@@ -285,7 +309,8 @@ local function check_row(tab, name, label, get, put)
     end
   end
   named[name] = box
-  rows[tab][#rows[tab] + 1] = box
+  local list_of_the_tab = rows[place_of[tab]]
+  list_of_the_tab[#list_of_the_tab + 1] = box
   return box
 end
 
@@ -293,6 +318,7 @@ end
 -- value of the system. **The value is read again from the door** after writing it, so a setting the system
 -- refuses is seen to come back to what was there (docs/30).
 local function choice_row(tab, name, label, items, get_index, put_index)
+  if place_of[tab] == nil then return nil end
   local one, why = ui.selector(2, 2)
   if one == nil then
     console.print('settings: no field for ' .. name .. ' (' .. tostring(why and why.code or 'the memory') .. ')')
@@ -308,7 +334,8 @@ local function choice_row(tab, name, label, items, get_index, put_index)
   end
   one.on_focus = function(self, on) remember(on, name) end
   named[name] = one
-  rows[tab][#rows[tab] + 1] = one
+  local list_of_the_tab = rows[place_of[tab]]
+  list_of_the_tab[#list_of_the_tab + 1] = one
   return one
 end
 
@@ -316,8 +343,8 @@ end
 -- the minute, the day and the month, the year and the button that writes it—. The pair lives in `rows` as a table of two, so the layout
 -- walks the same list it always walks (docs/45).
 local function pair_rows(tab, first, second)
-  if first == nil or second == nil then return end
-  local list = rows[tab]
+  if first == nil or second == nil or place_of[tab] == nil then return end
+  local list = rows[place_of[tab]]
   for i = 1, #list do
     if list[i] == first then
       for j = 1, #list do
@@ -333,6 +360,7 @@ local function pair_rows(tab, first, second)
 end
 
 local function button_row(tab, name, label, on_click)
+  if place_of[tab] == nil then return nil end
   local one, why = ui.button(2, 2)
   if one == nil then
     console.print('settings: no button for ' .. name .. ' (' .. tostring(why and why.code or 'the memory') .. ')')
@@ -352,13 +380,15 @@ local function button_row(tab, name, label, on_click)
   end
   one.on_focus = function(self, on) remember(on, name) end
   named[name] = one
-  rows[tab][#rows[tab] + 1] = one
+  local list_of_the_tab = rows[place_of[tab]]
+  list_of_the_tab[#list_of_the_tab + 1] = one
   return one
 end
 
 -- **A row that is only read**: the `ui.row` of the system, with the name on the left and the number on the right. It is not
 -- focusable and it is not written: what it says is what the board answered when the tab was placed (docs/30).
 local function read_row(tab, name, label, get_text)
+  if place_of[tab] == nil then return nil end
   local one, why = ui.row(2, 2)
   if one == nil then
     console.print('settings: no row for ' .. name .. ' (' .. tostring(why and why.code or 'the memory') .. ')')
@@ -373,7 +403,8 @@ local function read_row(tab, name, label, get_text)
     one.detail = detail or ''
   end
   named[name] = one
-  rows[tab][#rows[tab] + 1] = one
+  local list_of_the_tab = rows[place_of[tab]]
+  list_of_the_tab[#list_of_the_tab + 1] = one
   return one
 end
 
@@ -579,7 +610,8 @@ function layout()
   if named.ntp ~= nil then
     named.ntp.disabled = (not caps.net_wifi) or (net.stored() == nil)
   end
-  tabs:resize(wid - 2 * MARGIN, TABS_H)
+  local strip_height = phone and kTabRow or TABS_H
+  tabs:resize(wid - 2 * MARGIN, strip_height)
   tabs:place(MARGIN, MARGIN)
   local function park(control)
     if type(control) == 'table' and control[1] ~= nil then
@@ -594,7 +626,7 @@ function layout()
       park(control)
     end
   end
-  local y = MARGIN + TABS_H + GAP
+  local y = MARGIN + strip_height + GAP
   for _, control in ipairs(rows[page] or {}) do
     place(control, y, ROW)
     y = y + ROW + GAP
@@ -655,7 +687,7 @@ function build()
       -- **The measure is made when somebody looks at the processor** (0.189.107): the milliseconds of a turn are what the numbers of
       -- the slice are worth on this board, so they are measured the first time the tab is opened and said in the line
       -- under the rows, which is where a person looks after moving something (docs/75, docs/95).
-      if page == 2 then
+      if page == place_of[kCpuTab] then
         say(kTurnNote)
         note_the_turn()
       end
@@ -821,17 +853,24 @@ function build()
   -- The switch is the policy —on, the chip's power management moves the processor between the floor and the ceiling by its own
   -- load; off, the board runs at `Speed` and nothing else— and the **two** boxes are the floor and the ceiling: `esp_pm` decides the
   -- frequencies of the middle (160 included) and that is why they cannot be allowed or forbidden one by one (docs/50, docs/60).
-  check_row(2, 'autospeed', 'Automatic scaling', function() return power.cpu_auto() end,
-            function(on) power.cpu_auto(on) end)
-  for _, mhz in ipairs(STEP_MHZ) do
-    check_row(2, 'freq' .. mhz, 'Allow ' .. mhz .. ' MHz', function() return allowed(mhz) end,
-              function(on) cfg.freq(mhz, on) end)
+  --
+  -- **And on a phone the policy of the processor is Android's** (26/12/2026, the owner: *«Pestanya CPU sense els toggle
+  -- d' Allow XX Mhz i Automatic scaling, tampoc el desplegable Speed»*): what is left is how much Lua a turn is worth and
+  -- what the system is really costing, which is the part of this tab that says something about the board and not about
+  -- the chip of a phone (docs/30, docs/45).
+  if not phone then
+    check_row(kCpuTab, 'autospeed', 'Automatic scaling', function() return power.cpu_auto() end,
+              function(on) power.cpu_auto(on) end)
+    for _, mhz in ipairs(STEP_MHZ) do
+      check_row(kCpuTab, 'freq' .. mhz, 'Allow ' .. mhz .. ' MHz', function() return allowed(mhz) end,
+                function(on) cfg.freq(mhz, on) end)
+    end
+    choice_row(kCpuTab, 'speed', 'Speed', SPEEDS, function() return index_of(SPEED_MHZ, power.cpu()) end,
+               function(index)
+                 power.cpu(SPEED_MHZ[index])
+                 say(kTurnNote)
+               end)
   end
-  choice_row(2, 'speed', 'Speed', SPEEDS, function() return index_of(SPEED_MHZ, power.cpu()) end,
-             function(index)
-               power.cpu(SPEED_MHZ[index])
-               say(kTurnNote)
-             end)
   choice_row(2, 'turn', 'Lua per turn', TURNS, function() return index_of(TURN_VALUE, cfg.turn()) end,
              function(index)
                cfg.turn(TURN_VALUE[index])
@@ -915,8 +954,10 @@ function build()
   -- speed while the device is awake»*). On —and that is how it comes from the factory— the glass lowers the scans when nobody is there and
   -- raises them with a finger; off it stays at maximum while the board is awake. **Sleep does not go through here**: a nap or a deep sleep configure the
   -- glass as they need it, and the row is only there on the boards that have a glass (docs/30, docs/45, docs/50).
-  if caps.touch then
-    check_row(4, 'touchscan', 'Adaptative touch scan', function() return cfg.touch_adaptive() ~= false end,
+  -- **The scan of the glass is Android's on a phone** (26/12/2026, the owner: *«Pestanya input; Treu l'"adaptative touch scan"
+  -- i el Bluetooth keyboard»*): the panel is not the board's to set there (docs/30, docs/45).
+  if caps.touch and not phone then
+    check_row(kInputTab, 'touchscan', 'Adaptative touch scan', function() return cfg.touch_adaptive() ~= false end,
               function(on) cfg.touch_adaptive(on) end)
   end
   -- ---- **The button below the glass** (0.190.110, the owner: *«Add to Settings->Input a Toggle to enable or disable it "Use software
@@ -943,7 +984,7 @@ function build()
   -- **And what the row has to say is not only a taste**: while it is on, the chip **does not nap** —a light sleep stops the clocks the
   -- link lives on— and the sentence says so when it is turned on, because what a person notices is that the board spends a little more battery (docs/50, docs/60).
   local ok_bt, has_bt = pcall(bt.available)
-  if ok_bt and has_bt == true then
+  if ok_bt and has_bt == true and not phone then
     check_row(4, 'bt', 'Bluetooth keyboard', function() return cfg.bt() == true end, function(on)
       local asked = cfg.bt(on)
       local standing = (asked == true)
@@ -1223,7 +1264,7 @@ if shape.focus ~= nil and named[shape.focus] ~= nil then ui.focus(named[shape.fo
 console.print('settings: ' .. #TABS .. ' tabs, and the doors of cfg behind them')
 -- **And if the page opens already on the processor, the turn is said all the same** (0.189.148): the tab that was left is the tab that comes
 -- back (the `state` session), so the road of the dropdown is not the only one that gets there (docs/30, docs/95).
-if page == 2 then note_the_turn() end
+if page == place_of[kCpuTab] then note_the_turn() end
 
 function on_pause() save_state() end
 function on_save() save_state() end

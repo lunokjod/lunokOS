@@ -1,10 +1,10 @@
 {
   "title": "Lua perf",
   "author": "@lunokjod",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "entry": "luaperf.lua",
+  "icon": "res/icon.png",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev", "m5-timer-camera-f"],
   "permissions": ["console", "sys", "ui"],
-  "icon": "res/icon.png",
-  "description": "What one instruction of Lua costs on this board, and what the turn budget is worth in milliseconds.\nIt prints the numbers and paints them: the price of an instruction, the slice a turn gets and what a turn of the kernel costs around it."
+  "description": "What Lua costs on this board and the keys that measure it: five probes —the lap of three instructions, a Lua call, a table write and its read, a string.format and a call into the system—, each one timed with the clock of the millisecond, the smallest of three runs with the glass still and as many operations as make it visible; the instruction in big at the top with the turn of `sys.turn()` that it is worth and the verdict against the ten milliseconds a hand feels; and the counters of the system about Lua (`lua.call`, `lua.own`, `lua.run`, `kernel.loop`) since the boot."
 }

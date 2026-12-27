@@ -921,6 +921,25 @@ the board says, and that is why the app exists. **And since 0.174.7 the app does
 inside**: the budget is a setting (`cfg turn`, 20 000 by default) and `luaperf` reads it from
 `sys.turn()`, so the line `a turn of N instructions` says the batch the board has in force.
 
+**And since 0.2.0 the app is not one number but five probes and the counters** (26/12/2026): the lap of three
+instructions is joined by a Lua call, a table write and its read back, a `string.format` and a call into the
+system (`sys.time_ms`), one key of nine millimetres each plus `All the probes`, and the page carries the four
+meters of `sys.stats` that are about Lua —`lua.call`, `lua.own`, `lua.run` and `kernel.loop`, since the boot—
+read when the page opens and after every probe. The count of operations grows x4 until the clock sees 20 ms
+and the answer is the smallest of three runs with the glass still, so the same page measures the model of the
+emulator and the board. What the emulator said on that day, with the slice of 20 000:
+
+```
+luaperf: 64000 laps in 23 ms: 9.6 turns, 119.8 ns an instruction
+luaperf: a turn of 20000 instructions is worth 2.4 ms, the kernel's own turn in it
+luaperf: a key waits at most 2.4 ms, against the 120 ms a page of ink costs
+luaperf: under 10 ms a hand does not notice it: the slice is not what makes a key slow
+```
+
+Those 120 ns are the 60 ns of the model, the turn of 850 µs inside (9.6 of them for 64 000 laps) and the
+count of the bytecode: the same loop with the slice of 100 000 that 0.169.3 used gave 66 ns. The number to
+read is the one of the board, and it is read with the slice in force.
+
 **And the decision is not the one this page said**: 0.169.3 compared the batch with the 120 ms of a page
 of ink and concluded that a budget of 6.6 ms did not touch anything. It is the wrong comparison, and the
 owner corrected it —*"I want a system that answers the buttons and the touch quickly"*—: what has to be

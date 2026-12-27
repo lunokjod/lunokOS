@@ -162,6 +162,10 @@ struct Canvas {
   // box is written into, and hiding it is **erasing** it —the quick pass of the panel paints and does not clean— so the first
   // paint without it asks for the clean pass and this flag is what knows it was there (docs/30, docs/50).
   bool cross_on_the_glass = false;
+  // **Whether the text window of a box of one line is at its end** (27/12/2026): the letters already go in from the
+  // front and one more takes the first of them away, so the whole line moves and the whole box has to be marked. The
+  // damage of a key is the cells around the caret until then (docs/30, docs/90).
+  bool window_full = false;
 };
 
 // Makes the canvas, at the size of the glass **minus the rows the system keeps at the top** and just
@@ -916,6 +920,10 @@ bool textbox_multiline_draw(int16_t slot, const char* text, uint16_t cursor, boo
 // control repaints the part that changed, and a caret that turns is one letter—. False when the last draw left no block
 // (docs/30, docs/90).
 bool textbox_caret_box(int16_t slot, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h);
+// **Whether one more letter at the caret slides the window of a box of one line** (27/12/2026): the answer comes from the
+// last draw of the control, which is the only place that knows the room the text really has —the frame, the air and the
+// cross that empties it— (docs/30, docs/90).
+bool textbox_window_is_full(int16_t slot);
 // **Where a point of the box puts the cursor**: the row from the y and the letter from the x, both measured with the
 // font, which is the only thing that knows how wide a letter comes out. A byte offset of the text, for a finger that
 // went past the end of a row (docs/90).
@@ -1086,6 +1094,12 @@ bool keyboard_visible();
 uint16_t keyboard_height();
 // The finger, in the view's coordinates. True when the keyboard took it and the page must not see it.
 bool keyboard_touch(uint16_t x, uint16_t y, bool down);
+// **The band forgets the finger and presses nothing** (27/12/2026): what a contact that begins asks for, so a lift the
+// glass never reported cannot be a letter typed by the band (docs/30, docs/90).
+void keyboard_forget();
+// **A swipe that ends over the band is the band's** (27/12/2026): the finger came down on the page with this travel and
+// ended on the keys, so the band is one step shorter and the page hears nothing (docs/30, docs/90).
+bool keyboard_took_the_swipe(uint16_t y, int32_t dx, int32_t dy);
 // **And the dial is not there** (0.179.46): the band is a picture a finger presses, and the keys of the board walk the controls of
 // the page —a box a person has entered takes them as the caret— (docs/30, docs/90).
 // **Whether the band owes a picture and the app is not going to present it** (0.179.36): the case and the alphabet are

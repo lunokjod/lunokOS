@@ -12,9 +12,17 @@ namespace lunok {
 namespace json {
 
 // Finds "key" in the object in text and copies its string value into out.
-// The escapes \n, \t, \r, \" and \\ are translated; anything else is copied as
-// is. Returns false if the key is absent, is not a string, or does not fit.
+// The escapes \n, \t, \r, \b, \f, \", \\ and \uXXXX are translated —the code point goes out as UTF-8, and a pair
+// of surrogates as the letter they are— (26/12/2026). Returns false if the key is absent, is not a string, or does
+// not fit.
 bool get_string(const char* text, size_t len, const char* key, char* out, size_t out_cap);
+
+// **The same value, handed over in pieces and with no ceiling** (26/12/2026): the answer of a language model is a
+// paragraph —two kilobytes is a paragraph and a sentence cut is not an answer— so whoever asks gives a function that
+// takes the bytes as they are decoded instead of a buffer of a size chosen here (docs/30, docs/75). `get_string` is
+// this reader with a buffer that stops when it is full.
+typedef void (*StringSink)(void* ctx, const char* bytes, size_t count);
+bool get_string_with(const char* text, size_t len, const char* key, StringSink sink, void* ctx);
 
 // One item of a string array, and how many fit. The arrays a manifest carries are
 // short lists —the boards an app runs on— and are read into fixed storage that the

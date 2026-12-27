@@ -24,6 +24,8 @@ The controls it makes are the system's:
 
 The shape of the view a person left is kept in `sys.session('state', 1024)` under `kLayout = 'v1'`: what control had the ring, the page, the chosen tab. It is the shape and nothing else — a decision of the person goes to the file of the app (docs/30, docs/45).
 
+**The block is asked for again when the allocator has taken it** (27/12/2026, found on the phone: exploring `/sd` a row asked for the face of a screenshot and the memory relief gave back the blocks of the sessions, this app's own `state` among them; the save that came next raised `the session memory was given back` and the page was gone). `the_state()` asks `alive()` before using the block, which is the one line the rule of the state session asks for (docs/30, docs/75).
+
 ## Files
 
 - `files.lua`

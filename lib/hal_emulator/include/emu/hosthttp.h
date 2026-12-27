@@ -20,8 +20,12 @@ const int kHttpTooBig = -3;
 const int kHttpFileFailed = -4;
 
 // A page on the wire. False when one is still coming or the phone has no client attached.
+// **And what a POST carries** (26/12/2026): the body and the headers, `count` of them, which is what an API of a language
+// model asks for (docs/30, docs/85).
 bool http_start(const char* url, const char* user_agent, bool post, bool insecure,
-                const char* cert_path, int timeout_ms, long long ceiling, const char* out_path);
+                const char* cert_path, int timeout_ms, long long ceiling, const char* out_path,
+                const char* body, int body_len, const char* const* header_names, const char* const* header_values,
+                int header_count);
 
 // 0 when nothing is on the wire, 1 while the page is coming and 2 once the answer is there.
 int http_state();
@@ -37,11 +41,20 @@ void http_release();
 // no antenna of its own: the network of its apps is the one the phone is on (docs/85).
 bool device_online();
 
-// **The Wi-Fi key of the panel is on in the phone** (26/12/2026): the radio of `android-device` is the
-// network of the phone —there is no antenna to switch on— so a fresh state does not start with the
-// firewall of the panel closed. The word goes into the store only when it has none: a person who
-// switches the key off in the card of the bar keeps it off (docs/85).
-bool the_phone_radio_is_on(hal::IKeyValue* store);
+// **What the last page that was asked for carried** (26/12/2026, the DeepSeek chat): the body and the headers of a POST,
+// so a case says that the JSON and the `Authorization` went out as they were written and not cut (docs/30, docs/85).
+const char* http_asked_body();
+// **And where it went** (27/12/2026): the address of the last page that was asked for (docs/86).
+const char* http_asked_url();
+int http_asked_headers();
+const char* http_asked_header(const char* name);
+
+// **The three switches of the panel are on in the phone** (26/12/2026, the owner: *«En la versió android deshabilita el
+// desplegable superior, habilita tot, Bluetooth, wifi i gps per defecte»*): the radio of `android-device` is the network
+// of the phone —there is no antenna to switch on—, the keyboard is the Bluetooth of the phone and the receiver is the one
+// it carries, so a fresh state does not start with the three of them closed. The word goes into the store only when it
+// has none: a person who switches one off in the Settings app keeps it off (docs/30, docs/85).
+bool the_phone_switches_are_on(hal::IKeyValue* store);
 
 }  // namespace emu
 

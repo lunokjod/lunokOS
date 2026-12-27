@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.util.DisplayMetrics;
@@ -34,6 +35,7 @@ import org.libsdl.app.SDLActivity;
 public class MainActivity extends SDLActivity {
     private static final String BOARD = "android-device";
     private static final int REQUEST_LOCATION = 1;
+    private static final int REQUEST_MICROPHONE = 2;
     // The pixels per millimetre of the system's page (docs/93): 540 x 960 px is the 4.7 inches of
     // the e-ink glass. A board's page is measured with this ruler and the phone gives its own
     // millimetres, so an app drawn for the sheet keeps its physical size on the screen.
@@ -49,6 +51,10 @@ public class MainActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // **The console of the kernel to logcat** (27/12/2026): a phone keeps no `stdout` of an app, so what the system
+        // prints —the boot, the `console.print` of a page, the errors of the interpreter— goes nowhere unless it is
+        // given somewhere; from here `adb logcat -s lunokOS` has all of it (docs/86).
+        nativeLogInit();
         prepare();
         // **`/tmp` does not exist on a phone**: the emulator writes the page it is fetching into a
         // temporary file and reads `TMPDIR` for the place, so the cache of the app is given to it
@@ -65,11 +71,30 @@ public class MainActivity extends SDLActivity {
         // **The launcher of the phone**: the class and the methods the kernel calls to list the apps of the phone,
         // start one and ask for the home screen —a thread of the kernel has no JVM of its own (docs/85).
         nativeLauncherInit();
+        // **And the notifications**: the class and the two methods the kernel calls to read the shade and to open the
+        // switch of the system, in the same breath and for the same reason (docs/85).
+        nativeNotificationsInit();
+        // **And the accessibility service of the phone**: the class and the four methods the kernel calls for a picture
+        // of the screen and to open the switch where the person turns it on (docs/85).
+        nativeAccessibilityInit();
+        // **And the clipboard of the phone** (26/12/2026): the words a person copied there, which a long press on a box of
+        // text of the board pastes at the caret (docs/85).
+        nativeClipboardInit();
+        // **And the microphone of the phone** (27/12/2026): the sound a person speaks, which the key of the Chat records
+        // and posts to the speech service (docs/85, docs/86).
+        nativeMicInit();
         // **The GNSS of the phone needs the location permission**: Android asks the person once and,
         // without the answer, neither the position nor the NMEA sentences are given (docs/85).
         if (!HostGps.hasPermission()) {
             requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION},
                     REQUEST_LOCATION);
+        }
+        // **And the microphone needs its permission too** (27/12/2026): without `RECORD_AUDIO` the recorder opens
+        // nothing, so the question is asked with the one of the location and the key of the chat says why if it is not
+        // given (docs/85, docs/86).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !HostAudio.allowed()) {
+            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO},
+                    REQUEST_MICROPHONE);
         }
         super.onCreate(savedInstanceState);
         // **Whether the person gave this app the notifications of the phone** (26/12/2026): the listener service says
@@ -77,6 +102,9 @@ public class MainActivity extends SDLActivity {
         // empty queue is «nobody has written» or «the access is not given». It goes after SDL has a context of its
         // own, or the answer is a no that is not the person's (docs/85).
         HostNotifications.markEnabled(HostNotifications.enabled(this));
+        // **And the listener is asked to come back** if the system has let it go while the app was stopped: without it
+        // the access is granted and the shade is still empty (docs/85).
+        HostNotifications.askToBind();
         registerReceiver(battery, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
     }
 
@@ -91,9 +119,18 @@ public class MainActivity extends SDLActivity {
 
     private native void nativeBack();
 
+    private native void nativeLogInit();
+
     private native void nativeHttpInit();
 
     private native void nativeLauncherInit();
+
+    private native void nativeNotificationsInit();
+
+    private native void nativeAccessibilityInit();
+    private native void nativeClipboardInit();
+
+    private native void nativeMicInit();
 
     private native void nativeGpsInit();
 

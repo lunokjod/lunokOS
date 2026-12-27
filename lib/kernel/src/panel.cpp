@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include "hal/hal.h"
 #include "kernel/apps.h"
 #include "kernel/bar.h"
 #include "kernel/bluetooth.h"
@@ -785,6 +786,14 @@ void look_at_what_is_there() { read_what_is_present(); }
 
 void poll() {
   if (!display::available()) return;
+  // **On the phone the card does not exist and the drag is not its** (26/12/2026, the owner: *«En la versió android
+  // deshabilita el desplegable superior, habilita tot, Bluetooth, wifi i gps per defecte. Recorda a treure el gest
+  // també»*): the phone is a board that drives the screen of another device and the three switches of this card are
+  // already on there —the radio is the network of the phone and the receiver is the one it carries—, so what is left
+  // of the card is a page of keys with nothing to switch. **The gesture goes with it**: the pull from the top rows is
+  // not taken out of the queue here, so it is the page's, which is what a finger that walks the top of an app expects
+  // (docs/30, docs/50, docs/85).
+  if (hal::platform().caps().has(hal::kCapLauncher)) return;
   // **A page that went away takes the card with it** (0.179.22): another app took the view, or the glass turned, and the
   // hold was dropped by whoever did it. What is on the glass is washed by that change, so the card goes without a paint.
   // **And it says so** (0.179.42): this is the one close that is not the person's —no finger, no cross—, and a card that

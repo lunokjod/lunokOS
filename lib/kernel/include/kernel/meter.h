@@ -107,8 +107,20 @@ enum Id : uint8_t {
   // phone for its apps or to start one are calls that cross to Java, which is the slowest door this system has, and a
   // device that is not measured is a device nobody knows the price of (docs/30, docs/85).
   kNotifNext,
+  // **And the list of the shade** (26/12/2026): the snapshot of what the phone has now, which is one more call to Java.
+  kNotifList,
   kLauncherList,
   kLauncherRun,
+  // **And the picture of an app of the phone** (26/12/2026): Android rasterises the drawable and the band hands the PNG
+  // over, which is the most expensive of these doors —one per app, and what the app that draws them keeps at hand.
+  kLauncherIcon,
+  // **And the picture of the screen of the phone** (26/12/2026): `AccessibilityService.takeScreenshot`, which is the
+  // slowest of these doors —a whole screen of Android in PNG— and the reason it goes out into a file and not into a
+  // block (docs/30, docs/50).
+  kAccessShot,
+  // **And the tree of the windows of the phone** (27/12/2026): the same kind of door as the picture, one call to Java
+  // per read, and the app of the structure reads it once a second while it is on the glass (docs/30, docs/85).
+  kAccessTree,
   kCount,
 };
 

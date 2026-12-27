@@ -378,6 +378,17 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   eighth and ninth fields of a character record when non-empty (`enemy_ai.pack`/`unpack`/`record`), old records
   read with the neutral or hostile defaults, and the probe prints them as `friends=` and `enemies=` after the
   character line.
+- **The surnames of the houses** (26/12/2026, the owner: *«Afegeix cognom als NPCs amb nom del joc Dungeon o'clock.
+  Assegura't de tenir molts cognoms medievals per no repetir cognom (a menys que siguin família)»*): `names.lua` carries
+  **a hundred and fifty surnames** of the twelfth century —the trades `Fletcher`, `Hayward`, `Tailyour`… the places
+  `Ashdown`, `Thornbury`, `Westbrook`… and the nicknames `Longshanks`, `Strongbow`, `White`— and `names.surname` draws one
+  by the same hash of the room and the seat that names the person, skipping the ones the room already has. Who has one is
+  decided in `kin.lua` (`name_the_houses`, at the end of the draw of the bonds): **every person with a name**, no animal,
+  and **the brothers and sisters of a room share it** while two houses of a room never repeat one. It is written on the
+  person (`e.surname`) and in the **twelfth field of the record** (`enemy.pack`/`unpack`, `enemy.record`), so a room read
+  again has the same houses; the label over the head (`enemy.paint_name`), the card of the social panel (`social.name`)
+  and the probe (`surname=`) say the whole name, and a bond keeps the first name —«my brother Osric»— which is what a
+  sibling is called at home.
 - **The names and the bonds of the people** (26/12/2026, the owner: *«Els NPC han de tenir noms propis. Quan es crea la
   partida has de generar els noms per alguns NPC. Usa noms medievals»* and *«relacions entre els NPC que puguin
   resultar útils (familiars, enemics, amics, coneguts, "el meu gos")»*). **`names.lua`** carries the pools of the

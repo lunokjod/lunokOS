@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "hal/hal.h"
 #include "kernel/calendar.h"
 #include "kernel/gps.h"
 #include "kernel/log.h"
@@ -1322,9 +1323,20 @@ bool set_wake_on_touch(bool on) {
 // board does in the same moment and not on the next boot (docs/30, docs/60).
 bool nap_on() { return g_nap_on; }
 
+// **The three radios of the phone are switched by the panel of Android** (27/12/2026, the owner: *«revisa si wifi, bluetooth i
+// gps estan permesos al inici de la versió android-device. Han d'estar en "on" (permetre) ja que android disposa del seu
+// panell desplegable superior propi amb els seus killswich de les radios i gps. Sería confús usar ambdós alhora»*): the
+// phone has a panel of its own with the switches of the three, so on that board the system answers «on» always and the
+// word a page saved is not read —two panels over one radio is a person closing it in the one of the phone and finding
+// «no app may use the radio» said by a switch of this system they cannot see— (docs/30, docs/50, docs/86).
+bool the_radios_are_the_phones() {
+  const char* id = hal::platform().id();
+  return id != nullptr && strcmp(id, "android-device") == 0;
+}
+
 // **And the keyboard, which rules over sleep while it is alive** (0.190.180): the switch does the real thing and not just a word, because the row of
 // Settings has to be able to turn the radio on and not wait for the next boot (docs/30, docs/50).
-bool bt_on() { return g_bt_on; }
+bool bt_on() { return the_radios_are_the_phones() || g_bt_on; }
 
 uint8_t bt_volume() { return g_bt_volume; }
 
@@ -1338,7 +1350,7 @@ bool set_bt_volume(uint8_t percent) {
 
 // **The switch of the wifi radio** (0.190.221): what is saved, and nothing more; the one that switches it on is `set_wifi_on`, which is what the prompt
 // and the card call (docs/30, docs/50).
-bool wifi_on() { return g_wifi_on; }
+bool wifi_on() { return the_radios_are_the_phones() || g_wifi_on; }
 
 // **The colour switch** (0.190.226): there is no radio to switch on and no device to ask, so what it does is save the word
 // and that is it; the one that reads it is the console's filter (docs/30, docs/50).
@@ -1355,6 +1367,12 @@ bool set_ansi(bool on) {
 }
 
 bool set_wifi_on(bool on) {
+  // **On the phone the switch is Android's** (27/12/2026): the system does not turn a radio off and does not write a word
+  // it will not read —the saved setting is ignored, and what is answered is what there is, which is on— (docs/30, docs/86).
+  if (the_radios_are_the_phones()) {
+    if (!on) log_printf(pal::kLogInfo, "CFG", "the wifi of the phone is switched in the panel of Android, and it stays on");
+    return true;
+  }
   const bool was = g_wifi_on;
   g_wifi_on = on;
   if (on && !was) {
@@ -1402,6 +1420,10 @@ bool set_nap_on(bool on) {
 // switch of this board's settings would switch nothing on and the restart for lack of memory would have nobody to give the second
 // oportunitat (docs/30, docs/50, docs/75).
 bool set_bt_on(bool on) {
+  if (the_radios_are_the_phones()) {
+    if (!on) log_printf(pal::kLogInfo, "CFG", "the bluetooth of the phone is switched in the panel of Android, and it stays on");
+    return true;
+  }
   const bool was = g_bt_on;
   const bool the_source = a2dp::is_the_bluetooth_radio();
   g_bt_on = on;
@@ -1620,9 +1642,13 @@ bool set_gps_sync(bool on) {
 // **El commutador del receptor del cel** (1.0.12): the word and the module, and the word stays even when the module does not answer
 // on the spot —the watchdog of `gps` keeps trying with a longer wait each time, so a receiver that takes long to answer must not
 // make the person press the button again (docs/30, docs/50).
-bool gps_on() { return g_gps_on; }
+bool gps_on() { return the_radios_are_the_phones() || g_gps_on; }
 
 bool set_gps_on(bool on) {
+  if (the_radios_are_the_phones()) {
+    if (!on) log_printf(pal::kLogInfo, "CFG", "the gps of the phone is switched in the panel of Android, and it stays on");
+    return true;
+  }
   const bool was = g_gps_on;
   g_gps_on = on;
   if (on && !was) {

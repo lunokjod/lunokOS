@@ -38,6 +38,9 @@ enum class FsError : uint8_t {
   // does not take the bytes, a folder that cannot be made—, which is not the same as a backend that does not know how
   // and is the difference an app (and the person reading its line) needs (docs/30, docs/70).
   kIo,
+  // **The door is an administrator's** (26/12/2026): emptying a volume is a decision of the system, and a page that is
+  // not one reads this code and says so (docs/30, docs/70).
+  kPerm,
   kUnsupported,  // the backend does not know how
   kUnavail      // what was asked for is not on this board right now
 };
@@ -677,6 +680,10 @@ struct NetOps {
   // **Una ordre** (0.199.3): a POST with no body, which is what a media server's commands are (`PlayPause`, `Seek`,
   // `ToggleMute`). The answer is the status and a short body, so the app reads a number and not a page (docs/30).
   NetRefuse (*http_post)(const char* url, uint32_t timeout_ms);
+  // **A POST with a body and its headers** (26/12/2026): the door a chat with a language model asks for (docs/30).
+  NetRefuse (*http_send)(const char* url, const char* body, uint32_t body_len, const char* const* header_names,
+                         const char* const* header_values, uint8_t header_count, uint32_t max_bytes,
+                         uint32_t timeout_ms);
   // Downloads a page **into a file**: the whole page goes to the volume the path names, however long
   // it is, and the answer says how many bytes did and where they are (docs/30).
   NetRefuse (*download)(const char* url, const char* path, uint32_t timeout_ms, const char* cert_pem, bool insecure);
@@ -893,7 +900,9 @@ struct NotificationsOps {
   bool (*available)();
   bool (*caps)(hal::NotificationCaps& out);
   bool (*next)(hal::Notification& out);
+  int (*list)(hal::Notification* out, int cap);
   void (*forget)();
+  bool (*ask)();
   const char* (*last_error)();
 };
 
@@ -906,6 +915,7 @@ struct LauncherOps {
   bool (*available)();
   bool (*caps)(hal::LauncherCaps& out);
   int (*list)(hal::LauncherApp* out, int cap);
+  int (*icon)(const char* id, uint8_t* out, int cap);
   bool (*launch)(const char* id);
   bool (*home)();
   bool (*ask_home)();
@@ -913,6 +923,67 @@ struct LauncherOps {
 };
 
 void set_launcher_ops(const LauncherOps& ops);
+
+// **The accessibility service of the phone, as an app reads it** (26/12/2026): the picture of the screen of the phone,
+// taken with Android's `takeScreenshot`, which is the only door to the screen of the whole device. The table `access`
+// exists only on a board that is a phone, which is what an app checks with `sys.caps().accessibility` (docs/30, docs/50,
+// docs/85). **The picture goes into a file** and does not come back as a string: a screen of a phone is a megabyte or two
+// and this board has a hundred and sixty kilobytes free.
+struct AccessOps {
+  bool (*available)();
+  bool (*caps)(hal::AccessibilityCaps& out);
+  bool (*screenshot)(const char* path, char* written, size_t cap, uint32_t& bytes, const char*& code,
+                     const char*& reason);
+  bool (*ask)();
+  const char* (*last_error)();
+  // **The tree of the window in front of the phone** (27/12/2026): the text of `hal/accessibility.h` and how many bytes,
+  // which this file turns into a table of nodes (docs/30, docs/50).
+  bool (*tree)(const char*& text, uint32_t& bytes, const char*& code, const char*& reason);
+  // **An action on one of those nodes** —`click`, `long_click`, `set_text`, `scroll_forward`, `scroll_backward` and
+  // `focus`— and one of the system: the name is the one Lua said (docs/30, docs/85).
+  bool (*act)(uint32_t id, const char* what, const char* text, const char*& code, const char*& reason);
+  bool (*global)(const char* what, const char*& code, const char*& reason);
+};
+
+void set_access_ops(const AccessOps& ops);
+
+// **The clipboard of the phone** (26/12/2026, the owner: *«La placa android disposa del portapers d'android … Una
+// polsació llarga a una caixa de text enganxa el portapers a la posició del cursor. Aixó només ha d'estar actiu a la
+// compilació d'android»*). **There is no table in Lua for it**: the clipboard is the door of the UI —a long press on a
+// box of text pastes it at the caret— and not something an app reads (docs/30, docs/90). A board with no clipboard
+// leaves the pointer null and a long press stays the gesture it was (docs/50, docs/85).
+struct ClipOps {
+  // Writes the words of the clipboard into `out`, as a C string, and answers how many bytes; zero when it has nothing.
+  uint32_t (*text)(char* out, uint32_t cap);
+};
+
+void set_clip_ops(const ClipOps& ops);
+
+// **The microphone of the phone** (27/12/2026, the owner: *«Capturar audio amb el botó del micròfon. Un cop tinguis
+// l'audio (mono) l'envíes a deepseek»*): the `mic` table of an app —`mic.caps()`, `mic.start([ms])`, `mic.pump()`,
+// `mic.stop()` and `mic.sound()`—. The buffer and the WAV header —or the Ogg Opus file— are the kernel's; what the app gets is the file in one
+// string, which is what it posts to the speech service. A board with no microphone leaves every pointer null and `mic`
+// answers that it is not there (docs/30, docs/50, docs/86).
+struct MicOps {
+  // Whether this board records sound at all, and whether the platform lets this app do it (`RECORD_AUDIO`).
+  bool (*present)();
+  bool (*allowed)();
+  // **Open the recorder for at most `max_ms` of sound**: false when the board cannot, with a reason in `why`.
+  bool (*start)(uint32_t max_ms, const char*& why);
+  // **What has been said since the last call**: the milliseconds recorded so far. It never waits.
+  uint32_t (*pump)();
+  // Stop and answer the milliseconds recorded.
+  uint32_t (*stop)();
+  // **The sound as it was recorded**: the samples —sixteen bits, one channel— or the whole file of Ogg Opus of the
+  // platform, and how many bytes there are. The table keeps them until the next `start`.
+  const void* (*samples)(uint32_t& bytes);
+  // The rate the recorder was opened at.
+  uint32_t (*hz)();
+  // **Whether what `samples` gives is a file of Ogg Opus** and not samples (`"ogg"` against `"wav"`).
+  const char* (*format)();
+};
+
+void set_mic_ops(const MicOps& ops);
 
 // **The system log, as an app reads it** (26/12/2026): the ring the kernel keeps in RAM —the same the `log` command
 // prints— walked line by line. It is the contract of docs/30 that was a promise until now: `log.lines([n])`,
@@ -1943,6 +2014,11 @@ struct UIOps {
   bool (*view3d_load)(int16_t slot, const char* path, UIView3DInfo& out);
   // The model is let go: a page that changes model or that leaves the page gives the block back (docs/75).
   void (*view3d_forget)(int16_t slot);
+  // **Whether one more letter at the caret slides the window of a box of one line** (27/12/2026): the damage of a key
+  // is the cells around the caret until the line is full, and from there the whole line moves —the front of the text
+  // goes away— so the whole box is marked. The kernel's own draw is the only one that knows the room the text has, the
+  // frame and the cross that empties it included (docs/30, docs/90). At the end for the same reason as the fields above.
+  bool (*textbox_window_is_full)(int16_t slot);
 };
 
 void set_ui_ops(const UIOps& ops);

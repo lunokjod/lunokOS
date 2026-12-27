@@ -2,6 +2,7 @@
 -- who is in the room and what each one does in the hour — is the script (script.lua).
 local M = {}
 local script = require('script')
+local kNames = require('names')
 -- **The view the bubbles and the marks of the turn are asked of**: the app installs it once (`install_view`).
 local view = nil
 
@@ -18,9 +19,10 @@ function M.report(combat, probe)
     if et == '' then et = '-' end
     if e.neutral then
       console.print(string.format(
-        '[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d post=%d talk=%d friends=%s enemies=%s name=%s',
+        '[dungeon_o_clock] npc %s %d,%d dir=%s action=%s patrol=%d post=%d talk=%d friends=%s enemies=%s name=%s surname=%s',
         e.variant, e.r, e.c, e.dir, e.action, #(e.patrol or {}), e.sentry and 1 or 0,
-        M.want_talk(e) and 1 or 0, ft, et, (e.name ~= nil and e.name ~= '') and e.name or '-'))
+        M.want_talk(e) and 1 or 0, ft, et, (e.name ~= nil and e.name ~= '') and e.name or '-',
+        (e.surname ~= nil and e.surname ~= '') and e.surname or '-'))
     else
       console.print(string.format(
         '[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d patrol=%d alert=%d friends=%s enemies=%s slain=%d',
@@ -146,7 +148,8 @@ end
 local kNameNear = 2
 
 local function paint_name(canvas, e, cx, cy)
-  local name = e.name
+  -- **The whole name of the person** (26/12/2026): the first name and the surname of his house, when he has one.
+  local name = kNames.full_name(e, nil)
   if name == nil or name == '' then return end
   local scale = 3
   local tw = (ui ~= nil and ui.text_width) and ui.text_width(name, scale) or (#name * 6 * scale)
@@ -188,12 +191,16 @@ local function pack_name(e, text)
   if e.name == nil or e.name == '' then return text end
   local commas = 0
   for _ in text:gmatch(',') do commas = commas + 1 end
-  -- Nine commas are ten fields and the name takes the eleventh: the record of a person without one keeps the ten.
+  -- Nine commas are ten fields and the name takes the eleventh: the record of a person without one keeps the ten. **And the
+  -- surname of his house is the twelfth** (26/12/2026): a record of before has no twelfth field and reads as a person of the
+  -- name alone.
   while commas < 9 do
     text = text .. ','
     commas = commas + 1
   end
-  return text .. ',' .. e.name
+  local out = text .. ',' .. e.name
+  if e.surname ~= nil and e.surname ~= '' then out = out .. ',' .. e.surname end
+  return out
 end
 
 function M.pack(e)
@@ -215,7 +222,7 @@ function M.record(e)
   local friends, enemies = script.ensure_relations(e)
   return { variant = script.canonical_variant(e.variant), r = e.r, c = e.c, hp = e.hp, alive = e.alive,
            visible = M.shown(e), want_talk = e.want_talk == true, friends = friends, enemies = enemies,
-           slain = e.slain == true, name = e.name }
+           slain = e.slain == true, name = e.name, surname = e.surname }
 end
 
 function M.unpack(item, into)
@@ -235,7 +242,8 @@ function M.unpack(item, into)
   into[#into + 1] = { variant = variant, r = r, c = c, hp = hp, alive = parts[5] == '1',
                       visible = parts[6] ~= '0', want_talk = parts[7] == '1',
                       friends = friends, enemies = enemies, slain = parts[10] == '1',
-                      name = (parts[11] ~= nil and parts[11] ~= '') and parts[11] or nil }
+                      name = (parts[11] ~= nil and parts[11] ~= '') and parts[11] or nil,
+                      surname = (parts[12] ~= nil and parts[12] ~= '') and parts[12] or nil }
 end
 
 function M.npc_step(ctx, e)
