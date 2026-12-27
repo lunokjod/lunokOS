@@ -61,6 +61,6 @@ tetris	Tetris	0.1.14	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5
 timeclock	Timeclock	0.2.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, time, ui
 tones	Tones	0.1.2	m5stack-atom	a2dp	app, a2dp, console, sys
 tz	Time zone	0.1.12	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, touch	app, console, net, sys, time, touch, ui
-weather	Weather	1.9.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	cfg, console, fs, http, sys, time, ui
+weather	Weather	1.9.8	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	cfg, console, fs, gps, http, sys, time, ui
 wifi	Wi-Fi	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, net_wifi	admin, app, button, cfg, console, net, sys, ui
 wipe	Wipe	0.1.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, app, console, fs, sys, ui

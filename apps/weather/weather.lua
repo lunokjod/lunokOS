@@ -92,6 +92,9 @@ local kBig = scale_for(96)
 -- The margin, the two header keys and the strip are the house's numbers —the same as the Jellyfin—: the keys share
 -- 56 × 48 px and the strip 63 px, and the page of the app starts under them (docs/30, docs/45).
 local Margin = 12
+-- **Nine millimetres** of the glass for the switch of the receiver (docs/93): what a finger touches is that and never
+-- less than seven, and the house takes the round one.
+local kKeyH = 84
 local GearW, GearH = 56, 48
 local TabH = 63
 local Gap = 8
@@ -103,12 +106,14 @@ do
   local c = ui.caps()
   wid, hei = c.width, c.height
 end
+-- **What this board is**: the switch of the receiver of the sky is only offered where the page can ask it (docs/30, docs/50).
+local caps = sys.caps()
 
 -- ---------------------------------------------------------------- the shape that is remembered
 
 -- **The text written and not yet kept is shape and not data** (0.199.4): the keyboard band changes the height of the view and the
 -- page is made again, and what the boxes hold must come from the app and not from the control that has gone (docs/30).
-local kLayout = 'v3'
+local kLayout = 'v4'
 local kStateBytes = 1024
 local state_block = nil
 
@@ -120,7 +125,7 @@ local asked_tab = 0    -- which tab the finger has asked for, when `asked` is 't
 local again = false    -- the whole work has to be done again (the credentials have changed or refresh asked)
 local forced = false   -- the next work is a manual refresh and ignores the three hours and the retry wait
 local note = ''        -- the only line that the Settings page has to say that a thing has not gone well
-local current = { appid = '', lat = '', lon = '' }   -- what the file says right now
+local current = { appid = '', lat = '', lon = '', gps = 'off' }   -- what the file says right now
 local painted_ = ''    -- the page that is on the glass: changing it wants a clean pass
 local gear_from_ = ''  -- the page where the person was when the gear was pressed
 
@@ -147,8 +152,8 @@ local function save_state()
   block:clear()
   -- **What is in the boxes** and not what has been written this while: a box that has not been touched is worth what the
   -- file says, and keeping it empty would make the page come back with a number erased that nobody has erased.
-  block:write(0, string.format('layout=%s\npage=%s\nfocus=%s\nappid=%s\nlat=%s\nlon=%s\n', kLayout, page, focus_,
-                               value_of('appid'), value_of('lat'), value_of('lon')))
+  block:write(0, string.format('layout=%s\npage=%s\nfocus=%s\nappid=%s\nlat=%s\nlon=%s\ngps=%s\n', kLayout, page,
+                               focus_, value_of('appid'), value_of('lat'), value_of('lon'), value_of('gps')))
 end
 
 local function load_state()
@@ -165,7 +170,7 @@ local function load_state()
   if at.page == 'days' or at.page == 'hours' or at.page == 'settings' then page = at.page end
   if at.focus ~= nil then focus_ = at.focus end
   if at.appid ~= nil or at.lat ~= nil or at.lon ~= nil then
-    typed = { appid = at.appid or '', lat = at.lat or '', lon = at.lon or '' }
+    typed = { appid = at.appid or '', lat = at.lat or '', lon = at.lon or '', gps = at.gps or 'off' }
   end
 end
 
@@ -181,6 +186,7 @@ local kFields = {
 local gear, refresh_button, strip, save_button = nil, nil, nil, nil
 local lists = {}          -- what the page of the glass has of lists (one)
 local boxes, captions = {}, {}
+local toggles = {}        -- the switches of the page of the settings (one, the receiver of the sky)
 
 local Titles = { 'Now', 'Days', 'Hours' }
 local TabOf = { main = 1, days = 2, hours = 3 }
@@ -193,8 +199,9 @@ local function let_go()
   if save_button ~= nil then save_button:release() save_button = nil end
   for _, one in ipairs(lists) do one:release() end
   for _, one in ipairs(boxes) do if one.box ~= nil then one.box:release() end end
+  for _, one in ipairs(toggles) do if one ~= nil then one:release() end end
   for _, one in ipairs(captions) do one:release() end
-  lists, boxes, captions = {}, {}, {}
+  lists, boxes, captions, toggles = {}, {}, {}, {}
 end
 
 local function build_gear()
@@ -1190,6 +1197,42 @@ local function paint_settings()
     y = y + 60 + 14
   end
 
+  -- **The switch of the receiver** (27/12/2026, the owner: *«L'app Weather usa coordenades GPS per obtenir la previsió
+  -- meteorològica. Afegeix una opció perqué usi les coordenades del GPS en un toggle a Settings de l'app Weather»*):
+  -- nine millimetres with the word beside it, and only on a board that looks at the sky —the manifest says the table is
+  -- not there on the others, and a switch that promises a receiver is a switch that lies (docs/30, docs/93).
+  if caps.gps then
+    local toggle = ui.checkbox(room, kKeyH)
+    if toggle ~= nil then
+      toggle.background = PAPER
+      toggle.border = INK
+      toggle.checked = (value_of('gps') == 'on')
+      toggle.on_change = function(self, checked)
+        typed = typed or {}
+        typed.gps = checked and 'on' or 'off'
+        focus_ = 'gps'
+        save_state()
+      end
+      toggle.on_focus = function(self, on) if on then focus_ = 'gps' end end
+      toggle:place(Margin, y)
+      local mark = toggle:box()
+      local word = ui.label(room - mark - 8, ui.line_height(kBody))
+      if word ~= nil then
+        word.text = 'Use the GPS of the board'
+        word.scale = kBody
+        word.align = 'left'
+        word.valign = 'middle'
+        word.color = INK
+        word.background = PAPER
+        word:place(mark + 8, (kKeyH - ui.line_height(kBody)) // 2)
+        toggle:add(word)
+        captions[#captions + 1] = word
+      end
+      toggles[#toggles + 1] = toggle
+    end
+    y = y + kKeyH + 14
+  end
+
   save_button = ui.button(room, ui.line_height(kBody) + 20)
   if save_button ~= nil then
     save_button.title = 'Save'
@@ -1243,6 +1286,8 @@ local function paint()
     target = strip
   elseif focus_ == 'save' then
     target = save_button
+  elseif focus_ == 'gps' and toggles[1] ~= nil then
+    target = toggles[1]
   elseif focus_ == 'facts' or focus_ == 'days' or focus_ == 'hours' then
     target = lists[1]
   else
@@ -1398,6 +1443,19 @@ local function put_it_back(kept, path)
   fs.rename(kept, path)
 end
 
+-- **Where the sky says this board is** (27/12/2026): the degrees of the last position of the receiver, or nothing and
+-- the reason —a board with no receiver, the key of the panel closed (the table answers nothing then), or a sky that has
+-- not closed its circle yet— (docs/30, docs/50).
+local function the_sky_position()
+  if not caps.gps or gps == nil then return nil, nil, 'this board has no receiver' end
+  local ok, info = pcall(gps.info)
+  if not ok or type(info) ~= 'table' then return nil, nil, 'the receiver did not answer' end
+  if not info.fix then return nil, nil, 'the sky has no position yet' end
+  local lat, lon = tonumber(info.lat), tonumber(info.lon)
+  if lat == nil or lon == nil then return nil, nil, 'the receiver gave no coordinates' end
+  return lat, lon, nil
+end
+
 local function the_work(force)
   if CONFIG == nil then
     say('this app has no ground on this board')
@@ -1418,11 +1476,31 @@ local function the_work(force)
   end
   -- What the file says stays in `current`: it is what the Settings page shows in its boxes when nothing has been
   -- written there yet.
-  current = { appid = cfg.appid or '', lat = cfg.lat or '', lon = cfg.lon or '' }
+  current = { appid = cfg.appid or '', lat = cfg.lat or '', lon = cfg.lon or '',
+              gps = ((cfg.gps or ''):lower() == 'on') and 'on' or 'off' }
   local key, lat, lon = current.appid, tonumber(current.lat), tonumber(current.lon)
+  -- **The place can be the one the sky says** (27/12/2026, the owner: *«L'app Weather usa coordenades GPS per obtenir la
+  -- previsió meteorològica. Afegeix una opció perqué usi les coordenades del GPS en un toggle a Settings de l'app
+  -- Weather»*): with the switch of the settings on, the two numbers come from the receiver of the board and the boxes
+  -- of the page are not asked for —they stay in the file for the day the switch goes back— (docs/30, docs/50).
+  local why_sky = nil
+  if current.gps == 'on' then
+    lat, lon, why_sky = the_sky_position()
+  end
   if #key == 0 or lat == nil or lon == nil then
-    say(string.format('no credentials in %s: the gear is the way in', CONFIG))
     place = ''
+    if current.gps == 'on' and #key > 0 then
+      -- **The receiver is on and has nothing to say yet**: that is not «no credentials», and the page says which of the
+      -- two it is (docs/30, docs/50).
+      local why = why_sky or 'the sky has no position yet'
+      say('no position from the receiver: ' .. why)
+      notice = 'No position'
+      problem = 'The forecast is taken from the GPS of the board and ' .. why ..
+                '. The switch of the gear goes back to the latitude and the longitude of the file.'
+      paint()
+      return
+    end
+    say(string.format('no credentials in %s: the gear is the way in', CONFIG))
     notice = 'No credentials'
     -- **The door is the gear** (0.199.4): the app does not ask for a text editor, it lets the key and the place be written here.
     problem = 'Tap the gear and type the appid, the latitude and the longitude. ' ..
@@ -1591,14 +1669,17 @@ local function save_the_credentials()
   end
 
   local appid, lat, lon = of('appid'), of('lat'), of('lon')
+  -- **The switch of the receiver, as it is on the glass** (27/12/2026): with it on the two numbers are the sky's and the
+  -- boxes of the place are kept for the day it goes off, so they are not checked (docs/30).
+  local use_gps = (value_of('gps') == 'on')
   local alat, alon = tonumber(lat), tonumber(lon)
 
   local why = nil
   if #appid == 0 then
     why = 'The appid is empty: the key is the first thing the service asks for.'
-  elseif alat == nil or alat < -90 or alat > 90 then
+  elseif not use_gps and (alat == nil or alat < -90 or alat > 90) then
     why = 'The latitude is not a number between -90 and 90.'
-  elseif alon == nil or alon < -180 or alon > 180 then
+  elseif not use_gps and (alon == nil or alon < -180 or alon > 180) then
     why = 'The longitude is not a number between -180 and 180.'
   end
   if why ~= nil then
@@ -1608,7 +1689,8 @@ local function save_the_credentials()
     return
   end
 
-  local wrote = fs.write(CONFIG, string.format('appid=%s\nlat=%s\nlon=%s\n', appid, lat, lon))
+  local wrote = fs.write(CONFIG, string.format('appid=%s\nlat=%s\nlon=%s\ngps=%s\n', appid, lat, lon,
+                                              use_gps and 'on' or 'off'))
   if wrote == nil then
     note = 'The file could not be written: is the card full?'
     say(note)

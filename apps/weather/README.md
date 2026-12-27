@@ -11,12 +11,27 @@ The controls it makes are the system's:
 - `ui.list` — rows in pages, with the system pager and a swipe that turns them
 - `ui.tabs` — a strip of tabs
 - `ui.textbox` — a line where you type, with the system keyboard
+- `ui.checkbox` — the switch of the receiver of the sky, of nine millimetres, on the page of the settings
 
 And it paints with `ui.image`, `ui.rect`, `ui.text`, which is ink on the view and not a control.
 
+## The coordinates: the file or the sky
+
+**The switch of the settings** (27/12/2026, the owner: *«L'app Weather usa coordenades GPS per obtenir la previsió
+meteorològica. Afegeix una opció perqué usi les coordenades del GPS en un toggle a Settings de l'app Weather»*): the page
+of the gear has, under the three boxes, a switch of nine millimetres —`Use the GPS of the board`— that is only there on a
+board that looks at the sky (`sys.caps().gps`; on the others the table `gps` of Lua does not even exist). With it on, the
+app takes the latitude and the longitude from `gps.info()` at every work —the last position of the receiver— and the two
+boxes of the place are not checked nor used: they stay in the file for the day the switch goes back. **It is a decision of
+the person and it is in the file**, `gps=on|off` of `/data/weather/openweather.txt`, written by `Save` with the other
+three. **When the sky has no position yet** —or with the key of the panel closed, which is the same to the app— the page
+says `No position` and the reason, and it downloads nothing: a forecast of a place nobody knows is not a forecast. The
+answer of the service still carries the coordinates it was asked for, so the app knows the two files are of this place
+with the same check as always.
+
 ## The state session
 
-The shape of the view a person left is kept in `sys.session('state', 1024)` under `kLayout = 'v3'`: what control had the ring, the page, the chosen tab. It is the shape and nothing else — a decision of the person goes to the file of the app (docs/30, docs/45).
+The shape of the view a person left is kept in `sys.session('state', 1024)` under `kLayout = 'v4'`: what control had the ring, the page, the chosen tab and the switch of the receiver while it has not been saved. It is the shape and nothing else — a decision of the person goes to the file of the app (docs/30, docs/45).
 
 ## Its data
 
@@ -36,4 +51,5 @@ The app keeps its own ground in `/data/weather/` (docs/70):
 ## Boards
 
 It is installed on `m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev`.
-It asks for `display`.
+It asks for `display`, and `gps` for the table of the sky —which is absent on the boards that carry no receiver, and the
+switch of the settings with it—.

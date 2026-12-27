@@ -40145,6 +40145,108 @@ void test_the_weather_refresh_key_asks_again(void) {
   storage->remove("/apps/weather");
 }
 
+// **The place of the Weather can be the one the sky says** (27/12/2026, the owner: *«L'app Weather usa coordenades GPS per
+// obtenir la previsió meteorològica. Afegeix una opció perqué usi les coordenades del GPS en un toggle a Settings de
+// l'app Weather»*): with `gps=on` in the file the two questions carry the coordinates of the receiver of the board and
+// not the two numbers the file keeps, a receiver that has no position yet is said and not asked, and with the switch off
+// the place is the file's again (docs/30, docs/50).
+void test_the_weather_takes_the_place_from_the_sky(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  // The idle policy is not what this case is about: the receiver needs six seconds of a quiet board with no app in front.
+  const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
+  kernel::power::set_idle_sleep_allowed(false);
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/weather/weather.lua");
+  storage->remove("/apps/weather/manifest.json");
+  storage->remove("/apps/weather");
+  storage->mkdir("/apps/weather");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/weather/weather.lua", "/apps/weather/weather.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/weather/manifest.json", "/apps/weather/manifest.json"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/weather"));
+  storage->remove("/data/weather/now.json");
+  storage->remove("/data/weather/forecast.json");
+  storage->remove("/data/weather/kept.txt");
+
+  emu::Options opts = emu::options();
+  opts.http_fake = true;
+  opts.http_ms = 20;
+  opts.http_status = 200;
+  opts.http_body = "{\"name\":\"Barcelona\",\"coord\":{\"lat\":41.387,\"lon\":2.17}}";
+  emu::set_options(opts);
+
+  // **The place of the file is one and the switch of the sky is on**: what the question carries has to be the sky's.
+  TEST_ASSERT_TRUE(write_text(storage, "/data/weather/openweather.txt",
+                              "appid=sk-test\nlat=41.4120\nlon=2.1483\ngps=on\n"));
+  // **The Wi-Fi key of the panel and a network on the air of the emulator**, the same two steps the chat's case takes:
+  // on a board of paper the key is closed until somebody opens it, and without a network the question is refused with
+  // `E_NORADIO` or `E_NONET` before the page leaves the board (docs/30, docs/50, docs/85).
+  open_the_wifi_key();
+  pump_captured(20, nullptr, 0, "wifi forget");
+  pump_captured(400, nullptr, 0, "wifi add casa secret");
+  // **The receiver is switched on here**, so the six seconds of the model of the sky start now: the first run finds a
+  // receiver that has not closed its circle and says it instead of asking for another place.
+  TEST_ASSERT_TRUE(kernel::cfg::set_gps_on(false));
+  TEST_ASSERT_TRUE(kernel::cfg::set_gps_on(true));
+  pump_captured(1200, g_out, sizeof(g_out), "run weather");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "weather: no position from the receiver: the sky has no position yet"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "weather: no credentials"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(emu::http_asked_url(), "41.4120"),
+                           "a receiver without a position must not ask the service for the place of the file");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And with a position the two questions carry it**: the receiver walks around 41.387 N and 2.170 E and not around
+  // the place the file keeps.
+  const int64_t until = pal::system().millis() + 6500;
+  while (pal::system().millis() < until) pump_turns(50);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::gps::powered(), "the receiver of the board must be on");
+  pump_captured(1500, g_out, sizeof(g_out), "run weather");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "weather: both answers are here"), g_out);
+  {
+    const char* asked = emu::http_asked_url();
+    TEST_ASSERT_NOT_NULL_MESSAGE(asked, "the place of the sky must have been asked of the service");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "lat=41.387"), asked);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "lon=2.170"), asked);
+    TEST_ASSERT_NULL_MESSAGE(strstr(asked, "41.4120"), "the place of the file must not be asked with the switch on");
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And with the switch off the place is the file's again**, which is what the page did before: the two answers are of
+  // another place, so they are asked again with the numbers of the file. **The shape of the page goes with it** —the
+  // state keeps the switch of the last run and this file is another one written behind the app's back— (docs/30).
+  kernel::session::forget("weather");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/weather/openweather.txt",
+                              "appid=sk-test\nlat=41.4120\nlon=2.1483\ngps=off\n"));
+  // **And a while to go on the air again**: the association of the emulator falls after a quiet while and this run has to
+  // walk the round of the network before the two questions leave (docs/50, docs/85).
+  pump_captured(5000, g_out, sizeof(g_out), "run weather");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "weather: downloading the two answers"), g_out);
+  {
+    const char* asked_again = emu::http_asked_url();
+    TEST_ASSERT_NOT_NULL_MESSAGE(asked_again, "the place of the file must have been asked of the service");
+    // **The place of the file and not the sky's**: the address carries six decimals and the interpreter's single
+    // precision reads 41.4120 as 41.411999.
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_again, "lat=41.411999"), asked_again);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_again, "lon=2.148300"), asked_again);
+  }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  kernel::power::set_idle_sleep_allowed(the_idle_sleep_was_on);
+
+  storage->remove("/apps/weather/weather.lua");
+  storage->remove("/apps/weather/manifest.json");
+  storage->remove("/apps/weather");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/weather", gone);
+}
+
 int main(int argc, char** argv) {  (void)argc;
   (void)argv;
   g_from = getenv("LUNOK_FROM");
@@ -40345,6 +40447,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_every_app_of_the_repository_carries_an_icon);
   RUN_TEST(test_every_lua_file_of_every_app_compiles);
   RUN_TEST(test_the_weather_refresh_key_asks_again);
+  RUN_TEST(test_the_weather_takes_the_place_from_the_sky);
   RUN_TEST(test_an_app_that_names_a_splash_carries_it);
   RUN_TEST(test_the_card_of_the_bar_carries_the_eight_marks);
   RUN_TEST(test_the_store_says_how_full_it_is);
