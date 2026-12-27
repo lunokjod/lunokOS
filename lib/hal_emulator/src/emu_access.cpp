@@ -16,6 +16,9 @@ const int kFakeBytes = 65536;
 
 AccessBridge g_bridge = {};
 bool g_enabled = false;
+// **Whether the service of the phone of a test is bound**: a switch that says «on» over a service that Android has not
+// bound is the state a phone was found in (27/12/2026, docs/85, docs/86).
+bool g_bound = true;
 bool g_asked = false;
 uint8_t g_png[kFakeBytes];
 int g_png_len = 0;
@@ -37,6 +40,7 @@ class TheAccessibility : public hal::IAccessibility {
     } else {
       out.enabled = g_enabled;
     }
+    out.bound = out.enabled && ((g_bridge.bound != nullptr) ? g_bridge.bound() : g_bound);
     if (g_bridge.can_shot != nullptr) {
       out.screenshot = g_bridge.can_shot();
     } else {
@@ -143,6 +147,7 @@ class TheAccessibility : public hal::IAccessibility {
 void set_access_bridge(const AccessBridge& bridge) { g_bridge = bridge; }
 
 void set_accessibility_enabled(bool on) { g_enabled = on; }
+void set_accessibility_bound(bool on) { g_bound = on; }
 
 void set_screenshot_png(const uint8_t* png, int len) {
   g_png_len = 0;
@@ -163,6 +168,7 @@ const char* accessibility_action() { return g_action; }
 
 void forget_accessibility() {
   g_enabled = false;
+  g_bound = true;
   g_asked = false;
   g_png_len = 0;
   g_error = "";

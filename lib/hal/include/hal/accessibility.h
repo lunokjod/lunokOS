@@ -23,6 +23,11 @@ namespace hal {
 struct AccessibilityCaps {
   bool present = false;
   bool enabled = false;
+  // **And whether Android has the service bound right now** (27/12/2026, found on the phone as *«l'app phoneui
+  // funcionava ahir, ara no»*): the switch of the settings can say «on» while the system has the service in its list of
+  // crashed ones —the process was killed and a crashed service is not bound again until the person turns the switch off
+  // and on—, and then every door of the phone answers nothing (docs/50, docs/85, docs/86).
+  bool bound = false;
   bool screenshot = false;
   // **And whether the phone gives the tree of its windows** (27/12/2026, the owner: *«Usem les funcions d'asistencia
   // d'android per obtenir l'estructura de les apps i poder interactuar amb els controls UI enviant-los events»*): the

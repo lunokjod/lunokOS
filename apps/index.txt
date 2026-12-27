@@ -43,12 +43,12 @@ moonlight	Moonlight	0.2.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lily
 notifications	Notifications	0.2.0	android-device	display, notifications	app, console, notif, sys, time, ui
 paint	Paint	0.3.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, touch, ui
 password	Password	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, crypto, fs, sys, touch, ui
-phoneui	Phone UI	0.1.0	android-device	display, accessibility, launcher	access, console, launcher, sys, ui
+phoneui	Phone UI	0.1.1	android-device	display, accessibility, launcher	access, console, launcher, sys, ui
 picross	Picross	0.1.8	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	fs, sys, touch, ui
 rainbow	Rainbow	0.1.4	m5stack-atom, m5stack-atom-matrix, m5-timer-camera-f		button, console, led, sys
 reader	EPUB reader	0.1.29	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev		app, button, console, epub, fs, sys, time, touch, ui
 rubik	Rubik	0.1.0	m5stack-paper, lilygo-t5s3-epaper-pro	display	app, console, fs, sys, touch, ui
-screenshot	Screenshot	1.0.0	android-device	display, accessibility	access, console, fs, sys, ui
+screenshot	Screenshot	1.1.1	android-device	display, accessibility	access, console, fs, sys, ui
 settings	Settings	0.2.23	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, apps, bt, button, cfg, console, fs, led, net, power, sys, time, touch, ui
 shell	Shell	0.5.9	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	console, sys, touch, ui
 snake	Snake	0.1.9	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, touch, ui

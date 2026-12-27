@@ -17,6 +17,7 @@ namespace {
 JavaVM* g_vm = nullptr;
 jclass g_class = nullptr;
 jmethodID g_is_on = nullptr;
+jmethodID g_bound = nullptr;
 jmethodID g_can_shot = nullptr;
 jmethodID g_shot = nullptr;
 jmethodID g_open = nullptr;
@@ -50,6 +51,19 @@ bool bridge_can_shot() {
   JNIEnv* env = current_env();
   if (env == nullptr || g_can_shot == nullptr) return false;
   const jboolean on = env->CallStaticBooleanMethod(g_class, g_can_shot);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return false;
+  }
+  return on == JNI_TRUE;
+}
+
+// **Whether Android has the service bound** (27/12/2026): the switch of the settings may say «on» and the system have it
+// in its list of crashed services, and then every door of the phone answers nothing (docs/85, docs/86).
+bool bridge_bound() {
+  JNIEnv* env = current_env();
+  if (env == nullptr || g_bound == nullptr) return false;
+  const jboolean on = env->CallStaticBooleanMethod(g_class, g_bound);
   if (env->ExceptionCheck()) {
     env->ExceptionClear();
     return false;
@@ -166,6 +180,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_lunokos_emulator_MainActivity_nativeA
   g_vm = vm;
   g_class = global;
   g_is_on = env->GetStaticMethodID(g_class, "isOn", "()Z");
+  g_bound = env->GetStaticMethodID(g_class, "bound", "()Z");
   g_can_shot = env->GetStaticMethodID(g_class, "canShot", "()Z");
   g_shot = env->GetStaticMethodID(g_class, "screenshot", "()[B");
   g_open = env->GetStaticMethodID(g_class, "openSettings", "()Z");
@@ -174,6 +189,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_lunokos_emulator_MainActivity_nativeA
   g_global = env->GetStaticMethodID(g_class, "global", "(I)Z");
   emu::AccessBridge bridge;
   bridge.enabled = &bridge_enabled;
+  bridge.bound = &bridge_bound;
   bridge.can_shot = &bridge_can_shot;
   bridge.screenshot = &bridge_screenshot;
   bridge.ask = &bridge_ask;

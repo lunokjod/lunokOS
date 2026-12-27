@@ -10,8 +10,14 @@
 -- would say «the picture did not come» without saying why would be a page that lies. This one says it and carries the
 -- key that opens the switch of the system (`access.ask()`), nine millimetres high (docs/93, docs/85).
 
-local kLayout = 'v1'
+local kLayout = 'v2'
 local kStateBytes = 128
+
+-- **How long the page waits before asking Android for the screen** (27/12/2026, the owner: *«l'app Screenshoot ha de tenir una
+-- opció de delay per fer la captura de pantalla. Posa un desplegable de segons. 5, 10 o 15 segons.»*): the field is a
+-- `ui.selector` and the list the system's `ui.picker` (docs/90, docs/94).
+local kDelaySeconds = { 0, 5, 10, 15 }
+local kDelayWords = { 'No delay', '5 s', '10 s', '15 s' }
 
 local view = ui.caps()
 
@@ -36,13 +42,18 @@ local function fresh()
   return (sys.time_ms() or 0) < built_at + kSettle
 end
 
-local title, note, take_key, settings_key
+local title, note, take_key, settings_key, delay_sel
 local state_block = nil
 local focus_id = nil
 local wanted = nil
 local said = ''
 local enabled = false
+local bound = false
 local can_shot = false
+local delay_at = 1        -- which of `kDelaySeconds` the field is showing
+local due_at = nil        -- the moment the picture is owed, in the clock of the board
+local said_left = nil     -- the seconds of the countdown that are written on the page
+local card = nil          -- the `ui.picker` of the delay while it is up
 
 local function the_state()
   -- **A block the system has taken back cannot be used** (0.192.55, docs/30): it is asked again, and if there is no room
@@ -62,6 +73,7 @@ local function save_state()
   block:clear()
   local lines = { kLayout }
   if focus_id ~= nil then lines[#lines + 1] = 'key=' .. focus_id end
+  lines[#lines + 1] = 'delay=' .. tostring(delay_at)
   block:write(0, table.concat(lines, '\n'))
   return true
 end
@@ -74,6 +86,8 @@ local function load_state()
   if zero ~= nil then text = text:sub(1, zero - 1) end
   if (text:match('^([^\n]*)') or '') ~= kLayout then return end
   focus_id = text:match('\nkey=([^\n]+)')
+  local at = tonumber(text:match('\ndelay=(%d+)') or '')
+  if at ~= nil and at >= 1 and at <= #kDelaySeconds then delay_at = at end
 end
 
 -- ---------------------------------------------------------------- the page
@@ -92,12 +106,23 @@ local function a_label(x, y, wide, height, scale, lines)
   return label
 end
 
+-- **The card of the delay is the system's and closing it belongs to the app** (docs/90): the field that opened it is
+-- marked `choosing` by the system and it goes back to plain when the card leaves.
+local function close_card()
+  if delay_sel ~= nil then delay_sel.choosing = false end
+  if card == nil then return end
+  pcall(card.release, card)
+  card = nil
+end
+
 local function give_back()
+  close_card()
   if title ~= nil then title:release() end
   if note ~= nil then note:release() end
   if take_key ~= nil then take_key:release() end
   if settings_key ~= nil then settings_key:release() end
-  title, note, take_key, settings_key = nil, nil, nil, nil
+  if delay_sel ~= nil then delay_sel:release() end
+  title, note, take_key, settings_key, delay_sel = nil, nil, nil, nil, nil
 end
 
 local function ask(what)
@@ -125,6 +150,9 @@ end
 local function the_words()
   if access == nil then return 'This board is not a phone.' end
   if not enabled then return 'The accessibility service is not on. Open the settings of Android and turn this app on.' end
+  -- **The switch can say «on» over a service Android has not bound** (27/12/2026, found on the phone: the service was in
+  -- the list of crashed ones and every door answered nothing) (docs/30, docs/85).
+  if not bound then return 'The service is on and Android has not bound it: open the settings, turn it off and on.' end
   if not can_shot then return 'This phone does not give a picture of its screen.' end
   if said ~= '' then return said end
   return 'No picture yet.'
@@ -146,11 +174,25 @@ local function build()
   if note ~= nil then note.text = words end
   y = y + kGap + height + kGap
 
-  if access ~= nil and enabled and can_shot then
-    take_key = a_key('take', 'Take the picture', kMargin, y, inner)
+  if access ~= nil and enabled and bound and can_shot then
+    delay_sel = ui.selector(inner, kKeyH)
+    if delay_sel ~= nil then
+      delay_sel.label = 'Delay'
+      delay_sel.items = kDelayWords
+      delay_sel.index = delay_at
+      delay_sel.empty = '-'
+      delay_sel:place(kMargin, y)
+      delay_sel.on_open = function() ask('delay') end
+      y = y + kKeyH + kGap
+    end
+    if due_at ~= nil then
+      take_key = a_key('cancel', 'Cancel', kMargin, y, inner)
+    else
+      take_key = a_key('take', 'Take the picture', kMargin, y, inner)
+    end
     y = y + kKeyH + kGap
   end
-  if access ~= nil and not enabled then
+  if access ~= nil and (not enabled or not bound) then
     settings_key = a_key('settings', 'Open the settings', kMargin, y, inner)
     y = y + kKeyH + kGap
   end
@@ -160,8 +202,7 @@ end
 
 -- ---------------------------------------------------------------- the picture
 
-local function take_the_picture()
-  if access == nil then return end
+local function the_picture()
   fs.mkdir('/data/screenshot')
   local bytes, where = access.screenshot(kInTheApp)
   if bytes == nil then
@@ -171,6 +212,47 @@ local function take_the_picture()
     said = string.format('%s · %d bytes', where, bytes)
     console.print(string.format('screenshot: %s %d bytes', where, bytes))
   end
+end
+
+local function take_the_picture()
+  if access == nil then return end
+  local seconds = kDelaySeconds[delay_at] or 0
+  if seconds > 0 then
+    due_at = (sys.time_ms() or 0) + seconds * 1000
+    said_left = nil
+    said = string.format('The picture in %d s…', seconds)
+    console.print(string.format('screenshot: the picture in %d s', seconds))
+    return
+  end
+  the_picture()
+end
+
+-- **The card of the seconds**: the field says it was asked and the picker is the system's, put up here (docs/30, docs/90).
+local function ask_the_delay()
+  if card ~= nil or delay_sel == nil then return end
+  local inner = view.width - 2 * kMargin
+  local tall = math.min(ui.line_height(kBody) * 12, view.height - 2 * kMargin)
+  local made = ui.picker(inner, tall)
+  if made == nil then return end
+  made.title = 'Delay'
+  made.items = kDelayWords
+  made.index = delay_at
+  made.on_pick = function(self, index)
+    delay_at = index
+    save_state()
+    close_card()
+    build()
+    ui.present()
+  end
+  -- **A touch outside the card is its way out without choosing** (docs/30, docs/90).
+  made.on_cancel = function()
+    close_card()
+    ui.present()
+  end
+  made:place(kMargin, (view.height - tall) // 2)
+  card = made
+  ui.focus(made)
+  ui.present()
 end
 
 local function open_the_settings()
@@ -185,12 +267,19 @@ local function read_the_caps()
   if access == nil then return end
   local c = access.caps()
   enabled = (c ~= nil) and (c.enabled == true) or false
+  bound = (c ~= nil) and (c.bound == true) or false
   can_shot = (c ~= nil) and (c.screenshot == true) or false
 end
 
 local function run_what(what)
   if what == 'take' then
     take_the_picture()
+  elseif what == 'cancel' then
+    due_at = nil
+    said = 'No picture was taken.'
+  elseif what == 'delay' then
+    ask_the_delay()
+    return
   elseif what == 'settings' then
     open_the_settings()
   else
@@ -231,6 +320,28 @@ while true do
     local what = wanted
     wanted = nil
     run_what(what)
+  end
+  if due_at ~= nil then
+    local now = sys.time_ms() or 0
+    if now >= due_at then
+      due_at = nil
+      said = ''
+      the_picture()
+      read_the_caps()
+      build()
+      ui.present()
+    else
+      -- **The seconds left are written once each**: the line is the only thing of the page a countdown touches (docs/90).
+      local left = math.ceil((due_at - now) / 1000)
+      if left ~= said_left then
+        said_left = left
+        said = string.format('The picture in %d s…', left)
+        if note ~= nil then
+          note.text = the_words()
+          ui.present()
+        end
+      end
+    end
   end
   sys.delay(50):await()
 end

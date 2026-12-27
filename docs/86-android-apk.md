@@ -215,6 +215,23 @@ phrases of the two `adb shell settings get …` are how the question `does the p
 answered without touching the phone. On the two phones of 26/12/2026 the notification listener was
 given on the Xiaomi and neither of the two was on the HONOR.
 
+**And the switch can say «on» over a service the phone has not bound** (27/12/2026, the owner: *«l'app phoneui
+funcionava ahir, ara no...si polso home, no fa res»*): when the process of lunokOS is killed —the memory killer of the
+phone does it on its own— Android puts the accessibility service in its list of **crashed services** and does not bind
+it again until the person turns the switch off and on. `adb shell settings get secure enabled_accessibility_services`
+still says the service is on, and `dumpsys accessibility` is where the truth is:
+
+```
+Crashed services:{{org.lunokos.emulator/org.lunokos.emulator.HostAccessibility}}
+Bound services:{…}          ← lunokOS is not there
+```
+
+With the service unbound every door answers nothing: `access.tree()` gives no tree and `access.global()` returns false,
+which is why the key `Home` seemed dead. **Writing the same list twice from `adb` is the way back** without touching the
+phone —take the name out of `enabled_accessibility_services` and put it back— and `access.caps().bound` is what tells the
+two pages (`Phone UI` and `Screenshot`) to say «Android has not bound it: open the settings, turn it off and on»
+(docs/30, docs/50).
+
 ### 6 · The disk and the card of the phone
 
 The board's disk is the private storage of the app —`filesDir/disk` is `--flash`, `filesDir/state` is
@@ -277,8 +294,11 @@ radio marks that only say «in use» (docs/50).
 **And the two radio marks of the phone say «in use»** (27/12/2026, the owner: *«Ningú està utilitzant bluetooth i veig
 l'icona a la barra de tasques... si solucionem això, hi haurá lloc per el gps»*): on `android-device` the three radios are
 Android's and are on whatever the store says (docs/50), so a fan and a rune that only said «there is a radio» were two
-marks that lied on a phone where nobody is using either. The fan is lit while a request is on the wire and the rune while
-somebody is at the other end of the radio or a host side is up. **The sight of the sky comes out of the camera hole with
+marks that lied on a phone where nobody is using either. The fan is lit while the phone **has a network** —`net::is_up()`,
+which is Android saying the phone is on one; «a request on the wire» was the first reading and it left a person connected
+to a wifi with no fan at all (27/12/2026, the owner: *«revisa perqué no surt l'icona wifi a la barra de sistema amb
+android i la wifi conectada»*)— and the rune while somebody is at the other end of the radio or a host side is up. **The
+sight of the sky comes out of the camera hole with
 it**: with the two lit, the icon of the GPS landed at the middle of the top edge —`DisplayCutout` of the phone is
 `Rect(512, 0 - 568, 111)` of its 1080 pixels of width and the glyph is 542..583, so two thirds of it were under the
 hole—, and with them dark it stands at 352..377 of the 540 rows of the model (docs/50).

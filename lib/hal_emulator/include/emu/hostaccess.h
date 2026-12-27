@@ -18,6 +18,9 @@ namespace emu {
 // phone» and the emulator falls back to what a test gave it (docs/85).
 struct AccessBridge {
   bool (*enabled)();
+  // **Whether Android has the service bound** (27/12/2026): a switch that says «on» over a service in the list of
+  // crashed ones gives nothing at all (docs/85, docs/86).
+  bool (*bound)();
   bool (*can_shot)();
   bool (*screenshot)(hal::IScreenshotSink& sink);
   bool (*ask)();
@@ -34,6 +37,9 @@ void set_access_bridge(const AccessBridge& bridge);
 // **The phone a test pretends to have**: the service turned on, a picture of its screen and whether the switch of the
 // system was opened (docs/85).
 void set_accessibility_enabled(bool on);
+// **Whether the phone of a test has the service bound**: the switch may be on over a service Android has not bound
+// (27/12/2026, docs/85, docs/86).
+void set_accessibility_bound(bool on);
 void set_screenshot_png(const uint8_t* png, int len);
 bool accessibility_asked();
 // **And the tree of the windows of the phone of a test**, with the actions it was told to do: `accessibility_tree` is

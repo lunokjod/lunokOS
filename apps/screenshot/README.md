@@ -11,6 +11,12 @@ other board, and the manifest asks for it with `"access"` in `permissions` and `
 - **`Take the picture`**, a key of nine millimetres: `access.screenshot('/data/screenshot/shot')` asks Android's
   `takeScreenshot` for the screen of the whole device —not this board's page, whatever the phone is showing— and the
   kernel writes the PNG at `/data/screenshot/shot.png`. The page says the file and how many bytes it has.
+- **`Delay`**, the field above the key (27/12/2026, the owner: *«l'app Screenshoot ha de tenir una opció de delay per fer
+  la captura de pantalla. Posa un desplegable de segons. 5, 10 o 15 segons.»*): a `ui.selector` that opens the system's
+  `ui.picker` with four choices —**No delay**, 5 s, 10 s and 15 s—, kept in the state session. With a delay the key does
+  not take the picture: the page writes the seconds that are left, the key turns into **Cancel**, and the picture is taken
+  when the board's clock reaches the moment. That is what a capture of another app of the phone needs: the seconds to
+  leave this one. A finger outside the card closes it without choosing.
 - **Why a file and not the page**: a screen of a phone is a megabyte or two of PNG and the free memory of this board is a
   hundred and sixty kilobytes, so the bytes are written as they arrive and the page only says where they went (docs/50,
   docs/75).
@@ -32,9 +38,10 @@ carries), and it can be taken with `adb` from there.
 
 ## The state session
 
-The shape of the view is kept in `sys.session('state', 128)` under `kLayout = 'v1'`: the key that had the focus
-(`key=take` or `key=settings`). **The path of the last picture is not in it**: it is said by the page while the app is on
-the glass, and a file of the card is a document and not a shape (docs/45).
+The shape of the view is kept in `sys.session('state', 128)` under `kLayout = 'v2'`: the key that had the focus
+(`key=take`, `key=cancel`, `key=delay` or `key=settings`) and **the seconds the field of the delay is showing**
+(`delay=1` for no delay, `2` for 5 s, `3` for 10 s and `4` for 15 s). **The path of the last picture is not in it**: it
+is said by the page while the app is on the glass, and a file of the card is a document and not a shape (docs/45).
 
 ## Files
 

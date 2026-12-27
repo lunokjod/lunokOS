@@ -49,6 +49,13 @@ Android answers nothing until the person turns the accessibility service of the 
 (`access.caps().enabled`). The page says so and its key `Open the settings` is `access.ask()`, which is
 `Settings.ACTION_ACCESSIBILITY_SETTINGS`.
 
+**And the switch can say «on» over a service Android has not bound** (`access.caps().bound`, 27/12/2026): the system
+keeps the services of the apps it has killed in a list of crashed ones and does not bind them again until the person
+turns the switch off and on. That is the state the phone was found in —the page said «the phone gave no tree of its
+windows» and the key `Home` answered nothing, because the service was not there to take the action— and it is why the
+page now says it and shows `Open the settings`. The loop reads the capabilities again every second, so when the person
+turns the service off and on the page finds it by itself and the list comes back.
+
 ## What it reads is the phone and not itself
 
 **While lunokOS is in front the window of the phone is lunokOS**: `getRootInActiveWindow()` gives the tree of this very

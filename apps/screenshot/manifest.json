@@ -1,11 +1,11 @@
 {
   "title": "Screenshot",
   "author": "@lunokjod",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "entry": "screenshot.lua",
   "icon": "res/icon.png",
   "boards": ["android-device"],
   "permissions": ["access", "console", "fs", "sys", "ui"],
   "needs": ["display", "accessibility"],
-  "description": "A picture of the screen of the phone, taken with Android's accessibility service and written into the card as a PNG of one or two megabytes: a key of nine millimetres takes it and the page says the file and how big it is. Without the service turned on in the settings of Android the page says so and opens the switch with another key. The picture goes into a file and not onto the page because a screen of a phone is more memory than this board has. It exists only on the phone, which is the only board with that service."
+  "description": "A picture of the screen of the phone, taken with Android's accessibility service and written into the card as a PNG of one or two megabytes: a key of nine millimetres takes it and the page says the file and how big it is, and a field above the key with the system drop-down waits 5, 10 or 15 seconds before taking it —or none—. Without the service turned on in the settings of Android the page says so and opens the switch with another key. The picture goes into a file and not onto the page because a screen of a phone is more memory than this board has. It exists only on the phone, which is the only board with that service."
 }

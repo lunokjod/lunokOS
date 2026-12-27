@@ -17801,8 +17801,9 @@ int l_notif_forget(lua_State* L) {
 // ---------------------------------------------------------------------------
 
 // **`access.caps()`**: whether this board has the service, whether the person turned it on in the settings of Android
-// —without that nothing is given— and whether the service of the phone can take a picture of the screen, which is what
-// its `canTakeScreenshot` says (docs/30, docs/50, docs/85).
+// —without that nothing is given—, **whether Android has it bound right now** —the switch may say «on» over a service in
+// the list of crashed ones— and whether the service of the phone can take a picture of the screen, which is what its
+// `canTakeScreenshot` says (docs/30, docs/50, docs/85).
 int l_access_caps(lua_State* L) {
   if (g_access_ops.caps == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
@@ -17811,11 +17812,13 @@ int l_access_caps(lua_State* L) {
   if (!g_access_ops.caps(caps)) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not have the accessibility service of a phone");
   }
-  lua_createtable(L, 0, 3);
+  lua_createtable(L, 0, 4);
   lua_pushboolean(L, caps.present ? 1 : 0);
   lua_setfield(L, -2, "present");
   lua_pushboolean(L, caps.enabled ? 1 : 0);
   lua_setfield(L, -2, "enabled");
+  lua_pushboolean(L, caps.bound ? 1 : 0);
+  lua_setfield(L, -2, "bound");
   lua_pushboolean(L, caps.screenshot ? 1 : 0);
   lua_setfield(L, -2, "screenshot");
   lua_pushboolean(L, caps.tree ? 1 : 0);

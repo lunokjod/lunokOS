@@ -28,6 +28,8 @@ local kTop = 12
 local kTitleH = 56
 local kKeyH = 84
 local kGap = 8
+-- **How many lines the words of the page have**: a sentence of one line is cut with three dots (docs/93).
+local kSaidLines = 3
 local kNameScale = 3
 local kTitleScale = 4
 -- **How often the phone is asked for its tree**: a second, which is what a page of the phone's screen needs (docs/30).
@@ -60,7 +62,9 @@ local kept_window = ''
 local said = ''
 local mark = ''
 local enabled = false
+local bound = false
 local has_tree = false
+local settings_key = nil
 local page_now = 1
 local state_block = nil
 local wanted_act = nil
@@ -167,6 +171,10 @@ local function give_back()
   if keys ~= nil then
     for i = 1, #keys do keys[i]:release() end
     keys = {}
+  end
+  if settings_key ~= nil then
+    settings_key:release()
+    settings_key = nil
   end
   if list ~= nil then
     list:release()
@@ -286,25 +294,46 @@ build = function()
   end
   local top = kTop + kTitleH + ui.line_height(kNameScale) + 4
 
-  -- **Two lines for what the page says**: «this window is lunokOS: press Home to read the phone» is a sentence and a
-  -- label of one line cuts it with three dots (docs/93).
-  said_label = ui.label(wide, 2 * ui.line_height(kTitleScale))
+  -- **Three lines for what the page says**: «this window is lunokOS: press Home to read the phone» is a sentence and a
+  -- label of one line cuts it with three dots, and the words of a service that Android has not bound are a little longer
+  -- still (seen on the phone, 27/12/2026) (docs/93).
+  said_label = ui.label(wide, kSaidLines * ui.line_height(kTitleScale))
   if said_label ~= nil then
     said_label:place(kMargin, top)
     said_label.text = said
     said_label.scale = kTitleScale
-    said_label.lines = 2
+    said_label.lines = kSaidLines
     said_label.color = 0
     said_label.background = 15
   end
-  top = top + 2 * ui.line_height(kTitleScale) + kGap
+  top = top + kSaidLines * ui.line_height(kTitleScale) + kGap
 
   place_keys()
 
-  if not enabled or not has_tree then
+  if not enabled or not bound or not has_tree then
     if said_label ~= nil then
       said_label.text = said
       said_label.lines = 0
+    end
+    -- **A service that says «on» and that Android has not bound is turned off and on in the settings of the system**
+    -- (27/12/2026, found on the phone as *«l'app phoneui funcionava ahir, ara no»*): the page takes the person there
+    -- instead of saying only that the phone gave no tree (docs/30, docs/85).
+    if access ~= nil and (not enabled or not bound) then
+      settings_key = ui.button(wide, kKeyH)
+      if settings_key ~= nil then
+        settings_key.title = 'Open the settings'
+        settings_key.scale = kTitleScale
+        settings_key.background = 15
+        settings_key.border = 0
+        settings_key.color = 0
+        settings_key:place(kMargin, top)
+        settings_key.on_click = function()
+          local ok, err = access.ask()
+          if ok == nil then
+            console.print('phoneui: the settings did not open: ' .. tostring(err and err.message or err))
+          end
+        end
+      end
     end
     console.print('phoneui: ' .. said)
     return
@@ -345,11 +374,12 @@ end
 local function read_the_caps()
   local c = (access ~= nil) and access.caps() or nil
   enabled = (c ~= nil) and (c.enabled == true) or false
+  bound = (c ~= nil) and (c.bound == true) or false
   has_tree = (c ~= nil) and (c.tree == true) or false
 end
 
 local function read_the_tree()
-  if not enabled or not has_tree or access == nil then return end
+  if not enabled or not bound or not has_tree or access == nil then return end
   local found, why = access.tree()
   if found == nil then
     -- **Why the tree did not come**: the page says it and the log keeps it, because a page that only says «nothing»
@@ -381,7 +411,8 @@ local function read_the_tree()
 end
 
 local function show(force)
-  local now_mark = (enabled and 'on' or 'off') .. '\3' .. (has_tree and 'tree' or 'none') .. '\3' .. signature_of(nodes)
+  local now_mark = (enabled and 'on' or 'off') .. '\3' .. (bound and 'b' or '-') .. '\3' ..
+                    (has_tree and 'tree' or 'none') .. '\3' .. signature_of(nodes)
   if not force and now_mark == mark then return false end
   mark = now_mark
   build()
@@ -390,7 +421,7 @@ end
 
 local function start_up()
   read_the_caps()
-  if enabled and has_tree then
+  if enabled and bound and has_tree then
     read_the_tree()
   elseif access == nil then
     said = 'This board does not have the accessibility service of a phone.'
@@ -398,6 +429,9 @@ local function start_up()
   elseif not enabled then
     said = 'The app has not been given the accessibility service of the phone. Open the settings and turn it on.'
     console.print('phoneui: the accessibility service is not on')
+  elseif not bound then
+    said = 'The service is on and Android has not bound it: turn it off and on.'
+    console.print('phoneui: the accessibility service is on and Android has not bound it')
   else
     said = 'The service of the phone does not give the tree of its windows.'
     console.print('phoneui: ' .. said)
@@ -406,25 +440,10 @@ end
 
 load_state()
 start_up()
-if not enabled or not has_tree then
-  -- **Without the service there is nothing to walk**: the page says it and takes the person to the switch of Android,
-  -- which is `access.ask()` and the settings of the system (docs/30, docs/85).
+-- **Without the service there is nothing to walk**: the page says it and takes the person to the switch of Android,
+-- which is `access.ask()` and the settings of the system (docs/30, docs/85).
+if not enabled or not bound or not has_tree then
   build()
-  if access ~= nil and not enabled then
-    local open = ui.button(view.width - 2 * kMargin, kKeyH)
-    if open ~= nil then
-      open.title = 'Open the settings'
-      open.scale = kTitleScale
-      open.background = 15
-      open.border = 0
-      open.color = 0
-      open:place(kMargin, kTop + kTitleH + ui.line_height(kTitleScale) * 3 + kGap)
-      open.on_click = function()
-        local ok, err = access.ask()
-        if ok == nil then console.print('phoneui: the settings did not open: ' .. tostring(err and err.message or err)) end
-      end
-    end
-  end
 else
   show(true)
 end
@@ -581,7 +600,7 @@ while true do
       console.print(string.format('phoneui: click %d -> %s', what.node, ok and 'done' or tostring(err and err.message or err)))
     end
     last_read = sys.time_ms() or 0
-    if wanted_act == nil and agent_step == 0 and enabled and has_tree then
+    if wanted_act == nil and agent_step == 0 and enabled and bound and has_tree then
       read_the_tree()
       mark = ''
       show(true)
@@ -592,7 +611,17 @@ while true do
   local now = sys.time_ms() or 0
   if agent_step == 0 and now - last_read >= kReadMs then
     last_read = now
-    if enabled and has_tree then
+    local was_on = enabled and bound and has_tree
+    read_the_caps()
+    local is_on = enabled and bound and has_tree
+    if was_on ~= is_on then
+      -- **The service of the phone is turned on or off while the page is up**: the page follows the switch and its words
+      -- are the ones of what it has just found, so the person does not have to close the app (docs/30, docs/85).
+      mark = ''
+      start_up()
+      show(true)
+      ui.present()
+    elseif is_on then
       read_the_tree()
       if show(false) then ui.present() end
     end

@@ -237,10 +237,14 @@ Signs read_signs(const Status& status) {
   // l'icona a la barra de tasques... si solucionem això, hi haurá lloc per el gps»*): the two radios of a phone are
   // Android's and they are on all the time —they are its own switches—, so a fan and a rune that only said «there is a
   // radio» were two marks that lied and took the room of the sight of the sky, which is the one mark a phone has to
-  // give. Here they say what the sight of the sky says: a request on the wire, and somebody at the other end of the
-  // radio or a host side that is up (docs/50, docs/86).
+  // give. The fan says the phone has a network —`net::is_up()`, which on the phone is the radio of Android answering
+  // that the phone is on one— and the rune somebody at the other end of the radio or a host side that is up.
+  // **A request on the wire was the first reading and it left the fan dark** (27/12/2026, the owner: *«revisa perqué no
+  // surt l'icona wifi a la barra de sistema amb android i la wifi conectada»*): the mark is «in use» and a network that is
+  // up is being used, while a job lasts a moment and the strip is a thing a person reads when nothing is running (docs/50,
+  // docs/86).
   if (a_phone()) {
-    signs.wifi = net::available() && net::busy();
+    signs.wifi = net::available() && net::is_up();
     signs.bluetooth = bt::available() && bt::is_on() && (bt::a_peer_is_there() || bt::host_is_up());
   }
   // **And the sight of the sky, only when someone is looking at it** (1.0.12, and 1.0.15 the owner: *«the GPS icon in the bar only when the GPS is in

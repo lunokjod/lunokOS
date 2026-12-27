@@ -44,6 +44,12 @@ phone copies them from the block of Java four kilobytes at a time. On Android it
 `AccessibilityService` whose file (`res/xml/accessibility_service.xml`) declares `canTakeScreenshot`; in the emulator a
 case gives a PNG and `emu::set_screenshot_png` is the phone it pretends to have (docs/85).
 
+**`bound` is the second question and it is not the same one** (27/12/2026, the owner: *«l'app phoneui funcionava ahir,
+ara no...si polso home, no fa res»*): the switch of the settings may say «on» over a service that Android keeps in its
+list of crashed ones —the process was killed and the system does not bind it again until the person turns the switch off
+and on— and then every door answers nothing. `caps().bound` is `live != null` in `HostAccessibility.java` and
+`emu::set_accessibility_bound` is the phone of a case that says «on» and gives nothing (docs/85, docs/86).
+
 **And the tree of its windows** (27/12/2026, the owner: *«Usem les funcions d'asistencia d'android per obtenir
 l'estructura de les apps i poder interactuar amb els controls UI enviant-los events. També servirà perqué un LLM gstioni
 el teléfono»*): the same service declares `canRetrieveWindowContent` and `flagReportViewIds`, and `tree(out, cap, wrote)`
@@ -4010,11 +4016,14 @@ one more drawing, and it disappears with it when an app asks for the whole glass
   millimetres of that glass— in place of the eight of a board (docs/86). **And the two radio marks of a phone mean «in
   use»** (27/12/2026, the owner: *«Ningú està utilitzant bluetooth i veig l'icona a la barra de tasques... si solucionem
   això, hi haurá lloc per el gps»*): its two radios are Android's and are on all the time —they are its own switches, and
-  this board does not let anybody close them—, so the fan is lit while a request is on the wire (`net::busy()`) and the
-  rune while somebody is at the other end of the radio or a host side is up (`bt::a_peer_is_there()`,
-  `bt::host_is_up()`). On a board of paper they still say «the radio is on», which is what a person turns off from its own
-  panel. The room that frees is the room of the sight of the sky, which on the phone was landing under the camera hole of
-  the top edge (docs/86).
+  this board does not let anybody close them—, so the fan is lit while the phone **has a network** (`net::is_up()`,
+  which on the phone is Android answering that the phone is on one) and the rune while somebody is at the other end of
+  the radio or a host side is up (`bt::a_peer_is_there()`, `bt::host_is_up()`). **«A request on the wire» was the first
+  reading of the fan and it left it dark** (27/12/2026, the owner: *«revisa perqué no surt l'icona wifi a la barra de
+  sistema amb android i la wifi conectada»*): a job lasts a moment and the strip is read when nothing is running, while a
+  network that is up is being used. On a board of paper they still say «the radio is on», which is what a person turns off
+  from its own panel. The room that frees is the room of the sight of the sky, which on the phone was landing under the
+  camera hole of the top edge (docs/86).
 - **And the sky's sight** (1.0.12, the owner: *"The GPS will show an icon in the system bar like wifi, serial, bluetooth...
   Review the code to make sure the icons are shown when they should be"*): `bar_icons::kGps` is a drawing of lines of its own —a
   ring of nine pixels of radius, four marks outside and the dot in the middle, **25 × 25**—, and it is the same sight as the `gps` app's icon

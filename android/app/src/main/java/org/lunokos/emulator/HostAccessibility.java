@@ -67,6 +67,14 @@ public final class HostAccessibility extends AccessibilityService {
         return Build.VERSION.SDK_INT >= 30 && live != null;
     }
 
+    // **Whether Android has the service bound right now** (27/12/2026, found on the phone as *«l'app phoneui funcionava
+    // ahir, ara no»*): the switch of the settings can say «on» and the system have the service in its list of crashed
+    // ones —the process was killed, and a crashed service is not bound again until the person turns the switch off and
+    // on— (docs/85, docs/86).
+    public static boolean bound() {
+        return live != null;
+    }
+
     // **The page of Android's settings where the person turns the service on**, so a page of this board can send them
     // there without knowing where Android keeps it.
     public static void ask(Context context) {

@@ -2490,26 +2490,30 @@ void test_the_phone_has_no_cards_nor_the_bottom_strip(void) {
     pump_turns(200);
     TEST_ASSERT_TRUE_MESSAGE(kernel::bt::is_on(), "the radio of the phone is on and nobody is using it");
     TEST_ASSERT_TRUE_MESSAGE(kernel::gps::in_use(), "the sky of the phone is talking and the strip must say so");
-    const int text_top = 6;
-    const int text_bottom = 6 + static_cast<int>(kernel::font::system_face().height) * 3;
     // **The runs of ink of the strip's text rows**, which is where the hour, the title, the icons and the charge are.
+    const auto the_runs = [glass](int* a0, int* a1) {
+      const int top = 6;
+      const int bottom = 6 + static_cast<int>(kernel::font::system_face().height) * 3;
+      int n = 0;
+      for (uint16_t x = 0; x < glass->width() && n < 48; ++x) {
+        bool ink = false;
+        for (int y = top; y < bottom && !ink; ++y) {
+          if (glass->level_at(x, static_cast<uint16_t>(y)) == 0) ink = true;
+        }
+        if (!ink) continue;
+        if (n > 0 && a1[n - 1] == static_cast<int>(x) - 1) {
+          a1[n - 1] = static_cast<int>(x);
+          continue;
+        }
+        a0[n] = static_cast<int>(x);
+        a1[n] = static_cast<int>(x);
+        ++n;
+      }
+      return n;
+    };
     int rx0[48] = {0};
     int rx1[48] = {0};
-    int runs = 0;
-    for (uint16_t x = 0; x < glass->width() && runs < 48; ++x) {
-      bool ink = false;
-      for (int y = text_top; y < text_bottom && !ink; ++y) {
-        if (glass->level_at(x, static_cast<uint16_t>(y)) == 0) ink = true;
-      }
-      if (!ink) continue;
-      if (runs > 0 && rx1[runs - 1] == static_cast<int>(x) - 1) {
-        rx1[runs - 1] = static_cast<int>(x);
-        continue;
-      }
-      rx0[runs] = static_cast<int>(x);
-      rx1[runs] = static_cast<int>(x);
-      ++runs;
-    }
+    int runs = the_runs(rx0, rx1);
     TEST_ASSERT_GREATER_THAN_MESSAGE(3, runs, "the strip of the phone must carry the hour, the title and the charge");
     // **The first hole of fifteen rows or more is the air between the hour and the title**: what is left between two
     // letters of the face is at most six, which is how the colon of the hour is told apart from the air.
@@ -2556,6 +2560,26 @@ void test_the_phone_has_no_cards_nor_the_bottom_strip(void) {
     TEST_ASSERT_INT_WITHIN_MESSAGE(2, 25, icon_x1 - icon_x0 + 1, "the one icon must be the sight of the sky");
     TEST_ASSERT_TRUE_MESSAGE(icon_x0 > static_cast<int>(glass->width()) / 2,
                              "the sight of the sky must be clear of the middle of the glass, where the notch is");
+
+    // **And the network that is up is in use** (27/12/2026, the owner: *«revisa perqué no surt l'icona wifi a la barra
+    // de sistema amb android i la wifi conectada»*): with the phone on a network the fan comes out beside the sight of
+    // the sky. It was dark while the mark only said «a request on the wire», which is a moment and not a state, and a
+    // person connected to a network saw no fan at all (docs/50, docs/86).
+    pump_captured(20, nullptr, 0, "wifi forget");
+    pump_captured(400, nullptr, 0, "wifi add casa secret");
+    TEST_ASSERT_TRUE_MESSAGE(kernel::net::is_up(), "the network of the phone must be up after its round");
+    pump_turns(200);
+    runs = the_runs(rx0, rx1);
+    int lit = 0;
+    int widest = 0;
+    for (int i = 1; i < runs; ++i) {
+      if (rx0[i] < title_end || rx0[i] >= charge_x) continue;
+      ++lit;
+      const int w = rx1[i] - rx0[i] + 1;
+      if (w > widest) widest = w;
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(2, lit, "the fan of the network must light up beside the sight of the sky");
+    TEST_ASSERT_INT_WITHIN_MESSAGE(2, 31, widest, "the widest of the two icons must be the fan of the network");
   }
 
   // **The pull down from the rows of the bar**: no card, and the drag is the page's (docs/30, docs/85).
@@ -2844,11 +2868,11 @@ void test_the_phone_gives_the_tree_of_its_windows_and_takes_its_events(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "phoneui: 3 nodes of com.android.settings"), g_out);
   // **A finger on the row of the button makes the phone press it**: the third card of the list is the node 2, which is
-  // the one the tree says can be clicked (docs/30, docs/85).
+  // the one the tree says can be clicked (docs/30, docs/85). The words of the page are three lines tall (docs/93).
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const int line3 = kernel::ui::font_line_height(-1, 3);
   const int line4 = kernel::ui::font_line_height(-1, 4);
-  const int top = 12 + 56 + line3 + 4 + 2 * line4 + 8;
+  const int top = 12 + 56 + line3 + 4 + 3 * line4 + 8;
   const int row_h = 5 + line4 + 2 + line3 + 5;
   capture_begin();
   press_finger(panel, static_cast<uint16_t>(view.x + 120),
@@ -2861,6 +2885,22 @@ void test_the_phone_gives_the_tree_of_its_windows_and_takes_its_events(void) {
                                    "the finger on a row must send the event of that control to the phone");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+
+  // **A service that the settings say is on and that Android has not bound** (27/12/2026, found on the phone as
+  // *«l'app phoneui funcionava ahir, ara no...si polso home, no fa res»*): the app said «the phone gave no tree of its
+  // windows» and the key Home answered nothing, because a process that was killed leaves the service in the list of
+  // crashed ones and the system does not bind it again until the person turns the switch off and on. The page has to
+  // say that and not something else (docs/30, docs/85).
+  emu::set_accessibility_enabled(true);
+  emu::set_accessibility_bound(false);
+  pump_captured(400, g_out, sizeof(g_out), "run phoneui");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "phoneui: the accessibility service is on and Android has not bound it"),
+                               g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  emu::set_accessibility_bound(true);
+
   storage->remove("/apps/phoneui/phoneui.lua");
   storage->remove("/apps/phoneui/manifest.json");
   storage->remove("/apps/phoneui/res/icon.png");
@@ -3969,14 +4009,17 @@ void test_the_screenshot_app_takes_the_picture_of_the_phone(void) {
   // **What the phone says of its service**, which is what the page draws: turned on and able to give the screen.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "screenshot: caps true true"), g_out);
 
-  // **A finger on `Take the picture`**, which is the first key of the page: the title at scale 5, twelve pixels of air,
-  // the line of the page and twelve more, and the middle of a key of nine millimetres (docs/93).
+  // **A finger on `Take the picture`**, which is the key under the field of the delay: the title at scale 5, twelve
+  // pixels of air, the line of the page and twelve more, a field of nine millimetres and the key below it (docs/93).
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  const int above = 12 + kernel::ui::font_line_height(-1, 5) + 2 + 12 + kernel::ui::font_line_height(-1, 4) + 12;
+  const int line4 = kernel::ui::font_line_height(-1, 4);
+  const int line5 = kernel::ui::font_line_height(-1, 5);
+  const int above = 12 + line5 + 2 + 12 + line4 + 12;
+  const int take_y = above + 84 + 12;
   capture_begin();
-  press_finger(panel, static_cast<uint16_t>(view.x + 120), static_cast<uint16_t>(view.y + above + 42));
+  press_finger(panel, static_cast<uint16_t>(view.x + 120), static_cast<uint16_t>(view.y + take_y + 42));
   pump_turns(200);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
@@ -3992,6 +4035,49 @@ void test_the_screenshot_app_takes_the_picture_of_the_phone(void) {
   TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(sizeof(kPng)), kept.size);
   hal::Stat not_there;
   TEST_ASSERT_FALSE_MESSAGE(card->stat("/shot.png", not_there), "the root of the card is not a place a page writes");
+
+  // **The delay is a field of the system and its list is the `ui.picker`** (27/12/2026, the owner: *«l'app Screenshoot ha
+  // de tenir una opció de delay per fer la captura de pantalla. Posa un desplegable de segons. 5, 10 o 15 segons.»*): the
+  // finger opens the card over the page and a finger on its second row chooses `5 s`.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 120), static_cast<uint16_t>(view.y + above + 42));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const int card_tall = (line4 * 12 < static_cast<int>(view.height) - 40) ? line4 * 12
+                                                                          : static_cast<int>(view.height) - 40;
+  const int card_y = (static_cast<int>(view.height) - card_tall) / 2;
+  const int title_h = 24 + line5;
+  const int row_h = (line4 + 16 > 52) ? line4 + 16 : 52;
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 60),
+               static_cast<uint16_t>(view.y + card_y + title_h + row_h + row_h / 2));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  {
+    static char state[128];
+    TEST_ASSERT_TRUE(kernel::session::copy("screenshot", "state", state, sizeof(state) - 1) > 0);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "delay=2"), state);
+  }
+
+  // **And the picture waits the five seconds**: the key does not take it and the file of the picture is not there yet.
+  card->remove("/data/screenshot/shot.png");
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 120), static_cast<uint16_t>(view.y + take_y + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "screenshot: the picture in 5 s"), g_out);
+  hal::Stat not_yet;
+  TEST_ASSERT_FALSE_MESSAGE(card->stat("/data/screenshot/shot.png", not_yet),
+                            "a picture with a delay must not be taken at once");
+  // **And the five seconds passing take it**: the countdown is of the board's clock and the turn is what moves it.
+  capture_begin();
+  pump_turns(6500);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "screenshot: /data/screenshot/shot.png 12 bytes"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(card->stat("/data/screenshot/shot.png", kept), "the picture of the delay must be written");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 
