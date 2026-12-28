@@ -1843,6 +1843,20 @@ local function update_walk(now)
   paint_walk(want / kWalk.paints)
 end
 local function tap_map(x, y)
+  local function step_beside(ar, ac)
+    local best, dirs = nil, paths.dirs
+    for i = 1, 4 do
+      local nr, nc = ar + dirs[i][1], ac + dirs[i][2]
+      if is_floor(nr, nc) then
+        local nidx = index_of(nr, nc)
+        if combat.at[nidx] == nil and not blocked[nidx] and portal_at[nidx] == nil then
+          local p = find_path(nr, nc)
+          if p ~= nil and #p > 0 and (best == nil or #p < #best) then best = p end
+        end
+      end
+    end
+    return best
+  end
   local function cell_at(px, py)
     local wx, wy = px - map_x + cam_x, py - map_y + cam_y
     local a = wx / kStepX
@@ -1866,7 +1880,14 @@ local function tap_map(x, y)
     social.close()
     return
   end
-  if walk.moving or combat.busy then return end
+  -- **A tap while the knight walks stops him** (the owner, 28/12/2026), at the end of the cell he is crossing.
+  if walk.moving then
+    walk.path = { walk.path[walk.index] }
+    walk.index = 1
+    walk.pending_talk, walk.pending_attack = nil, nil
+    return
+  end
+  if combat.busy then return end
   -- The war map is the only door of the full map.
   if x >= kMini.x and x < kMini.x + kMini.size and y >= kMini.y and y < kMini.y + kMini.size then
     kMini.open_map = true
@@ -1906,17 +1927,7 @@ local function tap_map(x, y)
   if talker ~= nil then
     local dr, dc = talker.r - player_r, talker.c - player_c
     if abs(dr) + abs(dc) <= 1 then social.open(talker) return end
-    local best, dirs = nil, paths.dirs
-    for i = 1, 4 do
-      local nr, nc = talker.r + dirs[i][1], talker.c + dirs[i][2]
-      if is_floor(nr, nc) then
-        local nidx = index_of(nr, nc)
-        if combat.at[nidx] == nil and not blocked[nidx] and portal_at[nidx] == nil then
-          local p = find_path(nr, nc)
-          if p ~= nil and #p > 0 and (best == nil or #p < #best) then best = p end
-        end
-      end
-    end
+    local best = step_beside(talker.r, talker.c)
     if best ~= nil and #best > 0 then
       walk.pending_talk = talker
       start_walk(best)
@@ -1956,18 +1967,7 @@ local function tap_map(x, y)
       combat.attack_enemy(enemy)
       return
     end
-    local best = nil
-    local dirs = paths.dirs
-    for i = 1, 4 do
-      local nr, nc = r + dirs[i][1], c + dirs[i][2]
-      if is_floor(nr, nc) then
-        local nidx = index_of(nr, nc)
-        if combat.at[nidx] == nil and not blocked[nidx] and portal_at[nidx] == nil then
-          local p = find_path(nr, nc)
-          if p ~= nil and #p > 0 and (best == nil or #p < #best) then best = p end
-        end
-      end
-    end
+    local best = step_beside(r, c)
     if best == nil then best = find_path(r, c, tx, ty) end
     if best ~= nil and #best > 0 then
       walk.pending_attack = enemy
@@ -2564,7 +2564,7 @@ function run()
       elseif kMini.diary_view and kind_name == 'drag' then
         kMini.diary.drag(gesture)
       elseif not kMini.map_view and not kMini.settings_view and not kMini.diary_view and kMini.dialog == nil and
-             kind_name == 'tap' and not walk.moving then
+             kind_name == 'tap' then
         if fresh_touch then
           fresh_touch = false
           if cache.page_has_damage() then

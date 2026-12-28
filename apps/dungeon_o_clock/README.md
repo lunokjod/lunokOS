@@ -73,8 +73,11 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   to the nearest free cell in that direction. The header, the hour sign, the war map and the hint never take a tap
   of the map: a tap on the war map opens the full map, the settings key is its own, **the bag's drawer grid walks
   nobody** (an empty cell is not a door to the map under it; a full cell takes the tap itself), and the rest of those
-  bands is ignored. A tap on the knight's own cell, or on any point whose nearest free cell is his own, does nothing, and
-  taps while the knight is walking are ignored.
+  bands is ignored. A tap on the knight's own cell, or on any point whose nearest free cell is his own, does nothing.
+- **A tap while the knight walks stops him** (28/12/2026): the path is cut to the cell he is crossing, so he halts at
+  the end of that step —a cell is the unit of the walk, the position is never between two cells— and the tap does
+  nothing else: the pending talk or strike the first tap asked for is dropped, and the turn still ends with the enemy
+  turn of the step he took. A tap while a fight or a talk is running is still nothing.
 - **One room is one map.** The map window shows only the current single-room level: the room floor, its back walls,
   wall props, furniture and surface props, and the threshold cells of the doors in front. If the room fits the map
   window it is centred. If it is wider or taller **the camera holds while the knight is not near a corner of the
@@ -669,7 +672,19 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   `item_jewel_box`), and the catalogue adds the mission goods (`water_flask`, `seed_pouch`, `herb_bundle`,
   `lamp_oil`, `salt_pouch`, `rope_coil`, `bell_hand`, `wheat_sheaf`, `candle_blessed`, `prayer_beads`,
   `holy_water`, `incense_bundle`, `signet_ring`, `book_chronicle`): the floor pickups `kOrder` can hand out the new
-  goods too. `Use` consumes an item and applies its effect; `Drop` leaves it on the knight's floor cell,
+  goods too. **The goods of the stories** (28/12/2026) are the rest of the sheet of `items.tpk`: some eighty goods
+  —`amulet`, `apple`, `barley_sack`, `bellows_patch`, `bone`, `book_bestiary`, `book_grimoire`, `book_journal`,
+  `book_open`, `book_prayer`, `books_stack`, `bottle_perfume`, `bucket`, `candle_tallow`, `censer`, `chalice`,
+  `charm_bag`, `charter`, `chisel`, `coffer`, `coin_pouch`, `coin_stack`, `compass`, `contract`, `crystal`,
+  `deed`, `flour_sack`, `gold_ingot`, `gold_ring`, `hammer`, `herb_pouch`, `idol`, `inkwell_quill`, `lantern`,
+  `leather_roll`, `ledger`, `letter_folded`, `letter_sealed`, `lockpick_set`, `map_fragment`, `map_rolled`,
+  `medallion`, `oak_plank`, `onion_bunch`, `orb`, `orb_royal`, `parchment_folded`, `powder_pouch`, `relic_bone`,
+  `reliquary`, `retort_small`, `ring_royal`, `saint_medal`, `saw`, `scepter`, `scroll_blank`, `scroll_case`,
+  `scroll_sealed`, `seal_impression`, `seal_royal`, `seal_wax`, `sigil_stone`, `smelling_salts`, `spyglass`,
+  `staff`, `stew_bowl`, `strongbox`, `sword`, `talisman`, `timber_beam`, `tinderbox`, `token_abbey`,
+  `token_guard`, `token_merchant`, `vial_poison`, `wand`, `wax_stick` and `writ`— stand in `kCatalog` and **not
+  in `kOrder`**, which is the draw of the floor: what a room's pickups offer does not change, and these goods
+  come from the missions —the giver's room and the chests— and from nothing else. `Use` consumes an item and applies its effect; `Drop` leaves it on the knight's floor cell,
   where it stays until collected after stepping away and coming back and survives the save (a save loaded with the
   knight standing on it does not pick it up until he steps away). A mission key
   (`missionkey<seed>1`) is a `quest` item registered by `missions.lua` with the chest-key sprite of its story
@@ -1423,15 +1438,38 @@ floor, a hand-made test world) falls back to the selection over the plan describ
   zone generator offers the giver requirement to the room of that role first and then to its other rooms, skipping
   the start clearing while another room can take it. In the fallback selection the candidates are ordered by BFS
   distance from `world.start` and room id.
-- **Story.** Each giver kind has its own list in `kStories` (`missions.lua`): the farmer's bell, seed and
-  scarecrow, the gardener's herbs and water, the monk's chronicle, chapel bell and last page, the tavern keeper's
-  hooded guest and locked room, the nobleman's vault lamp and signet ring, and the merchant's caravan and salt.
+- **Story.** Each giver kind has its own list in `kStories` (`missions.lua`), and there are **twelve stories per
+  kind** (28/12/2026, the owner: *«genera moltes mes históries i dialegs per els personatges»*): seventy-four in
+  all. The farmer's are the bell, the seed, the scarecrow, the well bucket, the barley tithe, the damp tinderbox,
+  the lost flock, the harvest lantern, the cold spring, the rat riddle, the mill stone, the first apple and the
+  winter fodder; the gardener's are the herbs, the water, the clipped hedge, the dry beds, the broken bench, the
+  beds in the dark, the sweet linen, the sowing seed, the wilted vine, the snails and the salt, the dead bough and
+  the winter herbs; the monk's are the chronicle, the chapel bell, the last page, the copy room ink, the chapel
+  censer, the altar chalice, the empty reliquary, the wax of the seal, the missing grammar, the vigil candle, the
+  pilgrim font, the stray token and the cellarer ledger; the tavern keeper's are the hooded guest, the locked
+  room, the ale at dusk, the bread for supper, the cheese for the road, the stew at None, the flour for the
+  bread, the keeper accounts, the stair lantern, the sticky benches, something sweet and the onions for the pot;
+  the merchant's are the caravan, the salt, the carter compass, the second ledger, the sealed letter, the market
+  contract, the ford spyglass, the case of the papers, the ring for the lady, the salt for the feast, the lamp
+  after Vespers and the papers of trade; and the nobleman's are the vault lamp, the signet ring, the house deed,
+  the town charter, the seal to the north, the false seal, the ring of the heir, the orb of the house, the
+  sceptre to the hall, the great lamp, the two ledgers and the map of the valley.
   A deterministic hash (`seed` with salt 17) picks one. A story carries `needs_item` (consume-on-give; the item
-  is one of the new catalogue goods, for example `bell_hand`, `seed_pouch`, `herb_bundle`, `water_flask`,
-  `candle_blessed`, `prayer_beads`, `incense_bundle`, `lamp_oil`, `salt_pouch` or `signet_ring`), the key's
-  label and `item_key_*` sprite and the reward: a fixed catalogue item from the new sprites (`wheat_sheaf`,
+  is one of the catalogue goods: `bell_hand`, `seed_pouch`, `herb_bundle`, `water_flask`,
+  `candle_blessed`, `prayer_beads`, `incense_bundle`, `lamp_oil`, `salt_pouch`, `signet_ring`, `bucket`,
+  `barley_sack`, `tinderbox`, `lantern`, `vial_poison`, `hammer`, `chisel`, `oak_plank`, `bottle_perfume`, `saw`,
+  `inkwell_quill`, `censer`, `chalice`, `relic_bone`, `seal_wax`, `book_grimoire`, `candle_tallow`, `holy_water`,
+  `token_abbey`, `ledger`, `stew_bowl`, `flour_sack`, `coin_pouch`, `wax_stick`, `onion_bunch`, `compass`,
+  `contract`, `spyglass`, `scroll_case`, `gold_ring`, `writ`, `deed`, `charter`, `seal_royal`,
+  `seal_impression`, `ring_royal`, `orb_royal`, `scepter` or `map_rolled`), the key's label and an
+  **`item_key_*` sprite out of the seven key sprites of the sheet** (`item_key_iron`, `item_key_chest`,
+  `item_key_rusty`, `item_key_gold`, `item_key_room`, `item_key_broken`, `item_key_gate`) — never the sprite of
+  another good — and the reward: a fixed catalogue item (`wheat_sheaf`,
   `salve`, `elixir`, `tonic`, `book_chronicle`, `holy_water`, `spell_scroll_light`, `silver_ingot`, `gem`,
-  `crown`, `goblet`) or a coin range. The mission record keeps `story`, `title`, `needs_item`, `key_label` and
+  `crown`, `goblet`, `herb_pouch`, `candle_tallow`, `flour_sack`, `onion_bunch`, `saint_medal`, `charm_bag`,
+  `leather_roll`, `book_prayer`, `medallion`, `letter_sealed`, `scroll_sealed`, `coin_pouch`, `token_merchant`,
+  `map_rolled`, `map_fragment`, `scroll_blank`, `amulet`, `gold_ring`, `letter_folded`, `orb`, `gold_ingot`,
+  `sigil_stone`, `jewel`, `spyglass`) or a coin range. The mission record keeps `story`, `title`, `needs_item`, `key_label` and
   `key_sprite`, so the probe, the drawer and the saves see the same story every time. For a story with a needed
   item, `missions.item_for_room(giver_room)` hands the item to `items.populate` so the second floor pickup of the
   giver's room is that item: the good waits where the giver stands and never hides across the dungeon. **The room
@@ -1863,9 +1901,17 @@ end
   landmark it finds, or the free cell nearest the room centre when the theme has none, and records it in
   `room_areas.places` (the probe prints `story <id> <r>,<c>`). `area <key>` is an optional fallback to an area the
   layout marked (`pen`, `field`, `table`, etc.); `label` is the authoring name of the place. No new tileset weight
-  is added.
+  is added. There are **twenty-one places**: the thirteen the file held (field, clearing, market, forge, hearth,
+  altar, hall, workshop, gate, cell, well, shelf, yard) and eight more (28/12/2026) that give a story place to the
+  rooms that had none — `barn` (farm, forest stable, castle stable), `store` (kitchen, abbey kitchen, tavern),
+  `tower` (tower, castle guard, castle chamber), `crypt` (catacombs, prison, ruins, old library), `desk` (library,
+  study, abbey scriptorium), `dorm` (abbey dormitory, bedroom, barracks), `bridge` (river, mountain) and `shrine`
+  (shrine, ruins, mountain, deep wood). None of them lists `village`, so the eight places of that theme are the
+  ones they always were.
 - **`speaker <kind>`**: one of the twelve speaking neutral kinds (`farmer`, `farmwoman`, `blacksmith`, `merchant`,
-  `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `prisoner`). The
+  `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `prisoner`). Every
+  one of them has **four or five openings** (28/12/2026): the two or three he had, each with its four ways of
+  saying it, and the two new ones of the places he walks into, with their own reply trees. The
   four animals (`horse`, `sheep`, `dog` and `cat`) are silent and are not speakers. `title` is the name of the
   dialogue panel and `say` the fallback line when no entry holds.
 - **`entry <id>`**: one opening of the conversation, picked in declaration order on the first `hours`, `theme` and

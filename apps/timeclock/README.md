@@ -15,6 +15,12 @@ The controls it makes are the system's:
 - `ui.list_entry` — a row that the app builds with a child inside
 - `ui.textbox` — a line where you type, with the system keyboard
 
+## The keys and their state
+
+A key that has nothing to do is `disabled` —the field the system reads, docs/30, docs/94— and not a word of the app's
+own: the play key of a day that has already begun, the pause and the stop of a day that has not, and all three when
+the clock does not know the date. The box of the note is disabled while no row of the day is marked.
+
 ## The state session
 
 The shape of the view a person left is kept in `sys.session('state', 1024)` under `kLayout = 'v1'`: what control had the ring, the page, the chosen tab. It is the shape and nothing else — a decision of the person goes to the file of the app (docs/30, docs/45).

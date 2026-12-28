@@ -1088,15 +1088,15 @@ refresh = function(t)
     rest_label.text = 'Rest --'
     hint_label.text = 'Set the clock first: cfg tz and a time source'
 
-    start_btn.enabled = false
-    pause_btn.enabled = false
-    end_btn.enabled = false
+    start_btn.disabled = true
+    pause_btn.disabled = true
+    end_btn.disabled = true
     key_cell(pause_btn, kPauseMark, 'Pause')
 
     loading = true
     note_box.text = ''
     loading = false
-    note_box.enabled = false
+    note_box.disabled = true
 
     rebuild_list(view.width - 2 * kMargin, list_height, 1, 0)
     totals_shown = 'Work --|Rest --'
@@ -1162,7 +1162,7 @@ refresh = function(t)
   if pending_cursor > #note_box.text then pending_cursor = #note_box.text end
   note_box.cursor = pending_cursor
   loading = false
-  note_box.enabled = chosen ~= nil
+  note_box.disabled = chosen == nil
   -- The block of the caret is the app's to blink here, so a box with no row to write keeps it off (docs/30).
   if chosen == nil then note_box.caret = false end
 
@@ -1187,8 +1187,11 @@ refresh = function(t)
     hint_label.text = 'Mark a row to write its note'
   end
 
+  -- **The keys that cannot do anything are `disabled` and not `enabled`** (0.2.7): the field of a control of the
+  -- system is the one the kernel reads —`disabled`, docs/30, docs/94—, so the play key of a day that has begun and the
+  -- two of a day that has not were painted alive and answered the finger, and a word of its own said nothing.
   -- The play key always opens today, so it is alive on a day of the past even when that day was left open.
-  start_btn.enabled = (not today_is) or can_start(state)
+  start_btn.disabled = today_is and not can_start(state)
 
   -- One key for two things, and the mark on it is the truth: while the day rests the middle key is a play —go back to
   -- work—, and a pause figure on a paused day would be a key that does nothing.
@@ -1198,8 +1201,8 @@ refresh = function(t)
     key_cell(pause_btn, kPauseMark, 'Pause')
   end
 
-  pause_btn.enabled = today_is and can_pause(state)
-  end_btn.enabled = today_is and can_end(state)
+  pause_btn.disabled = not (today_is and can_pause(state))
+  end_btn.disabled = not (today_is and can_end(state))
 end
 
 -- ===================================================================================== writing a mark and its note

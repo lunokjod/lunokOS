@@ -10480,6 +10480,395 @@ void test_the_dungeon_o_clock_walks_through_a_character(void) {
   dungeon_remove_installed_app(storage);
 }
 
+// **A second tap stops the knight** (the owner, 28/12/2026): the path is cut to the cell he is crossing, so a tap in
+// the middle of a long walk leaves him on the way and not on the tile he was sent to, and the walk is over there —one
+// turn, the enemy turn of the step he took— instead of walking on.
+void test_the_dungeon_o_clock_a_second_tap_stops_the_knight(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  // Terce: the hour does not change the cast of the room while the case runs.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  char grid[2048] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  DungeonState before;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &before), g_out);
+  const int cells = cols * rows;
+  TEST_ASSERT_TRUE_MESSAGE(cells > 0 && cells < 2048, "the grid of the probe must fit the test arrays");
+
+  // The way of the knight, breadth first over the free cells, and the furthest cell the room shows: the walk to it
+  // has to be long enough to be cut in the middle.
+  static int depth[2048];
+  static int queue[2048];
+  for (int i = 0; i < cells; ++i) depth[i] = -1;
+  const auto free_cell = [&](int r, int c) {
+    if (r < 1 || r > rows || c < 1 || c > cols) return false;
+    const char ch = grid[(r - 1) * cols + (c - 1)];
+    return ch == '.' || ch == 'E';
+  };
+  static const int kDirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+  const int start = (before.pr - 1) * cols + (before.pc - 1);
+  depth[start] = 0;
+  int head = 0, tail = 0;
+  queue[tail++] = start;
+  while (head < tail) {
+    const int at = queue[head++];
+    const int r = at / cols + 1, c = at % cols + 1;
+    for (int d = 0; d < 4; ++d) {
+      const int nr = r + kDirs[d][0], nc = c + kDirs[d][1];
+      if (!free_cell(nr, nc)) continue;
+      const int n = (nr - 1) * cols + (nc - 1);
+      if (depth[n] >= 0) continue;
+      depth[n] = depth[at] + 1;
+      queue[tail++] = n;
+    }
+  }
+  int want_r = 0, want_c = 0, want_depth = 0, want_x = 0, want_y = 0;
+  for (int r = 1; r <= rows; ++r) {
+    for (int c = 1; c <= cols; ++c) {
+      if (!free_cell(r, c)) continue;
+      const int d = depth[(r - 1) * cols + (c - 1)];
+      if (d <= want_depth) continue;
+      const int x = dv.x + (c - r) * dv.stepx - dv.camx;
+      const int y = dv.y + (c + r - 2) * dv.stepy - dv.camy;
+      if (x < dv.x || x >= dv.x + dv.w || y < dv.y || y >= dv.y + dv.h) continue;
+      want_r = r;
+      want_c = c;
+      want_depth = d;
+      want_x = x;
+      want_y = y;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(4, want_depth, "the room must hold a way of five cells to cut in the middle");
+
+  auto finger = [&](int x, int y, int wait) {
+    TEST_ASSERT_TRUE_MESSAGE(panel->finger_down(0, static_cast<uint16_t>(view.x + x),
+                                                static_cast<uint16_t>(view.y + y)),
+                             "the finger did not land on the dungeon");
+    pump_turns(120);
+    TEST_ASSERT_TRUE_MESSAGE(panel->finger_up(0), "the finger did not lift from the dungeon");
+    pump_turns(wait);
+  };
+  pump_turns(800);
+  capture_begin();
+  // The tap that sends him far, half a step into the walk, and the second one while he is still crossing a cell.
+  finger(want_x, want_y, 500);
+  finger(dv.x + dv.w / 2, dv.y + dv.h / 2, 4000);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "social open"), g_out);
+  DungeonState walked;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &walked), g_out);
+  char why[256];
+  snprintf(why, sizeof(why),
+           "the stop must leave him on the way to %d,%d (%d steps) and not on it: he is on %d,%d after %d steps",
+           want_r, want_c, want_depth, walked.pr, walked.pc, walked.steps - before.steps);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(before.steps, walked.steps, why);
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(before.steps + want_depth, walked.steps, why);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
+// **A level keeps what the knight left in it when he goes up the stairs and comes back** (the owner, 28/12/2026: *«al
+// canviar de nivell (escales) es perden els enemics morts i la zona explorada»*): the record of a floor of the under
+// catacombs is the one the app wrote, not a fresh one — a floor whose people are all dead is still empty after the
+// round trip up to the old library and down again, and the room is the same room of the same plan.
+void test_the_dungeon_o_clock_the_stairs_keep_the_level_record(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  // The deep catacombs of the dungeon 7 hold the down staircase of the labyrinth.
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=6\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(6, room, g_out);
+  TEST_ASSERT_EQUAL_STRING("catacombs", theme);
+  DungeonPortal portals[16];
+  const int nportals = dungeon_read_portals(g_out, portals, 16);
+  DungeonPortal down = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < nportals; ++i) {
+    if (strcmp(portals[i].kind, "down") == 0) down = portals[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(down.r > 0, "the deep catacombs must have their down staircase");
+
+  // The knight stands on the foot of the stair and goes down into the first floor of the labyrinth.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char body[512];
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "cleared=0\nkills=0\ncleared_seeds=\n",
+           down.fr, down.fc, cols, rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  // **The camera of the page is the one of the boot**: the knight is on the foot of the stair and not in the middle
+  // of the room, so the view moved and a point taken from the first run taps another cell.
+  DungeonView dv;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, down.r, down.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=under ufloor=1"), g_out);
+  // **The report of the room is of a boot or of the end of a turn**: the room of the floor is read from the state of
+  // the tap, and the rest from the boot that follows.
+  DungeonState on_floor;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &on_floor), g_out);
+  const int floor_room = on_floor.room;
+
+  // The record of the floor is in the file with its people, and the file is told that all of them are dead.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the records of the levels were not saved");
+  int floor_seed = 0;
+  for (const char* at = strchr(levels, '\n'); at != nullptr; at = strchr(at + 1, '\n')) {
+    int seed = 0, id = 0;
+    if (sscanf(at + 1, "%d|%d|", &seed, &id) == 2 && id == floor_room && seed != 7) {
+      floor_seed = seed;
+      break;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, floor_seed, levels);
+  char marker[32];
+  snprintf(marker, sizeof(marker), "%d|%d|", floor_seed, floor_room);
+  const char* on_marker = strstr(levels, marker);
+  TEST_ASSERT_NOT_NULL_MESSAGE(on_marker, levels);
+  const char* people = on_marker;
+  for (int i = 0; i < 6; ++i) {
+    people = strchr(people, '|');
+    TEST_ASSERT_NOT_NULL_MESSAGE(people, levels);
+    ++people;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(*people != '|' && *people != '\n' && *people != '\0',
+                           "the record of the floor must hold the people of the floor");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_clear_room_enemies(levels, sizeof(levels), marker), marker);
+  TEST_ASSERT_TRUE_MESSAGE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels),
+                           "the record of the floor was not written");
+
+  // The floor the record describes is empty: the boot says so, and the knight goes up to the old library.
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonEnemy cast[16];
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_read_enemies(g_out, cast, 16),
+                                "the record of the floor says its people are dead");
+  int floor_id = 0, floor_cols = 0, floor_rows = 0, floor_conn = 0;
+  char floor_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(
+      dungeon_read_level(g_out, &floor_id, &floor_cols, &floor_rows, floor_theme, sizeof(floor_theme), &floor_conn),
+      g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(floor_room, floor_id, "the boot must open on the room of the floor");
+  DungeonPortal floor_portals[16];
+  const int nfloor = dungeon_read_portals(g_out, floor_portals, 16);
+  DungeonPortal up = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < nfloor; ++i) {
+    if (strcmp(floor_portals[i].kind, "up") == 0) up = floor_portals[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(up.r > 0, "the floor of the labyrinth must have its up staircase");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, up.r, up.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=under ufloor=0"), g_out);
+
+  // The old library is read on its own boot, and its down staircase closes the round trip.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int lib_room = 0, lib_cols = 0, lib_rows = 0, lib_conn = 0;
+  char lib_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(
+      dungeon_read_level(g_out, &lib_room, &lib_cols, &lib_rows, lib_theme, sizeof(lib_theme), &lib_conn), g_out);
+  TEST_ASSERT_EQUAL_STRING("old_library", lib_theme);
+  DungeonPortal libr[16];
+  const int nlib = dungeon_read_portals(g_out, libr, 16);
+  DungeonPortal libdown = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < nlib; ++i) {
+    if (strcmp(libr[i].kind, "down") == 0) libdown = libr[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(libdown.r > 0, "the old library must have its down staircase");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, libdown.r, libdown.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=under ufloor=1"), g_out);
+
+  // **And the floor is the one the record describes**: the app is left and opened again, and the cast it restores is
+  // empty — the people the knight left dead there are not back, and the room is the same room of the same plan.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_read_enemies(g_out, cast, 16),
+                                "the floor the knight left must keep its dead");
+  int back_room = 0, back_cols = 0, back_rows = 0, back_conn = 0;
+  char back_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(
+      dungeon_read_level(g_out, &back_room, &back_cols, &back_rows, back_theme, sizeof(back_theme), &back_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(floor_room, back_room, "the floor must open on the room the knight left");
+  TEST_ASSERT_EQUAL_STRING(floor_theme, back_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(floor_cols, back_cols, "the room of the floor keeps its size");
+
+  // **And the same on the surface**: the great library the knight leaves by its hidden steps is the one he finds
+  // again when he climbs up, with what he left in it. The app is the one of the boot above, whose report is in
+  // `g_out`: the stairways of the floor are the portals it says.
+  DungeonPortal back_portals[16];
+  const int nback = dungeon_read_portals(g_out, back_portals, 16);
+  DungeonPortal back_up = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < nback; ++i) {
+    if (strcmp(back_portals[i].kind, "up") == 0) back_up = back_portals[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(back_up.r > 0, "the floor must have its up staircase");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, back_up.r, back_up.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=under ufloor=0"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonPortal lib2[16];
+  const int nlib2 = dungeon_read_portals(g_out, lib2, 16);
+  DungeonPortal lib2up = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < nlib2; ++i) {
+    if (strcmp(lib2[i].kind, "up") == 0) lib2up = lib2[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(lib2up.r > 0, "the old library must have its up staircase");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, lib2up.r, lib2up.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=surface"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int great_room = 0, great_cols = 0, great_rows = 0, great_conn = 0;
+  char great_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(
+      dungeon_read_level(g_out, &great_room, &great_cols, &great_rows, great_theme, sizeof(great_theme), &great_conn),
+      g_out);
+  TEST_ASSERT_EQUAL_STRING("library", great_theme);
+  // **The people of the library are the townsfolk of the house**: the report calls them `npc` and not `enemy`.
+  DungeonNpc great_cast[16];
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, dungeon_read_npcs(g_out, great_cast, 16),
+                                   "the great library must hold its people");
+  // The record of the library is told that its people are dead, and the knight goes down and comes back up.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  memset(levels, 0, sizeof(levels));
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the records of the levels were not saved");
+  char great_marker[32];
+  snprintf(great_marker, sizeof(great_marker), "7|%d|", great_room);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_clear_room_enemies(levels, sizeof(levels), great_marker), great_marker);
+  TEST_ASSERT_TRUE_MESSAGE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels),
+                           "the record of the library was not written");
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_read_npcs(g_out, great_cast, 16),
+                                "the record of the library says its people are dead");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_read_enemies(g_out, cast, 16),
+                                "the record of the library says its monsters are dead");
+  DungeonPortal great_portals[16];
+  const int ngreat = dungeon_read_portals(g_out, great_portals, 16);
+  DungeonPortal hidden = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < ngreat; ++i) {
+    if (strcmp(great_portals[i].kind, "down") == 0) hidden = great_portals[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(hidden.r > 0, "the great library must have its hidden steps");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, hidden.r, hidden.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=under ufloor=0"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  DungeonPortal lib3[16];
+  const int nlib3 = dungeon_read_portals(g_out, lib3, 16);
+  DungeonPortal lib3up = {{0}, 0, 0, 0, 0, 0};
+  for (int i = 0; i < nlib3; ++i) {
+    if (strcmp(lib3[i].kind, "up") == 0) lib3up = lib3[i];
+  }
+  TEST_ASSERT_TRUE_MESSAGE(lib3up.r > 0, "the old library must have its up staircase");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, lib3up.r, lib3up.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layer=surface"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int once_more = 0, once_cols = 0, once_rows = 0, once_conn = 0;
+  char once_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(
+      dungeon_read_level(g_out, &once_more, &once_cols, &once_rows, once_theme, sizeof(once_theme), &once_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(great_room, once_more, "the surface must open on the room the knight left");
+  TEST_ASSERT_EQUAL_STRING("library", once_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_read_npcs(g_out, great_cast, 16),
+                                "the library the knight left must keep its people dead");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_read_enemies(g_out, cast, 16),
+                                "the library the knight left must keep its monsters dead");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
 // **A skeleton in an open room may cross protected path cells but not a portal cell**, and a neutral NPC or
 // a closed room never gets that permission. The check drives the real enemy module with a one-cell corridor.
 void test_the_dungeon_o_clock_skeleton_crosses_protected_cells_only_in_open_rooms(void) {
@@ -34816,23 +35205,35 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
 
   // **The three keys are figures and not words** (0.173.0): the face is in the disk, so the line that says the keys say
   // the words is not in the log, and the ink of each key is a shape at its middle —the play triangle 35 x 39 px, the two
-  // bars, the square— and not a blank rectangle. The numbers are the count of level 0 pixels inside the middle of the
+  // bars, the square— and not a blank rectangle. The numbers are the count of inked pixels inside the middle of the
   // key, where a mark of forty-odd pixels and no letter of a word of the fallback paints (docs/30, docs/45, docs/85).
+  // **And the two keys of a day that has not begun are off** (0.2.7): the app said `enabled`, a field the system never
+  // reads, so the three were painted in ink; the pause and the stop are `disabled` now and their figure is drawn in the
+  // `dim` tone (8) of a control that answers nothing (docs/30, docs/94).
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the keys say words"), g_out);
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
   static const char* const kPainted[] = {"start", "pause", "stop"};
   for (size_t key = 0; key < sizeof(kPainted) / sizeof(kPainted[0]); ++key) {
     int inked = 0;
+    int alive = 0;
     for (int i = 0; i < spot_count; ++i) {
       if (strcmp(spots[i].name, kPainted[key]) != 0) continue;
       for (int y = spots[i].y - 22; y <= spots[i].y + 22; ++y) {
         for (int x = spots[i].x - 30; x <= spots[i].x + 30; ++x) {
-          if (glass->level_at(static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y)) == 0) ++inked;
+          const uint8_t level =
+              glass->level_at(static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y));
+          if (level != 15) ++inked;
+          if (level == 0) ++alive;
         }
       }
     }
     TEST_ASSERT_GREATER_THAN_MESSAGE(150, inked, kPainted[key]);
+    if (strcmp(kPainted[key], "start") == 0) {
+      TEST_ASSERT_GREATER_THAN_MESSAGE(150, alive, "the play of a day that has not begun is in ink");
+    } else {
+      TEST_ASSERT_EQUAL_INT_MESSAGE(0, alive, "the pause and the stop of a day that has not begun are off");
+    }
   }
 
   // A control is pressed where the app says it is, and the panel counts in the frame of the page: the point of the view
@@ -34861,6 +35262,15 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
     return false;
   };
 
+  // **A day that has not begun has two dead keys** (0.2.7): the pause and the stop of a day with no mark answer
+  // nothing. The app said `enabled`, a word of its own that the system never reads, so both keys were painted alive
+  // and took the finger (docs/30, docs/94).
+  capture_begin();
+  TEST_ASSERT_TRUE(press("pause"));
+  TEST_ASSERT_TRUE(press("stop"));
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "timeclock: mark "), g_out);
+
   // **The play key opens the day**: a mark of the kind the file names, at the hour of the clock and not at any other.
   capture_begin();
   TEST_ASSERT_TRUE(press("start"));
@@ -34872,6 +35282,16 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   static char marks[256];
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/timeclock/marks.txt", marks, sizeof(marks)),
                            "the mark of the play key is not on the disk");
+  TEST_ASSERT_EQUAL_STRING("2026-11-01|09:00:00|S\n", marks);
+
+  // **And the play key of a day that has begun is dead too** (0.2.7): it opened a second start over the one the day
+  // already has, which is a mark the file keeps and the hours count twice.
+  capture_begin();
+  TEST_ASSERT_TRUE(press("start"));
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "timeclock: mark "), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/timeclock/marks.txt", marks, sizeof(marks)),
+                           "the marks are not on the disk after the dead play key");
   TEST_ASSERT_EQUAL_STRING("2026-11-01|09:00:00|S\n", marks);
 
   // **The same key twice is pause and resume**, which is the one thing the middle key does: it says what the day is.
@@ -37509,9 +37929,17 @@ void test_a_strip_that_closes_its_tabs_draws_its_crosses(void) {
 static const char* g_from = nullptr;
 static bool g_started = false;
 
+// **And `LUNOK_TEST=<start>*` runs a family of cases** (28/12/2026): the dungeon has eighty-odd cases of its own and a
+// process for each of them is a quarter of an hour of boots, so a star at the end of the name asks for every case
+// whose name begins with what is written there. They run in the order of the suite, with the world put back in front
+// of every one, which is what the single case already does.
 static bool runs_now(const char* name) {
   const char* only = getenv("LUNOK_TEST");
-  if (only != nullptr && only[0] != '\0') return strcmp(only, name) == 0;
+  if (only != nullptr && only[0] != '\0') {
+    const size_t len = strlen(only);
+    if (len > 0 && only[len - 1] == '*') return strncmp(only, name, len - 1) == 0;
+    return strcmp(only, name) == 0;
+  }
   if (g_from != nullptr && g_from[0] != '\0') {
     if (!g_started && strcmp(g_from, name) == 0) g_started = true;
     return g_started;
@@ -40824,6 +41252,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_hits_an_animal_npc);
   RUN_TEST(test_the_dungeon_o_clock_walks_to_hit_an_animal_npc);
   RUN_TEST(test_the_dungeon_o_clock_walks_through_a_character);
+  RUN_TEST(test_the_dungeon_o_clock_a_second_tap_stops_the_knight);
+  RUN_TEST(test_the_dungeon_o_clock_the_stairs_keep_the_level_record);
   RUN_TEST(test_the_dungeon_o_clock_taps_the_nearest_free_tile);
   RUN_TEST(test_the_dungeon_o_clock_taps_outside_the_map_and_keeps_the_interface);
   RUN_TEST(test_the_dungeon_o_clock_keeps_a_hidden_character_out_of_the_room);
