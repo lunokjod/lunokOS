@@ -189,6 +189,32 @@ const char* missing_hardware(const char* what) {
   return "asks for hardware this system does not know";
 }
 
+// **The piece of hardware a table hangs from** (1.0.5, docs/40): the same tie `tools/check_permissions.py` checks, and the one
+// that lets a manifest name a table of a piece the app says it lives without (`optional`) and still run where the piece is not
+// (docs/40).
+const char* the_hardware_of_a_table(const char* table) {
+  static const char kTies[][2][16] = {
+      {"a2dp", "a2dp"},   {"lora", "lora"},   {"gps", "gps"},         {"env", "env"},
+      {"camera", "camera"}, {"web", "net_web"}, {"mdns", "net_mdns"}, {"notif", "notifications"},
+      {"launcher", "launcher"}, {"access", "accessibility"}, {"mic", "microphone"},
+  };
+  for (size_t i = 0; i < sizeof(kTies) / sizeof(kTies[0]); ++i) {
+    if (strcmp(table, kTies[i][0]) == 0) return kTies[i][1];
+  }
+  return nullptr;
+}
+
+// **And whether the app said it lives without that piece** (27/12/2026): a table the board does not build is no reason to refuse
+// the page when the hardware of it is in `optional` —the table is simply not there and the app asks `sys.caps()`— (docs/40).
+bool the_table_is_optional(const Entry& entry, const char* table) {
+  const char* hardware = the_hardware_of_a_table(table);
+  if (hardware == nullptr) return false;
+  for (uint32_t i = 0; i < entry.optional_count; ++i) {
+    if (strcmp(entry.optional[i], hardware) == 0) return true;
+  }
+  return false;
+}
+
 // **The manifest, read in one place and judged in another** (1.0.5): `parse` is the body that fills the entry from the text of a manifest, and it is used
 // by two paths —`load`, which is an app of this disk, and `judge`, which is the manifest of an app of the repository that is not there yet.
 // What changes between the two is `on_disk`: an input file that must exist (an app on the disk that cannot start is a
@@ -310,6 +336,17 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
     log_printf(pal::kLogWarn, "APPS", "%s has a list of permissions that is not one", id);
     return false;
   }
+  // **And what it takes advantage of if it is there** (1.0.10): `optional` is read before the tables, because a table whose
+  // hardware is optional is not a reason to refuse the page —the board does not build it and the app asks `sys.caps()`—, and
+  // a broken list is refused like the others because half a list is not the list (docs/40).
+  out.optional[0][0] = '\0';
+  out.optional_count = 0;
+  const lunok::json::Strings optional_read =
+      lunok::json::get_strings(text, len, "optional", out.optional, Entry::kMaxNeeds, out.optional_count, nullptr);
+  if (optional_read != lunok::json::Strings::kOk && optional_read != lunok::json::Strings::kAbsent) {
+    log_printf(pal::kLogWarn, "APPS", "%s has a list of optional hardware that is not one", id);
+    return false;
+  }
   out.tables_here = true;
   out.why_not[0] = '\0';
   if (out.works_here) {
@@ -323,7 +360,7 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
       if (len_one > 0 && len_one < sizeof(one)) {
         memcpy(one, out.permissions + start, len_one);
         one[len_one] = '\0';
-        if (!luabind::offers(one)) {
+        if (!luabind::offers(one) && !the_table_is_optional(out, one)) {
           out.tables_here = false;
           snprintf(out.lacks, sizeof(out.lacks), "%s", one);
           // **La font de so no es diu com una taula** (1.0.5): a person reading `needs the a2dp table and this build has none` does not learn
@@ -351,17 +388,6 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
       lunok::json::get_strings(text, len, "needs", out.needs, Entry::kMaxNeeds, out.needs_count, nullptr);
   if (needs_read != lunok::json::Strings::kOk && needs_read != lunok::json::Strings::kAbsent) {
     log_printf(pal::kLogWarn, "APPS", "%s has a list of needs that is not one", id);
-    return false;
-  }
-  // **And what it takes advantage of if it is there** (1.0.10): `optional` decides nothing in this verdict —an app that declares it runs the same without
-  // this hardware— but it is what makes the card say that the map goes without a receiver, and a broken list is refused like the
-  // others because half a list is not the list (docs/40).
-  out.optional[0][0] = '\0';
-  out.optional_count = 0;
-  const lunok::json::Strings optional_read =
-      lunok::json::get_strings(text, len, "optional", out.optional, Entry::kMaxNeeds, out.optional_count, nullptr);
-  if (optional_read != lunok::json::Strings::kOk && optional_read != lunok::json::Strings::kAbsent) {
-    log_printf(pal::kLogWarn, "APPS", "%s has a list of optional hardware that is not one", id);
     return false;
   }
   out.needs_here = true;

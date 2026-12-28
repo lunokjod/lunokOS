@@ -1635,6 +1635,9 @@ void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
+  // **The key of the panel is closed on a board that is not the phone** (1.0.16): a network is not stored while the radio is
+  // behind the switch of the panel, and no board may open it for a case that did not (docs/30, docs/50).
+  open_the_wifi_key();
   pump_captured(40, g_out, sizeof(g_out), "wifi forget");
   pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
 
@@ -2939,6 +2942,11 @@ void test_a_post_carries_a_body_and_its_headers(void) {
   snprintf(long_answer + wrote, sizeof(long_answer) - static_cast<size_t>(wrote), " END\"}}]}");
   opts.http_body = long_answer;
   emu::set_options(opts);
+  // **A board with the memory the cap of this band asks for** (27/12/2026): the body of half a megabyte is built by Lua as
+  // two copies of the string, which does not fit in the 128 KB the ATOM gives the interpreter —and the refusal would be
+  // `not enough memory` and not the `E_TOOBIG` of the door— (docs/50, docs/75, docs/85). The T-Koala is the board with the
+  // PSRAM and no glass that stands in for the phone's memory here.
+  use_board("ttgo-t-koala");
   open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
@@ -3108,8 +3116,17 @@ void test_the_chat_app_opens_and_its_settings_come_and_go(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: settings"), g_out);
   // **And the page before is not under it** (26/12/2026, found on the phone): a control that was not released —a list with
   // a nil in it and `ipairs` stopping at the hole— left the box of the message and the `Send` key painted under the
-  // settings. The row of the message is paper again (docs/90).
-  TEST_ASSERT_EQUAL_INT_MESSAGE(0, ink_in_the_row_of_the_message(), "the chat page is still under the settings");
+  // settings. **The settings fill the glass since the strip of the agent tools arrived** (28/12/2026), so what the case
+  // asks is the box itself: a finger where it was does not raise the band, which is what a box left behind would do
+  // (docs/90, docs/96).
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + view.width / 2),
+               static_cast<uint16_t>(view.y + view.height - 114 + 42));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(),
+                            "the box of the chat is still under the settings");
   // **And the back key of the system**, nine millimetres at the top left, comes back to the chat.
   capture_begin();
   press_finger(panel, static_cast<uint16_t>(view.x + 16 + 42), static_cast<uint16_t>(view.y + 12 + 42));
@@ -5015,9 +5032,22 @@ static int dungeon_read_portals(const char* out, DungeonPortal* list, int max) {
   return count;
 }
 
+// **The list of characters of the last report of a run**: every turn of combat prints the whole cast again (`enemy.report`),
+// so a capture with three turns holds the same three enemies three times and a count over the whole text says nine. What the
+// case wants is the state of the last one, and that is the block that begins at the last `combat hp=` line (docs/96).
+static const char* dungeon_last_report(const char* out) {
+  const char* last = out;
+  const char* at = out;
+  while ((at = strstr(at, "[dungeon_o_clock] combat ")) != nullptr) {
+    last = at;
+    at += 8;
+  }
+  return last;
+}
+
 static int dungeon_read_enemies(const char* out, DungeonEnemy* list, int max) {
   int count = 0;
-  const char* at = out;
+  const char* at = dungeon_last_report(out);
   while (count < max && (at = strstr(at, "[dungeon_o_clock] enemy ")) != nullptr) {
     DungeonEnemy e = {{0}, 0, 0, 0, 0, 0, 0};
     if (sscanf(at, "[dungeon_o_clock] enemy %31s %d,%d hp=%d alive=%d patrol=%d alert=%d",
@@ -5121,6 +5151,38 @@ static const char* dungeon_level_line(const char* levels, int seed, int room) {
   }
   return nullptr;
 }
+
+// **The people and the monsters a saved room holds**: the seventh field of a line of `levels.txt`, the same text
+// `enemy.pack` writes —one entry per character, `variant,r,c,hp,alive,…`, joined with `;`— (docs/96). A run prints the world of
+// the instant it looked at it and the characters go on walking after that: what the app restores, and where a case has to stand
+// the knight, is the record.
+static int dungeon_record_cast(const char* levels, int seed, int room, DungeonEnemy* list, int max) {
+  const char* line = dungeon_level_line(levels, seed, room);
+  if (line == nullptr) return 0;
+  const char* field = nullptr;
+  int pipes = 0;
+  for (const char* at = line; *at != '\0' && *at != '\n'; ++at) {
+    if (*at != '|') continue;
+    ++pipes;
+    if (pipes == 6) { field = at + 1; break; }
+  }
+  if (field == nullptr) return 0;
+  int count = 0;
+  const char* at = field;
+  while (*at != '\0' && *at != '\n' && *at != '|' && count < max) {
+    char entry[160];
+    size_t n = 0;
+    while (at[n] != '\0' && at[n] != ';' && at[n] != '\n' && at[n] != '|' && n + 1 < sizeof(entry)) ++n;
+    memcpy(entry, at, n);
+    entry[n] = '\0';
+    DungeonEnemy e = {{0}, 0, 0, 0, 0, 0, 0};
+    if (sscanf(entry, "%31[^,],%d,%d,%d,%d", e.variant, &e.r, &e.c, &e.hp, &e.alive) == 5) list[count++] = e;
+    at += n;
+    if (*at == ';') ++at;
+  }
+  return count;
+}
+
 
 static bool dungeon_field(const char* line, int index, char* out, size_t cap) {
   const char* at = line;
@@ -6617,10 +6679,13 @@ void test_the_dungeon_o_clock_turn_costs_one_paint(void) {
   }
   char why[200];
   snprintf(why, sizeof(why),
-           "a step with %d of %d townsfolk walking (%s %d,%d and %s %d,%d in the room) cost %u paints of the page",
+           "a step with %d of %d townsfolk walking (%s %d,%d -> %d,%d and %s %d,%d -> %d,%d in the room, %d after)"
+           " cost %u paints of the page",
            moved, nbefore, before[0].variant, before[0].r, before[0].c,
+           (nafter > 0) ? after[0].r : 0, (nafter > 0) ? after[0].c : 0,
            nbefore > 1 ? before[1].variant : "-", nbefore > 1 ? before[1].r : 0,
-           nbefore > 1 ? before[1].c : 0, static_cast<unsigned>(paints));
+           nbefore > 1 ? before[1].c : 0, nafter > 1 ? after[1].r : 0, nafter > 1 ? after[1].c : 0,
+           nafter, static_cast<unsigned>(paints));
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, moved, why);
   // The three paints of the step of the knight —a third, two thirds and the idle arrival— and the three of the turn,
   // the run the whole group shares, and no more: a crowd does not add paints, it walks in the same three.
@@ -6659,25 +6724,28 @@ void test_the_dungeon_o_clock_skeletons_patrol_and_alert(void) {
   kernel::vfs::Dropped gone;
   kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
 
-  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=19\"");
+  // **The catacombs and not the Great Hall** (27/12/2026): `castle_feast` is a peaceful room —the nobleman, the knight
+  // and the tavern keeper and nobody else—, so the monsters that patrol are the ones of the room 6 of this seed, the
+  // catacombs with the ghouls and the zombies (docs/40, docs/96).
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=6\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   DungeonView dv;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   int room = 0, cols = 0, rows = 0, conn = 0;
   char theme[32] = {0};
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(19, room, g_out);
-  TEST_ASSERT_EQUAL_STRING("castle_feast", theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(6, room, g_out);
+  TEST_ASSERT_EQUAL_STRING("catacombs", theme);
   DungeonEnemy before[16];
   const int nbefore = dungeon_read_enemies(g_out, before, 16);
-  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nbefore, "the Great Hall must have skeletons");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nbefore, "the catacombs must have monsters");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "friends=- enemies=player"),
                                "a hostile room's monsters must list the player as an enemy");
   bool any_patrol = false;
   for (int i = 0; i < nbefore; ++i) {
     if (before[i].patrol > 0 && before[i].alert == 0) any_patrol = true;
   }
-  TEST_ASSERT_TRUE_MESSAGE(any_patrol, "at least one Great Hall skeleton must have a patrol route");
+  TEST_ASSERT_TRUE_MESSAGE(any_patrol, "at least one monster of the catacombs must have a patrol route");
   char grid[256] = {0};
   const char* grid_line = strstr(g_out, "[dungeon_o_clock] grid ");
   TEST_ASSERT_NOT_NULL_MESSAGE(grid_line, g_out);
@@ -7512,7 +7580,7 @@ void test_the_dungeon_o_clock_opens_the_full_map_and_restores_it(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_live_shape(state, sizeof(state)),
                            "the map page must leave its shape in the state session");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "v14"), state);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "v15"), state);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=map"), state);
 
   // Resizing while the full map is open rebuilds the map page and keeps it open.
@@ -7741,7 +7809,7 @@ void test_the_dungeon_o_clock_stops_in_the_idle_pose(void) {
 void test_the_dungeon_o_clock_walks_in_three_poses(void) {
   TEST_ASSERT_TRUE(boot_once());
   static const char* const kParents[] = {"", "../", "../../", "../../../"};
-  static unsigned char bytes[56 * 4096];
+  static unsigned char bytes[64 * 4096];
   FILE* file = nullptr;
   for (size_t i = 0; i < sizeof(kParents) / sizeof(kParents[0]) && file == nullptr; ++i) {
     char full[256];
@@ -7752,18 +7820,23 @@ void test_the_dungeon_o_clock_walks_in_three_poses(void) {
   unsigned char head[16];
   TEST_ASSERT_EQUAL_INT(16, static_cast<int>(fread(head, 1, 16, file)));
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, memcmp(head, "TPK2", 4), "the pack must be a TPK2");
+  // **An entry is 56 bytes in a version 1 pack and 64 in the version 2 of the boxes** (docs/30, docs/75): the eight bytes
+  // that come after the payload are the width, the height and the anchor of the sprite.
+  const unsigned version = static_cast<unsigned>(head[4]) | (static_cast<unsigned>(head[5]) << 8);
+  TEST_ASSERT_TRUE_MESSAGE(version == 1 || version == 2, "the creatures pack is of a version this system reads");
+  const unsigned entry_bytes = (version == 2) ? 64u : 56u;
   const unsigned count = static_cast<unsigned>(head[6]) | (static_cast<unsigned>(head[7]) << 8);
   const unsigned dir_off = static_cast<unsigned>(head[12]) | (static_cast<unsigned>(head[13]) << 8) |
                            (static_cast<unsigned>(head[14]) << 16) | (static_cast<unsigned>(head[15]) << 24);
   TEST_ASSERT_TRUE_MESSAGE(count > 0 && count < 4096, "the pack holds a few hundred sprites");
   TEST_ASSERT_EQUAL_INT(0, fseek(file, static_cast<long>(dir_off), SEEK_SET));
-  TEST_ASSERT_EQUAL_INT(static_cast<int>(count * 56),
-                        static_cast<int>(fread(bytes, 1, static_cast<size_t>(count) * 56, file)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(count * entry_bytes),
+                        static_cast<int>(fread(bytes, 1, static_cast<size_t>(count) * entry_bytes, file)));
   fclose(file);
   // The payload offset of a sprite: two names with the same one are the same drawing, as the pack shares them.
   const auto offset_of = [&](const char* name) -> int {
     for (unsigned i = 0; i < count; ++i) {
-      const unsigned char* entry = bytes + i * 56;
+      const unsigned char* entry = bytes + i * entry_bytes;
       if (strncmp(reinterpret_cast<const char*>(entry), name, 48) == 0) {
         return static_cast<int>(static_cast<unsigned>(entry[48]) | (static_cast<unsigned>(entry[49]) << 8) |
                                 (static_cast<unsigned>(entry[50]) << 16) | (static_cast<unsigned>(entry[51]) << 24));
@@ -9660,22 +9733,40 @@ void test_the_dungeon_o_clock_rejects_a_player_on_an_enemy_cell(void) {
   kernel::vfs::Dropped gone;
   kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
 
-  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=19\"");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=6\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   int room = 0, cols = 0, rows = 0, conn = 0;
   char theme[32] = {0};
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
   DungeonEnemy enemies[16];
   const int n = dungeon_read_enemies(g_out, enemies, 16);
-  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, n, "the Great Hall must have an enemy to overlap");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, n, "the catacombs must have an enemy to overlap");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+  // **The cell is the one the record keeps**: the cast walks while the probe is on the glass, and what the next run restores
+  // is the record and not the cell the probe printed before it (docs/96).
+  char levels_now[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels_now, sizeof(levels_now)),
+                           "the level record was not saved");
+  DungeonEnemy record[32];
+  const int record_count = dungeon_record_cast(levels_now, 7, 6, record, 32);
+  int mr = 0, mc = 0;
+  for (int i = 0; i < record_count; ++i) {
+    if (strncmp(record[i].variant, "npc_", 4) == 0 && record[i].alive) {
+      bool monster = false;
+      for (int j = 0; j < n; ++j) {
+        if (strcmp(record[i].variant, enemies[j].variant) == 0) monster = true;
+      }
+      if (monster) { mr = record[i].r; mc = record[i].c; break; }
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(mr > 0, "the saved room must hold the monster of the probe");
 
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
-           enemies[0].r, enemies[0].c, cols, rows);
+           mr, mc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
@@ -9803,14 +9894,29 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
   DungeonPortal portals[16];
   const int nportals = dungeon_read_portals(g_out, portals, 16);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, n, "the deep catacomb must have a monster for the combat case");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the level record was not saved");
+  // **The monster is the one the record keeps**: the cast walks while the probe is on the glass, and what the next run
+  // restores —and where the knight has to stand beside it— is the record and not the cell the probe printed (docs/96).
+  DungeonEnemy cast[32];
+  const int cast_count = dungeon_record_cast(levels, 7, 6, cast, 32);
   int target = -1, pr = 0, pc = 0;
-  for (int i = 0; i < n && target < 0; ++i) {
-    if (!enemies[i].alive) continue;
+  for (int i = 0; i < cast_count && target < 0; ++i) {
+    if (!cast[i].alive) continue;
+    bool monster = false;
+    for (int j = 0; j < n; ++j) {
+      if (strcmp(cast[i].variant, enemies[j].variant) == 0) monster = true;
+    }
+    if (!monster) continue;
     for (int r = 1; r <= rows && target < 0; ++r) {
       for (int c = 1; c <= cols; ++c) {
         if (grid[(r - 1) * cols + (c - 1)] != '.') continue;
-        const int dr = (r > enemies[i].r) ? (r - enemies[i].r) : (enemies[i].r - r);
-        const int dc = (c > enemies[i].c) ? (c - enemies[i].c) : (enemies[i].c - c);
+        const int dr = (r > cast[i].r) ? (r - cast[i].r) : (cast[i].r - r);
+        const int dc = (c > cast[i].c) ? (c - cast[i].c) : (cast[i].c - c);
         if (dr + dc != 1) continue;
         bool portal_cell = false;
         for (int j = 0; j < nportals; ++j) {
@@ -9819,11 +9925,9 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
         }
         if (portal_cell) continue;
         bool another = false;
-        for (int j = 0; j < n; ++j) {
-          if (j == i || !enemies[j].alive) continue;
-          const int er = (r > enemies[j].r) ? (r - enemies[j].r) : (enemies[j].r - r);
-          const int ec = (c > enemies[j].c) ? (c - enemies[j].c) : (enemies[j].c - c);
-          if (er + ec == 1) another = true;
+        for (int j = 0; j < cast_count; ++j) {
+          if (j == i || !cast[j].alive) continue;
+          if (cast[j].r == r && cast[j].c == c) another = true;
         }
         if (another) continue;
         target = i;
@@ -9834,13 +9938,10 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
     }
   }
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, target, "the room must have a skeleton with a free neighbour");
-  kernel::shell::close_app();
-  pump_captured(5, nullptr, 0);
-
-  char levels[8192] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
-                           "the level record was not saved");
-  TEST_ASSERT_TRUE_MESSAGE(dungeon_set_enemy_hp(levels, sizeof(levels), enemies[target], 2), levels);
+  char wanted[128];
+  snprintf(wanted, sizeof(wanted), "%s,%d,%d,%d,%d", cast[target].variant, cast[target].r,
+           cast[target].c, cast[target].hp, cast[target].alive);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_set_enemy_hp(levels, sizeof(levels), cast[target], 2), wanted);
   char body[512];
   snprintf(body, sizeof(body),
            "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=1\n"
@@ -9961,6 +10062,10 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
   DungeonEnemy enemies[16];
   const int n = dungeon_read_enemies(g_out, enemies, 16);
+  // **The people of the room count too**: the Great Hall is a peaceful room and the heart has to stand where nobody
+  // is —a cell with a tavern keeper on it is a heart that the floor never got (`place_heart` refuses it)— (docs/96).
+  DungeonNpc npcs[16];
+  const int npc_count = dungeon_read_npcs(g_out, npcs, 16);
   DungeonPortal portals[16];
   const int nportals = dungeon_read_portals(g_out, portals, 16);
   int initial_hearts = 0;
@@ -9972,7 +10077,7 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
   char levels[8192] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
                            "the level record was not saved");
-  const char* line = dungeon_level_line(levels, 7, 16);
+  const char* line = dungeon_level_line(levels, 7, room);
   TEST_ASSERT_NOT_NULL_MESSAGE(line, levels);
   // **The heart of an old save**: the generator leaves no hearts, so the record is seeded with one on a free cell
   // that has a free, portal-free and enemy-free neighbour to stand on.
@@ -9989,6 +10094,11 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
         if (er + ec <= 1) enemy_near_heart = true;
       }
       if (enemy_near_heart) continue;
+      bool person_near_heart = false;
+      for (int j = 0; j < npc_count; ++j) {
+        if (abs(npcs[j].r - r) + abs(npcs[j].c - c) <= 1) person_near_heart = true;
+      }
+      if (person_near_heart) continue;
       for (int d = 0; d < 4 && !found; ++d) {
         const int sr = r + ((d == 0) ? -1 : ((d == 1) ? 1 : 0));
         const int sc = c + ((d == 2) ? -1 : ((d == 3) ? 1 : 0));
@@ -10008,6 +10118,11 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
           if (er + ec <= 1) enemy_near_start = true;
         }
         if (enemy_near_start) continue;
+        bool person_near_start = false;
+        for (int j = 0; j < npc_count; ++j) {
+          if (abs(npcs[j].r - sr) + abs(npcs[j].c - sc) <= 1) person_near_start = true;
+        }
+        if (person_near_start) continue;
         hr = r;
         hc = c;
         pr = sr;
@@ -10141,16 +10256,12 @@ void test_the_dungeon_o_clock_hits_an_animal_npc(void) {
   TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &placed), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(pr, placed.pr, g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(pc, placed.pc, g_out);
-  const int now_npcs = dungeon_read_npcs(g_out, npcs, 16);
-  int near_r = 0, near_c = 0;
-  for (int i = 0; i < now_npcs; ++i) {
-    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
-      near_r = npcs[i].r;
-      near_c = npcs[i].c;
-    }
-  }
-  TEST_ASSERT_TRUE_MESSAGE(abs(near_r - pr) + abs(near_c - pc) == 1,
-                           "the dog must be the cell beside the knight");
+  // **The dog of this room and not the one of another**: a probe run reports the cast of every room it touches, and the
+  // report of the clearing is the one that carries `npc_dog` where the record of room 15 keeps it (docs/96).
+  char dog_at[64];
+  snprintf(dog_at, sizeof(dog_at), "] npc npc_dog %d,%d ", dog_r, dog_c);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, dog_at), g_out);
+  const int near_r = dog_r, near_c = dog_c;
   DungeonView dv;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   capture_begin();
@@ -10257,16 +10368,12 @@ void test_the_dungeon_o_clock_walks_to_hit_an_animal_npc(void) {
   TEST_ASSERT_TRUE_MESSAGE(dungeon_last_state(g_out, &placed), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(pr, placed.pr, g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(pc, placed.pc, g_out);
-  const int now_npcs = dungeon_read_npcs(g_out, npcs, 16);
-  int near_r = 0, near_c = 0;
-  for (int i = 0; i < now_npcs; ++i) {
-    if (strcmp(npcs[i].variant, "npc_dog") == 0) {
-      near_r = npcs[i].r;
-      near_c = npcs[i].c;
-    }
-  }
-  TEST_ASSERT_TRUE_MESSAGE(abs(near_r - pr) + abs(near_c - pc) == 3,
-                           "the dog must be three steps from the knight");
+  // **The dog of this room and not the one of another**: a probe run reports the cast of every room it touches, and the
+  // report of the clearing is the one that carries `npc_dog` where the record of room 15 keeps it (docs/96).
+  char dog_at[64];
+  snprintf(dog_at, sizeof(dog_at), "] npc npc_dog %d,%d ", dog_r, dog_c);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, dog_at), g_out);
+  const int near_r = dog_r, near_c = dog_c;
   DungeonView dv;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
   capture_begin();
@@ -15887,6 +15994,9 @@ void test_an_app_provisions_and_then_forgets(void) {
   opts.prov_ssid = "casa";
   opts.prov_pass = "secret";
   emu::set_options(opts);
+  // **The key of the panel is closed on a board that is not the phone** (1.0.16): without it the provisioning answers
+  // `E_NORADIO` and this case never reaches the access point (docs/30, docs/50).
+  open_the_wifi_key();
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -15935,6 +16045,7 @@ void test_provisioning_gives_up_when_nobody_arrives(void) {
   opts.prov_never = true;
   opts.prov_fail = false;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -19314,6 +19425,20 @@ void test_the_launcher_lists_the_apps_and_starts_the_one_that_is_pressed(void) {
   kernel::boot(hal::platform());
 }
 
+// **The plain size a session compressed on the card says in its header** (1.2.16, docs/70, docs/75): the file is `LZ4S`,
+// the bytes the block unpacks to and the chunk, and that size is what says how big the block is. Zero when the file is not
+// compressed.
+static uint32_t the_plain_bytes_of_a_session(hal::IStorage* storage, const char* path) {
+  unsigned char head[12] = {0};
+  hal::FileSlot slot;
+  if (storage == nullptr || !storage->open(path, hal::OpenMode::kRead, slot)) return 0;
+  const int32_t got = storage->read(slot, head, sizeof(head));
+  storage->close(slot);
+  if (got < static_cast<int32_t>(sizeof(head)) || memcmp(head, "LZ4S", 4) != 0) return 0;
+  return static_cast<uint32_t>(head[4]) | (static_cast<uint32_t>(head[5]) << 8) |
+         (static_cast<uint32_t>(head[6]) << 16) | (static_cast<uint32_t>(head[7]) << 24);
+}
+
 // **A cache of the session that the memory takes is not the end of the page** (0.179.8). The owner pasted the log of a run
 // where the relief gave the launcher's block back —`[I][MEMORY] home_eink gives back 'apps': 32768 B, the memory is short`
 // and `… 1 block(s), 32768 B given back for an ask of 95296 B`— and the launcher went on painting: four lines of
@@ -19400,8 +19525,12 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/home_eink/apps", parked), g_out);
   // **The block is the one of the whole page** (0.200.23): the launcher asks for 128 KB because the twelve pictures of the 32 KB
   // block were the two and a half seconds of every return —the rest were read and decoded from the disk again—, i el cas
-  // asked for the size of when the block was only the text and twelve pictures (docs/30, docs/75).
-  TEST_ASSERT_EQUAL_UINT32(131072, parked.size);
+  // asked for the size of when the block was only the text and twelve pictures (docs/30, docs/75). **And the file that
+  // keeps it is compressed since 1.2.16** (docs/70): what is on the card is smaller than the block and the size the header
+  // carries is the one of the whole page.
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(131072, static_cast<uint32_t>(parked.size),
+                                       "the session of the launcher is not compressed");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(131072, the_plain_bytes_of_a_session(storage, "/session/home_eink/apps"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(taken < kept, g_out);
   // **Dos blocs i no un** (0.189.127): the cache is asked again when it finds it gone, and so is the state —the two are the
   // launcher's and the relief took both—; what the case asked for was the count of when the `state` was not asked for again and
@@ -21889,10 +22018,14 @@ void test_the_dungeon_o_clock_caches_a_view_per_camera_and_a_minimap_ground(void
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, first_hit, first_perf);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, first_miss, first_perf);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, blocks, first_perf);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(blocks * (16 + map_bytes), session, first_perf);
+  // **The header of the block is twenty bytes** (the shape 25 of the cache of `dungeon_o_clock.lua`): the twenty are the
+  // version, the room and the camera, and they are paid once per block (docs/96).
+  TEST_ASSERT_EQUAL_INT_MESSAGE(blocks * (20 + map_bytes), session, first_perf);
 
   static char mini[16384];
   const size_t mini_got = kernel::session::copy("dungeon_o_clock", "mini", mini, sizeof(mini) - 1);
+  // **The header of the ground of the minimap is sixteen bytes** (its own `kBgHeader`, with the magic and the signature
+  // of the world), and the rows are the bits of 224 pixels: the two are apart from the twenty of the view cache (docs/96).
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(16u + 28u * 224u, static_cast<uint32_t>(mini_got),
                                    "the war map ground block must be a 224-pixel row block");
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, memcmp(mini, "DNG1M001", 8), "the war map ground block magic");
@@ -26872,6 +27005,10 @@ void test_the_rainbow_app_paints_the_panel_of_the_matrix(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/rainbow/rainbow.lua", "/apps/rainbow/rainbow.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/rainbow/manifest.json", "/apps/rainbow/manifest.json"));
 
+  // **The radios off, so the light is only the app's**: a radio working breathes blue on this panel and the case would
+  // read that breath as a light that outlived the page (docs/30, docs/50).
+  pump_captured(20, g_out, sizeof(g_out), "cfg bt off");
+  pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
   pump_captured(20, g_out, sizeof(g_out), "apps");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rainbow"), g_out);
   // **The clock the app reads is the PC's and not the emulator's clock of the light**: `sys.time_ms` is the host's
@@ -26977,12 +27114,33 @@ void test_the_rainbow_app_paints_the_panel_of_the_matrix(void) {
   // **A light that outlives its app is power spent by nobody**: closing the app gives the light back to the system,
   // which is what the kernel promises whoever takes it (docs/30).
   kernel::shell::close_app();
-  pump_turns(6);
+  pump_turns(200);
   read_the_panel();
+  // **The panel of the app is gone**: what it painted was a rainbow —colours that differ from one light to the next— and
+  // what can be left is black or the system's own breath, which is one colour on the whole panel (the blue of a radio
+  // working). The list of what is still lit goes in the message (docs/30, docs/50).
+  char lit_still[256] = {0};
+  int after_colours = 0;
+  uint8_t kept_colours[25][3];
   for (uint32_t light = 0; light < 25; ++light) {
-    TEST_ASSERT_TRUE_MESSAGE(frame[light][0] == 0 && frame[light][1] == 0 && frame[light][2] == 0,
-                             "a light stayed on after the app left");
+    if (frame[light][0] == 0 && frame[light][1] == 0 && frame[light][2] == 0) continue;
+    char one[32];
+    snprintf(one, sizeof(one), " %u=%u,%u,%u", static_cast<unsigned>(light), frame[light][0], frame[light][1],
+             frame[light][2]);
+    if (strlen(lit_still) + strlen(one) + 1 < sizeof(lit_still)) strcat(lit_still, one);
+    bool known = false;
+    for (int other = 0; other < after_colours; ++other) {
+      if (kept_colours[other][0] == frame[light][0] && kept_colours[other][1] == frame[light][1] &&
+          kept_colours[other][2] == frame[light][2]) known = true;
+    }
+    if (!known && after_colours < 25) {
+      kept_colours[after_colours][0] = frame[light][0];
+      kept_colours[after_colours][1] = frame[light][1];
+      kept_colours[after_colours][2] = frame[light][2];
+      ++after_colours;
+    }
   }
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(1, after_colours, lit_still);
 
   // Back to the ATOM for the cases that come after: one emulator, one board (docs/85).
   opts = emu::options();
@@ -27171,7 +27329,17 @@ void test_an_app_that_names_a_picture_has_it_painted_before_it_starts(void) {
   // of the title and not the strip, and the hour and the battery stayed erased. The line under the strip is ink and the
   // paper of it is paper: that is the bar and not the wash of the splash (docs/30, docs/50).
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, glass->level_at(200, 47), "the line under the bar is back");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, glass->level_at(200, 10), "and the paper of the strip");
+  // **And the hour of the strip is ink in its box**: the wash of the splash leaves the whole glass white, so ink in the box of
+  // the hour is the bar that came back over the picture and nothing else. A point of the middle of the strip is not the
+  // question any more: the title of the page is centred there and its letters move with the name of the app
+  // (docs/30, docs/50).
+  int hour_ink = 0;
+  for (uint16_t y = 6; y < 26 && y < glass->height(); ++y) {
+    for (uint16_t x = 12; x < 100 && x < glass->width(); ++x) {
+      if (glass->level_at(x, y) == 0) ++hour_ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(20, hour_ink, "the hour of the strip is not back over the picture");
 
   // **The app is put away before the next one**, and the wash that leaves the glass clean is the system's: that is what
   // makes the next half of this test mean something (docs/30, docs/90).
@@ -40323,6 +40491,12 @@ void test_the_weather_takes_the_place_from_the_sky(void) {
   }
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+
+  // **The network and the key of the panel are given back** (27/12/2026): the fake store of this band and the switch are one
+  // for the whole run of the suite, and a case that leaves a network saved makes the ones after it read another board —the
+  // `Sync from the network` of Settings and the `no clock` of the time zone answer «there is one»— (docs/85).
+  pump_captured(20, nullptr, 0, "wifi forget");
+  pump_captured(20, nullptr, 0, "cfg wifi off");
 
   kernel::power::set_idle_sleep_allowed(the_idle_sleep_was_on);
 

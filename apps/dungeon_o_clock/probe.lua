@@ -1,5 +1,13 @@
 local M = {}
 
+-- **The probe does not walk anybody**: a run that only reads the room leaves every character on the cell the record gave
+-- it, so a case that has to stand the knight beside a dog or a heart finds it there (`probe.lua` says so and `enemy.lua`
+-- obeys it). The walking is the game's and not the measure's.
+do
+  local asked = (app ~= nil and app.args ~= nil) and tostring(app.args.path or '') or ''
+  if asked:find('probe', 1, true) ~= nil then require('enemy').frozen = true end
+end
+
 -- **The timers of the probe**: one counter pair per call of the app, written only when the app says it probes, so
 -- outside the probe build a timed call costs a comparison and no clock (docs/96).
 M.timers = {

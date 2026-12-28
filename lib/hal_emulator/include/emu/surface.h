@@ -17,6 +17,10 @@ namespace emu {
 class MemorySurface : public hal::ISurface {
  public:
   MemorySurface(uint16_t width, uint16_t height);
+  // **The glass born again with the frame the run asks for** (27/12/2026): the panel is one object for the whole run and the
+  // page of the phone —`--glass 1422 640`— is bigger than the Paper's 960 × 540, so a run that changes the frame gets the
+  // two buffers made again and the pixels of the old one go. False when the frame is the one it has (docs/85).
+  bool reshape(uint16_t width, uint16_t height);
 
   uint16_t width() const override { return width_; }
   uint16_t height() const override { return height_; }

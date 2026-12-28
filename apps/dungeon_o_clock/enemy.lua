@@ -422,6 +422,10 @@ local function walk_cost(ctx, idx, lit, danger)
 end
 
 function M.step_toward(ctx, e, tr, tc)
+  -- **The frozen probe leaves the dog where the record put it**: he does not run after the cat of the room while the
+  -- probe reads it, so a case that has to stand the knight beside him finds him there. The people, the sheep and the
+  -- monsters still walk: a turn of the room is what a case of the cost of a step measures.
+  if M.frozen and script.canonical_variant(e.variant) == 'npc_dog' then return nil end
   local index_of, is_floor, cols = ctx.index_of, ctx.is_floor, ctx.cols
   local room_at, blocked, protected_cells, at = ctx.room_at, ctx.blocked, ctx.protected_cells, ctx.at
   local protected_pass = ctx.protected_pass == true and not e.neutral

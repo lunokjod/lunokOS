@@ -5163,11 +5163,12 @@ ui.present()
 **An icon with the name below it, in pages.** It is the widget of a menu of things: **the mark in the box is what is
 recognised at a glance and the name is what confirms it**, and that is why a menu of apps is a grid and not a list.
 
-- **The page follows the cursor**: the app gives the whole list (**64 cells at most**) and **never turns a page**; the foot
+- **The page follows the cursor**: the app gives the whole list (**96 cells at most**) and **never turns a page**; the foot
   says where it is (`2 / 3`) in the `dim` tone, and the pass is the same as a list's.
 - **And the ceiling is what the disk fits** (1.1.43): `ui.icon_grid` takes the whole list, that is, `kMaxGridItems` is the
   number of apps a launcher can show. It was forty-eight and the disk had fifty-five: what the owner saw was **a blank
-  launcher** (*"the app hangs"*). Now they are **sixty-four** and there is a case,
+  launcher** (*"the app hangs"*). They were sixty-four and the disk reached **sixty-six** with the four apps of the phone, so
+  since 27/12/2026 they are **ninety-six**, and there is a case,
   `test_the_ceiling_of_the_grid_holds_every_app_of_the_disc`, that **counts the apps of `apps/index.txt`** and asks the
   ceiling to hold all of them: the fifty-sixth one is found by nobody without the case saying the number has to move
   (docs/40, docs/75, docs/90).
@@ -5176,7 +5177,7 @@ recognised at a glance and the name is what confirms it**, and that is why a men
   **a grid of forty-nine cells wrote outside the table** and the page counter that was on top was left at zero: **no cell
   was placed** and the launcher of a board with more than forty-eight apps came out **blank**. It was the day two more apps
   on the disk —`contacts` and `energy`, which until then was refused— passed it (the owner: *"the app hangs"*). The ceiling
-  is now **sixty-four** and the number is bounded at the start of the function, which is the place where it cannot be
+  is now **ninety-six** and the number is bounded at the start of the function, which is the place where it cannot be
   forgotten (docs/75, docs/90).
 - **Two signals as in the calendar**: the `marked` cell is **inverted** (the icon's box turns to ink and the mark to paper)
   and the cell where the dial is carries **the ring** inside the cell.

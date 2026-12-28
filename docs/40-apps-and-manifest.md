@@ -238,12 +238,14 @@ Validation rules, all with a clear error and the field name:
   the rule of the other side —a requested hardware has to have its table— is the one that ties it. Up to 1.1.34 this line
   said `sensors → env`, and what it did was make `energy` ask for a sensor it does not use and end up refused on five of the six
   boards, the T5S3 included.
-- **And what it uses if it is there is not called `needs` but `optional`** (1.0.10): a list of the same kind that **decides nothing**.
-  `runs_here` does not look at it, `needs_here` does not count it and the sheet says it apart from what the page asks for, because what a
-  person has to know is that the app goes the same without it. The first that carries it is `map`, which uses the receiver if the board
-  has one and, if not, opens at Plaça de Catalunya and lets itself be moved with the finger (the owner: *"The app can use GPS, but it is
-  optional"*). A name that is not of this system, or one that is already in `needs`, is refused: saying the same thing twice in two
-  ways is a sheet that cannot be read (docs/40, docs/50).
+- **And what it uses if it is there is not called `needs` but `optional`** (1.0.10): a list of the same kind that **decides nothing about
+  the board**: `runs_here` does not look at it, `needs_here` does not count it and the sheet says it apart from what the page asks for,
+  because what a person has to know is that the app goes the same without it. The first that carries it is `map`, which uses the receiver
+  if the board has one and, if not, opens at Plaça de Catalunya and lets itself be moved with the finger (the owner: *"The app can use
+  GPS, but it is optional"*). **And it does decide the verdict of the table** (27/12/2026): a table whose hardware is in `optional` is not a
+  reason to refuse the page —the table is simply not built, the app asks `sys.caps()` and takes the other path—, which is what lets
+  `weather` name `gps` in `permissions` and still run on the five boards without a receiver. A name that is not of this system, or one
+  that is already in `needs`, is refused: saying the same thing twice in two ways is a sheet that cannot be read (docs/40, docs/50).
 - **`esp32dev` is a bare board and not a wildcard.** It carries no button, so an app
   that **needs** keys has to name them by name (`m5stack-atom`, `m5stack-paper`) and cannot
   say `esp32`: the manifest says where the app **runs**, and the whole family would include a board with
@@ -378,7 +380,9 @@ And the machine is made with those and nothing else. Three things this means, an
 - **A permission this band cannot make is an app that does not run here.** `a2dp` is only there where the chip has a
   sound source, `lora` where there is a radio, `hand` and `gps` where the service is; and a name this system does not know
   is not invented either. That app **does not appear in the list** —neither in `apps` nor in the launcher grid— and `run`
-  refuses it with the reason (`elise needs the a2dp table and this build has none`). It is not the same case as an app
+  refuses it with the reason (`elise needs the a2dp table and this build has none`). **Unless the hardware of that table is
+  in `optional`** (27/12/2026): then the table is not built and the app runs all the same, which is what `weather` does
+  with `gps`. It is not the same case as an app
   from another board, which is listed with its warning: there there is something a person can do the day they
   flash that band, and here there is nothing to do.
 

@@ -61,6 +61,30 @@ MemorySurface::MemorySurface(uint16_t width, uint16_t height)
   alloc_ink();
 }
 
+// **The frame the run asks for, when it is not the one of this glass** (27/12/2026): one object for the whole run and the
+// page of the phone is bigger than the Paper's, so the buffers are made again and the panel comes up white, with no
+// rotation and no paint owed (docs/85).
+bool MemorySurface::reshape(uint16_t width, uint16_t height) {
+  if (width == 0 || height == 0) return false;
+  if (panel_w_ == width && panel_h_ == height) return false;
+  free(bits_);
+  bits_ = nullptr;
+  panel_w_ = width;
+  panel_h_ = height;
+  width_ = width;
+  height_ = height;
+  stride_ = static_cast<uint16_t>(width / 2);
+  rotation_ = 0;
+  resting_ = false;
+  style_ = emu::options().flush;
+  const size_t bytes = static_cast<size_t>(stride_) * height_;
+  bits_ = static_cast<uint8_t*>(calloc(bytes, 1));
+  if (bits_ != nullptr) memset(bits_, 0xFF, bytes);
+  alloc_ink();
+  reset_damage();
+  return true;
+}
+
 // **The two buffers of the ink**, only when the model is on: what the glass shows and how dirty it is,
 // four bits each, the same packing as the image (docs/85).
 void MemorySurface::alloc_ink() {
@@ -617,7 +641,10 @@ MemorySurface* memory_surface() {
   const Options& opts = options();
   const uint16_t width = (opts.glass_w > 0) ? static_cast<uint16_t>(opts.glass_w) : kPanelWidth;
   const uint16_t height = (opts.glass_h > 0) ? static_cast<uint16_t>(opts.glass_h) : kPanelHeight;
-  static MemorySurface panel(width, height);
+  static MemorySurface panel(kPanelWidth, kPanelHeight);
+  // **And the frame is the one the run has now** (27/12/2026): the panel is one object for the whole run, and the cases that
+  // ask for another glass —the page of the phone— were left with the 960 × 540 of the first one (docs/85).
+  panel.reshape(width, height);
   return &panel;
 }
 
