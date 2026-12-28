@@ -4,6 +4,8 @@
 
 #include <string.h>
 
+#include <mutex>
+
 #include "emu/model.h"
 #include "hal/hal.h"
 #include "pal/pal.h"
@@ -34,6 +36,9 @@ uint32_t g_dropped = 0;
 bool g_enabled = false;
 bool g_asked = false;
 NotificationsBridge g_bridge = {};
+// **The listener of the phone writes and the kernel reads** (28/12/2026): the queue and the shade are threads of two
+// worlds, and a `Notification` is big enough to be read half updated (docs/50, docs/85).
+std::mutex g_lock;
 
 void copy_into(char* out, size_t cap, const char* text) {
   if (out == nullptr || cap == 0) return;
@@ -89,6 +94,7 @@ int64_t the_epoch_ms() {
 class TheNotifications : public hal::INotifications {
  public:
   hal::NotificationCaps caps() const override {
+    std::lock_guard<std::mutex> hold(g_lock);
     hal::NotificationCaps out;
     out.present = true;
     out.enabled = g_enabled;
@@ -98,6 +104,7 @@ class TheNotifications : public hal::INotifications {
   }
 
   bool next(hal::Notification& out) override {
+    std::lock_guard<std::mutex> hold(g_lock);
     if (g_count == 0) return false;
     out = g_queue[g_first].one;
     g_queue[g_first].used = false;
@@ -108,6 +115,7 @@ class TheNotifications : public hal::INotifications {
 
   int list(hal::Notification* out, int cap) override {
     if (g_bridge.list != nullptr) return g_bridge.list(out, cap);
+    std::lock_guard<std::mutex> hold(g_lock);
     // **The newest first**: a shade is read from the top, and the last one that arrived is the one a person looks for.
     int made = 0;
     for (int i = g_shade_count - 1; i >= 0; --i) {
@@ -118,6 +126,7 @@ class TheNotifications : public hal::INotifications {
   }
 
   void forget() override {
+    std::lock_guard<std::mutex> hold(g_lock);
     g_first = 0;
     g_count = 0;
     for (int i = 0; i < kQueue; ++i) g_queue[i].used = false;
@@ -147,6 +156,7 @@ void post_notification(const char* app, const char* label, const char* title, co
 }
 
 void post_notification(const hal::Notification& one, bool removed) {
+  std::lock_guard<std::mutex> hold(g_lock);
   ++g_posted;
   hal::Notification kept = one;
   kept.when_ms = (kept.when_ms > 0) ? kept.when_ms : the_epoch_ms();
@@ -167,13 +177,23 @@ void post_notification(const hal::Notification& one, bool removed) {
   ++g_count;
 }
 
-void set_notifications_enabled(bool on) { g_enabled = on; }
+void set_notifications_enabled(bool on) {
+  std::lock_guard<std::mutex> hold(g_lock);
+  g_enabled = on;
+}
 
-bool notifications_enabled() { return g_enabled; }
+bool notifications_enabled() {
+  std::lock_guard<std::mutex> hold(g_lock);
+  return g_enabled;
+}
 
-bool notifications_asked() { return g_asked; }
+bool notifications_asked() {
+  std::lock_guard<std::mutex> hold(g_lock);
+  return g_asked;
+}
 
 void forget_notifications() {
+  std::lock_guard<std::mutex> hold(g_lock);
   g_first = 0;
   g_count = 0;
   g_posted = 0;

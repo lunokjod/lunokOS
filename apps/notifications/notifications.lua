@@ -276,8 +276,14 @@ local function give_back()
     sheet:release()
     sheet = nil
   end
-  title = nil
-  count_label = nil
+  if title ~= nil then
+    title:release()
+    title = nil
+  end
+  if count_label ~= nil then
+    count_label:release()
+    count_label = nil
+  end
 end
 
 -- **A row of the list**: the app and the hour, the title and the text. Each one is a `ui.label` inside a `ui.list_entry`,
@@ -548,7 +554,10 @@ local function show_the_list(force)
   return true
 end
 
-local function close_the_detail()
+-- **A page that goes by itself gives the view back** (28/12/2026): the detail was pushed when it opened, so closing it
+-- without the gesture of the system has to pop the same view or the next one pushes a second depth (docs/30).
+local function close_the_detail(pop)
+  if pop then app.view_pop() end
   open_id = nil
   open_text = ''
   open_top = 0
@@ -578,7 +587,7 @@ local function refresh(force)
     -- phone that has stopped talking: the list says that instead (docs/30, docs/85).
     local one = enabled and find_in_shade(open_id) or nil
     if one == nil then
-      close_the_detail()
+      close_the_detail(true)
       return true
     end
     -- **The page is painted again only when the notification says something else**: a second that changed nothing costs
@@ -629,6 +638,7 @@ function on_resize(w, h)
       build_detail(one)
     else
       open_id = nil
+      app.view_pop()
       show_the_list(true)
     end
   else

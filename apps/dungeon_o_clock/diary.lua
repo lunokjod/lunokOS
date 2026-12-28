@@ -94,8 +94,13 @@ function M.note(text, key)
   -- **The canonical hour of the board** is what the page says of every line: it is not an invented time of the day,
   -- it is the office that is ringing (`minimap.hour`, 1..8), and a board without one writes no hour at all.
   local hour = (M.mini ~= nil and M.mini.hour ~= nil and M.mini.hour > 0) and M.mini.hour or nil
-  M.entries[#M.entries + 1] = { day = day, hour = hour,
-                                text = tostring(text):gsub('[;|\n\r]', ','):sub(1, kTextMax) }
+  local row = tostring(text):gsub('[;|\n\r]', ','):sub(1, kTextMax)
+  -- **The same sentence the same day is written once** (28/12/2026): the marks of `seen` live in memory and are
+  -- gone when a save comes back, so the same person spoken to again wrote his line twice (docs/30).
+  for i = #M.entries, 1, -1 do
+    if M.entries[i].day == day and M.entries[i].text == row then return false end
+  end
+  M.entries[#M.entries + 1] = { day = day, hour = hour, text = row }
   while #M.entries > kEntriesMax do table.remove(M.entries, 1) end
   return true
 end
@@ -133,6 +138,22 @@ function M.save_line()
   for uid in pairs(M.known) do seats[#seats + 1] = tostring(uid) end
   table.sort(seats)
   return 'diary=' .. table.concat(rows, ';') .. '\nknown=' .. table.concat(seats, ',')
+end
+
+-- **The shape of the book as a person left it** (28/12/2026): the tab, the day and the page travel in the `state`
+-- session of the page with the rest of the view (docs/30).
+function M.shape()
+  return tostring(M.mode or 'day') .. '|' .. tostring(M.day or '') .. '|' .. tostring(M.page or 1) .. '|' ..
+    tostring(M.year or '') .. '|' .. tostring(M.month or '')
+end
+
+function M.restore(text)
+  local mode, day, page, year, month = tostring(text or ''):match('^(%a+)|(%d*)|(%d+)|(%d*)|(%d*)$')
+  if mode == 'day' or mode == 'index' or mode == 'calendar' then M.mode = mode end
+  if tonumber(day) ~= nil then M.day = tonumber(day) end
+  if tonumber(page) ~= nil and tonumber(page) >= 1 then M.page = tonumber(page) end
+  if tonumber(year) ~= nil then M.year = tonumber(year) end
+  if tonumber(month) ~= nil then M.month = tonumber(month) end
 end
 
 function M.load_save(v)
@@ -444,7 +465,8 @@ function M.open(mini, W, H, margin, keep, save, fast, wait, release, quiet, prob
   M.W, M.H = W, H
   mini.diary_view = true
   local days = M.days()
-  M.mode, M.page = 'day', 1
+  if M.mode ~= 'day' and M.mode ~= 'index' and M.mode ~= 'calendar' then M.mode = 'day' end
+  if M.page == nil or M.page < 1 then M.page = 1 end
   if M.day == nil and #days > 0 then M.day = days[#days] end
   save()
   M.show(keep, mini, W, H, margin)

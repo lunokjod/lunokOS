@@ -407,7 +407,7 @@ local function build()
   y = y + kGap
 
   -- **And the counters of the system about Lua**, at scale 3: they are the second line of the page (docs/93).
-  local title = a_label(kMargin, y, inner, kSmallScale, 'left', 4)
+  local title = a_label(kMargin, y, inner, kSmallScale, 'left', 0)
   if title ~= nil then title.text = 'Lua since the boot \183 mean' end
   y = y + ui.line_height(kSmallScale) + 2
   for i = 1, #kMeters do

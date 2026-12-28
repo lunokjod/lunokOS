@@ -34,8 +34,7 @@ import org.libsdl.app.SDLActivity;
 // phone, read by `BatteryManager` and handed to the emulator through `nativeBattery`.
 public class MainActivity extends SDLActivity {
     private static final String BOARD = "android-device";
-    private static final int REQUEST_LOCATION = 1;
-    private static final int REQUEST_MICROPHONE = 2;
+    private static final int REQUEST_PERMISSIONS = 1;
     // The pixels per millimetre of the system's page (docs/93): 540 x 960 px is the 4.7 inches of
     // the e-ink glass. A board's page is measured with this ruler and the phone gives its own
     // millimetres, so an app drawn for the sheet keeps its physical size on the screen.
@@ -83,20 +82,20 @@ public class MainActivity extends SDLActivity {
         // **And the microphone of the phone** (27/12/2026): the sound a person speaks, which the key of the Chat records
         // and posts to the speech service (docs/85, docs/86).
         nativeMicInit();
-        // **The GNSS of the phone needs the location permission**: Android asks the person once and,
-        // without the answer, neither the position nor the NMEA sentences are given (docs/85).
-        if (!HostGps.hasPermission()) {
-            requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION},
-                    REQUEST_LOCATION);
-        }
-        // **And the microphone needs its permission too** (27/12/2026): without `RECORD_AUDIO` the recorder opens
-        // nothing, so the question is asked with the one of the location and the key of the chat says why if it is not
-        // given (docs/85, docs/86).
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !HostAudio.allowed()) {
-            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO},
-                    REQUEST_MICROPHONE);
-        }
         super.onCreate(savedInstanceState);
+        // **The GNSS of the phone needs the location permission and the microphone needs `RECORD_AUDIO`**
+        // (27/12/2026): Android asks the person once and without the answer neither the position nor the recorder is
+        // given (docs/85, docs/86). **The two are asked in one call and after SDL has a context** (28/12/2026):
+        // `getContext()` is `null` before `super.onCreate`, and Android refuses a second `requestPermissions` of the
+        // same start, so the microphone question was being dropped every time.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            final java.util.List<String> ask = new java.util.ArrayList<>();
+            if (!HostGps.hasPermission()) ask.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            if (!HostAudio.allowed()) ask.add(Manifest.permission.RECORD_AUDIO);
+            if (!ask.isEmpty()) {
+                requestPermissions(ask.toArray(new String[0]), REQUEST_PERMISSIONS);
+            }
+        }
         // **Whether the person gave this app the notifications of the phone** (26/12/2026): the listener service says
         // it when the system binds it and this says it at the start, so a page that reads them knows whether an
         // empty queue is «nobody has written» or «the access is not given». It goes after SDL has a context of its
@@ -181,8 +180,11 @@ public class MainActivity extends SDLActivity {
     private String glass() {
         final DisplayMetrics dm = getResources().getDisplayMetrics();
         final float pxPerMm = (dm.xdpi > 0.0f) ? dm.xdpi / 25.4f : 160.0f / 25.4f;
-        final int pageW = Math.max(64, Math.round(dm.widthPixels * PX_PER_MM / pxPerMm));
-        final int pageH = Math.max(64, Math.round(dm.heightPixels * PX_PER_MM / pxPerMm));
+        int pageW = Math.max(64, Math.round(dm.widthPixels * PX_PER_MM / pxPerMm));
+        int pageH = Math.max(64, Math.round(dm.heightPixels * PX_PER_MM / pxPerMm));
+        // **A glass of an odd width is half a pixel to spare** (28/12/2026): the rows of the frame are whole bytes.
+        if ((pageW & 1) != 0) ++pageW;
+        if ((pageH & 1) != 0) ++pageH;
         return pageH + "x" + pageW;
     }
 

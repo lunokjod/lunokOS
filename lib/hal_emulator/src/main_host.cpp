@@ -519,6 +519,10 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
         fprintf(stderr, "--glass wants two sizes between 64 and 4096, as 1422x640\n");
         return false;
       }
+      // **A glass of an odd width has half a pixel to spare**: rounded to the even one, so a row is a whole
+      // number of bytes (docs/85).
+      if ((wide & 1) != 0) ++wide;
+      if ((high & 1) != 0) ++high;
       opts.glass_w = static_cast<int32_t>(wide);
       opts.glass_h = static_cast<int32_t>(high);
       continue;

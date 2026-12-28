@@ -452,7 +452,7 @@ function M.step_toward(ctx, e, tr, tc)
           if is_floor(nr, nc) then
             local n = index_of(nr, nc)
             if not done[n] and not blocked[n] and room_at[n] == room and
-               (n == target or portal_at == nil or portal_at[n] == nil) and at[n] == nil and
+               (n == target or portal_at == nil or portal_at[n] == nil) and (n == target or at[n] == nil) and
                (n == target or protected_pass or not protected_cells[n] or path_cell(ctx, n)) then
               local nd = dist[here] + walk_cost(ctx, n, lit, danger)
               if dist[n] == nil or nd < dist[n] then
@@ -487,7 +487,7 @@ function M.step_toward(ctx, e, tr, tc)
       if is_floor(nr, nc) then
         local n = index_of(nr, nc)
         if not seen[n] and not blocked[n] and room_at[n] == room and
-           (n == target or portal_at == nil or portal_at[n] == nil) and at[n] == nil and
+           (n == target or portal_at == nil or portal_at[n] == nil) and (n == target or at[n] == nil) and
            (n == target or protected_pass or not protected_cells[n]) then
           seen[n] = true
           parent[n] = here

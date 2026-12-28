@@ -209,8 +209,9 @@ end
 -- **And the other way: what goes out to the service is UTF-8** (27/12/2026, the owner: *«pots mirar el log ? peta al
 -- enviar»*): the text of the glass is one byte a character, the phone's Java takes a string of a page as Modified UTF-8
 -- and **aborts the app** on a byte it cannot read —the `é` of a conversation is 0xE9—, and the service reads UTF-8
--- JSON. So the letters go back to the two bytes they came from, the marks of Windows-1252 with them, and what is
--- already UTF-8 —a file the model wrote, the answer of a tool that read it— stays as it is (docs/30, docs/50, docs/85).
+-- JSON. So every letter goes back to the bytes it came from, the marks of Windows-1252 with them: the text of this app
+-- is glass everywhere —what the person writes, the prompt, the answers and the files of the agent— (docs/30, docs/50,
+-- docs/85).
 local kTheMarksBack = {}
 for from, to in pairs(kTheMarks) do kTheMarksBack[to] = from end
 
@@ -229,15 +230,9 @@ local function from_the_glass(text)
   return table.concat(out)
 end
 
-local function as_utf8(text)
-  local s = tostring(text or '')
-  if not s:find('[\128-\255]') then return s end
-  local ok = pcall(function()
-    for _ in utf8.codes(s) do end
-  end)
-  if ok then return s end
-  return from_the_glass(s)
-end
+-- **And no guess of the encoding by its looks** (28/12/2026): a text of the glass whose bytes happen to be valid
+-- UTF-8 —an `é` followed by two letters of the marks— went out as it was and the service read a letter of nobody.
+local as_utf8 = from_the_glass
 
 -- ---------------------------------------------------------------- what the app holds
 
@@ -499,9 +494,10 @@ local function open_a_chat(id)
 end
 
 local function rename_a_chat(id, name)
+  -- **The name comes from the box, which is a text of the glass**: converting it again turned its accents into `?`
+  -- (28/12/2026).
   local clean = tostring(name or ''):gsub('^%s+', ''):gsub('%s+$', '')
   if clean == '' then return false end
-  clean = to_the_glass(clean)
   local got = read_chat(id)
   if got == nil then return false end
   write_chat(id, clean, got.messages)
@@ -514,8 +510,11 @@ end
 
 -- ---------------------------------------------------------------- the conversation
 
-local function append(who, words, step)
-  messages[#messages + 1] = { who = who, text = to_the_glass(words), step = step or false }
+-- **A text that is already of the glass is not converted again** (28/12/2026): what `read_file` returns are the bytes
+-- of the page, and passing them through `to_the_glass` turned every accent into a `?`.
+local function append(who, words, step, glass)
+  messages[#messages + 1] = { who = who, text = glass and tostring(words or '') or to_the_glass(words),
+                              step = step or false }
   local total = 0
   for i = 1, #messages do total = total + #messages[i].text end
   while #messages > 1 and total > kLines do
@@ -1211,7 +1210,7 @@ local function run_the_agent(words)
       items[#items + 1] = string.format('{"type":"function_call_output","call_id":%s,"output":%s}',
           as_json_text(one.call_id), as_json_text(as_utf8(result)))
       append('model', string.format('%s %s', one.name, a_cut(one.arguments, 80)), true)
-      append('model', '-> ' .. a_cut(result, kAgentSaid), true)
+      append('model', '-> ' .. a_cut(result, kAgentSaid), true, true)
       -- **The line names the arguments too** (27/12/2026, the owner: *«el log mes inútil que he vist... diu que l'han
       -- usat pero no diu quin directori ? xD»*): a call of a tool is the name, what it was asked (the path) and what it
       -- answered, which is what the bubble of the log already shows (docs/30, docs/86).

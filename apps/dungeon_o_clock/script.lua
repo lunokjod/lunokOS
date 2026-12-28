@@ -1333,7 +1333,8 @@ function M.populate(E)
             action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
             draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
             alive = alive, alerted = false, neutral = neutral, visible = s.visible ~= false,
-            want_talk = s.want_talk == true, slain = s.slain == true, name = s.name, mission_offer = false,
+            want_talk = s.want_talk == true, slain = s.slain == true, name = s.name, surname = s.surname,
+            mission_offer = false,
             uid = 'r' .. tostring((rec ~= nil and rec.room) or 0) .. 'i' .. tostring(i),
           }
           e.known = kDiary.knows(e)
@@ -1622,11 +1623,14 @@ do
     -- **The person presents himself the first time** (26/12/2026): the name is learned with the words, the diary
     -- writes who was met, and from then on the name is read over his head when the knight comes near.
     local met = kDiary.learn(obj)
+    local presented = nil
     if met and obj ~= nil and obj.name ~= nil then
       local words = tostring(obj.variant or ''):match('^npc_(.+)$') or 'stranger'
       words = words:gsub('_', ' ')
       local said = kDialogue.present(obj.name, words, voice)
-      text = tostring(said or ('I am ' .. tostring(obj.name) .. ', the ' .. words .. '.')) .. ' ' .. tostring(text or '')
+      -- **The presentation waits for the first line of the hour** (28/12/2026): put in `text` here, `text = node.text`
+      -- below put the words of the hour on top of it and nobody ever introduced himself.
+      presented = tostring(said or ('I am ' .. tostring(obj.name) .. ', the ' .. words .. '.')) .. ' '
       kDiary.note('You met ' .. tostring(obj.name) .. ' the ' .. words .. '.', 'met:' .. tostring(obj.uid))
     end
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
@@ -1666,6 +1670,10 @@ do
                options = { { label = 'Farewell' } } }
     end
     if node ~= nil then text = node.text or text end
+    if presented ~= nil then
+      text = presented .. tostring(text or '')
+      if node ~= nil then node.text = text end
+    end
     -- **The words of the person**: the variables of the text (`{name}`, `{kind}`, `{bond}`) and the sentence of his
     -- bond, which is what a knight hears of the web of the room (26/12/2026).
     text = kKin.fill(text, obj)

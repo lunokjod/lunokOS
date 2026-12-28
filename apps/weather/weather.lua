@@ -89,13 +89,14 @@ local kBody = scale_for(43)
 local kTitle = scale_for(57)
 local kBig = scale_for(96)
 
--- The margin, the two header keys and the strip are the house's numbers —the same as the Jellyfin—: the keys share
--- 56 × 48 px and the strip 63 px, and the page of the app starts under them (docs/30, docs/45).
+-- The margin, the two header keys and the strip are the house's numbers —the same as the Jellyfin—: the keys are
+-- seven millimetres —the least a finger is given (docs/93): they were 56 x 48 px— and the strip 63 px, and the page
+-- of the app starts under them (docs/30, docs/45).
 local Margin = 12
 -- **Nine millimetres** of the glass for the switch of the receiver (docs/93): what a finger touches is that and never
 -- less than seven, and the house takes the round one.
 local kKeyH = 84
-local GearW, GearH = 56, 48
+local GearW, GearH = 65, 65
 local TabH = 63
 local Gap = 8
 

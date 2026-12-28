@@ -1344,7 +1344,7 @@ local function set_the_body(wide)
   if subtitle ~= nil then
     subtitle.scale = 3
     subtitle.align = 'left'
-    subtitle.color = 4
+    subtitle.color = 0
   end
 end
 

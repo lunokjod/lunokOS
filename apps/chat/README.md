@@ -62,9 +62,10 @@ the top with the chats of the person.
   and `kb:show('alpha')` over `ui.focus(box)`), because a page that is opened to write wants the caret in it.
 - **What goes out is UTF-8** (27/12/2026, the owner: *«pots mirar el log ? peta al enviar»*): the text of the glass is
   one byte a character —`é` is 0xE9— and the service reads UTF-8 JSON, and the phone's Java aborts an app that hands it
-  a string that is not UTF-8, so `from_the_glass` turns the letters back into the two bytes they came from (the marks of
-  Windows-1252 with them) and `as_utf8` leaves what is already UTF-8 alone —a file the model wrote, the answer of a
-  tool that read it— (docs/30, docs/86).
+  a string that is not UTF-8, so `from_the_glass` turns every letter back into the bytes it came from (the marks of
+  Windows-1252 with them): the text of this app is glass everywhere and `as_utf8` does not guess the encoding by how it
+  looks —a Latin-1 text whose bytes happen to be valid UTF-8 went out as it was and the service read a letter of nobody—
+  (28/12/2026, docs/30, docs/86).
 - **The text of the network is UTF-8 and the glass is one byte per character**: the model answers `é` as `\u00e9`
   (which the JSON decoder of the kernel turns into the two bytes `c3 a9`), and a sheet that paints bytes paints `Ã©`.
   `to_the_glass` converts what goes into the log —ASCII, Latin-1, and the quotes, the dashes, the ellipsis and the bullet
@@ -168,8 +169,8 @@ totes les tools, només read file i list files ????»*): the name and the descri
 in Catalan —«crear una carpeta»— only met `list_files` and `read_file`, so the model never saw `mkdir`. Every tool
 carries a `keywords` line with the words of the three languages it is asked in, the best ones come first, and **the
 whole catalog is the answer when no keyword is in the query** — a search that answers with nothing leaves the model
-with nothing to call. **How many definitions travel is the room of the body** of the next round (`kPostCap`, sixteen
-kilobytes on the phone): they
+with nothing to call. **How many definitions travel is the room of the body** of the next round (`kPostCap`, half a
+megabyte on the phone): they
 are added in order until the next one would not fit, and the dialogue of before is what gives way when the search
 brings many (`the_agent_frame` is the two ends of that body, counted where the search is answered).
 
@@ -207,15 +208,15 @@ escaped; in a `tool_search_call` the doc shows it as an object, and both are rea
 **Every round carries the whole `input`**, because the Responses API keeps nothing on the server, and the number of
 rounds has an end (`kAgentRounds = 4`): a model that asks for a tool for ever is a page that dies. Each round is a
 `http.post` with the tools in the body, which is why the room of the body of a POST is counted here (`kPostCap`):
-**sixteen kilobytes**, the `LUNOK_POST_CAP` the kernel, the emulator and the APK are built with for the phone
-(27/12/2026, docs/30, docs/86). What the model sees is the prompt, **the dialogue of before**, the message of the moment and the
+**half a megabyte** —524 288 bytes, the `LUNOK_POST_CAP` the kernel, the emulator and the APK are built with for
+the phone (27/12/2026, docs/30, docs/86). What the model sees is the prompt, **the dialogue of before**, the message of the moment and the
 calls of that turn.
 
 **The dialogue of before travels in every request** (27/12/2026, the owner: *«Fes que l' LLM obtingui la sessió per
 poder continuar fent bé la feina. i poder seguir una conversa»*): DeepSeek is stateless in both formats —its guide of
 *Multi-round Conversation* says the client concatenates the history, and the Responses API answers
 `previous_response_id` is *not supported (stateless API)*—, so the words of the person and the answers of the model are
-put in front of the turn of now, newest last, as far as the body of a POST allows (sixteen kilobytes, docs/30,
+put in front of the turn of now, newest last, as far as the body of a POST allows (half a megabyte, docs/30,
 docs/86). **The
 steps of the tools do not travel**: a tool is loaded only where its `tool_search_output` is, and an answer of before
 that names one is a call the service refuses — the file of the conversation keeps them with an `a` of their own
@@ -242,7 +243,7 @@ Content-Type: application/json
 ```
 
 **The body is the prompt, the dialogue of before and the message of the moment**, and it is a POST of this system:
-**sixteen kilobytes** on the phone —`LUNOK_POST_CAP`— (27/12/2026, docs/30, docs/86). What is said before is cut to fit —the newest messages are the ones
+**half a megabyte** on the phone —`LUNOK_POST_CAP`— (27/12/2026, docs/30, docs/86). What is said before is cut to fit —the newest messages are the ones
 that go in, and a message that does not fit leaves the ones before it out rather than half a word—; a request that
 does not fit even with no history is refused with `E_TOOBIG` and nothing is sent. The conversation stays whole on the
 glass, in the file of the chat and in the state: what is shortened is only the copy that travels.

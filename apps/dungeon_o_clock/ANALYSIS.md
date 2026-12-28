@@ -9,7 +9,7 @@ An endless isometric dungeon made of single-room levels: a 6 x 5 base plan of 30
 corridor levels (32 to 34 room levels per dungeon) in four zones (forest, castle, abbey, catacombs), with
 a separate three-floor underground labyrinth under the deepest catacombs. The fifteen tile packs live on the
 card, in `/sd/data/dungeon_o_clock/`. The current game is saved in `/data/dungeon_o_clock/game.txt` (format
-`dungeon_o_clock 15`) and `levels.txt` (format `dungeon_o_clock_levels 12`); the page shape is the
+`dungeon_o_clock 16`) and `levels.txt` (format `dungeon_o_clock_levels 12`); the page shape is the
 `state` session `v14` with `page=game|map|settings`.
 
 | File | Role |

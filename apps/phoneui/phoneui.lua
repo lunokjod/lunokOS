@@ -180,6 +180,18 @@ local function give_back()
     list:release()
     list = nil
   end
+  if title ~= nil then
+    title:release()
+    title = nil
+  end
+  if window_label ~= nil then
+    window_label:release()
+    window_label = nil
+  end
+  if said_label ~= nil then
+    said_label:release()
+    said_label = nil
+  end
 end
 
 local function a_key(what, wide)
@@ -242,7 +254,7 @@ local function add_row(wide, row_h, node)
     detail:place(kGap, 5 + line4 + 2)
     detail.text = the_detail(node)
     detail.scale = kNameScale
-    detail.color = 8
+    detail.color = 0
     detail.background = 15
     entry:add(detail)
   end
@@ -289,7 +301,7 @@ build = function()
     window_label:place(kMargin, kTop + 8 + kTitleH - 4)
     window_label.text = (window_now == kOurPackage and kept_nodes == nil) and (window_now .. ' (this board)') or shown_window
     window_label.scale = kNameScale
-    window_label.color = 8
+    window_label.color = 0
     window_label.background = 15
   end
   local top = kTop + kTitleH + ui.line_height(kNameScale) + 4

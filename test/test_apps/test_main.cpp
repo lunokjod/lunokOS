@@ -5816,7 +5816,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   char saved[1024] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
                            "the game file must exist");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "dungeon_o_clock 15"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "dungeon_o_clock 16"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "seed=7"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "hp=6"), saved);
   char expect_room[48];
@@ -5868,7 +5868,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            lroom, door.fr, door.fc, lcols, lrows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -5955,7 +5955,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            lroom, gate.fr, gate.fc, lcols, lrows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6013,7 +6013,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=16\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=16\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            hall_door.fr, hall_door.fc, garden_cols, garden_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6087,7 +6087,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            wing.fr, wing.fc, castle_cols, castle_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6129,7 +6129,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=23\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=23\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            dorm_door.fr, dorm_door.fc, chamber_cols, chamber_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6192,7 +6192,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=26\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=26\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            abbey_door.fr, abbey_door.fc, scriptorium_cols, scriptorium_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6231,7 +6231,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=5\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=5\ncleared_seeds=\n",
            up_now.fr, up_now.fc, castle_cols, castle_rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", keep_levels));
@@ -6519,7 +6519,7 @@ void test_the_dungeon_o_clock_stairs_keep_health_and_remember_the_stair(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\ncleared=0\nkills=0\ncleared_seeds=\n",
            up.fr, up.fc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6582,7 +6582,7 @@ void test_the_dungeon_o_clock_catacombs_descend_to_the_underworld(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\ncleared=0\nkills=2\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\ncleared=0\nkills=2\ncleared_seeds=\n",
            down.fr, down.fc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -6666,7 +6666,7 @@ void test_the_dungeon_o_clock_taps_the_door_art_to_cross(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            room, door.fr, door.fc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -7506,7 +7506,7 @@ void test_the_dungeon_o_clock_rejects_a_stale_saved_room(void) {
 
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=41x32\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=17\nplayer=%d,%d\nsize=41x32\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            fr, fc);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -7576,7 +7576,7 @@ void test_the_dungeon_o_clock_discards_stale_room_records(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=15\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=15\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            gate.fr, gate.fc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -7681,7 +7681,7 @@ void test_the_dungeon_o_clock_opens_the_full_map_and_restores_it(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(dungeon_live_shape(state, sizeof(state)),
                            "the map page must leave its shape in the state session");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "v15"), state);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "v16"), state);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(state, "page=map"), state);
 
   // Resizing while the full map is open rebuilds the map page and keeps it open.
@@ -8024,7 +8024,7 @@ void test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_
                            "the room must be saved");
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", room, wr, wc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
@@ -8179,7 +8179,7 @@ void test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", wr, wc, cols2, rows2);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
@@ -8322,7 +8322,7 @@ void test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", wr, wc, cols2, rows2);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
@@ -8498,7 +8498,7 @@ void test_the_dungeon_o_clock_a_corpse_lies_under_the_knight(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", kr, kc, cols2, rows2);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", fixed));
@@ -8678,7 +8678,7 @@ void test_the_dungeon_o_clock_a_kill_reads_on_the_minimap(void) {
   };
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", kr, kc, cols2, rows2);
 
   // The paper of the knight's disc (radius 4 around the centre of the minimap) after the room is drawn once with
@@ -9086,7 +9086,7 @@ void test_the_dungeon_o_clock_keeps_the_night_inverted_until_lauds(void) {
   // The save's own clock puts the office in the first hour of the cycle: it is Matins, the hour of the night.
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\nday_at=%lld\ncleared_seeds=\n",
            st.depth, room, st.pr, st.pc, cols, rows, static_cast<long long>(kMatins + 1000));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -9159,7 +9159,7 @@ void test_the_dungeon_o_clock_always_daylight_keeps_the_paper_at_matins(void) {
   // The save's own clock puts the office in the first hour of the cycle: it is Matins, the hour of the night.
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\nday_at=%lld\ncleared_seeds=\n",
            st.depth, room, st.pr, st.pc, cols, rows, static_cast<long long>(kMatins + 1000));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -9245,7 +9245,7 @@ void test_the_dungeon_o_clock_opens_at_lauds_without_an_hour_of_the_board(void) 
   const int64_t kSavedClock = 1767225600000LL + 4320000;
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\nday_at=%lld\ncleared_seeds=\n",
            st.depth, room, st.pr, st.pc, cols, rows, static_cast<long long>(kSavedClock));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -9384,7 +9384,7 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
                            "the level record was not saved");
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
@@ -9621,7 +9621,7 @@ void test_the_dungeon_o_clock_removing_a_bubble_paints_only_its_box(void) {
                            "the level record was not saved");
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n", room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
@@ -9865,7 +9865,7 @@ void test_the_dungeon_o_clock_rejects_a_player_on_an_enemy_cell(void) {
 
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            mr, mc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10045,7 +10045,7 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
   TEST_ASSERT_TRUE_MESSAGE(dungeon_set_enemy_hp(levels, sizeof(levels), cast[target], 2), wanted);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=1\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=1\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10067,7 +10067,7 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
   pump_captured(5, nullptr, 0);
 
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=1\nhurt=1\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=1\nhurt=1\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10110,7 +10110,7 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
   // **And a run saved with no heart left comes back fallen**: the load keeps `hp=0` and the card comes up again,
   // because a knight who has fallen has no way on but a new run.
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=0\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=0\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10254,7 +10254,7 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
 
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=19\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10346,7 +10346,7 @@ void test_the_dungeon_o_clock_hits_an_animal_npc(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            state.depth, room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10458,7 +10458,7 @@ void test_the_dungeon_o_clock_walks_to_hit_an_animal_npc(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            state.depth, room, pr, pc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10551,7 +10551,7 @@ void test_the_dungeon_o_clock_walks_through_a_character(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=%d\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=3\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            state.depth, room, ar, ac, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -10736,7 +10736,7 @@ void test_the_dungeon_o_clock_the_stairs_keep_the_level_record(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=6\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            down.fr, down.fc, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
@@ -22364,7 +22364,7 @@ void test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view(void)
                            "the room must be saved");
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 15\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+           "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
            "cleared=0\nkills=0\ncleared_seeds=\n",
            room, start_r, start_c, cols, rows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));

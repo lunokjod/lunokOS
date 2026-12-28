@@ -209,7 +209,7 @@ local function the_picture()
     said = 'The picture did not come: ' .. tostring(where and where.message or where)
     console.print('screenshot: ' .. said)
   else
-    said = string.format('%s · %d bytes', where, bytes)
+    said = string.format('%s \183 %d bytes', where, bytes)
     console.print(string.format('screenshot: %s %d bytes', where, bytes))
   end
 end
@@ -220,7 +220,7 @@ local function take_the_picture()
   if seconds > 0 then
     due_at = (sys.time_ms() or 0) + seconds * 1000
     said_left = nil
-    said = string.format('The picture in %d s…', seconds)
+    said = string.format('The picture in %d s\133', seconds)
     console.print(string.format('screenshot: the picture in %d s', seconds))
     return
   end
@@ -335,7 +335,7 @@ while true do
       local left = math.ceil((due_at - now) / 1000)
       if left ~= said_left then
         said_left = left
-        said = string.format('The picture in %d s…', left)
+        said = string.format('The picture in %d s\133', left)
         if note ~= nil then
           note.text = the_words()
           ui.present()

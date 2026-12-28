@@ -636,7 +636,8 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   clock of the run counts them and in seconds for `time.date` (a date asked in milliseconds lands some fifty thousand
   years ahead), so it follows the length of the day the settings have; a board without an hour has no dates and the
   calendar stays on the month of the day it is.
-  The view is in the `state` session as `page=diary` (layout `v15`).
+  The view is in the `state` session as `page=diary` (layout `v16`) and the shape of the book —tab, day, page,
+  year and month— in the `diary=` line of the same block, so it comes back as it was left.
 - **Difficulty and the generators.** The chosen difficulty reaches the generators: `dungeon_gen.make_world` and
   `make_catacombs` scale the room plan by `room_delta` (Debug −2, Easy −1, Normal 0, Hard +1, Insane +2),
   `room_gen.decorate` scales the carved shape of the room by `shape`, `script.enemy_wanted` shifts the monster
@@ -1785,12 +1786,12 @@ progress bar.
 
 The page has the status, counter and hint labels, the hearts canvas, the map canvas, the minimap canvas, the
 drawer item grid, the hour sign, and the Settings button, so `sys.session('state', 1024)` keeps the layout
-version `v14` and the page (`game`, `map` or `settings`), which brings the full-map view or the settings view back
-after a deep sleep. The current game lives in `/data/dungeon_o_clock/game.txt` (format `dungeon_o_clock 15`; the
-format follows the world plan, and format 15 marks the fixed tavern and its door on the clearing):
+version `v16` and the page (`game`, `map`, `settings` or `diary`), which brings the view back
+after a deep sleep. The current game lives in `/data/dungeon_o_clock/game.txt` (format `dungeon_o_clock 16`; the
+format follows the world plan, and format 16 marks the 6 x 5 plan with its two stables):
 
 ```
-dungeon_o_clock 15
+dungeon_o_clock 16
 depth=1
 steps=0
 seed=7
@@ -2459,5 +2460,5 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   `wall_ne` 130 px tall, `wall_nw` 131, `wall_se` 121, and the corner is built from the two plain walls so it
   follows. The other sheets measure the same in places and wait for their word (the courtyard's `wall_stone` and
   the abbey's `wall_reinforced`).
-- `/data/dungeon_o_clock/game.txt` (format 15), `/data/dungeon_o_clock/levels.txt` (format 12), the `cache` session
+- `/data/dungeon_o_clock/game.txt` (format 16), `/data/dungeon_o_clock/levels.txt` (format 12), the `cache` session
   (version 24) and the `t...` view blocks: run data, not in the repository.

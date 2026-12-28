@@ -47,7 +47,7 @@ MemorySurface::MemorySurface(uint16_t width, uint16_t height)
       panel_h_(height),
       width_(width),
       height_(height),
-      stride_(static_cast<uint16_t>(width / 2)) {
+      stride_(static_cast<uint16_t>(width / 2 + width % 2)) {
   // **The screen is born with the style the run has asked for** (0.189.66): `--flush` and that is it, and what says nothing is born with the path
   // of always.
   style_ = emu::options().flush;
@@ -73,7 +73,7 @@ bool MemorySurface::reshape(uint16_t width, uint16_t height) {
   panel_h_ = height;
   width_ = width;
   height_ = height;
-  stride_ = static_cast<uint16_t>(width / 2);
+  stride_ = static_cast<uint16_t>(width / 2 + width % 2);
   rotation_ = 0;
   resting_ = false;
   style_ = emu::options().flush;
@@ -216,6 +216,14 @@ void MemorySurface::blit(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const u
     memcpy(bits_ + static_cast<size_t>(y + row) * stride_ + x / 2,
            packed + static_cast<size_t>(row) * stride, bytes);
   }
+  // **A region of an odd width leaves its last pixel** (28/12/2026): the whole bytes stop a nibble short, and
+  // the last one is written alone so the pixel beside it is not touched.
+  if ((w & 1) != 0) {
+    for (uint16_t row = 0; row < h; ++row) {
+      const uint8_t* line = packed + static_cast<size_t>(row) * stride;
+      pixel(static_cast<uint16_t>(x + w - 1), static_cast<uint16_t>(y + row), line[(w - 1) / 2] >> 4);
+    }
+  }
 }
 
 bool MemorySurface::set_rotation(uint16_t degrees) {
@@ -231,7 +239,7 @@ bool MemorySurface::set_rotation(uint16_t degrees) {
     reset_damage();
     return true;
   }
-  const uint16_t stride = static_cast<uint16_t>(width / 2);
+  const uint16_t stride = static_cast<uint16_t>(width / 2 + width % 2);
   const size_t bytes = static_cast<size_t>(stride) * height;
   uint8_t* next = static_cast<uint8_t*>(calloc(bytes, 1));
   if (next == nullptr) return false;

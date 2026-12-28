@@ -279,7 +279,7 @@ public final class HostAccessibility extends AccessibilityService {
         if (id == wanted) return node;
         final int children = node.getChildCount();
         for (int i = 0; i < children; ++i) {
-            if (seen[0] > wanted) return null;
+            if (seen[0] > wanted) break;
             AccessibilityNodeInfo child = null;
             try {
                 child = node.getChild(i);
@@ -288,14 +288,19 @@ public final class HostAccessibility extends AccessibilityService {
             }
             if (child == null) continue;
             final AccessibilityNodeInfo found = nodeAt(child, wanted, depth + 1, seen);
-            if (found != null) return found;
+            if (found != null) {
+                // **The path down is given back and the node that was asked for stays** (28/12/2026): Android only
+                // frees these native objects on `recycle` before API 33 (docs/85).
+                if (found != child) child.recycle();
+                return found;
+            }
+            child.recycle();
         }
-        if (id + 1 >= kMostNodes) return null;
         return null;
     }
 
     // **An action on a control of the phone**: `what` is the order of `hal::AccessAction` —0 click, 1 long click, 2 set the
-    // text, 3 and 4 scroll, 5 the focus— and the words come as UTF-8 because the glass of this board is not (docs/50,
+    // text, 3 and 4 scroll, 5 the focus— and the words come as the bytes of the glass, which are Latin-1 (docs/50,
     // docs/85). **A node that is not clickable lends the action to the first ancestor that is**, which is how a person
     // presses a row that is drawn as text inside a button (docs/85).
     public static boolean act(int id, int what, byte[] words) {
@@ -312,17 +317,21 @@ public final class HostAccessibility extends AccessibilityService {
         AccessibilityNodeInfo node = nodeAt(root, id, 0, new int[] {0});
         if (node == null) {
             android.util.Log.e("lunokOS", "the node " + id + " is not in the tree any more");
+            root.recycle();
             return false;
         }
         boolean ok = false;
+        AccessibilityNodeInfo chosen = node;
+        final java.util.List<AccessibilityNodeInfo> kin = new java.util.ArrayList<>();
         try {
             if (what == 0 && !node.isClickable()) {
                 AccessibilityNodeInfo up = node;
                 for (int level = 0; level < 6 && up != null; ++level) {
                     AccessibilityNodeInfo parent = up.getParent();
                     if (parent == null) break;
+                    kin.add(parent);
                     if (parent.isClickable()) {
-                        node = parent;
+                        chosen = parent;
                         break;
                     }
                     up = parent;
@@ -330,27 +339,29 @@ public final class HostAccessibility extends AccessibilityService {
             }
             switch (what) {
                 case 0:
-                    ok = node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    ok = chosen.performAction(AccessibilityNodeInfo.ACTION_CLICK);
                     break;
                 case 1:
-                    ok = node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
+                    ok = chosen.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
                     break;
                 case 2: {
                     final Bundle args = new Bundle();
+                    // **The words of the glass are Latin-1**, one byte a letter: decoded as UTF-8 an `é` would come
+                    // out as two broken letters (docs/30, docs/85).
                     final String text = (words == null) ? ""
-                            : new String(words, java.nio.charset.StandardCharsets.UTF_8);
+                            : new String(words, java.nio.charset.StandardCharsets.ISO_8859_1);
                     args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-                    ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                    ok = chosen.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
                     break;
                 }
                 case 3:
-                    ok = node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                    ok = chosen.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
                     break;
                 case 4:
-                    ok = node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+                    ok = chosen.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
                     break;
                 case 5:
-                    ok = node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                    ok = chosen.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
                     break;
                 default:
                     ok = false;
@@ -359,6 +370,10 @@ public final class HostAccessibility extends AccessibilityService {
         } catch (RuntimeException e) {
             android.util.Log.e("lunokOS", "the phone refused the action: " + e);
             ok = false;
+        } finally {
+            for (AccessibilityNodeInfo one : kin) one.recycle();
+            if (node != root) node.recycle();
+            root.recycle();
         }
         return ok;
     }
@@ -388,6 +403,14 @@ public final class HostAccessibility extends AccessibilityService {
     public void onServiceConnected() {
         super.onServiceConnected();
         live = this;
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        // **A service the system took back is not the bound one** (28/12/2026): the person who turns the switch off
+        // has to hear that Android no longer has it (docs/85).
+        if (live == this) live = null;
+        return super.onUnbind(intent);
     }
 
     @Override

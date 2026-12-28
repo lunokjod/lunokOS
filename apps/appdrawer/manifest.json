@@ -1,7 +1,7 @@
 {
   "title": "App Drawer",
   "author": "@lunokjod",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "entry": "appdrawer.lua",
   "icon": "res/icon.png",
   "boards": ["android-device"],

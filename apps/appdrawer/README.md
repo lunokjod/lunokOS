@@ -37,7 +37,7 @@ twelve:
 ## The sizes
 
 They are chosen in millimetres and made into pixels on the page of the phone, which keeps the 9.2 pixels a millimetre of
-the system (docs/93): a margin of 20 px (2.2 mm), **four columns** of 150 px (16 mm) —a finger with room to spare—, a
+the system (docs/93): a margin of 20 px (2.2 mm), **three columns** (four broke the names) —a finger with room to spare—, a
 picture of 108 px (11.7 mm), the name at **scale 3** with two lines, which is the size the launcher of the glass gives a
 name on this phone. The cell is a `ui.grid_entry` with a `ui.canvas` and a `ui.label` inside, and the picture turns over
 with the cell when the dial is on it.

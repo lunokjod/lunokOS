@@ -1,7 +1,7 @@
 {
   "title": "Notifications",
   "author": "@lunokjod",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "entry": "notifications.lua",
   "icon": "res/icon.png",
   "boards": ["android-device"],

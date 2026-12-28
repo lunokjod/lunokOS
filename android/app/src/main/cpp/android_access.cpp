@@ -131,8 +131,9 @@ uint32_t bridge_tree(char* out, uint32_t cap) {
   return static_cast<uint32_t>(bytes);
 }
 
-// **An action on a control of the phone**: the words go as UTF-8 and not as a string of Java, because the glass of this
-// board is not UTF-8 and a string that is not Modified UTF-8 aborts the app (docs/85).
+// **An action on a control of the phone**: the words go as the bytes of the glass and not as a string of Java, because
+// the glass is Latin-1 and a string that is not Modified UTF-8 aborts the app; `HostAccessibility` reads them as
+// Latin-1 (docs/85).
 bool bridge_act(uint32_t id, hal::AccessAction what, const char* text) {
   JNIEnv* env = current_env();
   if (env == nullptr || g_act == nullptr) return false;

@@ -125,6 +125,9 @@ public final class HostAudio {
             // the encoder of Opus works at forty-eight thousand hertz inside whatever rate is asked of it (docs/86).
             one.setAudioEncodingBitRate(24000);
             one.setAudioSamplingRate(16000);
+            // **Fifteen seconds at most, from the recorder and not only from the page** (28/12/2026): a page that
+            // stalled left the phone recording until somebody stopped it (docs/85, docs/86).
+            one.setMaxDuration(15000);
             one.setOutputFile(file.getAbsolutePath());
             one.prepare();
             one.start();
@@ -152,8 +155,16 @@ public final class HostAudio {
         }
         java.io.FileInputStream in = null;
         try {
+            final int room;
+            synchronized (LOCK) {
+                room = (store == null) ? 0 : store.length;
+            }
+            if (room <= 0) return;
+            // **No more than the room the kernel gave** (28/12/2026): the array of the whole file is the memory of the
+            // app for a recording nobody can read past its ceiling (docs/85).
+            final int want = (int) Math.min(file.length(), (long) room);
             in = new java.io.FileInputStream(file);
-            final byte[] all = new byte[(int) file.length()];
+            final byte[] all = new byte[want];
             int got = 0;
             while (got < all.length) {
                 final int one = in.read(all, got, all.length - got);
@@ -221,19 +232,27 @@ public final class HostAudio {
             the_ogg.release();
             read_the_file(the_file);
         }
+        // **The thread is read to its end before the recorder is given back** (28/12/2026): it may be inside `read`
+        // of the native object that `release` frees (docs/85).
         if (one != null) {
             try {
                 one.stop();
             } catch (IllegalStateException e) {
                 android.util.Log.e("lunokOS", "the microphone was not recording: " + e);
             }
-            one.release();
         }
         if (thread != null && thread != Thread.currentThread()) {
             try {
                 thread.join(500);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            }
+        }
+        if (one != null) {
+            try {
+                one.release();
+            } catch (RuntimeException e) {
+                android.util.Log.e("lunokOS", "the microphone stayed open: " + e);
             }
         }
     }

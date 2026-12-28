@@ -5,7 +5,7 @@ local tag = '[dungeon_o_clock] '
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local kFile = { game = 'game.txt', levels = 'levels.txt', marker = 'save.commit',
                 levels_next = 'levels.txt.next', game_next = 'game.txt.next',
-                state_bytes = 1024, layout = 'v15', save_format = 'dungeon_o_clock 15' }
+                state_bytes = 1024, layout = 'v16', save_format = 'dungeon_o_clock 16' }
 local kStepX, kStepY = 64, 32
 local kBox = { left = -80, top = -140, right = 80, bottom = 130 }
 local kPaper, kInk = 15, 0
@@ -37,7 +37,6 @@ kMini.diary = require('diary')
 kMini.diary.mini = kMini
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
-local seed_arg = tonumber(asked:match('seed=(%d+)'))
 local quiet_return = app.args ~= nil and app.args.restore == true and app.args.quiet == true
 local cols, rows = 0, 0
 local floor_at, blocked, room_at, protected_cells = {}, {}, {}, {}
@@ -131,7 +130,7 @@ local function save_shape()
   if block == nil then return false end
   block:clear()
   block:write(0, kFile.layout .. '\npage=' .. (kMini.map_view and 'map' or (kMini.settings_view and 'settings' or
-    (kMini.diary_view and 'diary' or 'game'))) .. '\n')
+    (kMini.diary_view and 'diary' or 'game'))) .. '\ndiary=' .. kMini.diary.shape() .. '\n')
   return true
 end
 local function load_shape()
@@ -144,7 +143,7 @@ local function load_shape()
   if first ~= kFile.layout then return nil end
   local page = body:match('\npage=([a-z]+)') or 'game'
   if page ~= 'map' and page ~= 'settings' and page ~= 'diary' then page = 'game' end
-  return { layout = kFile.layout, page = page }
+  return { layout = kFile.layout, page = page, diary = body:match('\ndiary=([^\n]*)') }
 end
 local function index_of(row, col)
   return (row - 1) * cols + col
@@ -637,12 +636,6 @@ local function recover_save()
   fs.remove(fs.data(kFile.marker .. '.tmp'))
   return true
 end
-local function load_levels()
-  levels, last_levels_text = levels_file.load(fs, fs.data(kFile.levels))
-end
-local function levels_text()
-  return levels_file.text(levels, snapshot_current_level)
-end
 local function save_game()
   if not recover_save() then return false end
   local done = {}
@@ -669,7 +662,7 @@ local function save_game()
     kMini.missions.save_line(),
     kMini.diary.save_line(),
   }, '\n') .. '\n'
-  local next_levels = levels_text()
+  local next_levels = levels_file.text(levels, snapshot_current_level)
   local staged_levels = false
   if next_levels ~= last_levels_text then
     local wrote, why = fs.write(fs.data(kFile.levels_next), next_levels)
@@ -987,7 +980,6 @@ local function catacombs_down(message)
     under_enter(ufloor, 'start', message, 'up')
   end
 end
-local tile_box = sprites.box
 local function tile_place(cx, cy, name) return sprites.place_box(cx, cy, name, map_w, map_h) end
 local function draw_tile(canvas, cx, cy, name) return sprites.tile(canvas, cx, cy, name, map_w, map_h) end
 local static_items
@@ -1040,11 +1032,8 @@ local function draw_base(canvas)
     perf.base_spr = perf.base_spr + (sprites.stats.images - s0)
   end
 end
-local function map_row_bytes()
-  return (map_w + 7) // 8
-end
 local function map_bytes()
-  return map_row_bytes() * map_h
+  return ((map_w + 7) // 8) * map_h
 end
 local function cache_signature()
   return fmt('dungeon_o_clock tiles %d seed=%d view=%dx%d thick=%d',
@@ -1154,11 +1143,11 @@ end
 local function cam_bytes(n)
   return string.char(n // 16777216 % 256, n // 65536 % 256, n // 256 % 256, n % 256)
 end
-local kSeasonByte = { autumnus = 1, hiems = 2, ver = 3, aestas = 4 }
 -- The oaks of the ground carry the season, so the cached base belongs to one.
+cache.season_byte = { autumnus = 1, hiems = 2, ver = 3, aestas = 4 }
 local function base_head()
   return cache.magic .. cam_bytes(cam_x) .. cam_bytes(cam_y) ..
-    cam_bytes(kSeasonByte[tile_anchors.season] or 0)
+    cam_bytes(cache.season_byte[tile_anchors.season] or 0)
 end
 cache.hit_view = function()
   local need = map_bytes()
@@ -1289,7 +1278,7 @@ cache.blit_base = function(canvas)
   local h = y1 - y0
   if w <= 0 or h <= 0 then return end
   local t0 = kProbe and sys.time_ms() or nil
-  local ok = canvas:blit(map_block, cache.header, x0, y0, w, h, nil, map_row_bytes(), x0, y0, 1)
+  local ok = canvas:blit(map_block, cache.header, x0, y0, w, h, nil, (map_w + 7) // 8, x0, y0, 1)
   if kProbe and ok ~= nil then
     perf.blit_n = perf.blit_n + 1
     perf.blit_b = perf.blit_b + w * h // 8
@@ -2035,7 +2024,7 @@ static_items = function()
         local portal = portal_at[idx] ~= nil
         local function add(rank, name, ox, oy, dup, pickup)
           if name == nil then return end
-          local g = tile_box(name)
+          local g = sprites.box(name)
           if g == nil then return end
           local open = name:find('door') or name:find('stair') or name:find('^arch_') or name:find('gate')
           local wall = (rank == 10 or rank == 20 or rank == 30 or rank == 110 or rank == 111) and
@@ -2098,11 +2087,11 @@ combat.draw = function(canvas, clip)
     local dy = char_dy
     if name ~= nil and name:find('_sit_', 1, true) ~= nil and r ~= nil then
       local seat = cell_obj[index_of(r, c)]
-      local g = seat ~= nil and tile_box(seat) or nil
+      local g = seat ~= nil and sprites.box(seat) or nil
       if g ~= nil and g[2] - g[4] >= dy then dy = g[2] - g[4] + 1 end
     end
     local ch = { wx = wx, wy = wy, dy = dy, rank = rank or 100, name = name, char = true, laid = laid }
-    local g = tile_box(name)
+    local g = sprites.box(name)
     if g ~= nil then
       local x, y = wx - cam_x - g[3], wy - cam_y - g[4]
       ch.box = { x - 2 * grow, y - 2 * grow, g[1] + 4 * grow, g[2] + 4 * grow }
@@ -2160,7 +2149,7 @@ combat.draw = function(canvas, clip)
     return x < b[1] + b[3] and x + g[1] > b[1] and y < b[2] + b[4] and y + g[2] > b[2]
   end
   local function draw_char(it)
-    local g = tile_box(it.name)
+    local g = sprites.box(it.name)
     if g == nil then return end
     local x, y = it.wx - cam_x - g[3], it.wy - cam_y - g[4]
     if x + g[1] > 0 and x < map_w and y + g[2] > 0 and y < map_h then
@@ -2481,11 +2470,11 @@ function boot()
   end
   bootBar.step('the save')
   local shape = load_shape()
-  load_levels()
+  levels, last_levels_text = levels_file.load(fs, fs.data(kFile.levels))
   bootBar.step('the rooms')
   local fresh = false
   if not load_game() then
-    fresh_game(seed_arg)
+    fresh_game(tonumber(asked:match('seed=(%d+)')))
     fresh = true
     shape = nil
   end
@@ -2496,6 +2485,7 @@ function boot()
   cache_prepare()
   if shape ~= nil and shape.page ~= 'game' then
     bootBar.stop()
+    if shape.diary ~= nil then kMini.diary.restore(shape.diary) end
     sync_view()
     cache.open_view((shape.page == 'map') and minimap or
       ((shape.page == 'settings') and kMini.settings or kMini.diary), quiet_return)

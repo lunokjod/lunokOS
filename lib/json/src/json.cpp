@@ -127,6 +127,9 @@ size_t one_escape(const char* text, size_t len, size_t& i, char bytes[4]) {
           i += 6;
         }
       }
+      // **A lone surrogate is not a letter** (28/12/2026): the service broke the pair, and three bytes of it would be
+      // UTF-8 that no reader accepts, so what goes out is the replacement character (docs/30).
+      if (cp >= 0xD800 && cp <= 0xDFFF) return utf8_of(0xFFFD, bytes);
       return utf8_of(cp, bytes);
     }
     default:

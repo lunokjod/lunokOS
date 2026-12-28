@@ -22,7 +22,6 @@ jmethodID g_stop = nullptr;
 // **The array one call fills**: a quarter of a second of sound at sixteen thousand hertz, which is more than a turn of the page
 // ever has waiting and small enough that asking for it costs nothing (docs/85).
 const uint32_t kMostFrames = 4000;
-jbyteArray g_piece = nullptr;
 
 JNIEnv* current_env() {
   if (g_vm == nullptr) return nullptr;
@@ -70,16 +69,23 @@ uint32_t bridge_read(int16_t* out, uint32_t frames) {
   JNIEnv* env = current_env();
   if (env == nullptr || g_read == nullptr || out == nullptr || frames == 0) return 0;
   const uint32_t want = (frames < kMostFrames) ? frames : kMostFrames;
-  if (g_piece == nullptr) g_piece = env->NewByteArray(static_cast<jsize>(kMostFrames * 2));
-  if (g_piece == nullptr) return 0;
-  const jint got = env->CallStaticIntMethod(g_class, g_read, g_piece);
+  // **The array is of this call** (28/12/2026): a local reference kept in a static is only alive while the frame that
+  // made it, and the frame of this thread is the thread (docs/85).
+  jbyteArray piece = env->NewByteArray(static_cast<jsize>(kMostFrames * 2));
+  if (piece == nullptr) return 0;
+  const jint got = env->CallStaticIntMethod(g_class, g_read, piece);
   if (env->ExceptionCheck()) {
     env->ExceptionClear();
+    env->DeleteLocalRef(piece);
     return 0;
   }
-  if (got <= 0) return 0;
+  if (got <= 0) {
+    env->DeleteLocalRef(piece);
+    return 0;
+  }
   const uint32_t keep = (static_cast<uint32_t>(got) < want * 2) ? static_cast<uint32_t>(got) : (want * 2);
-  env->GetByteArrayRegion(g_piece, 0, static_cast<jsize>(keep), reinterpret_cast<jbyte*>(out));
+  env->GetByteArrayRegion(piece, 0, static_cast<jsize>(keep), reinterpret_cast<jbyte*>(out));
+  env->DeleteLocalRef(piece);
   return keep / 2;
 }
 

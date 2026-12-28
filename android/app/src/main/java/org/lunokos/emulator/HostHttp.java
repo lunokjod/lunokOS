@@ -70,70 +70,71 @@ public final class HostHttp {
             for (int hop = 0; hop <= MOST_REDIRECTS; hop++) {
                 final URL parsed = new URL(at);
                 final HttpURLConnection conn = (HttpURLConnection) parsed.openConnection();
-                conn.setConnectTimeout(timeoutMs);
-                conn.setReadTimeout(timeoutMs);
-                // The hops are followed here and not by the class: it refuses to go from https to
-                // http, and the board's client follows the ten the emulator's curl follows.
-                conn.setInstanceFollowRedirects(false);
-                conn.setUseCaches(false);
-                conn.setRequestProperty("User-Agent", userAgent);
-                // **The headers the caller named**, each one as `Name: value` (docs/85).
-                if (headers != null) {
-                    for (String one : headers) {
-                        if (one == null) continue;
-                        final int colon = one.indexOf(':');
-                        if (colon <= 0) continue;
-                        conn.setRequestProperty(one.substring(0, colon).trim(), one.substring(colon + 1).trim());
-                    }
-                }
-                if (conn instanceof HttpsURLConnection) {
-                    final HttpsURLConnection https = (HttpsURLConnection) conn;
-                    if (pinned != null) {
-                        https.setSSLSocketFactory(pinned);
-                        https.setHostnameVerifier(anyName);
-                    } else if (insecure) {
-                        https.setSSLSocketFactory(trustAnything());
-                        https.setHostnameVerifier(anyName);
-                    }
-                }
-                byte[] payload = null;
-                if (post) {
-                    conn.setRequestMethod("POST");
-                    conn.setDoOutput(true);
-                    // **The bytes of the page, as they came** (27/12/2026): the body of a POST is bytes and a JSON of
-                    // the service is UTF-8, so nothing is re-encoded here —a `String` of Java could not even carry
-                    // a byte that is not UTF-8— (docs/85).
-                    payload = (body != null) ? body : new byte[0];
-                    // **A POST with a body or without one** (26/12/2026): the length is said and the bytes are written
-                    // before the answer is asked for, which is what `HttpURLConnection` wants (docs/30, docs/85).
-                    conn.setFixedLengthStreamingMode(payload.length);
-                    try (java.io.OutputStream into = conn.getOutputStream()) {
-                        into.write(payload);
-                    }
-                }
-                final int code = conn.getResponseCode();
-                if (code < 0) {
-                    conn.disconnect();
-                    return CONNECT_FAILED;
-                }
-                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                    final String location = conn.getHeaderField("Location");
-                    conn.disconnect();
-                    if (location == null || location.length() == 0) return CONNECT_FAILED;
-                    at = new URL(parsed, location).toString();
-                    continue;
-                }
-                InputStream answer = null;
+                // **Every way out of a hop gives the connection back** (28/12/2026): an exception in the middle of a
+                // request —a time out, a refused write— left the socket open until the collector saw it (docs/85).
                 try {
-                    answer = conn.getInputStream();
-                } catch (IOException e) {
-                    // A page that is not a 2xx has its words in the error stream, and the board reads
-                    // them the same way (docs/30).
-                    answer = conn.getErrorStream();
+                    conn.setConnectTimeout(timeoutMs);
+                    conn.setReadTimeout(timeoutMs);
+                    // The hops are followed here and not by the class: it refuses to go from https to
+                    // http, and the board's client follows the ten the emulator's curl follows.
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setUseCaches(false);
+                    conn.setRequestProperty("User-Agent", userAgent);
+                    // **The headers the caller named**, each one as `Name: value` (docs/85).
+                    if (headers != null) {
+                        for (String one : headers) {
+                            if (one == null) continue;
+                            final int colon = one.indexOf(':');
+                            if (colon <= 0) continue;
+                            conn.setRequestProperty(one.substring(0, colon).trim(), one.substring(colon + 1).trim());
+                        }
+                    }
+                    if (conn instanceof HttpsURLConnection) {
+                        final HttpsURLConnection https = (HttpsURLConnection) conn;
+                        if (pinned != null) {
+                            https.setSSLSocketFactory(pinned);
+                            https.setHostnameVerifier(anyName);
+                        } else if (insecure) {
+                            https.setSSLSocketFactory(trustAnything());
+                            https.setHostnameVerifier(anyName);
+                        }
+                    }
+                    byte[] payload = null;
+                    if (post) {
+                        conn.setRequestMethod("POST");
+                        conn.setDoOutput(true);
+                        // **The bytes of the page, as they came** (27/12/2026): the body of a POST is bytes and a JSON of
+                        // the service is UTF-8, so nothing is re-encoded here —a `String` of Java could not even carry
+                        // a byte that is not UTF-8— (docs/85).
+                        payload = (body != null) ? body : new byte[0];
+                        // **A POST with a body or without one** (26/12/2026): the length is said and the bytes are written
+                        // before the answer is asked for, which is what `HttpURLConnection` wants (docs/30, docs/85).
+                        conn.setFixedLengthStreamingMode(payload.length);
+                        try (java.io.OutputStream into = conn.getOutputStream()) {
+                            into.write(payload);
+                        }
+                    }
+                    final int code = conn.getResponseCode();
+                    if (code < 0) return CONNECT_FAILED;
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        final String location = conn.getHeaderField("Location");
+                        if (location == null || location.length() == 0) return CONNECT_FAILED;
+                        at = new URL(parsed, location).toString();
+                        continue;
+                    }
+                    InputStream answer = null;
+                    try {
+                        answer = conn.getInputStream();
+                    } catch (IOException e) {
+                        // A page that is not a 2xx has its words in the error stream, and the board reads
+                        // them the same way (docs/30).
+                        answer = conn.getErrorStream();
+                    }
+                    final int failed = copy(answer, target, ceiling);
+                    return (failed != 0) ? failed : code;
+                } finally {
+                    conn.disconnect();
                 }
-                final int failed = copy(answer, target, ceiling);
-                conn.disconnect();
-                return (failed != 0) ? failed : code;
             }
             return CONNECT_FAILED;
         } catch (SSLException e) {

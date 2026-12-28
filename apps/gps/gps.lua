@@ -36,6 +36,9 @@ local GAP = 14                 -- 1,5 mm between two blocks
 -- **The letter of the lines that say the rest of what the receiver knows**: scale 3, the secondary line of this house, because
 -- what is read from afar is the position and there is a lot to say under it (docs/93).
 local kDetailScale = 3
+-- **And the reason for having no position is read at scale 4** (28/12/2026): it is the one line a person has to
+-- read, not a secondary line (docs/93).
+local kReadScale = 4
 
 -- **How often the sky is read again and how often it is repainted** (0.192.63): the kernel reads the receiver at every turn —it has no
 -- interrupt to do it better—, so this page only has to decide when it draws. **A second for the numbers and six for the
@@ -352,16 +355,19 @@ local function paint_the_numbers(canvas)
     y = y + ui.line_height(head) + 8
     -- **Never below scale 4 and never in grey** (docs/93): the reason for having no position is the one line a person has to
     -- read, and the one that was there was scale 3 and level 8 — «text en gris i PETIT». What does not fit in a line is split by words.
-    local words = a_lines(hint, box.width, kDetailScale)
+    local words = a_lines(hint, box.width, kReadScale)
+    for i = 1, #words do
+      canvas:text(0, y, words[i], kReadScale, 0)
+      y = y + ui.line_height(kReadScale) + 4
+    end
     if powered() then
       local more = a_lines(string.format('%d sats in view, %d sent, %d bad', fix.satellites_seen or 0,
                                          fix.sentences or 0, fix.bad_sentences or 0), box.width, kDetailScale)
-      for i = 1, #more do words[#words + 1] = more[i] end
-      words[#words + 1] = the_module()
-    end
-    for i = 1, #words do
-      canvas:text(0, y, words[i], kDetailScale, 0)
-      y = y + ui.line_height(kDetailScale) + 4
+      more[#more + 1] = the_module()
+      for i = 1, #more do
+        canvas:text(0, y, more[i], kDetailScale, 0)
+        y = y + ui.line_height(kDetailScale) + 4
+      end
     end
     return
   end

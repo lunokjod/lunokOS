@@ -12,9 +12,9 @@ import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 // The notifications of the phone for the `android-device` model (26/12/2026, the owner: *«the app has to read every
 // notification; I think it was a NotificationListenerService, implement it in the android board»*).
@@ -44,8 +44,9 @@ public final class HostNotifications extends NotificationListenerService {
     private static volatile HostNotifications live;
 
     // **What the phone calls its apps**: the label of a package is a lookup of the `PackageManager` and the shade is read
-    // again on every turn of a page, so the names already asked are kept (docs/85).
-    private static final Map<String, String> labels = new HashMap<>();
+    // again on every turn of a page, so the names already asked are kept; the listener of the system and the thread of
+    // the kernel both touch it (28/12/2026), so the map is one of the concurrent ones (docs/85).
+    private static final Map<String, String> labels = new ConcurrentHashMap<>();
 
     // **Whether the person granted the app the access**: the list of listeners of the system is a string of component
     // names separated by colons, and this app is one of them when its own name is in it. The context is asked to the

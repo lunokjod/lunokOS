@@ -299,6 +299,9 @@ struct Request {
   // **A POST and not a GET** (0.199.3): the orders of a media server are a verb with no body, and this is the flag that
   // carries it down to the client of the board (docs/30).
   bool post = false;
+  // **The body and the headers belong to this page and to no other** (28/12/2026): `http_send` is the only door that
+  // arms them, and a `http_post` behind it must not find the slot still full (docs/30).
+  bool post_payload = false;
   // **The encryption without validating the origin belongs to this request and to no other** (1.2.5): it travels inside the job, not in a global, that is
   // a page that asks for `insecure` cannot make the next one —the weather, the map, a tweet— connect blindly. It is what
   // the owner asks with every right: *«you use https but ignoring the self-signed only in this request?»* (docs/30, docs/47).
@@ -950,11 +953,11 @@ bool begin(Request& request) {
       opts.sink_path = (request.sink != nullptr) ? request.sink_rel : nullptr;
       // **The body and the headers go to the board**, which copies them into its own work: these buffers are the
       // kernel's and outlive the call (docs/50).
-      if (request.post && g_post_len > 0) {
+      if (request.post && request.post_payload && g_post_len > 0) {
         opts.post_body = g_post_body;
         opts.post_len = g_post_len;
       }
-      if (request.post && g_header_count > 0) {
+      if (request.post && request.post_payload && g_header_count > 0) {
         static const char* names[kHttpHeaders];
         static const char* values[kHttpHeaders];
         for (uint8_t i = 0; i < g_header_count && i < kHttpHeaders; ++i) {
@@ -1185,7 +1188,7 @@ bool resolve_sink(const char* path, hal::IStorage*& storage, char* rel, size_t c
 // a page is a write and a write has a policy (docs/70).
 luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char* spill_path,
                                 uint32_t timeout_ms, bool person, bool post, const char* cert_pem,
-                                bool insecure) {
+                                bool insecure, bool with_body = false) {
   if (g_net == nullptr) return luabind::NetRefuse::kNoRadio;
   if (url == nullptr || url[0] == '\0') return luabind::NetRefuse::kInval;
   if (max_bytes == 0 && spill_path == nullptr) return luabind::NetRefuse::kInval;
@@ -1221,6 +1224,7 @@ luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char*
   snprintf(request.url, sizeof(request.url), "%s", url);
   request.max_bytes = max_bytes;
   request.post = post;
+  request.post_payload = post && with_body;
   request.insecure = insecure;
   request.sink = storage;
   if (storage != nullptr) snprintf(request.sink_rel, sizeof(request.sink_rel), "%s", rel);
@@ -1287,6 +1291,10 @@ luabind::NetRefuse http_send(const char* url, const char* body, uint32_t body_le
     if (name == nullptr || name[0] == '\0' || value == nullptr) return luabind::NetRefuse::kInval;
     if (strlen(name) >= kHttpHeaderNameCap || strlen(value) >= kHttpHeaderValueCap) return luabind::NetRefuse::kTooBig;
   }
+  // **The page is asked before the slots are written** (28/12/2026): a page refused for a busy radio must not erase
+  // the body and the headers of the one that is already in the queue (docs/30).
+  if (g_net == nullptr) return luabind::NetRefuse::kNoRadio;
+  if (page_pending()) return luabind::NetRefuse::kBusy;
   // **The body and the headers before the page**, so a page refused is a page that left them behind all the same: they
   // are written only when the request goes in, and a page is one at a time (docs/30).
   g_post_len = 0;
@@ -1301,7 +1309,7 @@ luabind::NetRefuse http_send(const char* url, const char* body, uint32_t body_le
     snprintf(g_header_value[i], sizeof(g_header_value[i]), "%s", header_values[i]);
   }
   g_header_count = header_count;
-  const luabind::NetRefuse refused = http_request(url, max_bytes, nullptr, timeout_ms, false, true, nullptr, false);
+  const luabind::NetRefuse refused = http_request(url, max_bytes, nullptr, timeout_ms, false, true, nullptr, false, true);
   if (refused != luabind::NetRefuse::kOk) {
     g_post_len = 0;
     g_header_count = 0;

@@ -32,6 +32,12 @@ public final class HostGps {
     public static boolean hasPermission() {
         final Context context = org.libsdl.app.SDLActivity.getContext();
         if (context == null) return false;
+        // **`checkSelfPermission` is API 23** (28/12/2026): a phone with `minSdk` 21 asks the older door.
+        if (android.os.Build.VERSION.SDK_INT < 23) {
+            return context.checkPermission(Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.os.Process.myPid(), android.os.Process.myUid())
+                    == PackageManager.PERMISSION_GRANTED;
+        }
         return context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
     }
@@ -54,7 +60,13 @@ public final class HostGps {
             try {
                 lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0.0f, locationListener,
                         Looper.myLooper());
-                lm.addNmeaListener(nmeaListener, handler);
+                // **The `Handler` overload is API 30** (28/12/2026): on a phone before it the sentences arrive on
+                // the looper of this thread, which is the one this lambda is running on (docs/85).
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    lm.addNmeaListener(nmeaListener, handler);
+                } else {
+                    lm.addNmeaListener(nmeaListener);
+                }
             } catch (SecurityException | IllegalArgumentException e) {
                 return;
             }

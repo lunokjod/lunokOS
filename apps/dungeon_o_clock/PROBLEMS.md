@@ -34,24 +34,23 @@ These are not logic bugs, but they are tight constraints worth tracking:
   and `kPackCacheSlots`), and the largest zone pack is `courtyard.tpk` (239,170 bytes) — the eight packs a room
   may draw from fit at once. **A board with no extra memory keeps the 512 KiB one and reads `creatures.tpk`
   from flash**, one sprite at a time (and the decoded sprite is cached, validated by the pack's size and time).
-- **Main Lua file:** `dungeon_o_clock.lua` is 96,440 bytes against the 98,304-byte `kSourceCap`, a
-  **1,863-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302); it crossed the
-  ceiling at 98,591 bytes and the app did not start at all (`too big to run: /apps/dungeon_o_clock/...`), which is
-  why the file of the rooms the dungeon has found is `levels.lua` (3,180 bytes) and the head of the page —the
-  counters with the marks of `res/marks.ttf` and the purse over the bag— is `hud.lua` (5,218 bytes) now: the probe log
-  lives in `probe.lua` (12,198 bytes), the entity registry, silhouette wrapper and clip helper in `sprites.lua`
-  (2,116 bytes), the mission generator and stories in `missions.lua` (23,582 bytes), and the path search, the room
-  connectivity check and the camera of a cell in `grid.lua` (13,929 bytes) to keep that margin. Any further
-  growth of the entry file must move code out to a module before it is added.
+- **Main Lua file:** `dungeon_o_clock.lua` is 98,172 bytes against the 98,304-byte `kSourceCap`, a
+  **131-byte margin** (`size + 1 >= kSourceCap` is refused, so the real ceiling is 98,302), and the main chunk
+  holds **194 locals of Lua's 200** (`MAXVARS`): any further growth of the entry file must move code out to a
+  module before it is added. It crossed the ceiling at 98,591 bytes once and the app did not start at all
+  (`too big to run: /apps/dungeon_o_clock/...`), which is why the rooms the dungeon has found are `levels.lua`
+  (3,180 bytes), the head of the page is `hud.lua` (5,878 bytes), the mission generator and stories are
+  `missions.lua` (51,392 bytes) and the path search, the room connectivity check and the camera of a cell are
+  `grid.lua` (14,094 bytes).
   A module has the same ceiling since 1.2.11 (`kModuleCap` = `kSourceCap` = 98,304 B; it was 65,536 B and
   `tile_anchors.lua`, 65,641 bytes, went over it and the game died at its first line). Since 1.2.12 the boxes of
-  every sprite are in the directory entries of the packs (`TPK2` version 2) and `tile_anchors.lua` is 3,412 bytes:
-  `room_gen.lua` 65,034, `layouts_extra.lua` 60,490,
-  `script.lua` 58,133, `minimap.lua`
-  33,227, `dungeon_gen.lua` 697, `settings.lua` 21,155, `enemy.lua` 20,084, `roles.lua` 16,938,
-  `dialogue.lua` 11,756, `items.lua` 21,869, `missions.lua` 23,582, `grid.lua` 13,929, `battle.lua` 7,474,
-  `probe.lua` 12,198, `sprites.lua` 2,116, `difficulty.lua` 1,675, `page.lua` 1,423, `levels.lua` 3,180,
-  `hud.lua` 5,218.
+  every sprite are in the directory entries of the packs (`TPK2` version 2) and `tile_anchors.lua` is 8,542 bytes:
+  `layouts_extra.lua` 95,801, `script.lua` 77,893, `room_gen.lua` 57,440, `missions.lua` 51,392,
+  `minimap.lua` 38,057, `items.lua` 32,409, `zone_gen.lua` 28,365, `layouts_castle.lua` 27,994,
+  `settings.lua` 27,146, `layouts_abbey.lua` 26,146, `enemy.lua` 24,726, `roles.lua` 21,323,
+  `diary.lua` 19,710, `probe.lua` 16,615, `dialogue.lua` 15,750, `grid.lua` 14,094, `kin.lua` 12,723,
+  `game_gen.lua` 8,643, `tile_anchors.lua` 8,542, `battle.lua` 7,768, `names.lua` 7,628, `hud.lua` 5,878,
+  `bootbar.lua` 3,546.
 - **Paints of the page:** what costs time on this glass is the number of paints and the area of each one, not the Lua
   (a `du` paint is a wire transfer plus 120 ms of ink for the rectangle it covers, docs/95). One step of the knight
   in a room with people is now **two paints of the step and two of the enemy turn** — the whole turn walking as one
