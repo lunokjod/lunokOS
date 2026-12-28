@@ -3507,6 +3507,107 @@ void test_the_chat_app_opens_and_its_settings_come_and_go(void) {
   use_board("android-device");
 }
 
+// **A file the agent writes is in the letters of the pages** (28/12/2026, the owner: *«l'LLM de Chat ha escrit un document
+// usant les seves tool call. Al obrir-lo amb l'editor veig accents malament»*): the service answers in UTF-8 —an `é` goes
+// out as `\u00e9` in its JSON— and the pages of this system write Latin-1, one byte a letter, so the tool of the agent
+// translates before the disk sees a byte: the file holds `caf\xE9`, and what `read_file` hands back goes out again as the
+// two bytes of the letter, which is what the service reads (docs/30, docs/50, docs/70).
+void test_the_agent_writes_the_accented_letters_of_the_pages(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  static const char kWrite[] =
+      "{\"id\":\"resp_1\",\"object\":\"response\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_1\","
+      "\"call_id\":\"call_1\",\"name\":\"write_file\",\"arguments\":"
+      "\"{\\\"path\\\":\\\"nota.txt\\\",\\\"text\\\":\\\"caf\\u00e9\\\"}\"}]}";
+  emu::Options opts = emu::options();
+  opts.wifi_absent = false;
+  opts.wifi_ms = 20;
+  opts.http_fake = true;
+  opts.http_ms = 20;
+  opts.http_status = 200;
+  opts.http_body = kWrite;
+  emu::set_options(opts);
+  use_board_with_fingers("android-device");
+  open_the_wifi_key();
+  pump_captured(20, nullptr, 0, "wifi forget");
+  pump_captured(400, nullptr, 0, "wifi add casa secret");
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/chat");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/chat.lua", "/apps/chat/chat.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/manifest.json", "/apps/chat/manifest.json"));
+  storage->mkdir("/apps/chat/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/person.png", "/apps/chat/res/person.png"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/robot.png", "/apps/chat/res/robot.png"));
+  storage->mkdir("/data/chat");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\",\"agent\":1}"));
+
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  luabind::ui_keyboard_typed('h');
+  pump_turns(60);
+  const auto a_finger_on_the_arrow = [&]() {
+    press_finger(panel, static_cast<uint16_t>(view.x + view.width - 20 - 42),
+                 static_cast<uint16_t>(view.y + kernel::ui::height() - 114 + 42));
+    pump_turns(200);
+  };
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  // **Four bytes and not five**: the `é` is one byte of the page and not the two of the service.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wrote 4 bytes"), g_out);
+  char written[64] = {0};
+  hal::FileSlot slot;
+  TEST_ASSERT_TRUE_MESSAGE(storage->open("/data/chat/agent/nota.txt", hal::OpenMode::kRead, slot),
+                           "the agent must write inside its own folder");
+  storage->read(slot, written, sizeof(written) - 1);
+  storage->close(slot);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("caf\xE9", written, "the file must hold the Latin-1 of the pages");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **And the same letter goes back to the service as UTF-8**: a file read by the agent is sent as the two bytes the
+  // JSON of the service carries, and not as the one byte of the page.
+  static const char kRead[] =
+      "{\"id\":\"resp_2\",\"object\":\"response\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_2\","
+      "\"call_id\":\"call_2\",\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"nota.txt\\\"}\"}]}";
+  opts = emu::options();
+  opts.http_body = kRead;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  luabind::ui_keyboard_typed('k');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const char* asked = emu::http_asked_body();
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "function_call_output"), asked);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked, "caf\xC3\xA9"),
+                               "the answer of a tool goes out as the UTF-8 of the service");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  storage->remove("/apps/chat/res/person.png");
+  storage->remove("/apps/chat/res/robot.png");
+  storage->remove("/apps/chat/res");
+  remove_app_lua(storage, "apps/chat", "/apps/chat");
+  storage->remove("/apps/chat/manifest.json");
+  storage->remove("/apps/chat");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/data/chat", gone);
+  use_board("android-device");
+}
+
 // **The agent mode of the chat** (26/12/2026, the owner: *«a settings vull un toggle que digui "Agent mode" … l' LLM
 // rebrà la llista de tools i podrà fer crides (hem de filtrar bé la resposta per trobar les crides a tools)»*): with the
 // toggle on the app speaks to the Responses API of the service, the answer is read item by item —a `function_call` is
@@ -41194,6 +41295,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_long_press_pastes_the_clipboard_of_the_phone_into_a_box);
   RUN_TEST(test_the_chat_app_opens_and_its_settings_come_and_go);
   RUN_TEST(test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it);
+  RUN_TEST(test_the_agent_writes_the_accented_letters_of_the_pages);
   RUN_TEST(test_the_phone_gives_a_picture_of_its_screen);
   RUN_TEST(test_the_phone_gives_the_tree_of_its_windows_and_takes_its_events);
   RUN_TEST(test_the_screenshot_app_takes_the_picture_of_the_phone);

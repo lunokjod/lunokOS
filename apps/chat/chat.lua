@@ -869,7 +869,11 @@ kAgentTools = {
     run = function(args)
       local place, why = the_agent_path(the_field(args, 'path'))
       if place == nil then return 'refused: ' .. why end
-      local text = the_field(args, 'text')
+      -- **The model answers in UTF-8 and the pages of this system write Latin-1** (28/12/2026, the owner: *«l'LLM de Chat
+      -- ha escrit un document usant les seves tool call. Al obrir-lo amb l'editor veig accents malament»*): an `é` that
+      -- went to the disk as its two bytes was read by the editor as `Ã©`, so what a tool writes goes first through
+      -- `to_the_glass`, which is the same door the words of the answer take (docs/30, docs/50).
+      local text = to_the_glass(the_field(args, 'text'))
       local put = fs.write(place, text)
       if type(put) ~= 'number' then return 'the file could not be written' end
       return string.format('wrote %d bytes', put)
@@ -886,7 +890,7 @@ kAgentTools = {
       if place == nil then return 'refused: ' .. why end
       local file = fs.open(place, 'a')
       if file == nil then return 'the file could not be opened' end
-      local put = file:write(the_field(args, 'text'))
+      local put = file:write(to_the_glass(the_field(args, 'text')))
       file:close()
       if type(put) ~= 'number' then return 'the file could not be written' end
       return string.format('appended %d bytes', put)

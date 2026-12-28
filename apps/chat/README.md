@@ -184,6 +184,14 @@ tools that are on —an answer of tools that do not include it— and a `functio
 settings as `"off":"remove_file,rmdir"`, empty when all of them are on, which is a decision of the person and not a
 shape.
 
+**A file the agent writes is in the letters of the pages** (28/12/2026, the owner: *«l'LLM de Chat ha escrit un document
+usant les seves tool call. Al obrir-lo amb l'editor veig accents malament»*): the service answers in UTF-8 —an `é` is
+`\u00e9` in its JSON, and the decoder of the kernel turns it into the two bytes `c3 a9`— and the pages of this system
+write **Latin-1, one byte a letter**, so `write_file` and `append_file` pass the text through `to_the_glass` before the
+disk sees it: the file holds `0xE9`, the editor opens it as it is, and a person reads `café` and not `cafÃ©`. The way
+back is the same door: `read_file` gives the bytes of the page and the answer of the tool goes out through `as_utf8`, so
+the service receives the two bytes of the letter it wrote (docs/30, docs/50, docs/70).
+
 **The path is filtered before the disk sees it**: no leading slash, no `..` anywhere, no backslash, no empty or `.`
 piece, nothing but letters, digits, dot, dash and slash, and the answer is built under the folder of the agent and
 checked against it. The VFS refuses a write outside the ground of the app as well — an app writes in `/data/<id>/`,
