@@ -78,7 +78,9 @@ What the script does, and nothing more:
 1. It refuses to go on when `build/android/SDL2` is not there, with a line that says which script
    makes it (`tools/android/sdl2.sh`) instead of a gradle error about a missing directory.
 2. It picks the JDK: `JAVA_HOME` when it has a `javac`, and otherwise 21 (then 17) from
-   `/usr/lib/jvm`, `/opt/java` and `/opt/jdk`.
+   `/usr/lib/jvm`, `/opt/java`, `/opt/jdk` and the home — a JDK unpacked beside the SDK
+   (`~/jdk-21-openjdk-amd64`, 28/12/2026) needs no root to be installed and no line of the shell to
+   be remembered.
 3. It runs `./gradlew assembleDebug --no-daemon --console=plain` in `android/`.
 4. It prints the path of the APK and its size, and it answers with gradle's own code when gradle
    says no: a failed build of the APK is a failed `pio run`.

@@ -12,12 +12,16 @@ import subprocess
 
 # **Gradle 8.11.1 needs a JDK that has `javac` between 17 and 21**, and the one this machine has by default is 25
 # (docs/85): `JAVA_HOME` says which one when the person knows, and when it does not, 21 is what is looked for.
+# **And a JDK unpacked in the home counts too** (28/12/2026): the 21 of the distribution was a JRE without `javac`, and a
+# 21 downloaded beside the SDK (`~/jdk-21-openjdk-amd64`) needs no root to be installed and no line of the shell to be
+# remembered — the build finds it the same way (docs/86).
 def the_java_home():
     given = os.environ.get("JAVA_HOME")
     if given and os.path.exists(os.path.join(given, "bin", "javac")):
         return given
-    for name in ("java-21-openjdk-amd64", "java-21-openjdk", "java-17-openjdk-amd64", "java-17-openjdk"):
-        for base in ("/usr/lib/jvm", "/opt/java", "/opt/jdk"):
+    for name in ("java-21-openjdk-amd64", "java-21-openjdk", "java-17-openjdk-amd64", "java-17-openjdk",
+                 "jdk-21-openjdk-amd64", "jdk-17-openjdk-amd64"):
+        for base in ("/usr/lib/jvm", "/opt/java", "/opt/jdk", os.path.expanduser("~")):
             place = os.path.join(base, name)
             if os.path.exists(os.path.join(place, "bin", "javac")):
                 return place
