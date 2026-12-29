@@ -57,7 +57,19 @@ the top with the chats of the person.
   the service detects it from the audio (docs/30, docs/86). **The ceiling of one recording is fifteen seconds** —the
   sound after it is not read and the recording closes itself in the loop of the page, so a key that is forgotten does not
   record for ever— and that is what the half megabyte of a POST of the phone carries. **The service lists no Catalan**,
-  so a phrase said in Catalan comes back as the nearest language it knows (docs/30, docs/86).
+  so a phrase said in Catalan comes back as the nearest language it knows (docs/30, docs/86). **The words turn to the
+  glass once** (29/12/2026, found on the phone as *«surten ? als accents»*): the `\u00e9` of the JSON is one `0xE9`
+  before it joins the box, and turning it again —a byte that is not UTF-8— made every accent a `?` (docs/30).
+
+**The key of the send is the square of the stop while the model answers** (29/12/2026, the owner: *«afegeix un botó
+d'stop per parar l' LLM»*): while the page waits for the service —a message of the chat, a round of the agent or a
+transcription— the paper plane becomes `icon = 'stop'` (`U+F04D` of the clipart, the mark of `tools/iconart.py` that
+the games share with the pause and the play) and a finger on it puts the flag of the stop. Every wait of the service is
+`await_the_service()`, which turns the page in pieces of fifty milliseconds and looks at the flag, because an `:await()`
+of the whole request holds the page still until its last byte; the stop ends the wait without a bubble —the line says
+`stopped` and the console `chat: the model was stopped`—, the request of the service finishes on its own, and a message
+sent before it ends is refused `E_BUSY` with that said. In the agent the stop breaks the rounds and brings lunokOS back
+to the front with the system's `back` (docs/30, docs/86, docs/90).
   **The app opens with the band of the keyboard already on the box** (`kb.target`
   and `kb:show('alpha')` over `ui.focus(box)`), because a page that is opened to write wants the caret in it.
 - **What goes out is UTF-8** (27/12/2026, the owner: *«pots mirar el log ? peta al enviar»*): the text of the glass is
@@ -150,8 +162,9 @@ settings: `/chat/completions` at the end becomes `/responses`, and a URL that is
 
 **The tool it is given is `tool_search` and one is enough** (26/12/2026, the owner: *«Per defecte, només hi ha una sola
 tool exposada»*): the client executes the search, and what the model gets is the definition of the tools that answer the
-query, in a `tool_search_output` item. The catalog has eight tools, all of them over the **folder of the agent** —
-`fs.data('agent')`, that is `/data/chat/agent` inside the ground of the app—:
+query, in a `tool_search_output` item. The catalog has two groups: eight tools over the **folder of the agent** —
+`fs.data('agent')`, that is `/data/chat/agent` inside the ground of the app— and eight over **the phone**, through the
+accessibility service of Android (docs/30, docs/85):
 
 | Tool | What it does |
 |---|---|
@@ -163,6 +176,27 @@ query, in a `tool_search_output` item. The catalog has eight tools, all of them 
 | `remove_file(path)` | removes a file |
 | `mkdir(path)` | makes a folder, with the folders on the way |
 | `rmdir(path)` | removes a folder that is empty — a file, or a folder that still holds something, is refused |
+| `android_caps()` | the state of the accessibility service: present, enabled, bound, tree, screenshot |
+| `android_ask()` | opens the accessibility settings of Android where the person turns the service on |
+| `android_apps(query)` | the apps of the phone, `package: name`, filtered by a query |
+| `android_open(package)` | starts an app of the phone and waits for its window to be in front |
+| `android_tree(max)` | the tree of controls of the window in front: id, class, words, actions and rectangle |
+| `android_act(id, what, text)` | click, long_click, set_text, scroll_forward, scroll_backward or focus on a control |
+| `android_global(what)` | back, home, recents or notifications of the system |
+| `android_return()` | the system back until lunokOS is the window in front again |
+
+**The phone the agent controls is Android itself** (27/12/2026): the manifest asks for `access` and `launcher` in
+`permissions` and for `accessibility` and `launcher` in `needs`, so the tables of the phone exist in this app (`access`
+and `launcher`, the same doors `phoneui` proves). **The tree is read only while lunokOS is behind**: with lunokOS in
+front the window of Android is this very app and an `id` would be a control of Chat — which is why `android_tree` and
+`android_act` refuse to work until `android_global('home')` or `android_open(package)` puts lunokOS behind, and why an
+`id` is valid only for the walk of the moment: the model reads the tree again after every action. The loop and the HTTP
+of the model keep running behind another app (docs/86), so the rounds go on while the phone's screen is the other app,
+and `android_return` — or the end of the turn, which calls it — brings the conversation back to the front with the
+system's `back`. **An app started from the background is refused by Android**, so `android_open` is called while
+lunokOS is in front, and from the phone's home screen only the person can bring lunokOS back (docs/86). **The words of
+`set_text` go through `to_the_glass`** because the model answers in UTF-8 and the glass of this board is Latin-1, and
+the tree comes back as glass bytes that go out through `as_utf8` like every tool result (docs/30, docs/50, docs/85).
 
 **The search looks at the keywords of the tools and not only at their name** (27/12/2026, the owner: *«L'LLM no troba
 totes les tools, només read file i list files ????»*): the name and the description are in English and a question asked
@@ -173,6 +207,11 @@ with nothing to call. **How many definitions travel is the room of the body** of
 megabyte on the phone): they
 are added in order until the next one would not fit, and the dialogue of before is what gives way when the search
 brings many (`the_agent_frame` is the two ends of that body, counted where the search is answered).
+
+**A tool loaded once in the turn is not loaded again** (29/12/2026, found on the phone as *«the server said 400: Tool
+names must be unique»*): the client keeps the names it has already answered in a `tool_search_output` of the turn and a
+second search —or a second round— answers only the new tools, empty when there are none, because the service refuses a
+body that names the same tool twice (`docs/30`).
 
 **The strip of the tools is the catalog of the agent, switch by switch** (28/12/2026, the owner: *«A l'app Chat vull una
 tira de toggles amb cadascuna de les tools exposades al Agent. L'usuari pot desactivar-les (no surten a les cerques de
@@ -206,7 +245,8 @@ is the response's and not the call's (docs/30). The `arguments` of a `function_c
 escaped; in a `tool_search_call` the doc shows it as an object, and both are read.
 
 **Every round carries the whole `input`**, because the Responses API keeps nothing on the server, and the number of
-rounds has an end (`kAgentRounds = 4`): a model that asks for a tool for ever is a page that dies. Each round is a
+rounds has an end (`kAgentRounds = 12`, enough to search a tool, read the tree of the phone, press it and come back): a
+model that asks for a tool for ever is a page that dies. Each round is a
 `http.post` with the tools in the body, which is why the room of the body of a POST is counted here (`kPostCap`):
 **half a megabyte** —524 288 bytes, the `LUNOK_POST_CAP` the kernel, the emulator and the APK are built with for
 the phone (27/12/2026, docs/30, docs/86). What the model sees is the prompt, **the dialogue of before**, the message of the moment and the
@@ -278,13 +318,17 @@ to know which conversation it is renaming and that is not the shape of a view.
 ## Files
 
 - `chat.lua`
+- `android.lua`: the tools of the phone for the agent —the tree of the window in front of Android, its events and the
+  way back— in a file of its own because `chat.lua` reached the ceiling of 98 304 B of an app file (docs/30, docs/46 D6)
+- `text.lua`: `to_the_glass` and `as_utf8`, the two letters of this app, in a module for the same reason
 - `res/`: `icon-source.png`, `icon.png`, `person.png` and `robot.png` (the two marks of a message, **copies of
   `data/res/icons/` with their ink stretched to level 0**: the file of the system carries the ink at level 4, which is
   what a key of the page maps to ink when it draws a mark, and a canvas that copies the file paints its grey)
 
 ## Boards
 
-It is installed on `android-device` and asks for `display`, `console`, `fs`, `http`, `json`, `sys`, `touch` and `ui`
+It is installed on `android-device` and asks for `display`, `microphone`, `accessibility` and `launcher` in `needs`,
+and for `access`, `console`, `fs`, `http`, `json`, `launcher`, `mic`, `sys`, `touch` and `ui` in `permissions`
 (27/12/2026, the owner: *«aquesta app es per android-device»*): **it is an app of the phone**. A conversation is kept
 whole up to half a megabyte of text and a message of the model can be a paragraph of thousands of bytes —the answer of a
 service arrives decoded in one string—, which is memory the boards of paper do not have; the phone is also the board

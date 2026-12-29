@@ -3032,6 +3032,8 @@ void test_the_chat_app_opens_and_its_settings_come_and_go(void) {
   TEST_ASSERT_NOT_NULL(storage);
   storage->mkdir("/apps/chat");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/chat.lua", "/apps/chat/chat.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/android.lua", "/apps/chat/android.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/text.lua", "/apps/chat/text.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/manifest.json", "/apps/chat/manifest.json"));
   // **The two marks of a message are copies in the room of the app** (docs/70): a page that names `/res/person.png`
   // reads `/apps/chat/res/person.png`, and without the file the canvas draws nothing and says nothing.
@@ -3410,7 +3412,8 @@ void test_the_chat_app_opens_and_its_settings_come_and_go(void) {
   // dades de les necessaries per obtenir la transcripció»*): one `multipart/form-data` request to `/v1/tools/asr` with
   // the sound in the `file` field, and what travels is the least a transcription needs — sixteen bits a sample, one
   // channel, sixteen thousand hertz, and only as long as the person spoke (docs/30, docs/86).
-  static const char kSpeech[] = "{\"request_id\":\"r1\",\"text\":\"hola que tal\",\"duration_ms\":2200}";
+  static const char kSpeech[] =
+      "{\"request_id\":\"r1\",\"text\":\"caf\\u00e9 amb ous\",\"duration_ms\":2200}";
   opts = emu::options();
   opts.http_body = kSpeech;
   emu::set_options(opts);
@@ -3430,7 +3433,9 @@ void test_the_chat_app_opens_and_its_settings_come_and_go(void) {
   a_finger_on_the_mic();
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: spoken 15000 ms -> hola que tal"), g_out);
+  // **The accent of the service is one byte of the glass** (29/12/2026, found on the phone as *«surten ? als accents»*):
+  // the `\u00e9` of the JSON turns into `0xE9` once and the box and the console say `café` (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: spoken 15000 ms -> caf\xE9 amb ous"), g_out);
   {
     const char* spoken = emu::http_asked_body();
     TEST_ASSERT_EQUAL_STRING_MESSAGE("https://api.deepseek.com/v1/tools/asr", emu::http_asked_url(),
@@ -3535,6 +3540,8 @@ void test_the_agent_writes_the_accented_letters_of_the_pages(void) {
   TEST_ASSERT_NOT_NULL(storage);
   storage->mkdir("/apps/chat");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/chat.lua", "/apps/chat/chat.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/android.lua", "/apps/chat/android.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/text.lua", "/apps/chat/text.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/manifest.json", "/apps/chat/manifest.json"));
   storage->mkdir("/apps/chat/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/person.png", "/apps/chat/res/person.png"));
@@ -3636,6 +3643,8 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
   TEST_ASSERT_NOT_NULL(storage);
   storage->mkdir("/apps/chat");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/chat.lua", "/apps/chat/chat.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/android.lua", "/apps/chat/android.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/text.lua", "/apps/chat/text.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/manifest.json", "/apps/chat/manifest.json"));
   storage->mkdir("/apps/chat/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/chat/res/person.png", "/apps/chat/res/person.png"));
@@ -3771,7 +3780,10 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
   static const char kSearch[] =
       "{\"id\":\"resp_6\",\"output\":[{\"type\":\"tool_search_call\",\"id\":\"tsc_1\",\"call_id\":"
       "\"call_31\",\"execution\":\"client\",\"status\":\"completed\",\"arguments\":"
-      "{\"query\":\"crear una carpeta\"}}]}";
+      "{\"query\":\"crear una carpeta\"}},"
+      "{\"type\":\"tool_search_call\",\"id\":\"tsc_2\",\"call_id\":"
+      "\"call_32\",\"execution\":\"client\",\"status\":\"completed\",\"arguments\":"
+      "{\"query\":\"fer una carpeta\"}}]}";
   opts = emu::options();
   opts.http_body = kSearch;
   emu::set_options(opts);
@@ -3789,6 +3801,16 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
     const char* asked_search = emu::http_asked_body();
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_search, "\"tool_search_output\""), asked_search);
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_search, "\"description\":\"Make a folder of the app"), asked_search);
+    // **A tool loaded once in the turn is not loaded again** (29/12/2026): two searches that find the same tool answer
+    // one definition and not two, because the service refuses `400 Tool names must be unique` (docs/30).
+    int mkdir_times = 0;
+    for (const char* at = asked_search; (at = strstr(at, "\"name\":\"mkdir\"")) != nullptr; ++at) ++mkdir_times;
+    int list_times = 0;
+    for (const char* at = asked_search; (at = strstr(at, "\"name\":\"list_files\"")) != nullptr; ++at) ++list_times;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, mkdir_times,
+                                  "a tool loaded once in the turn must not travel twice in the input");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, list_times,
+                                  "a tool loaded once in the turn must not travel twice in the input");
     TEST_ASSERT_TRUE_MESSAGE(strlen(asked_search) <= LUNOK_POST_CAP,
                              "the body of the request must fit in a POST of this system");
   }
@@ -4021,6 +4043,54 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 
+  // **The agent of the chat drives the phone** (27/12/2026): the tools of the phone read the tree of the window in
+  // front through the accessibility service and answer the model with it —the same door `phoneui` proves by hand— and
+  // the turn ends putting lunokOS in front again with the system's back (docs/30, docs/85).
+  emu::forget_accessibility();
+  static const char kPhoneTree[] =
+      "w=com.android.settings\n"
+      "0\t-1\t0\tandroid.widget.FrameLayout\t\t\t\t0\t0\t1080\t2400\tfeV\n"
+      "1\t0\t1\tandroid.widget.TextView\tWi-Fi\t\tcom.android.settings:id/title\t40\t200\t600\t80\tceV\n"
+      "2\t0\t1\tandroid.widget.Button\t\tOpen settings\tcom.android.settings:id/open\t40\t400\t600\t120\tcleV\n";
+  emu::set_accessibility_tree(kPhoneTree);
+  emu::set_accessibility_enabled(true);
+  static const char kPhoneCalls[] =
+      "{\"id\":\"resp_9\",\"output\":["
+      "{\"type\":\"function_call\",\"call_id\":\"call_51\",\"name\":\"android_tree\",\"arguments\":\"{}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_52\",\"name\":\"android_caps\",\"arguments\":\"{}\"}]}";
+  TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
+                              "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
+                              "\"prompt\":\"be brief\",\"agent\":1}"));
+  opts = emu::options();
+  opts.http_body = kPhoneCalls;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "messages, key there"), g_out);
+  luabind::ui_keyboard_typed('p');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();
+  a_finger_on_the_arrow();
+  // **The turn finishes with the back of the system** until lunokOS is the window in front: the tree of the test keeps
+  // saying settings, so the six attempts of the way back run and then the turn ends (docs/86).
+  pump_turns(4000);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "chat: tool android_tree {} -> window com.android.settings (3 nodes)"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "chat: tool android_caps {} -> present=true enabled=true bound=true"), g_out);
+  {
+    const char* asked_phone = emu::http_asked_body();
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "#1 TextView \\\"Wi-Fi\\\" [click] @40,200 600x80"), asked_phone);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "#2 Button \\\"Open settings\\\" [click,long_click]"), asked_phone);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "present=true enabled=true bound=true tree=true"), asked_phone);
+  }
+  emu::forget_accessibility();
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
   // **And the chat without the agent sends the same session** (27/12/2026): the body of `/chat/completions` carries the
   // dialogue of before in front of the message of the moment, in the order it was said and with no step of a tool in
   // it —the file of the conversation keeps them with an `a` of their own — (docs/30, docs/50).
@@ -4077,6 +4147,34 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
     TEST_ASSERT_TRUE_MESSAGE(strlen(asked_plain) <= LUNOK_POST_CAP,
                              "the body of the request must fit in a POST of this system");
   }
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+
+  // **The key of the send is the square of the stop while the model answers** (29/12/2026, the owner: *«afegeix un botó
+  // d'stop per parar l' LLM»*): with the service taking two and a half seconds the plane turns into the stop mark, a
+  // finger on it ends the wait before the answer arrives and the console says so; the stopped request finishes on its
+  // own and the app goes on (docs/30, docs/90).
+  opts = emu::options();
+  opts.http_ms = 2500;
+  opts.http_status = 200;
+  opts.http_body = kReply;
+  emu::set_options(opts);
+  pump_captured(200, g_out, sizeof(g_out), "run chat");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "messages, key there"), g_out);
+  luabind::ui_keyboard_typed('w');
+  pump_turns(60);
+  capture_begin();
+  a_finger_on_the_arrow();   // the band of the keyboard goes away
+  a_finger_on_the_arrow();   // the plane sends: the answer is on its way
+  a_finger_on_the_arrow();   // the square of the stop ends the wait
+  pump_turns(1200);          // the request of the service finishes with nobody reading it
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "chat: the model was stopped"), g_out);
+  opts = emu::options();
+  opts.http_ms = 20;
+  emu::set_options(opts);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 

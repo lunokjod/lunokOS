@@ -79,13 +79,15 @@ local kSettle = 1000
 local built_at = 0
 
 local kDefaultUrl = 'https://api.deepseek.com/chat/completions'
-local kDefaultPrompt = 'You are a helpful assistant. Answer in one short paragraph.'
+local kDefaultPrompt = 'You are a helpful assistant. Answer in one short paragraph. When tools are available you may '
+    .. 'use them to read the files of the app and to read and control the phone through Android\'s accessibility service.'
 local kModel = 'deepseek-chat'
 -- **The agent mode** (26/12/2026, the owner: *«a settings vull un toggle que digui "Agent mode" … l' LLM rebrà la llista
 -- de tools i podrà fer crides»*): the Responses API of DeepSeek, the only one that has `tool_search`, with the model
 -- the tool search of docs needs; the Chat Completions has no deferred loading at all (docs/30, docs/50).
 local kAgentModel = 'deepseek-flash'
-local kAgentRounds = 4
+-- **The rounds of one turn**: walking a phone is search, tree, act, tree and back, more than the four a folder asked.
+local kAgentRounds = 12
 local kAgentRead = 400
 local kAgentSaid = 200
 
@@ -174,65 +176,9 @@ end
 
 -- ---------------------------------------------------------------- the text the glass can draw
 
--- **UTF-8 to the letters the face carries** (26/12/2026, the owner: *«Soluciona el problema de codificació UTF-8,
--- potser amb unaltre tipus de lletra?»*): the text of this system is one byte a character (docs/30) and a model answers
--- in UTF-8, so an `é` —two bytes— was drawn as two letters (`Ã©`). What has a byte of its own is translated to it —
--- Latin-1, and the marks of Windows-1252 that the system face carries (docs/92 §34)— and what has none —an emoji, the
--- alphabets of further away— is one `?` and not a pair of letters of rubbish.
-local kTheMarks = {
-  [0x2018] = 0x91, [0x2019] = 0x92, [0x201C] = 0x93, [0x201D] = 0x94,
-  [0x2013] = 0x96, [0x2014] = 0x97, [0x2026] = 0x85, [0x2022] = 0x95,
-}
-
-local function to_the_glass(text)
-  local s = tostring(text or '')
-  if not s:find('[\128-\255]') then return s end
-  local out = {}
-  local ok = pcall(function()
-    for _, code in utf8.codes(s) do
-      if code == 9 or code == 10 or code == 13 then
-        out[#out + 1] = string.char(code)
-      elseif code >= 32 and code < 127 then
-        out[#out + 1] = string.char(code)
-      elseif code >= 161 and code < 256 then
-        out[#out + 1] = string.char(code)
-      else
-        local mark = kTheMarks[code]
-        out[#out + 1] = (mark ~= nil) and string.char(mark) or '?'
-      end
-    end
-  end)
-  if not ok then return (s:gsub('[\128-\255]', '?')) end
-  return table.concat(out)
-end
-
--- **And the other way: what goes out to the service is UTF-8** (27/12/2026, the owner: *«pots mirar el log ? peta al
--- enviar»*): the text of the glass is one byte a character, the phone's Java takes a string of a page as Modified UTF-8
--- and **aborts the app** on a byte it cannot read —the `é` of a conversation is 0xE9—, and the service reads UTF-8
--- JSON. So every letter goes back to the bytes it came from, the marks of Windows-1252 with them: the text of this app
--- is glass everywhere —what the person writes, the prompt, the answers and the files of the agent— (docs/30, docs/50,
--- docs/85).
-local kTheMarksBack = {}
-for from, to in pairs(kTheMarks) do kTheMarksBack[to] = from end
-
-local function from_the_glass(text)
-  local s = tostring(text or '')
-  if not s:find('[\128-\255]') then return s end
-  local out = {}
-  for i = 1, #s do
-    local b = s:byte(i)
-    if b < 128 then
-      out[#out + 1] = string.char(b)
-    else
-      out[#out + 1] = utf8.char(kTheMarksBack[b] or b)
-    end
-  end
-  return table.concat(out)
-end
-
--- **And no guess of the encoding by its looks** (28/12/2026): a text of the glass whose bytes happen to be valid
--- UTF-8 —an `é` followed by two letters of the marks— went out as it was and the service read a letter of nobody.
-local as_utf8 = from_the_glass
+local text = require('text')
+local to_the_glass = text.to_the_glass
+local as_utf8 = text.as_utf8
 
 -- ---------------------------------------------------------------- what the app holds
 
@@ -275,6 +221,25 @@ local log_total, log_skip, log_h, log_w = 0, -1, 0, 0
 -- edge. The flag says it is the far end that is followed, so every measure puts the window there (docs/30, docs/90).
 local log_follow = true
 local fields = {}
+-- **The wait for the model can be stopped** (29/12/2026, the owner: *«afegeix un botó d'stop per parar l' LLM»*): the
+-- stop key puts the flag and every wait of the service looks at it on every turn of the page (docs/30, docs/90).
+local llm_busy = false
+local llm_stop = false
+
+local function the_stop_key(on)
+  llm_busy = on
+  if send_key ~= nil then send_key.icon = on and 'stop' or 'send' end
+end
+
+-- **The wait of the service in pieces of fifty milliseconds**: a promise of its own would hold the page still to its
+-- last byte and the person could not stop it (docs/30).
+local function await_the_service(promise)
+  while promise.state == 'pending' do
+    if llm_stop then return nil end
+    sys.delay(50):await()
+  end
+  return promise:await()
+end
 
 -- **The two blocks are asked for again when the allocator has given them back** (docs/30): a block that is not mine
 -- raises on `clear` and on `write`, which is an app that ends while it saves.
@@ -356,7 +321,7 @@ local function load_state()
   -- **The page of the strip of the tools**: a number of another build or one written by nobody is judged here and
   -- not handed to the list, which would show a page that does not exist (docs/30, docs/45).
   local page_of_tools = tonumber(text:match('\ntools=(%d+)') or '')
-  if page_of_tools ~= nil and page_of_tools >= 1 and page_of_tools <= 8 then tools_page = page_of_tools end
+  if page_of_tools ~= nil and page_of_tools >= 1 and page_of_tools <= 16 then tools_page = page_of_tools end
 end
 
 -- **Which conversation is open is a document and not a shape** (docs/30, the `state` session): it goes in a session of
@@ -577,15 +542,25 @@ local function send_the_message(words)
   local tail = '{"role":"user","content":' .. as_json_text(as_utf8(words)) .. '}]}'
   local body = head .. the_history(kPostCap - #head - #tail, #messages) .. tail
   local ok, answer = pcall(function()
-    return http.post(url_now, {
+    return await_the_service(http.post(url_now, {
       body = body,
       ms = 18000,
       max_bytes = 16384,
       headers = { Authorization = 'Bearer ' .. key_now, ['Content-Type'] = 'application/json' },
-    }):await()
+    }))
   end)
+  if llm_stop then
+    said = 'stopped'
+    console.print('chat: the model was stopped')
+    return
+  end
   if not ok then
-    said = 'the request did not go: ' .. tostring(type(answer) == 'table' and (answer.code or answer.message) or answer)
+    -- **A request that was stopped is still on its way with the service**: the next one waits for it (docs/30).
+    if type(answer) == 'table' and answer.code == 'E_BUSY' then
+      said = 'the phone is still finishing the request that was stopped: try again in a moment'
+    else
+      said = 'the request did not go: ' .. tostring(type(answer) == 'table' and (answer.code or answer.message) or answer)
+    end
     append('model', said)
     return
   end
@@ -683,10 +658,12 @@ local function transcribe(ms)
   local boundary = 'lunokos-voice'
   local kind = the_speech_kind()
   said = 'the service is writing down what was said'
+  llm_stop = false
+  the_stop_key(true)
   place_chat()
   repaint()
   local ok, answer = pcall(function()
-    return http.post(url, {
+    return await_the_service(http.post(url, {
       body = the_speech_body(sound, boundary, kind),
       ms = 60000,
       max_bytes = 4096,
@@ -694,8 +671,18 @@ local function transcribe(ms)
         Authorization = 'Bearer ' .. key_now,
         ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary,
       },
-    }):await()
+    }))
   end)
+  local stopped = llm_stop
+  the_stop_key(false)
+  llm_stop = false
+  if stopped then
+    said = 'stopped'
+    console.print('chat: the speech service was stopped')
+    place_chat()
+    repaint()
+    return
+  end
   if not ok or type(answer) ~= 'table' then
     said = 'the recording did not go: '
         .. tostring(type(answer) == 'table' and (answer.code or answer.message) or answer)
@@ -717,8 +704,11 @@ local function transcribe(ms)
     repaint()
     return
   end
-  -- **The words land in the box** and the caret after them, which is where a person looks before sending.
-  message_now = to_the_glass((message_now ~= '' and (message_now .. ' ') or '') .. text)
+  -- **The words land in the box** and the caret after them, which is where a person looks before sending. **The text of
+  -- the service is turned to the glass once** (29/12/2026, found on the phone as *«surten ? als accents»*): turning the
+  -- box and the words together —the words already glass— was a second `to_the_glass` over a byte that is not UTF-8 and
+  -- every accent came out as `?` (docs/30).
+  message_now = (message_now ~= '' and (message_now .. ' ') or '') .. text
   if box ~= nil then
     box.text = message_now
     box.cursor = #message_now
@@ -813,9 +803,12 @@ local function the_field(args, key)
   return ''
 end
 
--- **The eight tools**: what each one is worth to the model, the schema of its arguments, and what it does. The words of a
+local android = require('android')
+local android_tools = android.tools(to_the_glass)
+
+-- **The tools**: what each one is worth to the model, the schema of its arguments, and what it does. The words of a
 -- description are the ones a search of the model looks for, so they say what the tool touches: a file, a folder, the
--- text of a file (docs/30, docs/50).
+-- text of a file or the screen of the phone (docs/30, docs/50).
 kAgentTools = {
   {
     name = 'list_files',
@@ -959,7 +952,13 @@ kAgentTools = {
       return 'removed the folder'
     end,
   },
+
+  -- **The phone**: the accessibility service of Android as the tools of the model —the state of the service, where its
+  -- switch is, the apps of the phone, the tree of the window in front, the events that press it and the way back
+  -- (docs/30, docs/85).
 }
+
+for i = 1, #android_tools do kAgentTools[#kAgentTools + 1] = android_tools[i] end
 
 local function the_tool_named(name)
   for i = 1, #kAgentTools do
@@ -1017,8 +1016,8 @@ local function the_agent_url()
 end
 
 local kSearchTool = '{"type":"tool_search","execution":"client","description":"Search the tools of this device that '
-    .. 'can help with the question.","parameters":{"type":"object","properties":{"query":{"type":"string",'
-    .. '"description":"What the tool has to do"}},"required":["query"]}}'
+    .. 'can help with the question: files of the app and the controls of the screen of the phone.","parameters":{"type":"object",'
+    .. '"properties":{"query":{"type":"string","description":"What the tool has to do"}},"required":["query"]}}'
 
 -- **The items of an array of objects and the text of each one**: the `json` table of this system has no tree, so what
 -- has to be read item by item is cut out of the answer with the strings respected —a quote inside a value is not the
@@ -1125,15 +1124,20 @@ end
 -- **One ask of the agent**: the body goes and the answer comes back, and what did not go or what the service refused is
 -- said in the same words as a conversation (`said` and a bubble), never swallowed (docs/30).
 local function an_agent_ask(items, upto)
+  if llm_stop then return nil, 'stopped' end
   local ok, answer = pcall(function()
-    return http.post(the_agent_url(), {
+    return await_the_service(http.post(the_agent_url(), {
       body = the_agent_body(items, upto),
       ms = 18000,
       max_bytes = 16384,
       headers = { Authorization = 'Bearer ' .. key_now, ['Content-Type'] = 'application/json' },
-    }):await()
+    }))
   end)
+  if llm_stop then return nil, 'stopped' end
   if not ok then
+    if type(answer) == 'table' and answer.code == 'E_BUSY' then
+      return nil, 'the phone is still finishing the request that was stopped: try again in a moment'
+    end
     return nil, 'the request did not go: ' .. tostring(type(answer) == 'table' and (answer.code or answer.message) or answer)
   end
   if type(answer) ~= 'table' then return nil, 'the request did not go' end
@@ -1150,22 +1154,33 @@ end
 local function run_the_agent(words)
   local items = { string.format('{"role":"user","content":%s}', as_json_text(as_utf8(words))) }
   local upto = #messages
+  -- **A tool loaded once in the turn is not loaded again** (29/12/2026): a second `tool_search_output` with a name
+  -- already in the `input` is refused by the service with `400 Tool names must be unique`.
+  local loaded = {}
   for round = 1, kAgentRounds do
     local body, why = an_agent_ask(items, upto)
     if body == nil then
-      said = why
-      append('model', said)
+      if why == 'stopped' then
+        said = 'stopped'
+        console.print('chat: the model was stopped')
+      else
+        said = why
+        append('model', said)
+      end
+      android.back_to_lunokos()
       return
     end
     local out = the_output_of(body)
     if out.text ~= nil and #out.searches == 0 and #out.calls == 0 then
       said = ''
       append('model', out.text)
+      android.back_to_lunokos()
       return
     end
     if #out.searches == 0 and #out.calls == 0 then
       said = 'the answer had no words and no call'
       append('model', said)
+      android.back_to_lunokos()
       return
     end
     for i = 1, #out.searches do
@@ -1181,13 +1196,16 @@ local function run_the_agent(words)
       local defs, names = {}, {}
       for t = 1, #found do
         local tool = found[t]
-        local def = string.format('{"type":"function","name":%s,"description":%s,"parameters":%s}',
-            as_json_text(tool.name), as_json_text(tool.description), tool.parameters)
-        local cost = #def + ((#defs > 0) and 1 or 0)
-        if #defs > 0 and cost > room then break end
-        room = room - cost
-        defs[#defs + 1] = def
-        names[#names + 1] = tool.name
+        if not loaded[tool.name] then
+          local def = string.format('{"type":"function","name":%s,"description":%s,"parameters":%s}',
+              as_json_text(tool.name), as_json_text(tool.description), tool.parameters)
+          local cost = #def + ((#defs > 0) and 1 or 0)
+          if #defs > 0 and cost > room then break end
+          room = room - cost
+          defs[#defs + 1] = def
+          names[#names + 1] = tool.name
+          loaded[tool.name] = true
+        end
       end
       items[#items + 1] = one.item
       items[#items + 1] = string.format('{"type":"tool_search_output","call_id":%s,"execution":"client","tools":[%s]}',
@@ -1196,6 +1214,7 @@ local function run_the_agent(words)
       console.print(string.format('chat: tool_search %s -> %s', one.query, table.concat(names, ' ')))
     end
     for i = 1, #out.calls do
+      if llm_stop then break end
       local one = out.calls[i]
       local tool = the_tool_named(one.name)
       local result = 'there is no tool called ' .. one.name
@@ -1220,8 +1239,15 @@ local function run_the_agent(words)
     place_chat()
     repaint()
   end
+  if llm_stop then
+    said = 'stopped'
+    console.print('chat: the model was stopped')
+    android.back_to_lunokos()
+    return
+  end
   said = 'the agent asked for more rounds than the page allows'
   append('model', said)
+  android.back_to_lunokos()
 end
 
 -- ---------------------------------------------------------------- the conversation on the glass
@@ -1552,7 +1578,18 @@ local function create_chat()
     box.text = message_now or ''
     box.cursor = #(message_now or '')
   end
-  send_key = a_key('send', kKeyH, 'send')
+  send_key = a_key('send', kKeyH, llm_busy and 'stop' or 'send')
+  if send_key ~= nil then
+    -- **The key stops the model while it answers** (29/12/2026, the owner: *«afegeix un botó d'stop per parar l' LLM»*):
+    -- the arrow is the square of the stop while the answer is on its way; putting it again sends a message (docs/30).
+    send_key.on_click = function()
+      if llm_busy then
+        llm_stop = true
+      else
+        asked = 'send'
+      end
+    end
+  end
   mic_key = a_key('mic', kKeyH, 'mic')
   console.print(string.format('chat: %d messages, %s', #messages, (key_now ~= '') and 'key there' or 'no key'))
 end
@@ -2199,6 +2236,8 @@ local function do_what(what)
     end
     append('you', words)
     said = 'the model is thinking'
+    llm_stop = false
+    the_stop_key(true)
     to_the_bottom()
     place_chat()
     repaint()
@@ -2207,6 +2246,8 @@ local function do_what(what)
     -- for the model (docs/30, docs/90). **With the agent mode on, the turn is a conversation of its own**: the model may
     -- ask to load a tool and call it before it says a word (docs/30, docs/50).
     if agent_now then run_the_agent(words) else send_the_message(words) end
+    the_stop_key(false)
+    llm_stop = false
     to_the_bottom()
     place_chat()
     repaint()

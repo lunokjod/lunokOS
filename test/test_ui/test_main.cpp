@@ -3141,8 +3141,9 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // numbers of this file —**and sixteen since 1.1.46**, the plus of the agenda— (docs/30, docs/45, docs/92).
   // **And nineteen with the two of the chat** (27/12/2026): the robot that answers and the blank sheet of a new
   // conversation. The number had stayed at sixteen with the book of the diary already in the table (found here, while
-  // this pair was added) (docs/30, docs/45, docs/92).
-  TEST_ASSERT_EQUAL_UINT8(19, ui::icon_count());
+  // this pair was added) (docs/30, docs/45, docs/92). **And twenty with the square of the stop** (29/12/2026), the key
+  // of the chat that stops the model.
+  TEST_ASSERT_EQUAL_UINT8(20, ui::icon_count());
   TEST_ASSERT_TRUE(ui::an_icon_named("back"));
   TEST_ASSERT_TRUE(ui::an_icon_named("close"));
   TEST_ASSERT_TRUE(ui::an_icon_named("settings"));
@@ -3158,6 +3159,8 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // **And the pause and the play of the games** (0.192.26).
   TEST_ASSERT_TRUE(ui::an_icon_named("pause"));
   TEST_ASSERT_TRUE(ui::an_icon_named("play"));
+  // **And the square of the stop** (29/12/2026), the key of the chat that stops the model.
+  TEST_ASSERT_TRUE(ui::an_icon_named("stop"));
   // **And the plus of the New of the agenda** (1.1.46).
   TEST_ASSERT_TRUE(ui::an_icon_named("plus"));
   // **And the two of the chat** (27/12/2026): the robot of the answers and the blank sheet of a clean conversation.

@@ -5672,10 +5672,10 @@ struct Icon {
 // **And the two of the chat** (27/12/2026, the owner: *«Canvia l'icona de l'LLM (un movil negre) per un de mes simpàtic»*
 // and *«Canvia l'icona del "+" per una icona d'una fulla en blanc»*): the robot that answers and the blank sheet of a new
 // conversation, which are glyphs of `tools/iconart.py` like the rest and are drawn here for a board with no disk
-// (docs/30, docs/45, docs/92).
+// (docs/30, docs/45, docs/92). **And the square of the stop** (29/12/2026): the key of the chat that stops the model.
 const Icon kIcons[] = {
     {"back"}, {"close"}, {"settings"}, {"reboot"}, {"poweroff"}, {"home"}, {"lock"}, {"deepsleep"},
-    {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"}, {"plus"},
+    {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"stop"}, {"bucket"}, {"brush"}, {"plus"},
     {"book"}, {"robot"}, {"sheet"},
 };
 const uint8_t kIconCount = static_cast<uint8_t>(sizeof(kIcons) / sizeof(kIcons[0]));
@@ -5918,6 +5918,12 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
                    static_cast<uint16_t>(bar_w), static_cast<uint16_t>(h), level, mode);
     draw_fill_rect(view, static_cast<uint16_t>(cx + gap / 2), static_cast<uint16_t>(top), static_cast<uint16_t>(bar_w),
                    static_cast<uint16_t>(h), level, mode);
+  } else if (strcmp(name, "stop") == 0) {
+    // **The square of the stop** (29/12/2026): the filled square of `stop`, the pair of the pause and the play of the games
+    // and the key of the chat while the answer is on its way (docs/30, docs/45, docs/92).
+    const int32_t side_sq = (reach * 150) / 100;
+    draw_fill_rect(view, static_cast<uint16_t>(cx - side_sq / 2), static_cast<uint16_t>(cy - side_sq / 2),
+                   static_cast<uint16_t>(side_sq), static_cast<uint16_t>(side_sq), level, mode);
   } else if (strcmp(name, "bucket") == 0) {
     // **The bucket** (0.192.47): the rim, the two walls that come in towards the bottom, the bottom itself, **the handle over the
     // rim** and **the drip that falls from the right corner**, which is what says «there is paint here» and the detail that separates it from an

@@ -343,6 +343,12 @@ board is Latin-1 and a String that is not Modified UTF-8 aborts the app (docs/85
 `canRetrieveWindowContent` and `flagReportViewIds`, so `getViewIdResourceName()` answers with
 `com.android.settings:id/title` and not with null (docs/30, docs/50).
 
+**And the language model of `Chat` drives the phone with that same door** (27/12/2026): the agent mode of Chat has the
+same eight doors as tools (`android_caps`, `android_ask`, `android_apps`, `android_open`, `android_tree`, `android_act`,
+`android_global` and `android_return`), so the eight tool calls of the model walk the phone as `Phone UI` proved it
+by hand: the manifest of Chat asks for `access` and `launcher` and the tree is read only while lunokOS is behind another
+app, which the SDL hint keeps running (docs/30, docs/85, `apps/chat/README.md`).
+
 **Ogg Opus** (27/12/2026, the owner: *«I no pot ser que android tingui ja la possibilitat de rebre en opus?»*): on Android
 10 and on —API 29— `HostAudio.java` records with a `MediaRecorder` of `OutputFormat.OGG` (Opus in an Ogg container) and
 `AudioEncoder.OPUS`, mono, **twenty-four kilobits a second** and sixteen thousand hertz asked, which the encoder turns

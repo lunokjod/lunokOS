@@ -126,6 +126,10 @@ MARKS = {
     # is the triangle and not another drawing, because what the button does when the game is stopped is precisely go back to it (docs/45).
     "pause": (0xF04C, "pause: the game stops where it is"),
     "play": (0xF04B, "play: the game goes on"),
+    # **The square of the stop** (29/12/2026, the owner: *«afegeix un botó d'stop per parar l' LLM»*): `U+F04D` is `stop`,
+    # the filled square of the clipart —the mark the whole world reads as «this stops here»—, the pair of the `pause` and
+    # the `play` of the games and the key of the chat while the model is answering (docs/45, docs/92).
+    "stop": (0xF04D, "stop: the square that stops what is running"),
     # **The chart of the page of the statistics** (0.192.36, the owner: *«Check the native "Stats" app of the old PaperOS … copy its
     # aesthetics»*): `chart-line` is the line that goes up inside some axes, which is what the page does —the cost of every counter— and what the
     # icon of an app of numbers has to say in a square of ninety-four. The old system had it hidden and it was opened by name, so
