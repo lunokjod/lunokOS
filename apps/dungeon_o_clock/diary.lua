@@ -377,6 +377,10 @@ function M.mission_pages(wide, top, foot)
       for s = 1, #left do rows[#rows + 1] = '- ' .. left[s] end
     elseif #steps > 0 then
       rows[#rows + 1] = 'Nothing is left to do.'
+    elseif m.title == nil then
+      -- **A mission of a room not walked into yet is only its state in the save** (30/12/2026): the title and the
+      -- steps are known when its room is built, so the page says what it can and no more.
+      rows[#rows + 1] = 'Walk into its room to see what is asked.'
     end
   end
   if #rows == 0 then rows[1] = 'There is no mission yet.' end
@@ -409,6 +413,8 @@ end
 -- of the cover, the spine at the left, the title at the head in the face of a book (`kTitle`, scale 5), the passage
 -- of the leaf and, at the foot, the number of the page ('Page 2 of 5', the secondary line of scale 3) over the
 -- paginator of the system. The swipe turns the leaf.
+-- **The rules of the cover and the spine** are the decorative line of docs/93 (1 to 2 px, the one measure counted
+-- in pixels); the spine sits 16 px (1.7 mm) inside the left edge, where a cover hinges.
 local function book_frame(x, y, w, h)
   ui.rect(x, y, w, 2, 0)
   ui.rect(x, y + h - 2, w, 2, 0)
@@ -426,6 +432,8 @@ local function show_book(keep, mini, W, H, margin, y)
   local fw, fh = W - 2 * margin, H - margin - fy
   if fw < 80 or fh < 200 then return end
   book_frame(fx, fy, fw, fh)
+  -- **The leaf in millimetres** (docs/93): 28 px (3 mm) from the cover to the words, 16 px (1.7 mm) of head, and
+  -- the line of the page at scale 3 in 30 px (3.3 mm), 46 px (5 mm) above the paginator of the system.
   local inner_x, wide = fx + 28, fw - 44
   local texts = book.pages or {}
   local pages = {}

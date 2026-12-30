@@ -517,6 +517,9 @@ local function burn_room(ctx)
     end
   end
   if burnt == 0 then return nil end
+  -- **And the burnt are slain of the run** (30/12/2026): `kills` is the counter of the app, given to the room as
+  -- `combat.count_slain`, so the fire counts like the blow of the knight (docs/30).
+  if combat.count_slain ~= nil then combat.count_slain(burnt) end
   return burnt
 end
 

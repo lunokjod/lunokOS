@@ -5708,7 +5708,7 @@ static void dungeon_remove_installed_app(hal::IStorage* storage) {
 // down stairs still join the dungeons.
 void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -6423,7 +6423,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
 // the plan builds as a connected room with its own theme and no missing sprite.
 void test_the_dungeon_o_clock_generates_new_room_themes(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -6495,7 +6495,7 @@ void test_the_dungeon_o_clock_generates_new_room_themes(void) {
 // A card without that pack answers with the pack of the room's area instead of drawing nothing.
 void test_the_dungeon_o_clock_draws_the_throne_hall_from_the_card(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   // The idle policy is not what this case is about: several three-second passes go by without a hand.
   const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
   kernel::power::set_idle_sleep_allowed(false);
@@ -6587,7 +6587,7 @@ void test_the_dungeon_o_clock_draws_the_throne_hall_from_the_card(void) {
 // goes to the previous dungeon without healing the knight.
 void test_the_dungeon_o_clock_stairs_keep_health_and_remember_the_stair(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -6656,7 +6656,7 @@ void test_the_dungeon_o_clock_stairs_keep_health_and_remember_the_stair(void) {
 // floor without clearing the dungeon or changing its depth, and the floor survives a save and a boot.
 void test_the_dungeon_o_clock_catacombs_descend_to_the_underworld(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -6739,7 +6739,7 @@ void test_the_dungeon_o_clock_catacombs_descend_to_the_underworld(void) {
 // another cell of the room; the tap still crosses the portal instead of walking the knight beside it.
 void test_the_dungeon_o_clock_taps_the_door_art_to_cross(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -6811,7 +6811,7 @@ void test_the_dungeon_o_clock_taps_the_door_art_to_cross(void) {
 // and an idle one for each of them plus the war map on every step.
 void test_the_dungeon_o_clock_turn_costs_one_paint(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -6921,7 +6921,7 @@ void test_the_dungeon_o_clock_turn_costs_one_paint(void) {
 // raises its alert state, and the patrol routes are present in the large hall.
 void test_the_dungeon_o_clock_skeletons_patrol_and_alert(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -7024,7 +7024,7 @@ void test_the_dungeon_o_clock_skeletons_patrol_and_alert(void) {
 // routine, and the saved room restores them as neutral instead of skeletons.
 void test_the_dungeon_o_clock_peopled_peaceful_rooms_are_neutral(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -7081,7 +7081,7 @@ void test_the_dungeon_o_clock_peopled_peaceful_rooms_are_neutral(void) {
 // their specific rooms with their planned shapes, then the secondary rooms and the fill slots.
 void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -7298,7 +7298,7 @@ void test_the_dungeon_o_clock_architect_designs_zones_and_shapes(void) {
 // roles do not repeat there, and every fill role comes from the room pool.
 void test_the_dungeon_o_clock_architect_fills_remaining_rooms(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -7402,7 +7402,7 @@ void test_the_dungeon_o_clock_corridors_align_their_doors_and_zones(void) {
 // protected-respecting flood fail and left a room with no carvings or furniture; the room now builds connected.
 void test_the_dungeon_o_clock_rooms_cut_off_door_pockets(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -7526,7 +7526,7 @@ void test_the_dungeon_o_clock_layouts_keep_protected_floor_and_fork_the_deep_woo
 // room 7, the tavern, with the tavern keeper, the merchant and the blacksmith all present.
 void test_the_dungeon_o_clock_tavern_is_beside_the_start_with_the_shopkeepers(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -7583,7 +7583,7 @@ void test_the_dungeon_o_clock_tavern_is_beside_the_start_with_the_shopkeepers(vo
 // (different width, height, theme or room seed) must fall back to a new game instead of loading a mixed room.
 void test_the_dungeon_o_clock_rejects_a_stale_saved_room(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -7638,7 +7638,7 @@ void test_the_dungeon_o_clock_rejects_a_stale_saved_room(void) {
 // the loader validates the current room against the plan, and build_room rebuilds any stale record from the plan.
 void test_the_dungeon_o_clock_discards_stale_room_records(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -7762,7 +7762,7 @@ static void dungeon_tap_map(emu::Gt911Panel* panel, const kernel::ui::Canvas& vi
 // keeps the page so a quiet reopen comes back to the map instead of the game page.
 void test_the_dungeon_o_clock_opens_the_full_map_and_restores_it(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -7858,7 +7858,7 @@ void test_the_dungeon_o_clock_opens_the_full_map_and_restores_it(void) {
 // picture. The box is the one the app marks as the knight's: 144 x 136 around his ground point.
 void test_the_dungeon_o_clock_stops_in_the_idle_pose(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -8080,7 +8080,7 @@ void test_the_dungeon_o_clock_walks_in_three_poses(void) {
 // sample of the walk.
 void test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_it(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -8225,9 +8225,9 @@ void test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_
 // touches his circle. In the open the game used to erase and repaint that circle on every draw for nothing, and in
 // the `du` mode of the panel each repaint leaves its ghost. Where the wall does hide him the mask is painted and
 // the wall is bitten: the knight is read over the stone instead of under it.
-void test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight(void) {
+void test_the_dungeon_o_clock_masks_only_what_hides_the_knight(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -8244,7 +8244,8 @@ void test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight(void) {
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
 
   // The forest clearing: the knight spawns in the open field and the gatehouse of its castle block in the front left
-  // of the room is the only masonry with front (SE/SW) walls.
+  // of the room is the only masonry with front (SE/SW) walls. The wood of the clearing hides him at the spawn since
+  // the trees bite him too (30/12/2026), and the masonry is what hides him in the hall below.
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=15\"");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
@@ -8253,7 +8254,8 @@ void test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight(void) {
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(15, room, g_out);
   TEST_ASSERT_EQUAL_STRING("forest", theme);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(0, dungeon_last_mask(g_out), "in the open the mask must not be painted");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, dungeon_last_mask(g_out),
+                                   "the wood of the clearing hides the knight at the spawn");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   storage->remove("/data/dungeon_o_clock/game.txt");
@@ -8307,12 +8309,101 @@ void test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight(void) {
   dungeon_remove_installed_app(storage);
 }
 
+// **A tall tree hides the knight the same way a front wall does** (30/12/2026, the owner: *«el cavaller actualment es
+// veu sobre les parets si una paret el tapa oi? fes que passi el mateix amb els arbres, hi han de molt alts i es
+// impossible saber on es el cavaller»*): the knight behind the drawing of a tree is painted over it, as he is over
+// the wall of the front edge, and the mask of the draw says so.
+void test_the_dungeon_o_clock_masks_a_tree_that_hides_the_knight(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  dungeon_install_app(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock/levels.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  // Terce: the page is drawn the right way round, with the ink of the room dark and the paper light.
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+
+  // The forest clearing: the wood of the room stands around the open field.
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7 room=15\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int room = 0, cols = 0, rows = 0, conn = 0;
+  char theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &room, &cols, &rows, theme, sizeof(theme), &conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(15, room, g_out);
+  TEST_ASSERT_EQUAL_STRING("forest", theme);
+  char grid[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_grid(g_out, grid, sizeof(grid)), g_out);
+  const char* trees = strstr(g_out, "] trees ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(trees, "the wood of the clearing must name its trees");
+  // The knight takes a free cell behind a tree: the one to its north or to its west, which the isometric depth
+  // draws under the crown. A cell where somebody stands is refused by the save, so the case tries the candidates
+  // of the wood until one holds the knight where it asks.
+  int cand_r[6], cand_c[6], ncand = 0;
+  const char* at = trees + strlen("] trees ");
+  while (*at != '\n' && *at != '\0' && ncand < 6) {
+    int tr = 0, tc = 0;
+    if (sscanf(at, "%d,%d:", &tr, &tc) == 2) {
+      const int behind[2][2] = {{tr - 1, tc}, {tr, tc - 1}};
+      for (int i = 0; i < 2 && ncand < 6; ++i) {
+        const int nr = behind[i][0], nc = behind[i][1];
+        if (nr < 1 || nr > rows || nc < 1 || nc > cols) continue;
+        if (grid[(nr - 1) * cols + (nc - 1)] != '.') continue;
+        cand_r[ncand] = nr;
+        cand_c[ncand] = nc;
+        ++ncand;
+      }
+    }
+    while (*at != ' ' && *at != '\n' && *at != '\0') ++at;
+    if (*at == ' ') ++at;
+  }
+  TEST_ASSERT_TRUE_MESSAGE(ncand > 0, "the wood of the clearing must have a tree with a free cell behind it");
+  char levels[8192] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels, sizeof(levels)),
+                           "the room must be saved");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  int pr = 0, pc = 0, mask = 0;
+  for (int i = 0; i < ncand && pr == 0; ++i) {
+    char body[512];
+    snprintf(body, sizeof(body),
+             "dungeon_o_clock 16\ndepth=1\nsteps=0\nseed=7\nroom=15\nplayer=%d,%d\nsize=%dx%d\nhp=6\nhurt=0\n"
+             "cleared=0\nkills=0\ncleared_seeds=\n", cand_r[i], cand_c[i], cols, rows);
+    TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+    TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/levels.txt", levels));
+    storage->remove("/session/dungeon_o_clock/state");
+    pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+    TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+    DungeonState st;
+    if (dungeon_last_state(g_out, &st) && st.pr == cand_r[i] && st.pc == cand_c[i]) {
+      pr = cand_r[i];
+      pc = cand_c[i];
+      mask = dungeon_last_mask(g_out);
+    }
+    kernel::shell::close_app();
+    pump_captured(5, nullptr, 0);
+  }
+  TEST_ASSERT_TRUE_MESSAGE(pr > 0, "the knight must stand behind a tree of the clearing");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, mask, "behind a tree the mask is painted");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  dungeon_remove_installed_app(storage);
+}
+
 // **The front wall stays whole when the knight walks away**: the knight is drawn over the wall that would hide
 // him and the cached scene is not bitten, so one step away must leave the SW wall of the bottom edge equal to the
 // cached base, with no pickup, heart, enemy or the new knight over that box.
 void test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -8498,7 +8589,7 @@ void test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away
 // living character and never covers the knight, whichever cell of the front of the room it fell on.
 void test_the_dungeon_o_clock_a_corpse_lies_under_the_knight(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -8688,7 +8779,7 @@ void test_the_dungeon_o_clock_a_corpse_lies_under_the_knight(void) {
 // solid ink, which is the control that says the paper is the halo and not a hollow mark.
 void test_the_dungeon_o_clock_a_kill_reads_on_the_minimap(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -8846,7 +8937,7 @@ void test_the_dungeon_o_clock_a_kill_reads_on_the_minimap(void) {
 // page.
 void test_the_dungeon_o_clock_camera_turns_one_page_at_a_time(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -8970,7 +9061,7 @@ void test_the_dungeon_o_clock_camera_turns_one_page_at_a_time(void) {
 // the day the clock is in.
 void test_the_dungeon_o_clock_counts_the_days_while_it_is_closed(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9013,7 +9104,7 @@ void test_the_dungeon_o_clock_counts_the_days_while_it_is_closed(void) {
 // and the winter oak on day 6.
 void test_the_dungeon_o_clock_turns_the_season_every_five_days(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9067,7 +9158,7 @@ void test_the_dungeon_o_clock_turns_the_season_every_five_days(void) {
 // ninety hours after it, on day eleven, the wood is in the winter.
 void test_the_dungeon_o_clock_reads_the_lengths_of_the_day_and_the_season(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9114,7 +9205,7 @@ void test_the_dungeon_o_clock_reads_the_lengths_of_the_day_and_the_season(void) 
 // and the following bell turns with the run and not with the absolute cycle.
 void test_the_dungeon_o_clock_new_game_opens_at_lauds(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9169,7 +9260,7 @@ void test_the_dungeon_o_clock_new_game_opens_at_lauds(void) {
 // takes the office from Matins to Lauds turns the colours back.
 void test_the_dungeon_o_clock_keeps_the_night_inverted_until_lauds(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9240,7 +9331,7 @@ void test_the_dungeon_o_clock_keeps_the_night_inverted_until_lauds(void) {
 // is ink the first time and paper the second.
 void test_the_dungeon_o_clock_always_daylight_keeps_the_paper_at_matins(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9320,7 +9411,7 @@ void test_the_dungeon_o_clock_always_daylight_keeps_the_paper_at_matins(void) {
 // save for when the hour arrives.
 void test_the_dungeon_o_clock_opens_at_lauds_without_an_hour_of_the_board(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
@@ -9396,7 +9487,7 @@ void test_the_dungeon_o_clock_opens_at_lauds_without_an_hour_of_the_board(void) 
 // trough of the garden, and no `signpost` prop and no information bubble at all.
 void test_the_dungeon_o_clock_clearing_has_no_signposts(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   dungeon_install_app(storage);
@@ -9426,7 +9517,7 @@ void test_the_dungeon_o_clock_clearing_has_no_signposts(void) {
 // the next hour takes it away, and the bubble is a finger's target that opens the social panel with his words.
 void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -9668,7 +9759,7 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
 // repaints only that 84 x 84 box, in `du`, and never the whole map canvas or a `gl16` pass.
 void test_the_dungeon_o_clock_removing_a_bubble_paints_only_its_box(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -9783,7 +9874,7 @@ void test_the_dungeon_o_clock_removing_a_bubble_paints_only_its_box(void) {
 // **The New game card keeps the run on Keep and starts a fresh dungeon on New game**, clearing the old levels.
 void test_the_dungeon_o_clock_new_game_dialog_keeps_and_restarts(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -9933,7 +10024,7 @@ void test_the_dungeon_o_clock_new_game_dialog_keeps_and_restarts(void) {
 // **A saved player cell that an enemy already occupies rejects the save** instead of placing both on one cell.
 void test_the_dungeon_o_clock_rejects_a_player_on_an_enemy_cell(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -9994,7 +10085,7 @@ void test_the_dungeon_o_clock_rejects_a_player_on_an_enemy_cell(void) {
 // **An interrupted save is completed from its marker and staged files on boot**, so the two files stay a pair.
 void test_the_dungeon_o_clock_recovers_a_pending_save(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -10079,7 +10170,7 @@ void test_the_dungeon_o_clock_runs_on_the_second_board(void) {
 // left, the run over— under the card that says so, whose one door starts a new run (26/12/2026).
 void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -10250,7 +10341,7 @@ void test_the_dungeon_o_clock_combat_hurts_and_the_death_ends_the_run(void) {
 // out with one more life and the pickup gone.
 void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -10397,7 +10488,7 @@ void test_the_dungeon_o_clock_heart_pickup_restores_health(void) {
 // the dog, and the knight walked there without ever striking.
 void test_the_dungeon_o_clock_hits_an_animal_npc(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -10491,7 +10582,7 @@ void test_the_dungeon_o_clock_hits_an_animal_npc(void) {
 // the clearing's dog did not answer his finger at all.
 void test_the_dungeon_o_clock_walks_to_hit_an_animal_npc(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -10603,7 +10694,7 @@ void test_the_dungeon_o_clock_walks_to_hit_an_animal_npc(void) {
 // other; the way is two steps through the dog's own cell and not the long way round it.
 void test_the_dungeon_o_clock_walks_through_a_character(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -10696,7 +10787,7 @@ void test_the_dungeon_o_clock_walks_through_a_character(void) {
 // turn, the enemy turn of the step he took— instead of walking on.
 void test_the_dungeon_o_clock_a_second_tap_stops_the_knight(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -10808,7 +10899,7 @@ void test_the_dungeon_o_clock_a_second_tap_stops_the_knight(void) {
 // round trip up to the old library and down again, and the room is the same room of the same plan.
 void test_the_dungeon_o_clock_the_stairs_keep_the_level_record(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -11242,7 +11333,7 @@ void test_the_dungeon_o_clock_taps_the_nearest_free_tile(void) {
 // and a tap on the paper beside the map walks the knight to the nearest free tile in that direction.
 void test_the_dungeon_o_clock_taps_outside_the_map_and_keeps_the_interface(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -12032,7 +12123,7 @@ static bool dungeon_read_area(const char* out, const char* key, int* box) {
 // garth would cut the cross and the hedge) and grazes the beds of its `field` area instead.
 void test_the_dungeon_o_clock_sheep_rooms_have_a_pen(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -12119,7 +12210,7 @@ void test_the_dungeon_o_clock_wakes_on_the_full_map_page(void) {
   const bool the_sleep_switch_was_on = kernel::cfg::sleep_on();
   kernel::power::set_idle_sleep_allowed(false);
   kernel::cfg::set_sleep_on(false);
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -12196,7 +12287,7 @@ void test_the_dungeon_o_clock_comes_back_from_a_sleep_with_its_page_drawn(void) 
   const bool the_sleep_switch_was_on = kernel::cfg::sleep_on();
   kernel::power::set_idle_sleep_allowed(false);
   kernel::cfg::set_sleep_on(false);
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -12278,7 +12369,7 @@ void test_the_dungeon_o_clock_returns_in_silence_with_its_page_in_the_buffer(voi
   const bool the_sleep_switch_was_on = kernel::cfg::sleep_on();
   kernel::power::set_idle_sleep_allowed(false);
   kernel::cfg::set_sleep_on(false);
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -12345,7 +12436,7 @@ void test_the_dungeon_o_clock_returns_in_silence_with_its_page_in_the_buffer(voi
 // unwritable, so the game is not committed and the old files stay untouched until the blocker is gone.
 void test_the_dungeon_o_clock_keeps_the_save_when_the_levels_write_fails(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -12405,7 +12496,7 @@ void test_the_dungeon_o_clock_keeps_the_save_when_the_levels_write_fails(void) {
 // stay valid without errors when the seed changes.
 void test_the_dungeon_o_clock_envelope_holds_across_seeds(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   dungeon_install_app(storage);
@@ -12462,7 +12553,7 @@ void test_the_dungeon_o_clock_envelope_holds_across_seeds(void) {
 // prison cell never stands in one, and the plan offers at least two independent ways from the start to the exit.
 void test_the_dungeon_o_clock_levels_keep_landings_clear(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board("m5stack-paper");
+  use_board("lilygo-t5s3-epaper-pro");
   // The idle policy is not what this case is about: four three-second passes go by without a hand.
   const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
   kernel::power::set_idle_sleep_allowed(false);
@@ -12508,7 +12599,7 @@ void test_the_dungeon_o_clock_levels_keep_landings_clear(void) {
 // view cache blocks become `alive() == false` and the app asks for them again on the map page and back.
 void test_the_dungeon_o_clock_survives_non_alive_session_blocks(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -21951,7 +22042,7 @@ void test_the_dungeon_sprite_clip_helper_pads_for_the_silhouette(void) {
 void test_the_dungeon_o_clock_sarcophagus_lies_along_the_ne_sw_wall(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
-  opts.board = "m5stack-paper";
+  opts.board = "lilygo-t5s3-epaper-pro";
   opts.display = true;
   emu::set_options(opts);
   kernel::boot(hal::platform());
@@ -22668,11 +22759,14 @@ void test_the_dungeon_o_clock_prisoners_are_freed_and_live_in_the_garden(void) {
   kernel::boot(hal::platform());
 }
 
-// **The visions** (30/12/2026, the owner: *«Les visions no han de ser de text, ha de veure's la sala on succeix
-// l'acció, però la camera segueix a un NPC mentre succeix»*): the knight still for a minute or the turn of the bell
-// opens a room of the dungeon drawn with the floor and the walls of the zone and its figures walking it, the camera
-// walking after the first of them; it lasts its time and closes itself, and no vision comes with a monster near,
-// from a view of the diary or with the knight dead.
+// **The visions** (30/12/2026, the owner: *«Que son les visions? escenes animátiques a les localitzacions del joc on
+// el jugador no es present. Suceeixen dialegs, personatges movent-se entre sales. Lluites...»* and *«Les sales de
+// les visions son reals i els personatges que hi surten també»*): the page shows a room the run has already built,
+// where the knight is not —never his own room—, painted as the game painted it, and the figures are the people and
+// the beasts the record of that room holds: two beasts that fight, a man who crosses a door to the room of the
+// other side, two people who talk with their bubbles, or the change of a duty when the bell turns. It lasts its
+// time and closes itself, and no vision comes with a monster near, from a view of the diary or with the knight
+// dead.
 void test_the_dungeon_o_clock_visions_come_and_go(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -22687,6 +22781,12 @@ void test_the_dungeon_o_clock_visions_come_and_go(void) {
                            "\"boards\":[\"esp32\"]}",
                            "local visions = require('visions')\n"
                            "local sprites = require('sprites')\n"
+                           "local gaol = require('gaol')\n"
+                           "local missions = require('missions')\n"
+                           "local diary = require('diary')\n"
+                           "gaol.new_run()\n"
+                           "missions.new_run()\n"
+                           "diary.new_run()\n"
                            "local now = 100000\n"
                            "local shown, closed, frames = 0, 0, 0\n"
                            "local ctrl = { focusable = true }\n"
@@ -22707,78 +22807,134 @@ void test_the_dungeon_o_clock_visions_come_and_go(void) {
                            "  drawn[#drawn + 1] = name\n"
                            "  return true\n"
                            "end\n"
-                           "local screen = { clear = function() end, rect = function() end, line = function() end,\n"
-                           "  text = function() end }\n"
+                           "local notes = 0\n"
+                           "local screen = { clear = function() end, rect = function() end, frame = function() end,\n"
+                           "  line = function() end, text = function() notes = notes + 1 end }\n"
                            "local changes = 0\n"
-                           "local floor_at, room_at = {}, {}\n"
-                           "local function idx(r, c) return (r - 1) * 8 + c end\n"
-                           "for i = 1, 40 do\n"
-                           "  floor_at[i] = (i % 2 == 0) and 'floor_slab_a' or 'floor_slab_c'\n"
-                           "  room_at[i] = 1\n"
-                           "end\n"
+                           "local world = { rooms = {\n"
+                           "  [1] = { id = 1, role = 'castle', seed = 11, w = 6, h = 5, doors = {}, door_list = {} },\n"
+                           "  [2] = { id = 2, role = 'tavern', seed = 12, w = 6, h = 5, doors = { right = true },\n"
+                           "    door_list = { { side = 'right', r = 2, c = 7, fr = 2, fc = 6, to_room = 3, edge = 'nw',\n"
+                           "      variant = 'door' } } },\n"
+                           "  [3] = { id = 3, role = 'garden', seed = 13, w = 6, h = 5, doors = { left = true, bottom = true },\n"
+                           "    door_list = { { side = 'left', r = 2, c = 1, fr = 2, fc = 2, to_room = 2, edge = 'nw',\n"
+                           "        variant = 'door' },\n"
+                           "      { side = 'bottom', r = 6, c = 3, fr = 5, fc = 3, to_room = 4, edge = 'ne',\n"
+                           "        variant = 'door' } } },\n"
+                           "  [4] = { id = 4, role = 'catacombs', seed = 14, w = 6, h = 5, doors = { right = true },\n"
+                           "    door_list = { { side = 'right', r = 2, c = 7, fr = 2, fc = 6, to_room = 3, edge = 'nw',\n"
+                           "      variant = 'door' } } } } }\n"
                            "local mini = { hour = 2, swallow = false, day_at = 0 }\n"
-                           "local ctx = { seed = 42, player_r = 3, player_c = 4, rows = 5, cols = 8, index_of = idx,\n"
-                           "  floor_at = floor_at, room_at = room_at, view_room = 1, theme = 'castle',\n"
-                           "  enemies = { { variant = 'npc_farmer', r = 2, c = 2, alive = true, neutral = true },\n"
-                           "    { variant = 'npc_monk', r = 4, c = 5, alive = true, neutral = true } },\n"
-                           "  combat = { hp = 6, max_hp = 6 } }\n"
+                           "local levels = {}\n"
+                           "local function rec(r, theme, seed, enemies)\n"
+                           "  return { seed = 7, room = r, theme = theme, w = 6, h = 5, room_seed = seed, enemies = enemies }\n"
+                           "end\n"
+                           "levels['7:1'] = rec(1, 'castle', 11, {})\n"
+                           "levels['7:2'] = rec(2, 'tavern', 12, {\n"
+                           "  { variant = 'npc_farmer', r = 2, c = 3, hp = 2, alive = true, name = 'Aldric' },\n"
+                           "  { variant = 'npc_farmwoman', r = 3, c = 4, hp = 2, alive = true, name = 'Berta' } })\n"
+                           "levels['7:3'] = rec(3, 'garden', 13, {\n"
+                           "  { variant = 'npc_monk', r = 2, c = 2, hp = 2, alive = true, name = 'Anselm' } })\n"
+                           "levels['7:4'] = rec(4, 'catacombs', 14, {\n"
+                           "  { variant = 'npc_skeleton_sword', r = 2, c = 2, hp = 2, alive = true },\n"
+                           "  { variant = 'npc_skeleton_axe', r = 3, c = 3, hp = 2, alive = true } })\n"
+                           "local ctx = { seed = 4, player_r = 3, player_c = 4, room_id = 1, theme = 'castle', world = world,\n"
+                           "  enemies = {}, combat = { hp = 6, max_hp = 6 }, levels = levels, game_seed = 7 }\n"
                            "mini.item_ctx = function() return ctx end\n"
                            "mini.item_changed = function() changes = changes + 1 end\n"
                            "print('consts ' .. visions.still_ms .. ' ' .. visions.duration_ms .. ' ' .. visions.rest_ms ..\n"
-                           "  ' ' .. visions.step_ms .. ' ' .. visions.frame_ms)\n"
+                           "  ' ' .. visions.step_ms .. ' ' .. visions.frame_ms .. ' ' .. visions.line_ms)\n"
                            "local first = visions.tick(mini, ctx)\n"
                            "print('still ' .. tostring(first) .. ' ' .. tostring(visions.active()))\n"
                            "now = now + visions.still_ms + 10\n"
                            "print('idle ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()) .. ' ' .. shown)\n"
                            "local scene = visions.scene()\n"
+                           "local room = scene.room\n"
                            "local floors, walls = 0, 0\n"
-                           "for i = 1, scene.cols * scene.rows do\n"
-                           "  if scene.floors[i] ~= nil then floors = floors + 1 end\n"
-                           "  if scene.walls_ne[i] ~= nil or scene.walls_nw[i] ~= nil then walls = walls + 1 end\n"
+                           "for i = 1, room.cols * room.rows do\n"
+                           "  if room.floors[i] ~= nil then floors = floors + 1 end\n"
+                           "  if room.walls_ne[i] ~= nil or room.walls_nw[i] ~= nil then walls = walls + 1 end\n"
                            "end\n"
-                           "print('scene ' .. scene.cols .. 'x' .. scene.rows .. ' ' .. floors .. ' ' .. walls .. ' ' ..\n"
-                           "  #scene.actors .. ' ' .. scene.actors[1].base .. ' ' ..\n"
-                           "  tostring(scene.actors[2] ~= nil and scene.actors[2].base))\n"
+                           "local realplace = scene.place.id ~= ctx.room_id and\n"
+                           "  levels['7:' .. scene.place.id].theme == scene.place.role and room.w == 6 and room.h == 5\n"
+                           "print('real ' .. tostring(realplace) .. ' ' .. tostring(floors >= 20) .. ' ' ..\n"
+                           "  tostring(walls > 5) .. ' ' .. #scene.actors)\n"
+                           "local actors = #scene.actors\n"
                            "ctrl.on_draw(screen)\n"
-                           "local painted_scene, painted_person, painted_wall = 0, 0, 0\n"
+                           "local painted_floor, painted_wall, painted_person = 0, 0, 0\n"
                            "for i = 1, #drawn do\n"
-                           "  if drawn[i] == 'floor_slab_a' or drawn[i] == 'floor_slab_c' then painted_scene = painted_scene + 1\n"
-                           "  elseif drawn[i]:find('^wall_') then painted_wall = painted_wall + 1\n"
+                           "  if drawn[i]:find('^floor_') then painted_floor = painted_floor + 1\n"
+                           "  elseif drawn[i]:find('^wall_') or drawn[i]:find('^door') or drawn[i]:find('^arch') then\n"
+                           "    painted_wall = painted_wall + 1\n"
                            "  else painted_person = painted_person + 1 end\n"
                            "end\n"
-                           "print('painted ' .. tostring(painted_scene > 0) .. ' ' .. tostring(painted_wall > 0) .. ' ' ..\n"
-                           "  painted_person .. ' ' .. tostring(scene.cam_x))\n"
-                           "local cam_x0, at0, walked = scene.cam_x, scene.actors[1].at, 0\n"
-                           "for i = 1, 14 do\n"
-                           "  now = now + 260\n"
-                           "  visions.tick(mini, nil)\n"
-                           "  ctrl.on_draw(screen)\n"
-                           "end\n"
-                           "walked = scene.actors[1].at - at0\n"
-                           "print('followed ' .. tostring(walked > 0) .. ' ' .. tostring(scene.cam_x ~= cam_x0) .. ' ' ..\n"
-                           "  tostring(frames > 0) .. ' ' .. tostring(whole))\n"
+                           "print('painted ' .. tostring(painted_floor == floors) .. ' ' .. tostring(painted_wall > 5) .. ' ' ..\n"
+                           "  tostring(painted_person >= actors) .. ' ' .. tostring(whole) .. ' ' .. tostring(notes > 0))\n"
                            "now = now + visions.duration_ms\n"
                            "print('end ' .. tostring(visions.tick(mini, nil)) .. ' ' .. tostring(visions.active()) .. ' ' ..\n"
                            "  closed .. ' ' .. changes)\n"
+                           "visions.new_run()\n"
+                           "local kinds, seen, bad, bubbles = {}, 0, 0, 0\n"
+                           "for i = 1, 30 do\n"
+                           "  now = now + visions.rest_ms + 10\n"
+                           "  if visions.play(mini, ctx, 'idle') then\n"
+                           "    local s = visions.scene()\n"
+                           "    seen = seen + 1\n"
+                           "    kinds[s.kind] = (kinds[s.kind] or 0) + 1\n"
+                           "    if s.place.id == ctx.room_id or levels['7:' .. s.place.id].theme ~= s.place.role then\n"
+                           "      bad = bad + 1\n"
+                           "    end\n"
+                           "    local rec = levels['7:' .. s.place.id]\n"
+                           "    for a = 1, #s.actors do\n"
+                           "      local ok = false\n"
+                           "      for e = 1, #(rec ~= nil and rec.enemies or {}) do\n"
+                           "        if rec.enemies[e].variant == s.actors[a].variant then ok = true end\n"
+                           "      end\n"
+                           "      if not ok then bad = bad + 1 end\n"
+                           "    end\n"
+                           "    if s.kind == 'talk' then\n"
+                           "      local before = notes\n"
+                           "      ctrl.on_draw(screen)\n"
+                           "      if notes > before then bubbles = bubbles + 1 end\n"
+                           "    end\n"
+                           "    now = now + visions.duration_ms\n"
+                           "    visions.tick(mini, nil)\n"
+                           "  end\n"
+                           "end\n"
+                           "print('sweep ' .. seen .. ' ' .. bad .. ' ' .. tostring((kinds.talk or 0) > 0) .. ' ' ..\n"
+                           "  tostring((kinds.fight or 0) > 0) .. ' ' .. tostring((kinds.cross or 0) > 0) .. ' ' ..\n"
+                           "  tostring(bubbles == (kinds.talk or 0)))\n"
+                           "mini.hour = 2\n"
+                           "visions.tick(mini, ctx)\n"
+                           "now = now + visions.rest_ms\n"
+                           "mini.hour = 3\n"
+                           "local v3 = visions.tick(mini, ctx)\n"
+                           "local s3 = visions.scene()\n"
+                           "local rline = (s3 ~= nil and s3.lines ~= nil and s3.lines[1] ~= nil) and s3.lines[1].text or ''\n"
+                           "print('routine ' .. tostring(v3) .. ' ' .. tostring(s3 ~= nil and s3.kind) .. ' ' ..\n"
+                           "  tostring(s3 ~= nil and s3.place.id ~= ctx.room_id) .. ' ' .. tostring(s3 ~= nil and #s3.actors) ..\n"
+                           "  ' ' .. tostring(rline:find('goes out to the fields', 1, true) ~= nil))\n"
+                           "now = now + visions.duration_ms\n"
+                           "visions.tick(mini, nil)\n"
                            "now = now + 1000\n"
                            "print('rest ' .. tostring(visions.tick(mini, ctx)))\n"
                            "now = now + visions.rest_ms\n"
-                           "mini.hour = 3\n"
+                           "mini.hour = 5\n"
                            "print('hour ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
                            "now = now + visions.duration_ms\n"
                            "visions.tick(mini, nil)\n"
                            "now = now + visions.rest_ms\n"
                            "ctx.enemies = { { variant = 'skeleton_sword', r = 3, c = 5, alive = true, neutral = false } }\n"
-                           "mini.hour = 4\n"
+                           "mini.hour = 6\n"
                            "print('danger ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
                            "ctx.enemies = {}\n"
                            "print('nodanger ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
                            "local wild = visions.scene()\n"
-                           "print('wild ' .. tostring(wild ~= nil and wild.actors[1].base))\n"
+                           "print('wild ' .. tostring(wild ~= nil and wild.actors[1].base ~= nil))\n"
                            "now = now + visions.duration_ms\n"
                            "visions.tick(mini, nil)\n"
                            "now = now + visions.rest_ms\n"
-                           "mini.hour = 5\n"
+                           "mini.hour = 8\n"
                            "mini.diary_view = true\n"
                            "print('view ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
                            "mini.diary_view = false\n"
@@ -22788,26 +22944,28 @@ void test_the_dungeon_o_clock_visions_come_and_go(void) {
                            "visions.new_run()\n"
                            "print('newrun ' .. tostring(visions.active()))\n"
                            "ui.control, ui.present, sys.time_ms = made, real_present, sys_time\n"
-                           "while true do sys.delay(20):await() end\n"));
+                           "while true do sys.delay(20):await() end\n"
+));
   TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/visionprobe"),
                            "every Lua module of the app must be on the disk");
   storage->mkdir("/apps/visionprobe/res");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
                                     "/apps/visionprobe/res/dialogues.txt"));
-  pump_captured(200, g_out, sizeof(g_out), "run visionprobe");
+  pump_captured(300, g_out, sizeof(g_out), "run visionprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "consts 60000 12000 40000 900 300"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "consts 60000 12000 40000 900 300 3600"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "still false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle true true 1"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "scene 8x5 40 12 2 npc_"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "painted true true 2 "), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "followed true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "real true true true "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "painted true true true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "end true false 1 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sweep 30 0 true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "routine true routine true 1 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rest false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hour true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "danger false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nodanger true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wild npc_farmer"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wild true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "view false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dead false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "newrun false"), g_out);
@@ -22824,7 +22982,6 @@ void test_the_dungeon_o_clock_visions_come_and_go(void) {
   emu::set_options(opts);
   kernel::boot(hal::platform());
 }
-
 
 // **The storm carries the knight** (30/12/2026, the owner: *«Els pergamins poden fer coses. Transportar al jugador»*):
 // `combat.carry` resolves the walk of a tap to the nearest foot of a door of the room —breadth-first over the room
@@ -22960,7 +23117,11 @@ void test_the_dungeon_o_clock_a_scroll_used_from_the_drawer_opens_a_vision(void)
                            "local said = ''\n"
                            "local ctx = { combat = { hp = 6, max_hp = 6 }, enemies = {}, player_r = 2, player_c = 2,\n"
                            "  seed = 7, theme = 'castle', rows = 4, cols = 4, hour = 2, view_room = 1,\n"
-                           "  index_of = function(r, c) return (r - 1) * 4 + c end, floor_at = {}, room_at = {} }\n"
+                           "  index_of = function(r, c) return (r - 1) * 4 + c end, floor_at = {}, room_at = {},\n"
+                           "  game_seed = 7 }\n"
+                           "ctx.levels = { ['7:2'] = { seed = 7, room = 2, theme = 'tavern', w = 4, h = 4,\n"
+                           "  room_seed = 12, enemies = { { variant = 'npc_farmer', r = 2, c = 2, hp = 2,\n"
+                           "    alive = true, name = 'Aldric' } } } }\n"
                            "mini.item_ctx = function() return ctx end\n"
                            "mini.item_changed = function(what) said = what end\n"
                            "settings.main_button(keep, mini, W, margin, margin + line + gap, function() return true end)\n"
@@ -23012,7 +23173,7 @@ void test_the_dungeon_o_clock_a_scroll_used_from_the_drawer_opens_a_vision(void)
 // pickup is painted over it, so its cell is clean after walking away and after the room returns from its cache.
 void test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   const bool the_idle_sleep_was_on = kernel::power::idle_sleep_allowed();
   kernel::power::set_idle_sleep_allowed(false);
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
@@ -23194,7 +23355,7 @@ void test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view(void)
 // a camera of the room reuses its block, and the war map keeps its static ground in the `mini` session block.
 void test_the_dungeon_o_clock_caches_a_view_per_camera_and_a_minimap_ground(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -23920,7 +24081,7 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
 void test_the_dungeon_o_clock_drawer_trade_page(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
-  opts.board = "m5stack-paper";
+  opts.board = "lilygo-t5s3-epaper-pro";
   opts.display = true;
   emu::set_options(opts);
   kernel::boot(hal::platform());
@@ -24538,7 +24699,7 @@ void test_the_dungeon_o_clock_diary_is_the_book_of_the_run(void) {
 // the fight and the mission already read. A second read of the same room returns the same names and the same bonds.
 void test_the_dungeon_o_clock_the_people_have_names_and_bonds(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -24726,7 +24887,7 @@ void test_the_dungeon_o_clock_the_bonds_of_a_room_outlive_the_room(void) {
 // rewritten (`hud.page`), and the key was left as a hole with no drawing at all.
 void test_the_dungeon_o_clock_the_book_of_the_diary_survives_the_counters(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -25078,7 +25239,7 @@ void test_the_dungeon_o_clock_any_person_gives_the_news_of_the_day(void) {
 
 void test_the_dungeon_o_clock_story_places_are_generated(void) {
   TEST_ASSERT_TRUE(boot_once());
-  use_board_with_fingers("m5stack-paper");
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -42251,7 +42412,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_stops_in_the_idle_pose);
   RUN_TEST(test_the_dungeon_o_clock_walks_in_three_poses);
   RUN_TEST(test_the_dungeon_o_clock_keeps_the_wall_whole_while_the_knight_walks_along_it);
-  RUN_TEST(test_the_dungeon_o_clock_masks_only_a_wall_that_hides_the_knight);
+  RUN_TEST(test_the_dungeon_o_clock_masks_only_what_hides_the_knight);
+  RUN_TEST(test_the_dungeon_o_clock_masks_a_tree_that_hides_the_knight);
   RUN_TEST(test_the_dungeon_o_clock_restores_the_front_wall_when_the_knight_walks_away);
   RUN_TEST(test_the_dungeon_o_clock_a_corpse_lies_under_the_knight);
   RUN_TEST(test_the_dungeon_o_clock_a_kill_reads_on_the_minimap);

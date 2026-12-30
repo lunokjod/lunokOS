@@ -135,6 +135,18 @@ function M.layout(E)
   table.sort(hangs)
   E.log(E.tag .. 'props ' .. table.concat(objs, ' '))
   E.log(E.tag .. 'hangs ' .. table.concat(hangs, ' '))
+  -- **Where the tall trees stand** (30/12/2026): the cell of every tree of the floor, so a case can stand the knight
+  -- behind one and ask whether the drawing of the tree hides him.
+  local trees = {}
+  if E.cell_obj ~= nil then
+    for i = 1, E.cols * E.rows do
+      local name = E.cell_obj[i]
+      if name ~= nil and name:sub(1, 5) == 'tree_' then
+        trees[#trees + 1] = E.fmt('%d,%d:%s', (i - 1) // E.cols + 1, (i - 1) % E.cols + 1, name)
+      end
+    end
+  end
+  E.log(E.tag .. 'trees ' .. table.concat(trees, ' '))
   local place_order = E.areas ~= nil and E.areas.place_order or nil
   if place_order ~= nil then
     for i = 1, #place_order do

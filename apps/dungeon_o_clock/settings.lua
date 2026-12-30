@@ -13,8 +13,10 @@ local kThicknessMin, kThicknessMax = 0, 5
 local kGridCols = 2
 local kGridCellMax = 84
 local kGridCellMin = 65
--- Two options need two rows: a shorter card put Use and Drop side by side and cut their words.
-local kItemMenuW, kItemMenuH = 260, 240
+-- **Three replies are three rows of a finger** (30/12/2026): Read, Use and Drop are 86 px (9.3 mm) each under the
+-- title of the card; a card of 240 px put the three of them at 59 px, under the 9 mm of docs/93, and side by side
+-- cut their words.
+local kItemMenuW, kItemMenuH = 260, 320
 -- **The two settings of the clock**: how long a day of the game lasts on the wall clock and how many days a season
 -- takes. `minimap` reads them at every tick, so a change is in force the moment it is made.
 local kClocks = {

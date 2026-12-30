@@ -531,15 +531,20 @@ function M.spawn(E)
   -- hour he was set free.
   if E.theme == 'castle_garden' then
     local list = kGaol.freed()
+    local placed = 0
     for i = 1, #list do
       if #cells == 0 then break end
       local cell = table.remove(cells, prnd(#cells) + 1)
       local ok, e = add('prisoner', cell.r, cell.c, 'se')
       if ok and e ~= nil then
         e.name, e.surname, e.freed = list[i].name, list[i].surname, true
+        placed = placed + 1
       end
     end
-    if want > #list then want = want - #list else want = 0 end
+    -- **The crowd of the room gives way to the freed who are really there** (30/12/2026): a garden with no free
+    -- cell keeps its crowd at the `want` of the theme.
+    want = want - placed
+    if want < 0 then want = 0 end
   end
   local before = made
   for _ = 1, want * 5 do

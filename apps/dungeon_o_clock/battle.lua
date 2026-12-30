@@ -13,6 +13,7 @@ function M.install(e)
   local cache, kMini, ui, perf = e.cache, e.kMini, e.ui, e.perf
   local kProbe, kFastMode, view = e.kProbe, e.kFastMode, e.view
   local in_view = e.in_view
+  local set_dir, reset_hint = e.set_dir, e.reset_hint
   -- **A character the window does not see paints nothing**: its box asks for no paint at all.
   local function paints(box) return in_view == nil or in_view(box) end
 
@@ -283,6 +284,14 @@ function M.install(e)
     if path == nil then return false end
     local to = path[1]
     walk.path, walk.index, walk.moving = path, 1, true
+    -- **The first step faces the way of the ride** (30/12/2026): `setup_step` does it from the second one on.
+    if set_dir ~= nil then
+      if to.c == pc + 1 then set_dir('se')
+      elseif to.c == pc - 1 then set_dir('nw')
+      elseif to.r == pr + 1 then set_dir('sw')
+      else set_dir('ne') end
+    end
+    if reset_hint ~= nil then reset_hint() end
     walk.from_x, walk.from_y = cell_world(pr, pc)
     walk.to_x, walk.to_y = cell_world(to.r, to.c)
     walk.step_start = sys.time_ms()

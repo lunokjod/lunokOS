@@ -274,7 +274,11 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   the floor it had cleared stayed on the glass as a faint circle around the knight. A whole-map draw records the
   disc it has just painted, so the next partial step does not pay its box again unless the disc really changed.
   **The knight is painted over the front walls that would hide him** and no wall is erased, so the only damage
-  of the knight is the box of his own sprite: in the open as well as behind a wall. Hearts on the floor are
+  of the knight is the box of his own sprite: in the open as well as behind a wall. **And over the tall trees that
+  hide him** (30/12/2026, the owner: *«el cavaller actualment es veu sobre les parets si una paret el tapa oi? fes
+  que passi el mateix amb els arbres, hi han de molt alts i es impossible saber on es el cavaller»*): the trees of
+  the floor (`tree_*`, rank 40 of the static list) bite the knight with the same rule as the front wall —in front of
+  him and over his box— and the mask of the draw says it (`combat.mask`). Hearts on the floor are
   painted after the fight disc and stay visible.
 - **Neutral townsfolk in the peaceful zones.** The peaceful rooms hold two to four neutral townsfolk from the
   generated 2x cast adapted from the `prompt_npc_*.png` sheets — `farmer`, `farmwoman`, `blacksmith`, `merchant`,
@@ -652,14 +656,18 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
 - **The manuscripts do things and the books are read** (30/12/2026, the owner: *«Els pergamins poden fer coses.
   Transportar al jugador, fer-lo tenir una visió. Matar tots els enemics de la sala. Omplir de vida... Cada manuscrit
   te un "use" i un "read" que explica que fa»*): every scroll of the catalogue carries its `use` —the fire that burns
-  every enemy of the room the knight stands in (`items.lua`, `burn_room`), the ward that mends him to his full
-  health, the storm that carries him to the nearest door or stair of the room (`battle.lua`, `combat.carry`, which
-  starts the walk of a tap and takes the clock of the step back when he arrives), the frost that freezes the room
+  every enemy of the room the knight stands in (`items.lua`, `burn_room`, and the burnt count as slain of the run
+  through `combat.count_slain`), the ward that mends him to his full health, the storm that carries him to the
+  nearest door or stair of the room (`battle.lua`, `combat.carry`, which starts the walk of a tap, turns the knight
+  to the way of the ride on the first step and takes the clock of the step back when he arrives), the frost that
+  freezes the room
   and the vision— and a `read` that says in one sentence what it does when it is read. **Every manuscript of the
-  catalogue has its `read` and all but the blank skin its `use`, and the scrolls of fire, frost, storm, ward,
+  catalogue has its `read` and every scroll its `use` (the healing one mends through the `heal` of a consumable),
+  and the scrolls of fire, frost, storm, ward,
   wayfinding and the sealed one lie in the rooms** (`kOrder` in `items.lua`), not only the three of the draw of
   before, so the effects are found in a run. **The menu of a drawer slot
-  carries a `Read` first** when the item has something written on it (`items.readable`), and a book of the
+  carries a `Read` first** when the item has something written on it (`items.readable`) —three replies are three
+  rows of 86 px (9.3 mm) in a card of 320 px (docs/93)—, and a book of the
   catalogue —`book_chronicle`, `book_bestiary`, `book_grimoire`, `book_journal`, `book_open`, `book_prayer`,
   `books_stack`— is not spent by the reading: it opens as a **book of pages** in the view of the diary (`books.lua`
   writes its passages out of pools of places, people, things and hours of the office, drawn by the id of the book
@@ -692,23 +700,38 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   (`gaol.where_of`, the theme of the room he was freed in), the hour the knight broke them (`minimap.hours`) and
   the run to the door and the garden—, drawn by his name so two freed men do not tell it the same way.
 - **The visions** (30/12/2026, the owner: *«Que son les visions? escenes animátiques a les localitzacions del joc
-  on el jugador no es present… Si el jugador es queda quiet 60 segons, pot tenir visions de coses que passen al
-  mapa. Al canviar d'hora canónica, pots veure en una visió algun dels canvis de rutina dels NPC»* and *«Les
-  visions no han de ser de text, ha de veure's la sala on succeix l'acció, però la camera segueix a un NPC mentre
-  succeix»*): the knight still in the same cell for a minute (`visions.still_ms`) or the bell of the hour
-  (`mini.hour` changed) covers the page with **a room of the dungeon and its people** —a `ui.control` over the page
-  whose `on_draw` draws the floor and the walls of the zone with the tiles the room of the knight is drawn with
-  (`ctx.floor_at`, the palette of the theme in `roles.lua`), the names of the people of that room as their walking
-  figures, and the bar of the time the vision has left; **no word is written**—. **The camera walks after the
-  first figure**: it is centred on him, cell after cell (`visions.step_ms` a cell, `visions.frame_ms` a paint), and
-  kept inside the room, so the room scrolls while he goes and the second figure crosses him on the way. It lasts
-  twelve seconds (`visions.duration_ms`), takes no tap (`mini.swallow`), comes no closer than forty seconds of the
-  last one (`visions.rest_ms`) and comes not at all with a monster within five cells, from a view of the map, the
-  settings or the diary, with the knight dead or a fight running. **The scene is a panel and not the whole glass**:
-  a `du` of seven eighths of the page goes up as a `gc16` (docs/50), so the control of 508 x 720 px keeps a third
-  of the page clear and the frames of the vision are partial updates of the ink, with the frame of the panel and
-  the bar of its time drawn by the control itself. When its time is out the control is released, the
-  room comes back as it was and the run goes on.
+  on el jugador no es present. Suceeixen dialegs, personatges movent-se entre sales. Lluites...»*, *«També sales
+  d'altres nivells o de les catacumbes»*, *«de diferents tipus, normalment un event rellevant a l'historia de la
+  partida»*, *«bombolles»*, *«Les sales de les visions son reals i els personatges que hi surten també»*): the
+  knight still in the same cell for a minute (`visions.still_ms`) or the bell of the hour (`mini.hour` changed)
+  covers the page with **a room the run has found, where the knight is not**. The room is `make_room` over a
+  record of `levels` —its theme, its size, its seed— with the doors the world gives that room, built and
+  decorated with the game's own `room_gen.decorate`, in tables of its own and never the room the knight stands in
+  (`places_of`). **The drawing of every room is not kept in memory**: a copy was 7 KB a room and the arena of the
+  app is of two megabytes (a level of twenty rooms filled it), so the room is made again when the vision comes and
+  thrown away when it closes. A room of another level has no doors in the world and comes without them. **The
+  figures are the ones the record of that room holds alive** (`people_of`, `monsters_of`): the people with the
+  name the run gave them and the beasts of the place, the very same cells and variants the room has. **The scene**
+  is one of
+  three (`make_plan`): a **talk** (`plan_talk`) of two of its people, with the bubbles of their `dialogues.txt`
+  entries (`kDialogue.root`) and the news of the day (`kNews.node`); a **crossing** (`plan_cross`) of one of them
+  who goes out by a door, and the room of the other side —also a room of the run— comes behind him; or a
+  **fight** (`plan_fight`) of two of its beasts, that strike and take the blow in turns. **A vision of the bell is
+  a change of routine** (`plan_routine`): a person of a room the knight is not in who takes the task of the hour
+  and leaves the one of before (`script.act` between the two hours) —out to the fields, home, to pray, to
+  sleep— and walks for it inside the room or towards its door, with the words in the bubble (`kRoutineWord`).
+  **The most of the time the scene of the still knight is a story of the run** (two in three): the freed man of
+  the gaol in the garden of the castle telling what happened to him (`gaol.story`), or the giver of the mission
+  in hand in his room, with his hour and the step the mission is on (`missions.steps`). The camera walks after
+  the first figure and stays inside the room; the bubble of a talk is a box of paper ruled in ink at the foot of
+  the panel, the words at scale 4 (`ui.text_width` breaks the lines) under the name of the speaker, and the place
+  has its name written at the head. It lasts twelve seconds (`visions.duration_ms`), takes no tap
+  (`mini.swallow`), comes no closer than forty seconds of the last one (`visions.rest_ms`) and comes not at all
+  with a monster within five cells, from a view of the map, the settings or the diary, with the knight dead or a
+  fight running. **The scene is a panel and not the whole glass**: a `du` of seven eighths of the page goes up as
+  a `gc16` (docs/50), so the control of 508 x 720 px keeps a third of the page clear and the frames of the vision
+  are partial updates of the ink, with the frame of the panel and the bar of its time drawn by the control
+  itself. When its time is out the control is released, the room comes back as it was and the run goes on.
 - **Difficulty and the generators.** The chosen difficulty reaches the generators: `dungeon_gen.make_world` and
   `make_catacombs` scale the room plan by `room_delta` (Debug −2, Easy −1, Normal 0, Hard +1, Insane +2),
   `room_gen.decorate` scales the carved shape of the room by `shape`, `script.enemy_wanted` shifts the monster
@@ -2202,6 +2225,11 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   the table the entry keeps in memory and written by `levels.text` — the record of a room (seed, theme, size,
   shape, stair, packed enemies and hearts) lives here, loaded with `require('levels')` so the entry file keeps its
   margin under `kSourceCap`.
+- `roomdraw.lua`: **the record of a room** — `roomdraw.entry` gives the record of a room of the plan (`levels`,
+  made again when the one of the file no longer matches), `roomdraw.matches` asks whether a record still is the
+  plan of the world, `roomdraw.key` is the name of a record, and `roomdraw.level` writes into it the people and
+  the things on the floor of the room the knight is in (the save); it lives in a module of its own so the entry
+  keeps its margin under `kSourceCap`.
 - `hud.lua`: the head of the page — the role of the room, the two rows of counters with the marks of
   `res/marks.ttf` and the purse over the bag box — loaded with `require('hud')`; `hud.height` says how tall it is,
   `hud.page` builds its widgets, `hud.update` sets the numbers and `hud.words` says the counters in words when the
@@ -2259,15 +2287,24 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   (`gaol.freed`, `gaol.count`), the `freed=` line of the save with `name|surname|hour|place` (`gaol.save_line`,
   `gaol.load_save`) and `gaol.new_run`; loaded with `require('gaol')` by `script.lua`, which spawns the freed men in
   the garden of the castle and keeps them out of the cells, and the entry calls it for the save of the run.
-- `visions.lua`: **the visions of the dungeon** — the room of the scene built out of the floor names of the room
-  the knight stands in and the walls of its theme (`roles.lua`), the figures of its people walking it cell by cell
-  on the tiles of the zone (`sprites.lua`), the camera that follows the first of them and stays inside the room,
-  and the control over the page that paints it with `on_draw`; `visions.play` (the kind of scene: `idle`, `hour`
-  or `scroll`), `visions.active`, `visions.scene` (the room and the camera, for the tests and the probe) and the
-  `visions.tick` that opens and closes them from the turn of the clock and the still knight, with the measures of
-  the time it needs (`still_ms`, `rest_ms`, `duration_ms`, `step_ms`, `frame_ms`); loaded with `require('visions')`
-  by `settings.tick`, which is the turn the entry runs of every loop, and by the use of a manuscript of a vision.
-- `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
+- `visions.lua`: **the visions of the dungeon** — the rooms of the run (`places_of` takes a record of `levels` and
+  its doors, `make_room` builds and decorates it, and `path_between` walks its free cells by breadth-first), the
+  people and the beasts of a room (`people_of`, `monsters_of` over the alive ones of its record), the three
+  scenes (`plan_talk` with the bubbles of `dialogues.txt`, `plan_cross` through the
+  door to the room of the other side, `plan_fight` with two of its beasts), the change of routine of the bell
+  (`plan_routine`: the `script.act` of a person in the two hours) and the stories of the run (`kGaol.freed`,
+  `kMissions.current`), the camera that follows the first figure, the bubble at the foot of the panel
+  (`paint_bubble`), the paint of the room as the game paints it (`paint`: floor and rug, then the walls, the
+  props and the figures by their depth) and the control over the page that paints it with `on_draw`;
+  `visions.play` (the kind of scene: `idle`, `hour` or `scroll`), `visions.active`, `visions.scene` (the place,
+  its room and the camera, for the tests and the probe) and the `visions.tick` that opens and closes them from the
+  turn of the clock and the still knight, with the measures of the time it needs (`still_ms`, `rest_ms`,
+  `duration_ms`, `step_ms`, `frame_ms`, `line_ms`); loaded with `require('visions')` by `settings.tick`, which is
+  the turn the entry runs of every loop, and by the use of a manuscript of a vision.
+- `manifest.json`: the page and the boards with a glass and touch (`lilygo-t5s3-epaper-pro`, `android-device`). **The
+  Paper is out** (30/12/2026, the owner: *«treu el m5stack-paper de la llista compatible amb aquesta app»*): with the
+  arena of two megabytes it is the board the app filled and where five cases of `test_apps` failed on a memory it did
+  not have; the T5S3 gives it double and the phone has its own page.
 - **No `res/tiles/` in the repository**: the fifteen `TPK2` packs are looked for first in the app's own
   `res/tiles/` and then in `/sd/data/dungeon_o_clock/`: `creatures` (768 `CRP2` sprites cut in their `RLE2`
   atlases), `items` (128 `CRP2` sprites of the two item sheets), `trees` (16 `CRP2` sprites of the trees sheet)

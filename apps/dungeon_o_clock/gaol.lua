@@ -127,11 +127,22 @@ function M.free(obj, ctx)
   local salt = hash(room, (obj.r or 0) * 31 + (obj.c or 0))
   local name = obj.name
   if name == nil or name == '' then
-    name = kNames.for_npc(salt, 'prisoner', nil)
-    local taken = {}
-    taken[name] = true
+    -- **No other prisoner of the room nor freed man keeps the same name**: the gaol finds them by name (`mark`,
+    -- `story`), so a name already taken would hide the wrong man of the cells (30/12/2026).
+    local taken, surnames = {}, {}
+    local enemies = (ctx ~= nil and ctx.enemies) or nil
+    for i = 1, #(enemies or {}) do
+      local e = enemies[i]
+      if e ~= obj and e.name ~= nil and e.name ~= '' then taken[e.name] = true end
+      if e ~= obj and e.surname ~= nil and e.surname ~= '' then surnames[e.surname] = true end
+    end
+    for i = 1, #state.freed do
+      taken[state.freed[i].name] = true
+      if state.freed[i].surname ~= nil then surnames[state.freed[i].surname] = true end
+    end
+    name = kNames.for_npc(salt, 'prisoner', taken)
     obj.name = name
-    obj.surname = kNames.surname(salt, taken)
+    obj.surname = kNames.surname(salt, surnames)
   end
   obj.freed = true
   obj.fleeing = true

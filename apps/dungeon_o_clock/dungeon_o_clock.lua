@@ -30,6 +30,7 @@ local bootBar = require('bootbar')
 local enemy_ai = require('enemy')
 local script = require('script')
 local architect = require('dungeon_gen')
+local kDraws = require('roomdraw')
 local social = script.social
 kMini.settings = require('settings')
 kMini.missions = require('missions')
@@ -80,6 +81,8 @@ local combat = {
   hp = 6, max_hp = 6, hurt = 0, shown_hp = -1, heart = 36, heart_step = 42, busy = false,
   foe_radius = 88, foe_lift = 30,
 }
+-- **The burnt of the fire are slain of the run** (30/12/2026): the count of the HUD asked by `items.lua`.
+combat.count_slain = function(n) kills = kills + n end
 local map_captured = false
 local map_base_cam_x, map_base_cam_y = 0, 0
 local map_base_w, map_base_h, map_base_room = 0, 0, 0
@@ -164,7 +167,8 @@ local function npc_ctx()
     cell_obj = cell_obj, cell_wallprop = cell_wallprop, room_id = current_room,
     player_r = player_r, player_c = player_c, enemies = combat.enemies, areas = room_areas,
     theme = room_list[1] and room_list[1].role or nil, combat = combat,
-    seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room, map_canvas = map_canvas }
+    seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room, map_canvas = map_canvas,
+    levels = levels, game_seed = game_seed }
 end
 kMini.item_ctx = npc_ctx
 local make_world = architect.make_world
@@ -189,11 +193,6 @@ end
 local function paint_path(from_idx, to_idx)
   grid.paint_path(paths.ctx(), from_idx, to_idx)
 end
-local function record_matches_plan(rec, pr, seed, room_id)
-  return rec ~= nil and rec.seed == seed and rec.room == room_id and
-         rec.w == pr.w and rec.h == pr.h and rec.theme == pr.role and
-         rec.room_seed == pr.seed
-end
 local function build_room(room_id)
   combat.build_serial = (combat.build_serial or 0) + 1
   cache.cam_room = nil
@@ -202,14 +201,7 @@ local function build_room(room_id)
   local pr = world.rooms[room_id]
   tile_anchors.zone = script.pack(pr.role, pr.zone, tile_anchors.has)
   if kProbe then log(fmt(tag .. 'pack room=%d theme=%s zone=%s', room_id, pr.role, tile_anchors.zone)) end
-  local key = tostring(game_seed) .. ':' .. tostring(room_id)
-  local rec = levels[key]
-  if not record_matches_plan(rec, pr, game_seed, room_id) then rec = nil end
-  if rec == nil then
-    rec = { seed = game_seed, room = room_id, theme = pr.role, w = pr.w, h = pr.h,
-            room_seed = pr.seed, enemies = nil }
-    levels[key] = rec
-  end
+  local key, rec = kDraws.entry(levels, game_seed, room_id, pr)
   current_room = room_id
   local rw, rh = rec.w, rec.h
   local doors = pr.doors or {}
@@ -573,24 +565,7 @@ local function build_room(room_id)
   map_connected = path_exists()
 end
 local function snapshot_current_level()
-  if world.rooms == nil or current_room == nil then return end
-  local room = room_list[1]
-  if room == nil then return end
-  local key = tostring(game_seed) .. ':' .. tostring(current_room)
-  local rec = levels[key]
-  if rec == nil then rec = {}; levels[key] = rec end
-  rec.seed = game_seed
-  rec.room = current_room
-  rec.theme = room.role
-  rec.w = room.w
-  rec.h = room.h
-  rec.room_seed = room.seed
-  local es = {}
-  for i = 1, #combat.enemies do es[#es + 1] = enemy_ai.record(combat.enemies[i]) end
-  rec.enemies = es
-  local hs = {}
-  for i = 1, #combat.pickups do hs[#hs + 1] = { r = combat.pickups[i].r, c = combat.pickups[i].c } end
-  rec.hearts = hs
+  kDraws.level(levels, game_seed, current_room, room_list, combat.enemies, combat.pickups)
 end
 local function room_of_player()
   return room_at[index_of(player_r, player_c)] or 1
@@ -758,8 +733,8 @@ local function load_game()
   end
   if candidate.rooms[room] == nil then return refuse('room') end
   local pr_room = candidate.rooms[room]
-  local rec = levels[tostring(wseed) .. ':' .. tostring(room)]
-  if not record_matches_plan(rec, pr_room, wseed, room) then
+  local rec = levels[kDraws.key(wseed, room)]
+  if not kDraws.matches(rec, pr_room, wseed, room) then
     return refuse(rec == nil and 'record' or 'stale')
   end
   local doors = pr_room.doors or {}
@@ -839,6 +814,7 @@ local function fresh_game(start_seed)
   kMini.missions.new_run()
   kMini.diary.new_run()
   script.gaol.new_run()
+  require('visions').new_run()
   kItems.new_run()
   world = make_world(game_seed)
   if under_arg then
@@ -2033,10 +2009,11 @@ static_items = function()
           local wall = (rank == 10 or rank == 20 or rank == 30 or rank == 110 or rank == 111) and
                        not (portal or open)
           local front = wall and (rank == 110 or rank == 111)
+          local tree = (rank == 40) and name:sub(1, 5) == 'tree_'
           local dy = (dup ~= nil) and dup or (g[2] - g[4])
           list[#list + 1] = { wy = wy, wx = wx, dy = dy, rank = rank, name = name, sx = ox or 0,
-                              sy = oy or 0, g = g, portal = portal, wall = wall, front = front, open = open,
-                              pickup = pickup }
+                              sy = oy or 0, g = g, portal = portal, wall = wall, front = front, tree = tree,
+                              open = open, pickup = pickup }
           return dy
         end
         add(10, cell_wall_ne[idx], 0, 0, -kStepY // 2)
@@ -2131,9 +2108,10 @@ combat.draw = function(canvas, clip)
     local x, y = s.wx - cam_x + s.sx - g[3], s.wy - cam_y + s.sy - g[4]
     return x + g[1] > hx - 52 and x < hx + 52 and y + g[2] > hy - 52 and y < hy + 52
   end
-  -- A front wall that would hide the knight stays in the cached scene.
+  -- **A front wall or a tall tree that would hide the knight** (30/12/2026, the owner: *«el cavaller es veu sobre les
+  -- parets; que passi el mateix amb els arbres»*) stays in the cached scene, so the knight is drawn over its drawing.
   local function bites(s)
-    return s.front and near(s) and after(s, kx, ky + char_dy)
+    return (s.front or s.tree) and near(s) and after(s, kx, ky + char_dy)
   end
   local function in_foe(x, y)
     return fx ~= nil and (x - fx) * (x - fx) + (y - fy) * (y - fy) <= foe_r * foe_r
@@ -2345,7 +2323,7 @@ combat.start_enemy_turn = function()
   combat.turn_p0 = perf.present_n
   local ctx = npc_ctx()
   script.propagate_alarm(ctx)
-  local moves = {}
+  local moves, gone = {}, nil
   local function act_next(i)
     while i <= #combat.enemies do
       local e = combat.enemies[i]
@@ -2407,8 +2385,10 @@ combat.start_enemy_turn = function()
           end
         else
           e.alerted = false
+          local was = enemy_ai.shown(e)
           local nr, nc = enemy_ai.npc_step(ctx, e)
-          if nr ~= nil then combat.turn_move(moves, e, nr, nc) end
+          if nr ~= nil then combat.turn_move(moves, e, nr, nc)
+          elseif was and not enemy_ai.shown(e) then gone = box_union(gone, combat.enemy_box(e)) end
         end
       else
         e.alerted = false
@@ -2416,6 +2396,8 @@ combat.start_enemy_turn = function()
       i = i + 1
     end
     combat.walk_moves(moves)
+    -- **A character that left the room** (30/12/2026, the freed prisoner at the door): his box goes back to the base.
+    if gone ~= nil then mark_partial(gone); perf.call('present', ui.present, kFastMode) end
     combat.finish_enemy_turn()
   end
   act_next(1)
@@ -2643,6 +2625,8 @@ require('battle').install({
   paint_partial = paint_partial, box_union = box_union, current_box = current_box,
   update_texts = update_texts, enemy_ai = enemy_ai, index_of = index_of, cell_world = cell_world,
   in_view = cache.in_view, ui = ui, kProbe = kProbe, kFastMode = kFastMode, kWalk = kWalk, kAnim = 100,
+  set_dir = function(d) player_dir = d end,
+  reset_hint = function() if hint ~= kDefaultHint then hint = kDefaultHint end end,
   view = function() return map_w, map_h, minimap_canvas end,
 })
 boot()
