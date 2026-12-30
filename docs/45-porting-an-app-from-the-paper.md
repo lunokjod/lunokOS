@@ -1068,7 +1068,7 @@ UI widgets and our calls to the system"*):
   - **the strip (score, maximum and button) is one box and one pass of `gld16`** (450 ms, sixteen levels,
     **no flicker**): the frame of the score ends where the button begins, so the three boxes
     join by themselves, and the button is marked on every move so that the frame of a press does not stay there. `du`
-    —what there was in 0.189.4— **does not serve here**: it leaves five sixteenths of what it finds and the previous digits
+    —what there was in 0.189.4— **does not serve here**: it leaves two sixteenths of what it finds and the previous digits
     are seen;
   - **and the board is `gl16` in ONE box**: it is the pass that **cleans**, and a cell that empties has to
     stay paper and not the shadow of the tile that was there. The paper of the frame is marked first and the sixteen

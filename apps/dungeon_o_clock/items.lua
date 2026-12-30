@@ -128,12 +128,55 @@ local kCatalog = {
   writ = { label = 'Writ', sprite = 'item_writ', type = 'valuable', buy = 18, sell = 8 },
 }
 
+-- **The manuscripts do things** (30/12/2026, the owner: *«Els pergamins poden fer coses. Transportar al jugador,
+-- fer-lo tenir una visió. Matar tots els enemics de la sala. Omplir de vida... Cada manuscrit te un "use" i un "read"
+-- que explica que fa»*): each scroll carries its effect and the sentence that says what it does when it is read.
+local kManuscript = {
+  scroll = { read = 'It opens the map of the dungeon.' },
+  spell_scroll_light = { use = 'vision', read = 'It shows a vision of what happens elsewhere in the dungeon.' },
+  spell_scroll_heal = { read = 'It mends three points of health.' },
+  spell_scroll_time = { read = 'It freezes the room for fifteen seconds.' },
+  spell_scroll_way = { read = 'It opens the map of the dungeon.' },
+  spell_scroll_fire = { use = 'fire', read = 'It burns every enemy of the room.' },
+  spell_scroll_frost = { use = 'freeze', ms = 30000, read = 'It freezes the room for thirty seconds.' },
+  spell_scroll_storm = { use = 'carry', read = 'It carries the knight to the nearest door or stair.' },
+  spell_scroll_ward = { use = 'ward', read = 'It mends the knight to his full health.' },
+  scroll_sealed = { use = 'vision', read = 'It shows a vision of what happens elsewhere in the dungeon.' },
+  scroll_blank = { read = 'A skin with nothing written on it yet.' },
+}
+
+-- **And the books are read**: `books.lua` writes their passages, and the diary opens them as a book of pages.
+local kBook = {
+  book_chronicle = true, book_bestiary = true, book_grimoire = true, book_journal = true,
+  book_open = true, book_prayer = true, books_stack = true,
+}
+
+for id, extra in pairs(kManuscript) do
+  local item = kCatalog[id]
+  if item ~= nil then
+    for key, value in pairs(extra) do item[key] = value end
+  end
+end
+for id in pairs(kBook) do
+  local item = kCatalog[id]
+  if item ~= nil then item.book = true end
+end
+
 local kOrder = {
   'potion', 'scroll', 'key', 'goblet', 'hourglass', 'bread', 'ale', 'cheese', 'jewel',
   'tonic', 'elixir', 'salve', 'gem', 'water_flask', 'seed_pouch', 'herb_bundle', 'lamp_oil',
   'salt_pouch', 'rope_coil', 'bell_hand', 'wheat_sheaf', 'candle_blessed', 'prayer_beads',
   'holy_water', 'incense_bundle', 'signet_ring', 'spell_scroll_light', 'spell_scroll_heal',
   'spell_scroll_time',
+  -- **The books lie in the rooms** (30/12/2026): the seven books are loot of the floor like any valuable, so every
+  -- book of the catalogue is read in a run and not only the three the missions hand out.
+  'book_chronicle', 'book_bestiary', 'book_grimoire', 'book_journal', 'book_open', 'book_prayer',
+  'books_stack',
+  -- **And the manuscripts that do things** (30/12/2026): the scrolls of fire, frost, storm, ward, wayfinding and
+  -- the sealed one lie in the rooms too, because the effects the owner asked for —burning the room, carrying the
+  -- knight, mending him, a vision— live on them and not only on the three of the draw of before.
+  'spell_scroll_fire', 'spell_scroll_frost', 'spell_scroll_storm', 'spell_scroll_ward',
+  'spell_scroll_way', 'scroll_sealed',
 }
 
 -- **The floor feeds the knight more than it trinkets him** (26/12/2026, the owner: *«Posa més menjar quan generis
@@ -300,6 +343,10 @@ function M.populate(E, forced)
   end
 end
 
+-- **The things of the ring around the knight are picked too** (30/12/2026, the owner: *«Els objectes de la vora (1
+-- quadrat) es recullen automàticament, no cal passar just per sobre»*): his own cell first and then the four at a
+-- square of distance, one per call, and only a cell that is floor and in his own room. **What the knight himself
+-- dropped is not of the ring**: it lies where it was left until he stands on it again.
 function M.collect(ctx)
   if ctx == nil or ctx.seed == nil or ctx.cell_obj == nil then return false end
   local previous = state.last_player
@@ -308,32 +355,46 @@ function M.collect(ctx)
   end
   local here = state.active[ctx.seed]
   if here == nil then return false end
-  local idx = ctx.index_of(ctx.player_r, ctx.player_c)
-  local record = here[idx]
-  if record == nil then return false end
+  local pr, pc = ctx.player_r, ctx.player_c
+  if pr == nil or pc == nil then return false end
   -- A dropped item stays until the knight steps away: neither the drop nor a save loaded on it picks it up.
-  if record.dropped and (previous == nil or
-     (previous.r == ctx.player_r and previous.c == ctx.player_c)) then
-    return false
+  local moved = previous ~= nil and (previous.r ~= pr or previous.c ~= pc)
+  local cells = { { pr, pc }, { pr - 1, pc }, { pr + 1, pc }, { pr, pc - 1 }, { pr, pc + 1 } }
+  local around = ctx.room_at ~= nil and ctx.room_at[ctx.index_of(pr, pc)] or nil
+  for i = 1, #cells do
+    local r, c = cells[i][1], cells[i][2]
+    local inside = (ctx.rows == nil or (r >= 1 and r <= ctx.rows)) and
+                   (ctx.cols == nil or (c >= 1 and c <= ctx.cols))
+    local idx = inside and ctx.index_of(r, c) or nil
+    local record = idx ~= nil and here[idx] or nil
+    if record ~= nil and record.dropped and (i > 1 or not moved) then record = nil end
+    if record ~= nil and around ~= nil and
+       (ctx.floor_at == nil or ctx.floor_at[idx] == nil or
+        (ctx.room_at ~= nil and ctx.room_at[idx] ~= around)) then
+      record = nil
+    end
+    if record ~= nil then
+      if record.kind == 'coins' then
+        state.coins = state.coins + record.amount
+      else
+        if #state.bag >= kSlots then return false end
+        state.bag[#state.bag + 1] = record.id
+      end
+      here[idx] = nil
+      if record.dropped then
+        local dropped = state.dropped[ctx.seed]
+        if dropped ~= nil then dropped[idx] = nil end
+      else
+        state.collected[record.key] = true
+      end
+      ctx.cell_obj[idx] = nil
+      if ctx.combat ~= nil and ctx.combat.item_at ~= nil then ctx.combat.item_at[idx] = nil end
+      invalidate(ctx)
+      notify()
+      return true
+    end
   end
-  if record.kind == 'coins' then
-    state.coins = state.coins + record.amount
-  else
-    if #state.bag >= kSlots then return false end
-    state.bag[#state.bag + 1] = record.id
-  end
-  here[idx] = nil
-  if record.dropped then
-    local dropped = state.dropped[ctx.seed]
-    if dropped ~= nil then dropped[idx] = nil end
-  else
-    state.collected[record.key] = true
-  end
-  ctx.cell_obj[idx] = nil
-  if ctx.combat ~= nil and ctx.combat.item_at ~= nil then ctx.combat.item_at[idx] = nil end
-  invalidate(ctx)
-  notify()
-  return true
+  return false
 end
 
 function M.coins()
@@ -367,6 +428,27 @@ end
 function M.droppable(id)
   local item = item_of(id)
   return item ~= nil and item.quest ~= true
+end
+
+-- **Whether there is something to read in it**: a manuscript that says what it does (`read`) or a book, which is
+-- opened as the book of pages it is (`book`, `read` -> `books.lua` and the diary).
+function M.readable(id)
+  local item = item_of(id)
+  return item ~= nil and (item.read ~= nil or item.book == true)
+end
+
+-- **Reading**: a book is not eaten and it opens as a book; a scroll answers with the sentence of what it does. The
+-- fourth answer is the id of the book, which is what the diary needs to write the pages of it.
+function M.read(slot, ctx)
+  local id = state.bag[slot]
+  if id == nil then return false, 'Nothing there.' end
+  local item = item_of(id)
+  if item == nil then return false, 'Nothing there.' end
+  if item.book == true then
+    return true, 'You open the ' .. item.label .. '.', 'book', id
+  end
+  if item.read == nil then return false, 'There is nothing written on it.' end
+  return true, item.read, 'read'
 end
 
 function M.space()
@@ -408,6 +490,36 @@ function M.add_coins(amount)
   return state.coins
 end
 
+-- **The fire of a scroll** (30/12/2026, the owner: *«Matar tots els enemics de la sala»*): every enemy of the room
+-- the knight stands in that is not a person of the house is burnt where it stands, and the callars of the room forget
+-- its cell. It is `nil` when there is nobody to burn, which is what says the scroll stays in the drawer.
+local function burn_room(ctx)
+  local combat = ctx ~= nil and ctx.combat or nil
+  local enemies = ctx ~= nil and ctx.enemies or nil
+  if combat == nil or enemies == nil or ctx.index_of == nil then return nil end
+  local here = nil
+  if ctx.room_at ~= nil and ctx.player_r ~= nil and ctx.player_c ~= nil then
+    here = ctx.room_at[ctx.index_of(ctx.player_r, ctx.player_c)]
+  end
+  local burnt = 0
+  for i = 1, #enemies do
+    local e = enemies[i]
+    if e.alive and e.neutral ~= true and e.variant ~= nil then
+      local idx = ctx.index_of(e.r, e.c)
+      if here == nil or ctx.room_at == nil or ctx.room_at[idx] == here then
+        e.hp, e.alive, e.want_talk, e.bubble_text, e.alerted = 0, false, false, nil, false
+        e.slain = true
+        if combat.at ~= nil then combat.at[idx] = nil end
+        if ctx.blocked ~= nil then ctx.blocked[idx] = false end
+        if ctx.combat.item_at ~= nil then ctx.combat.item_at[idx] = nil end
+        burnt = burnt + 1
+      end
+    end
+  end
+  if burnt == 0 then return nil end
+  return burnt
+end
+
 function M.use(slot, ctx)
   local id = state.bag[slot]
   if id == nil then return false, 'Nothing there.' end
@@ -443,6 +555,24 @@ function M.use(slot, ctx)
     local coins = item.amount or 0
     state.coins = state.coins + coins
     said = string.format('The key opens a hidden strongbox: %d coins.', coins)
+  elseif item.use == 'ward' then
+    local combat = ctx ~= nil and ctx.combat or nil
+    if combat == nil or combat.hp == nil then return false, 'There is no one to use it on.' end
+    local max = combat.max_hp or combat.hp
+    if combat.hp >= max then return false, 'Already at full health.' end
+    said, combat.hp, combat.hurt = 'The scroll mends every wound of the knight.', max, 0
+  elseif item.use == 'fire' then
+    local n = burn_room(ctx)
+    if n == nil then return false, 'There is nothing here to burn.' end
+    said = string.format('The fire takes the room: %d enemies burn.', n)
+  elseif item.use == 'carry' then
+    local combat = ctx ~= nil and ctx.combat or nil
+    if combat == nil or combat.carry == nil or not combat.carry(ctx) then
+      return false, 'There is no way out of this room to be carried to.'
+    end
+    said = 'The storm lifts the knight and carries him to the way out.'
+  elseif item.use == 'vision' then
+    said, effect = 'The scroll shows a vision of what happens elsewhere.', 'vision'
   else
     return false, 'That is only worth coins.'
   end

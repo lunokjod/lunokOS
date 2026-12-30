@@ -473,7 +473,7 @@ end
 
 -- **A word that is shortened leaves the tail of the previous one on the glass** (0.1.10, the owner: *«I never get the position»* and the
 -- capture that showed it: `the sky: 6 of 10 sats, dop 0.9/1.2/1.5in view`, with the piece of the old sentence behind). This
--- panel does not erase by itself: a fast pass leaves five sixteenths of what was there, and what is needed is **to say it when the text changes** and
+-- panel does not erase by itself: a fast pass leaves an eighth of what was there, and what is needed is **to say it when the text changes** and
 -- to paint it with `gld16`, which cleans, lands at the level and makes no flash —the same lesson as the strip of the map (docs/30, docs/50, docs/90).
 local words_changed = false
 

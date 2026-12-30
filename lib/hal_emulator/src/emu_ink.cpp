@@ -35,6 +35,12 @@ const uint32_t kStretchUs = 40;
 // sixteenths** of what was there, almost a third of the image before: that is not a `glr16`, it is a `du`. The dirt is **a fine bias
 // and not a trace**: it counts one sixteenth for every four sixteenths of dirt (`dirt >> 2`), so a pixel dirty up to the ceiling
 // still leaves the paper a couple of levels away from what was asked of it and does not leave it three.
+// **And the quick pass keeps less of the page** (30/12/2026, the owner: *«la pantalla emulada d'eink deixa massa rastre.
+// Exagera els efectes»*): a `du` kept five sixteenths of what was there, so a new black over paper landed at level five of
+// fifteen —grey— and the blink of a cursor left the block of the other half showing; a `du4` kept seven. Today a `du`
+// keeps **two** sixteenths and a `du4` **four**, the grain of the quick passes goes down to two and five in a thousand,
+// and **the quality of every day adds no dirt and no grain of its own**: a page presented again and again is the page and
+// not a page that grows dirtier (docs/85).
 const uint16_t kDirtShift = 2;
 const uint16_t kKeepCapOf16 = 8;
 // **And the dirt has a ceiling of its own** (0.200.59): four bits a pixel say fifteen, and fifteen sixteenths of dirt is a page
@@ -47,7 +53,7 @@ static_assert(kDirtMost <= 15, "the dirt of a pixel is a nibble");
 InkMode ink_mode(hal::UpdateMode mode) {
   // **Which mode costs what, and what it leaves.** The times are the datasheet's for this glass (450 ms
   // for a `gc16`, 120 for a `du`); the trace and the dirt are the model's, and they say what a person
-  // sees on a panel: a page painted with `du` keeps the one before it at a quarter of its ink, and a
+  // sees on a panel: a page painted with `du` keeps the one before it at an eighth of its ink, and a
   // page cleaned with `gc16` is clean (docs/50, docs/85).
   switch (mode) {
     case hal::UpdateMode::kInit:
@@ -70,32 +76,33 @@ InkMode ink_mode(hal::UpdateMode mode) {
     case hal::UpdateMode::kGld16:
       // **The reduced ones, which is what the system lives on, and they are not a free clean** (0.88.18): a waveform
       // that does not blink does not take the page back either —it lands close to the level and not on it—, so a share
-      // of what was there stays and the paint adds a little dirt. It is lighter than a `du` (**one** sixteenth against
-      // five) and it is not the clean a `gc16` is: the ghost of a page painted this way goes away with a blink and with
-      // nothing else. **The model said the opposite until now** —"they clean without deafening the page"— and that made
-      // the one choice this project takes everywhere (`gld16` instead of `gc16`, so nothing flickers) free on the emulator,
-      // which is the one thing an emulator must not do (docs/85, docs/92).
+      // of what was there stays. It is lighter than a `du` (**one** sixteenth against two) and it is not the clean a
+      // `gc16` is: the ghost of a page painted this way goes away with a blink and with nothing else. **The model said
+      // the opposite until now** —"they clean without deafening the page"— and that made the one choice this project
+      // takes everywhere (`gld16` instead of `gc16`, so nothing flickers) free on the emulator, which is the one thing an
+      // emulator must not do (docs/85, docs/92).
       // **One sixteenth and not two** (12/12): the everyday quality is what a page is presented with, a bar repaints a box with and a
-      // band is washed with, and two sixteenths of what was there —plus what the dirt added— left a veil of grey that this
-      // screen does not show; one sixteenth is the trace that is seen in a reduced waveform and that is it, and the grain goes down with it
-      // (docs/50, docs/85).
-      return InkMode{450, 1, 1, 1, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+      // band is washed with, and two sixteenths of what was there left a veil of grey that this screen does not show; one
+      // sixteenth is the trace that is seen in a reduced waveform and that is it. **And it adds neither dirt nor grain**
+      // (30/12/2026): the dirt was a sixteenth per present that turned every page into a page that grew dirty, and the
+      // grain of everyday was one pixel in a thousand that never went away (docs/50, docs/85).
+      return InkMode{450, 1, 0, 0, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kDu:
-      // The quick one: **almost a third of what was there stays** and it leaves a little dirt, so a page
-      // painted with it once is a page with the one before it showing through (docs/85).
-      // **The `du` does leave a trace** —it is its nature and what makes it not be used for a page— but the grain goes down from
-      // eight to five in a thousand, which is the one of a panel that has not been painted a hundred times (docs/85).
-      return InkMode{120, 5, 1, 5, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+      // The quick one: **an eighth of what was there stays** and it leaves a little dirt, so a page painted with it
+      // once is a page with the one before it showing through without the new ink coming out grey (docs/85).
+      // **The `du` does leave a trace** —it is its nature and what makes it not be used for a page— and the grain is
+      // two pixels in a thousand, down from five in the review of 30/12 (docs/85).
+      return InkMode{120, 2, 1, 2, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kDu4:
-      // Quicker and dirtier: nearly half of it stays, and the grain is twice as much. It is meant for a
-      // cursor and not for a page.
-      return InkMode{120, 7, 2, 12, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+      // Quicker and dirtier: a quarter of it stays, twice the dirt and five in a thousand of grain. It is meant
+      // for a cursor and not for a page.
+      return InkMode{120, 4, 2, 5, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kA2:
-      // The flashing one: it blinks the page white and black first, which is what makes it land close to
-      // the level, and it is the reason it is only used for a clock (docs/50).
-      return InkMode{290, 1, 0, 2, true, 2, {15, 0, 0, 0, 0, 0}, 2};
+      // The flashing one: it blinks the page white and black first, which is what makes it land on the level and
+      // take the dirt back to zero, and it is the reason it is only used for a clock (docs/50).
+      return InkMode{290, 0, 0, 1, true, 2, {15, 0, 0, 0, 0, 0}, 2};
   }
-  return InkMode{120, 4, 1, 1, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+  return InkMode{120, 2, 1, 2, false, 0, {0, 0, 0, 0, 0, 0}, 0};
 }
 
 uint32_t ink_transfer_us(uint16_t w, uint16_t h, hal::FlushStyle style) {
@@ -126,9 +133,11 @@ uint8_t ink_blend(uint8_t target, uint8_t shown, uint8_t dirt, const InkMode& mo
   // **The trace is a share of what the pixel had to move**, which is why a page of sixteen levels leaves
   // a page of sixteen levels at lower contrast and a flat page leaves almost nothing: the ghost of a
   // picture is the picture, and the ghost of a white area is a slightly grey white (docs/85).
+  // **A mode that cleans does not see the dirt**: `gc16`, `gl16` and `a2` blink the pigment and land on the
+  // level asked for whatever shadow the pixel had, so the check goes before the dirt is added (30/12/2026).
+  if (mode.keep_of_16 == 0) return level;
   uint16_t keep = mode.keep_of_16;
   keep += dirt >> kDirtShift;
-  if (keep == 0) return level;
   if (keep > kKeepCapOf16) keep = kKeepCapOf16;
   // (target * (16 - keep) + shown * keep) / 16, in integers.
   const uint16_t mixed = static_cast<uint16_t>(level) * static_cast<uint16_t>(16 - keep) +

@@ -98,7 +98,7 @@ local kPageMode = 'gld16'
 local kSettMode = 'gl16'
 local kTapMode = 'gld16'
 
--- **How many generations a `du` is worth before the page is washed**: `du` leaves five sixteenths of what was there and
+-- **How many generations a `du` is worth before the page is washed**: `du` leaves an eighth of what was there and
 -- adds a sixteenth of dirt to it, so a board painted this way for ever ends grey — and the third of the quick passes
 -- after the sixth is already a dark one. Six is the number this glass settles on: the wash costs 450 ms of ink whatever
 -- its area, so it is the ink of four quick passes, and what is bought is a world that never looks like a bruise.

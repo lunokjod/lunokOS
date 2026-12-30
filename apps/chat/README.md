@@ -69,7 +69,8 @@ the games share with the pause and the play) and a finger on it puts the flag of
 of the whole request holds the page still until its last byte; the stop ends the wait without a bubble —the line says
 `stopped` and the console `chat: the model was stopped`—, the request of the service finishes on its own, and a message
 sent before it ends is refused `E_BUSY` with that said. In the agent the stop breaks the rounds and brings lunokOS back
-to the front with the system's `back` (docs/30, docs/86, docs/90).
+to the front with the system's `back`; the wait of `android_open` asks the flag between its turns of four hundred
+milliseconds, so a stop during it ends the wait too (docs/30, docs/86, docs/90).
   **The app opens with the band of the keyboard already on the box** (`kb.target`
   and `kb:show('alpha')` over `ui.focus(box)`), because a page that is opened to write wants the caret in it.
 - **What goes out is UTF-8** (27/12/2026, the owner: *«pots mirar el log ? peta al enviar»*): the text of the glass is
@@ -197,6 +198,8 @@ system's `back`. **An app started from the background is refused by Android**, s
 lunokOS is in front, and from the phone's home screen only the person can bring lunokOS back (docs/86). **The words of
 `set_text` go through `to_the_glass`** because the model answers in UTF-8 and the glass of this board is Latin-1, and
 the tree comes back as glass bytes that go out through `as_utf8` like every tool result (docs/30, docs/50, docs/85).
+**The names of the apps come from Java in UTF-8** (`launcher.apps()`), so `android_apps` turns the label to the glass
+and the query with it, so the search still meets the letters of the answer.
 
 **The search looks at the keywords of the tools and not only at their name** (27/12/2026, the owner: *«L'LLM no troba
 totes les tools, només read file i list files ????»*): the name and the description are in English and a question asked

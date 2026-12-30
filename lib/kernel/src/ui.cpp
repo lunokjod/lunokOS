@@ -290,7 +290,7 @@ hal::UpdateMode stronger_mode(hal::UpdateMode kept, hal::UpdateMode other);
 // **And the quality of the present is a floor and not a ceiling** (0.184.0): a region goes up with the quality the present
 // asked for **or with the one a control asked for when it is stronger**. The text box that hides the cross of its button asks
 // for one clean pass of itself —hiding ink on this panel is erasing it— and the present of the app, which knows nothing about
-// that cross, downgraded it to `du` and left the cross at five sixteenths on the glass: a command a person sees and cannot
+// that cross, downgraded it to `du` and left the cross as a ghost on the glass: a command a person sees and cannot
 // press. It is the rule the full list of damage already followed when it becomes one region (docs/30, docs/50).
 void merge_all(Canvas& canvas, hal::UpdateMode mode, bool one_region = false) {
   if (canvas.damage_count == 0) return;
@@ -5920,8 +5920,9 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
                    static_cast<uint16_t>(h), level, mode);
   } else if (strcmp(name, "stop") == 0) {
     // **The square of the stop** (29/12/2026): the filled square of `stop`, the pair of the pause and the play of the games
-    // and the key of the chat while the answer is on its way (docs/30, docs/45, docs/92).
-    const int32_t side_sq = (reach * 150) / 100;
+    // and the key of the chat while the answer is on its way (docs/30, docs/45, docs/92). It fills the reach like the
+    // pause and the play, the height of the picture of `data/res/icons/stop.png` when the disk has it.
+    const int32_t side_sq = 2 * reach;
     draw_fill_rect(view, static_cast<uint16_t>(cx - side_sq / 2), static_cast<uint16_t>(cy - side_sq / 2),
                    static_cast<uint16_t>(side_sq), static_cast<uint16_t>(side_sq), level, mode);
   } else if (strcmp(name, "bucket") == 0) {
@@ -10382,7 +10383,7 @@ bool menu_bar_draw(int16_t slot, const MenuBarTitle* titles, uint8_t count, uint
   const int32_t most = ((grid.menu_w < menu_h) ? grid.menu_w : menu_h) / 3;
   if (radius > most) radius = most;
   // **The paper of the card is a wash and the ink over it is cheap** (0.189.9): the card covers whatever the app had
-  // under it, and a `du` keeps five sixteenths of the ink it finds, so a menu over a page of letters came out as a white
+  // under it, and a `du` keeps an eighth of the ink it finds, so a menu over a page of letters came out as a white
   // sheet with the words of the page showing through it —the editor's `File` on the emulator—. The paper goes down with
   // the same quality the hole of a card that goes away uses, and the rings and the words over it with the cheap pass
   // (docs/30, docs/50, docs/90).
@@ -12238,9 +12239,9 @@ void Keyboard::paint() {
   // **And the wash is `gld16` and not `gl16`** (0.85.4): both clean the sixteen levels the letters are drawn in, and
   // `gl16` does it with two blinks of the whole band —which is what a person sees on every MAY and every `123`— and
   // `gld16` does it without one. It is the rule of this project: nothing that flickers reaches the glass (docs/92).
-  // **AND IT IS THE QUICK MODE FOR REAL** (0.179.36): a `du` costs a hundred and twenty milliseconds and **keeps five sixteenths
-  // of what it finds** —a white key over a letter of before lands at level ten and not at fifteen—, so the quick mode
-  // cannot erase a band; `gld16` keeps two sixteenths, lands on the level and has no flash, and it is the quickest of the
+  // **AND IT IS THE QUICK MODE FOR REAL** (0.179.36): a `du` costs a hundred and twenty milliseconds and **keeps two sixteenths
+  // of what it finds** —a white key over a letter of before lands at level thirteen and not at fifteen—, so the quick mode
+  // cannot erase a band; `gld16` keeps one sixteenth, lands on the level and has no flash, and it is the quickest of the
   // three that erase (docs/50). What the two tones of the band buy is that this one pass is enough: with its four shades,
   // a letter of before left a grey that read as a second keyboard (docs/50, docs/90).
   const hal::UpdateMode mode = clean_ ? hal::UpdateMode::kGc16 : hal::UpdateMode::kGld16;

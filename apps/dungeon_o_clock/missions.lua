@@ -134,6 +134,54 @@ local kStories = {
       open = 'The seed chest kept a string of onions.',
       reward = { kind = 'item', id = 'onion_bunch' },
     },
+    {
+      id = 'fence_post', title = 'The Fence Post', needs_item = 'timber_beam',
+      key_sprite = 'item_key_rusty', key_label = 'Rusty key',
+      ask = 'The wether broke the fence at the corner. Bring a beam and the pen holds.',
+      give = 'Drive it deep and the flock stays in.',
+      open = 'A pouch of seed was tucked behind the rail.',
+      reward = { kind = 'item', id = 'seed_pouch' },
+    },
+    {
+      id = 'mill_powder', title = 'The Mill Powder', needs_item = 'powder_pouch',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The weevils are back in the flour. Bring a pouch of powder.',
+      give = 'Dust it thin and the flour keeps to the spring.',
+      open = 'A few coins were left in the measure.',
+      reward = { kind = 'coins', min = 13, max = 21 },
+    },
+    {
+      id = 'trough_lid', title = 'The Trough Lid', needs_item = 'oak_plank',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'The trough wants a lid before the frost. Bring an oak plank.',
+      give = 'Set it loose, so the beasts can lift it.',
+      open = 'A sack of flour stood behind the door.',
+      reward = { kind = 'item', id = 'flour_sack' },
+    },
+    {
+      id = 'faint_shepherd', title = 'The Faint Shepherd', needs_item = 'smelling_salts',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The boy went down by the pen this morning. Bring me smelling salts.',
+      give = 'He is breathing easy now. Go and I will watch him.',
+      open = 'His mother left a handful of coins with the wool.',
+      reward = { kind = 'coins', min = 11, max = 19 },
+    },
+    {
+      id = 'harvest_takings', title = 'The Harvest Takings', needs_item = 'strongbox',
+      key_sprite = 'item_key_iron', key_label = 'Chest key',
+      ask = 'The market money sits loose in a pot. Bring me a strongbox.',
+      give = 'Lock it under the loft boards and I sleep.',
+      open = 'A silver ingot was kept in it for the finder.',
+      reward = { kind = 'item', id = 'silver_ingot' },
+    },
+    {
+      id = 'cow_deal', title = 'The Cow Deal', needs_item = 'parchment_folded',
+      key_sprite = 'item_key_gold', key_label = 'Gold key',
+      ask = 'I sold the grey cow and I have nothing to write it on. Bring parchment.',
+      give = 'The buyer signs it at Terce, before the whole market.',
+      open = 'A few coins for the hand that wrote it.',
+      reward = { kind = 'coins', min = 15, max = 23 },
+    },
   },
   gardener = {
     {
@@ -231,6 +279,54 @@ local kStories = {
       give = 'Hang it in the storeroom, out of the damp.',
       open = 'A clay pot of salve, still sealed.',
       reward = { kind = 'item', id = 'salve' },
+    },
+    {
+      id = 'tied_vine', title = 'The Tied Vine', needs_item = 'rope_coil',
+      key_sprite = 'item_key_rusty', key_label = 'Rusty key',
+      ask = 'The vine will come down with the wind. Bring a rope coil.',
+      give = 'Tie it to the iron hook, and not to the wood.',
+      open = 'A pouch of herbs was in the straw.',
+      reward = { kind = 'item', id = 'herb_pouch' },
+    },
+    {
+      id = 'cut_roses', title = 'The Cut Roses', needs_item = 'bottle_empty',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The roses are open and the house has no bottle. Bring an empty one.',
+      give = 'Cut them at dawn and they last the octave.',
+      open = 'A sealed vial of tonic lay in the linen.',
+      reward = { kind = 'item', id = 'tonic' },
+    },
+    {
+      id = 'garden_apron', title = 'The Garden Apron', needs_item = 'leather_roll',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'My apron is in rags and the thorns are not kind. Bring leather.',
+      give = 'A roll of good leather and I work another year.',
+      open = 'A jar of salve, paid by the sister.',
+      reward = { kind = 'item', id = 'salve' },
+    },
+    {
+      id = 'small_retort', title = 'The Small Retort', needs_item = 'retort_small',
+      key_sprite = 'item_key_gold', key_label = 'Gold key',
+      ask = 'The herb water wants distilling. Bring me a small retort.',
+      give = 'It will draw the mint clean before the bell.',
+      open = 'A bottle of perfume was wrapped in the cloth.',
+      reward = { kind = 'item', id = 'bottle_perfume' },
+    },
+    {
+      id = 'leaf_fire', title = 'The Fire of Leaves', needs_item = 'tinderbox',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The leaves want burning before they rot. Bring a tinderbox.',
+      give = 'Start it at the corner, away from the wall.',
+      open = 'A waxed charm was hidden in the ash.',
+      reward = { kind = 'item', id = 'charm_bag' },
+    },
+    {
+      id = 'pea_stakes', title = 'The Pea Stakes', needs_item = 'hammer',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The peas are down and I have no mallet. Bring a hammer.',
+      give = 'Stake them twice their height and they climb.',
+      open = 'A pouch of seed and a few coins were in the basket.',
+      reward = { kind = 'coins', min = 12, max = 20 },
     },
   },
   monk = {
@@ -338,6 +434,54 @@ local kStories = {
       open = 'A pouch of coins lies tucked in the cover.',
       reward = { kind = 'coins', min = 20, max = 30 },
     },
+    {
+      id = 'bell_rope', title = 'The Bell Rope', needs_item = 'rope_coil',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The rope of the bell has frayed to a thread. Bring a coil of rope.',
+      give = 'Pull it once and the valley will hear.',
+      open = 'A candle of the vigil and a few coins.',
+      reward = { kind = 'coins', min = 14, max = 22 },
+    },
+    {
+      id = 'copy_bishop', title = 'The Copy for the Bishop', needs_item = 'parchment_folded',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'The letter to the bishop has no skin to be written on. Bring parchment.',
+      give = 'It goes north with the first light.',
+      open = 'A prayer book was kept in the press.',
+      reward = { kind = 'item', id = 'book_prayer' },
+    },
+    {
+      id = 'book_of_beasts', title = 'The Book of Beasts', needs_item = 'book_bestiary',
+      key_sprite = 'item_key_gold', key_label = 'Gold key',
+      ask = 'A brother swears there is a book of beasts in the ruins. Bring it.',
+      give = 'It will be read aloud at supper tonight.',
+      open = 'A sealed scroll was rolled in the cover.',
+      reward = { kind = 'item', id = 'scroll_sealed' },
+    },
+    {
+      id = 'pilgrim_staff', title = 'The Pilgrim Staff', needs_item = 'staff',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'A pilgrim left this morning with nothing to lean on. Bring a staff.',
+      give = 'He waits at the gate. Bless you for it.',
+      open = 'A medal of the house was left as thanks.',
+      reward = { kind = 'item', id = 'saint_medal' },
+    },
+    {
+      id = 'guest_goblet', title = 'The Guest Goblet', needs_item = 'goblet',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The abbot drinks from a cup of clay. Bring a goblet for the table.',
+      give = 'Pewter or better, so the guest does not look at the floor.',
+      open = 'A letter, sealed and unread, was under the plate.',
+      reward = { kind = 'item', id = 'letter_sealed' },
+    },
+    {
+      id = 'vigil_hourglass', title = 'The Hourglass of the Vigil', needs_item = 'hourglass',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'We keep the vigil by guesswork. Bring an hourglass and the hours turn true.',
+      give = 'Set it on the lectern and wake me when it runs.',
+      open = 'A scroll of light was kept in the sacristy press.',
+      reward = { kind = 'item', id = 'spell_scroll_light' },
+    },
   },
   tavern_keeper = {
     {
@@ -435,6 +579,54 @@ local kStories = {
       give = 'The whole street smells of supper.',
       open = 'A handful of coins was left for the onions.',
       reward = { kind = 'coins', min = 9, max = 17 },
+    },
+    {
+      id = 'barley_brew', title = 'The Barley for the Brew', needs_item = 'barley_sack',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The brew is short and the fair is Thursday. Bring a sack of barley.',
+      give = 'It goes in the tun tonight and drinks at the fair.',
+      open = 'A few coins were left in the till for it.',
+      reward = { kind = 'coins', min = 10, max = 18 },
+    },
+    {
+      id = 'clean_water', title = 'The Clean Water', needs_item = 'water_flask',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'The well runs low and the guests can taste it. Bring clear water.',
+      give = 'The kettle will take it without a word.',
+      open = 'A tonic of the house was behind the keg.',
+      reward = { kind = 'item', id = 'tonic' },
+    },
+    {
+      id = 'herbs_for_stew', title = 'The Herbs for the Pot', needs_item = 'herb_bundle',
+      key_sprite = 'item_key_gold', key_label = 'Gold key',
+      ask = 'The stew is a broth and nothing more. Bring me a bundle of herbs.',
+      give = 'Mint and sage, and the room will eat it.',
+      open = 'A sealed vial was under the board.',
+      reward = { kind = 'item', id = 'elixir' },
+    },
+    {
+      id = 'small_beer_bottle', title = 'The Empty Bottle', needs_item = 'bottle_empty',
+      key_sprite = 'item_key_rusty', key_label = 'Rusty key',
+      ask = 'The small beer has nothing to be drawn into. Bring an empty bottle.',
+      give = 'Fill it at the tun and set it on the bar.',
+      open = 'A perfume came in the crate that carried the corks.',
+      reward = { kind = 'item', id = 'bottle_perfume' },
+    },
+    {
+      id = 'sign_rope', title = 'The Rope of the Sign', needs_item = 'rope_coil',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The sign hangs by a thread and the lane cannot find us. Bring a rope.',
+      give = 'Hang it facing the market side.',
+      open = 'A few coins rattled out of the old pouch.',
+      reward = { kind = 'coins', min = 9, max = 17 },
+    },
+    {
+      id = 'fainting_guest', title = 'The Fainting Guest', needs_item = 'smelling_salts',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'A guest went grey at the fire. Bring smelling salts.',
+      give = 'He is up and asking for the bill, so he lives.',
+      open = 'A goblet was left on the table by his party.',
+      reward = { kind = 'item', id = 'goblet' },
     },
   },
   merchant = {
@@ -534,6 +726,54 @@ local kStories = {
       open = 'A few coins and a small amulet.',
       reward = { kind = 'item', id = 'amulet' },
     },
+    {
+      id = 'lost_token', title = 'The Merchant Token', needs_item = 'token_merchant',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The toll-keeper knows my token and I have lost it. Bring one.',
+      give = 'Show it at the gate and the cart rolls free.',
+      open = 'A gem was kept in the strongbox as credit.',
+      reward = { kind = 'item', id = 'gem' },
+    },
+    {
+      id = 'fair_hourglass', title = 'The Hourglass of the Fair', needs_item = 'hourglass',
+      key_sprite = 'item_key_gold', key_label = 'Gold key',
+      ask = 'The fair sells by the hour and mine is broken. Bring an hourglass.',
+      give = 'Each turn of the glass is a price I can hold.',
+      open = 'A few coins were tied in the ledger ribbon.',
+      reward = { kind = 'coins', min = 18, max = 28 },
+    },
+    {
+      id = 'bill_of_lading', title = 'The Bill of Lading', needs_item = 'parchment_folded',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'The carter will not load the salt without papers. Bring parchment.',
+      give = 'Write it and he signs it with his thumb.',
+      open = 'A pouch of coin was sewn into the cover.',
+      reward = { kind = 'item', id = 'coin_pouch' },
+    },
+    {
+      id = 'seal_of_wax', title = 'The Wax of the Pact', needs_item = 'seal_wax',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'The pact wants a seal and my wax was sold. Bring wax.',
+      give = 'Press it while it is warm and the bargain holds.',
+      open = 'A rolled map was left in the chest by a dealer.',
+      reward = { kind = 'item', id = 'map_rolled' },
+    },
+    {
+      id = 'takings_box', title = 'The Strongbox of the Stall', needs_item = 'strongbox',
+      key_sprite = 'item_key_rusty', key_label = 'Rusty key',
+      ask = 'The takings ride in a cloth bag. Bring a strongbox for the stall.',
+      give = 'The lid turns down and the stall sleeps easy.',
+      open = 'A silver ingot was already under the tray.',
+      reward = { kind = 'item', id = 'silver_ingot' },
+    },
+    {
+      id = 'silver_to_weigh', title = 'The Silver to Weigh', needs_item = 'silver_ingot',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'A buyer wants to see silver before he opens his purse. Bring an ingot.',
+      give = 'He weighed it twice and paid in gold.',
+      open = 'A cut of the profit was left in the till.',
+      reward = { kind = 'coins', min = 22, max = 34 },
+    },
   },
   nobleman = {
     {
@@ -632,6 +872,54 @@ local kStories = {
       give = 'The hall will send its riders by the high road.',
       open = 'A spyglass of the guard lay beside it.',
       reward = { kind = 'item', id = 'spyglass' },
+    },
+    {
+      id = 'ring_not_mine', title = 'The Ring That Is Not Mine', needs_item = 'signet_ring',
+      key_sprite = 'item_key_gold', key_label = 'Gold key',
+      ask = 'A letter went out under a ring that is not mine. Bring the signet.',
+      give = 'Turn it to the light and we will see whose hand it was.',
+      open = 'A coin of the old king was kept in the coffer.',
+      reward = { kind = 'item', id = 'coin_stack' },
+    },
+    {
+      id = 'sword_to_swear', title = 'The Sword the Captain Swore On', needs_item = 'sword',
+      key_sprite = 'item_key_iron', key_label = 'Iron key',
+      ask = 'The captain has no blade to swear on. Bring a sword.',
+      give = 'He kneels at the door with it and the guard is his again.',
+      open = 'A guard token was left on the table.',
+      reward = { kind = 'item', id = 'token_guard' },
+    },
+    {
+      id = 'gem_of_the_collar', title = 'The Gem of the Collar', needs_item = 'gem',
+      key_sprite = 'item_key_chest', key_label = 'Chest key',
+      ask = 'A stone fell from the collar of the countess. Bring a gem of the same water.',
+      give = 'She will wear it at Vespers and no one will know.',
+      open = 'A jewel of the house was paid for the find.',
+      reward = { kind = 'item', id = 'jewel' },
+    },
+    {
+      id = 'coins_for_the_fine', title = 'The Coins for the Fine', needs_item = 'coin_stack',
+      key_sprite = 'item_key_rusty', key_label = 'Rusty key',
+      ask = 'The fine of the court is paid in loose coin. Bring a stack of coins.',
+      give = 'Counted at the table and the clerk writes it down.',
+      open = 'A letter was sealed and sent with the rest.',
+      reward = { kind = 'item', id = 'letter_folded' },
+    },
+    {
+      id = 'steward_staff', title = 'The Staff of the Steward', needs_item = 'staff',
+      key_sprite = 'item_key_room', key_label = 'Room key',
+      ask = 'The steward walks the valley with nothing in his hand. Bring a staff.',
+      give = 'He will lean on it and forget that it was asked.',
+      open = 'A seal of the court was hidden in the chest.',
+      reward = { kind = 'item', id = 'seal_impression' },
+    },
+    {
+      id = 'messenger_letter', title = 'The Letter to the North', needs_item = 'letter_folded',
+      key_sprite = 'item_key_gate', key_label = 'Gate key',
+      ask = 'The messenger will not carry a loose sheet north. Bring a folded letter.',
+      give = 'It rides at dawn with the post.',
+      open = 'A rolled map of the valley was under the cover.',
+      reward = { kind = 'item', id = 'map_rolled' },
     },
   },
 }
@@ -802,6 +1090,7 @@ local function from_requirements(world, seed)
     id = 'm1',
     giver_room = giver_room,
     giver_kind = giver_kind,
+    giver_name = room_name(world.rooms[giver_room]),
     story = story.id,
     title = story.title,
     target_kind = 'chest',
@@ -844,6 +1133,7 @@ function M.generate(world, seed)
     id = 'm1',
     giver_room = giver.id,
     giver_kind = giver.kind,
+    giver_name = room_name(world.rooms[giver.id]),
     story = story.id,
     title = story.title,
     target_kind = 'chest',
@@ -1121,6 +1411,48 @@ function M.counts(seed)
   local m = state.missions[seed]
   if m == nil then return 0, 0 end
   return (m.state == 'done') and 1 or 0, 1
+end
+
+-- **The missions of the run**, oldest seed first, for the book of the diary (30/12/2026, the owner: *«Crea sección
+-- nueva al diario, la lista de misiones (marcadas como completadas o no), el pas actual i els passos que queden
+-- para completarla»*): the records the run carries and, while a seed has only its saved state, that too, so the list
+-- counts the mission the save knows before its room is built.
+function M.list()
+  local seeds, out = {}, {}
+  for seed in pairs(state.missions) do seeds[#seeds + 1] = seed end
+  for seed in pairs(state.saved) do
+    if state.missions[seed] == nil then seeds[#seeds + 1] = seed end
+  end
+  table.sort(seeds)
+  for i = 1, #seeds do
+    local m = state.missions[seeds[i]]
+    if m ~= nil then
+      out[#out + 1] = m
+    else
+      out[#out + 1] = { seed = seeds[i], state = state.saved[seeds[i]].state or 'offered' }
+    end
+  end
+  return out
+end
+
+-- **The steps of a mission, in the order they are walked**: the good the giver asks for, the key out of his hand,
+-- the chest of its room and the lock of it. `done` says which ones are walked, so the first one that is not is the
+-- step the knight is on and the ones after it are what is left to do.
+function M.steps(m)
+  local out = {}
+  if m == nil or m.title == nil then return out end
+  local giver = tostring(m.giver_kind or 'giver'):gsub('_', ' ')
+  local given = m.state == 'given' or m.state == 'done'
+  local done = m.state == 'done'
+  local key = tostring(m.key_label or 'key')
+  if m.needs_item ~= nil then
+    out[#out + 1] = { text = string.format('Bring the %s to the %s.', kItems.label(m.needs_item), giver),
+                      done = given }
+  end
+  out[#out + 1] = { text = string.format('Ask the %s for the %s.', giver, key), done = given }
+  out[#out + 1] = { text = string.format('Find the chest in the %s.', tostring(m.target_name or 'hall')), done = done }
+  out[#out + 1] = { text = string.format('Open the chest with the %s.', key), done = done }
+  return out
 end
 
 function M.load_save(v)

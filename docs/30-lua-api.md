@@ -4285,7 +4285,7 @@ block is the width of an `M`** and not the three-pixel bar of the first boxes (0
   to make the cursor blink. Writing a key turns the block visible again and restarts the counter.
 - **And it stops blinking when nothing happens** (0.179.35): six blinks after the last thing that has moved it —a
   focus, a key— the block stays **on** until the next one. A cursor that blinks while someone reads is ink
-  nobody has asked for and, on this panel, a mark that grows: every `du` leaves five sixteenths of what it finds
+  nobody has asked for and, on this panel, a mark that grows: every `du` leaves an eighth of what it finds
   (docs/50, docs/90).
 - **`mask`** draws a dot per letter: it is the same frame with the dots in the place of the letters, and therefore the
   cursor falls where it would fall and the width of what has been written is not filtered.
@@ -4465,8 +4465,8 @@ end
   page that has been placed on top would move when pressing the `123`.
 - **The band is painted with `gld16` and not with `du`** (0.83.0, 0.179.36): a new set puts ink where the letters of the
   old one were, and a fast update leaves the old ones half erased —two keyboards in the same band, which is what was
-  seen on the bench when changing set—. The `du` costs one hundred and twenty milliseconds but **leaves five sixteenths** of what it
-  finds, that is, it does not erase; `gld16` leaves two, lands at the level and **makes no flash**, and it is the fastest
+  seen on the bench when changing set—. The `du` costs one hundred and twenty milliseconds but **leaves two sixteenths** of what it
+  finds, that is, it does not erase; `gld16` leaves one, lands at the level and **makes no flash**, and it is the fastest
   of the three that erase (`gl16` and `gc16` are the other two, and the two blink) (docs/50, docs/90).
 - **And only what has changed is sent to the screen** (0.83.1): the band is painted on the canvas at every `present` because it is the
   top layer, but a letter, a space or a backspace **do not change any pixel of it** and do not mark any. The block of the
@@ -4475,7 +4475,7 @@ end
   cursor of its box blink; since 0.92.0 the blinking is the system's (docs/50, docs/90).
 
 - **A page that is typed on has to paint what has been typed, and with a quality that cleans** (0.84.1). A `du`
-  leaves **five sixteenths** of what was there —that is the point of the fast mode and what makes the page be seen as a
+  leaves **two sixteenths** of what was there —that is the point of the fast mode and what makes the page be seen as a
   page of ink— and in a text box that is the letters of the previous key below the new ones, which is what
   was seen in a page that was typed on with five keys. What an app that writes does is `ui.present('gl16')` in its `on_change`
   —a clean with a flash— and leave the `du` for the cursor, which is a block and the next key cleans it.

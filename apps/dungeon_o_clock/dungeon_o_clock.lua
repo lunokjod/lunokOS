@@ -661,6 +661,7 @@ local function save_game()
     kItems.save_line(),
     kMini.missions.save_line(),
     kMini.diary.save_line(),
+    script.gaol.save_line(),
   }, '\n') .. '\n'
   local next_levels = levels_file.text(levels, snapshot_current_level)
   local staged_levels = false
@@ -777,6 +778,7 @@ local function load_game()
   bootBar.step('the dungeon')
   kMini.missions.load_save(v)
   kMini.diary.load_save(v)
+  script.gaol.load_save(v)
   if lay == 'under' then kMini.missions.restore_key(surface_world, sd) end
   kMini.missions.enter_world(candidate, wseed, lay)
   kItems.load_save(v)
@@ -836,6 +838,7 @@ local function fresh_game(start_seed)
   kDifficulty.new_run()
   kMini.missions.new_run()
   kMini.diary.new_run()
+  script.gaol.new_run()
   kItems.new_run()
   world = make_world(game_seed)
   if under_arg then

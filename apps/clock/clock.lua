@@ -65,7 +65,7 @@ local kFieldR, kMinuteR, kHourR, kTailR, kNumeralR = 0.78, 0.74, 0.53, 0.15, 0.8
 -- (`gl16`/`gc16`, docs/30), and a line of ink on paper can be painted with the cheapest of all.
 local kCheapMode = 'du'
 local kCleanMode = 'gc16'
--- **Sixteen levels and no flash, and the paper stays paper**: `du` is the cheapest but leaves five sixteenths of the previous
+-- **Sixteen levels and no flash, and the paper stays paper**: `du` is the cheapest but leaves an eighth of the previous
 -- figure —the number ends up reading double—, and the quality the system chooses for a box of ink and paper only is
 -- the two-level one, which on this glass comes out as a grey band around the figures (seen on the emulator).
 local kSoftMode = 'gld16'
@@ -1537,7 +1537,7 @@ while true do
   end
 
   -- **The quality is chosen by the system, and it is a decision**: the face carries a grey that `du` cannot paint (PaperOS,
-  -- `Clock.md`) and the number of the countdown changes every second, where `du` leaves five sixteenths of the previous figure and the
+  -- `Clock.md`) and the number of the countdown changes every second, where `du` leaves an eighth of the previous figure and the
   -- number ends up reading double. The system is the one that knows what the glass bears: `gld16` while it is fine and the clean wash when
   -- it says it has had enough (docs/30, docs/50) —and once every ten minutes, so that the ghost of the previous hand does not stay
   -- there—.

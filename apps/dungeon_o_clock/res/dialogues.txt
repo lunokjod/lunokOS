@@ -297,6 +297,74 @@ speaker farmer
         text  An old stone by the clearing. It has no name on it now.
         option Farewell -> end
     end
+    say   The field is ploughed and the seed is in the ground.
+    say   The cattle are out and the barn is quiet.
+    say   If the rain holds off we cut on Friday.
+    say   There is work in the rows for anyone with hands.
+    entry well_low
+        hours 1 3
+        theme farm garden village forest
+        place well
+        text  The well has dropped a hand's depth since the feast.
+        text  The bucket comes up half where it came up full.
+        text  The well is low, and the cattle notice it first.
+        text  I have drawn from this well for thirty years.
+        option Ask the well -> low_well
+        option Ask the water -> low_water
+        option Farewell -> end
+    end
+    entry cart_ruts
+        hours 1 6
+        theme village forest
+        place gate
+        text  Six carts came through today and the lane is mud.
+        text  The gate path is churned and the rain is not to blame.
+        text  The carts have cut the lane to the stone.
+        text  Nobody clears the ditch and everybody complains of the mud.
+        option Ask the carts -> ruts_cart
+        option Ask the ditch -> ruts_drain
+        option Farewell -> end
+    end
+    node low_well
+        text  The bucket comes up half and the clay is warm.
+        text  Half a bucket, and the rope comes up dry.
+        option Ask the clay -> low_clay
+        option Farewell -> end
+    end
+    node low_water
+        text  It runs clear, only slower than it did.
+        text  Clear water and little of it.
+        option Ask the bucket -> low_bucket
+        option Farewell -> end
+    end
+    node low_clay
+        text  Warm clay under a cold well is a sign. Ask the gardener.
+        option Farewell -> end
+    end
+    node low_bucket
+        text  The old bucket leaks in three places.
+        option Farewell -> end
+    end
+    node ruts_cart
+        text  Six carts in one day and none of them light.
+        text  Salt and timber and one that covered its load.
+        option Ask the load -> ruts_load
+        option Farewell -> end
+    end
+    node ruts_drain
+        text  The ditch is choked and the water stands.
+        text  Open the ditch and the lane dries in a day.
+        option Ask the ditch -> ruts_ditch
+        option Farewell -> end
+    end
+    node ruts_load
+        text  One cart rode low at Prime and would not be seen.
+        option Farewell -> end
+    end
+    node ruts_ditch
+        text  It is not my ditch, so I thank no one for it.
+        option Farewell -> end
+    end
 end
 
 speaker farmwoman
@@ -392,6 +460,64 @@ speaker farmwoman
     end
     node dorm_chest
         text  A comb, a spoon and letters from home.
+        option Farewell -> end
+    end
+    say   The bread is out and the oven is still hot.
+    say   There is cheese on the shelf and salt in the crock.
+    say   The linen was on the line before the dew was off it.
+    say   I keep the house and the house keeps me.
+    entry cheese_day
+        hours 1 3
+        theme kitchen abbey_kitchen tavern
+        place store
+        text  The cheese is turning and the rennet is from the spring.
+        text  Cheese day is the whole of the week and nobody sees it.
+        text  The shelf is cold and the wheels are turned at Prime.
+        text  There will be cheese for the feast if it holds.
+        option Ask the rennet -> cheese_rennet
+        option Ask the shelf -> cheese_shelf
+        option Farewell -> end
+    end
+    entry washing_day
+        hours 3 8
+        theme river village farm
+        place well
+        text  It is a washing day and the water is cold.
+        text  The linen is soaking and the well is the whole of it.
+        text  Wash day, and the ash is already in the tub.
+        text  Nobody speaks to me on a washing day.
+        option Ask the soap -> wash_soap
+        option Ask the river -> wash_river
+        option Farewell -> end
+    end
+    node cheese_rennet
+        text  The rennet is from the spring kid and it is strong.
+        text  Rennet of a spring kid, and no mistake about it.
+        option Ask the kid -> cheese_kid
+        option Farewell -> end
+    end
+    node cheese_shelf
+        text  The shelf is cold and the cheese holds a month.
+        text  Cold stone under it and the wheel keeps.
+        option Farewell -> end
+    end
+    node cheese_kid
+        text  It was the last of the spring and we kept the name.
+        option Farewell -> end
+    end
+    node wash_soap
+        text  Ash and fat and a week of stirring.
+        text  Every house makes it and every house thinks hers is best.
+        option Ask the ash -> wash_ash
+        option Farewell -> end
+    end
+    node wash_river
+        text  The river is low and the linen drags on the stones.
+        text  Low water makes a long wash.
+        option Farewell -> end
+    end
+    node wash_ash
+        text  The ash comes from the bakehouse and it is clean.
         option Farewell -> end
     end
 end
@@ -492,6 +618,64 @@ speaker blacksmith
         text  Drawn thin, cut to length, and then hammered flat.
         option Farewell -> end
     end
+    say   The forge is up and the coals are good.
+    say   Bring me iron and I will give you iron back.
+    say   A blade is a week and a nail is a minute.
+    say   The anvil is older than the house.
+    entry plough_share
+        hours 1 2 8
+        theme farm village forge
+        place forge
+        text  The share went into the stony half and lost its point.
+        text  A plough share wants steel at the point and nowhere else.
+        text  Three fields and one share, and the share is blunt.
+        text  Bring the share in and I will set a new point on it.
+        option Ask the share -> share_steel
+        option Ask the fire -> share_fire
+        option Farewell -> end
+    end
+    entry gate_hinges
+        hours 1 6 8
+        theme village castle_guard castle_chamber castle
+        place gate
+        text  The gate hinges want oil and the watch wants iron.
+        text  The gate drags on the post and has dragged a month.
+        text  Four hinges hold that gate and one is going.
+        text  I have said the gate post has moved. Nobody looks.
+        option Ask the hinges -> hinge_iron
+        option Ask the watch -> hinge_watch
+        option Farewell -> end
+    end
+    node share_steel
+        text  It wants a hand's width of steel at the point.
+        text  Steel at the point and soft iron behind it.
+        option Ask the steel -> share_bar
+        option Farewell -> end
+    end
+    node share_fire
+        text  Beech burns even and the forge likes it.
+        text  A slow fire for iron. A hot one for steel.
+        option Farewell -> end
+    end
+    node share_bar
+        text  The bar came off a wreck and it is honest iron.
+        option Farewell -> end
+    end
+    node hinge_iron
+        text  Four hinges and the gate still drags on the post.
+        text  The hinges are sound. It is the post that has moved.
+        option Ask the post -> hinge_post
+        option Farewell -> end
+    end
+    node hinge_watch
+        text  The watch wants them oiled and nobody brings the oil.
+        text  Oiled at Vespers and dry by Prime.
+        option Farewell -> end
+    end
+    node hinge_post
+        text  The post has moved a finger in the ground. That is the truth.
+        option Farewell -> end
+    end
 end
 
 speaker merchant
@@ -507,7 +691,7 @@ speaker merchant
         text  There is cloth, salt, and a little news.
         text  Everything on the stall came by the north road.
         option Ask wares -> wares_reply
-        option Ask news -> news_reply
+        option Ask the news -> news
         option Farewell -> end
     end
     entry market_story
@@ -524,10 +708,6 @@ speaker merchant
     end
     node wares_reply
         text  Cloth, salt and a little news.
-        option Farewell -> end
-    end
-    node news_reply
-        text  The forest grows darker at dusk.
         option Farewell -> end
     end
     node caravan_reply
@@ -586,6 +766,69 @@ speaker merchant
     end
     node wares_room
         text  They copy from first light and stop at None.
+        option Farewell -> end
+    end
+    say   There is salt, cloth and a little iron on the stall.
+    say   The road brings what the road brings.
+    say   I sell what I can carry and no more.
+    say   Everything here came up the north road.
+    entry cloth_come
+        hours 1 4
+        theme village castle_treasury
+        place market
+        text  The cloth came in from the coast on Tuesday.
+        text  Wool from the valley and dye from the coast, and both are dear.
+        text  There is cloth on the stall that will not last the week.
+        text  The carts brought cloth, and the cloth brought buyers.
+        option Ask the dye -> cloth_dye
+        option Ask the price -> cloth_price
+        option Farewell -> end
+    end
+    entry false_weight
+        hours 1 6 8
+        theme village castle_treasury
+        place market
+        text  The scales are mended and every buyer comes to see.
+        text  The scales were crooked for a month before anyone said a word.
+        text  A man sells by weight and lives by the beam alone.
+        text  Weigh here and weigh twice, that is my rule.
+        option Ask the scales -> weight_scales
+        option Ask the buyer -> weight_buyer
+        option Farewell -> end
+    end
+    node cloth_dye
+        text  Woad from the coast, and madder that runs in the rain.
+        text  Blue holds. Red runs. Ask any housewife.
+        option Ask the madder -> cloth_madder
+        option Farewell -> end
+    end
+    node cloth_price
+        text  It will double at the fair and no one will blink.
+        text  A penny the yard and two at the fair.
+        option Ask the fair -> cloth_fair
+        option Farewell -> end
+    end
+    node cloth_madder
+        text  Rub it on a wet sleeve and see what colour you get.
+        option Farewell -> end
+    end
+    node cloth_fair
+        text  The fair is Thursday and my stall will be first.
+        option Farewell -> end
+    end
+    node weight_scales
+        text  They came out of the pack crooked and I had them mended.
+        text  A crooked beam is a short purse, and I will not have it.
+        option Ask the mending -> weight_mend
+        option Farewell -> end
+    end
+    node weight_buyer
+        text  The buyer counts in his head and never on the tray.
+        text  He weighs with his eye and the eye is cheap.
+        option Farewell -> end
+    end
+    node weight_mend
+        text  The smith straightened the beam for a bottle.
         option Farewell -> end
     end
 end
@@ -684,6 +927,69 @@ speaker carpenter
         text  A good edge and a steady hand, and the rest is time.
         option Farewell -> end
     end
+    say   The chisel is sharp and the wood is dry.
+    say   A beam is chosen by the grain and not by the eye.
+    say   Everything that leaks came to me too late.
+    say   Oak, ash and elm, and they are not the same.
+    entry hall_scaffold
+        hours 1 2 6
+        theme castle castle_chamber
+        place hall
+        text  The scaffold in the hall wants another plank.
+        text  Green oak on a scaffold is a matter of time.
+        text  The master mason climbs once a day and says nothing.
+        text  The roof is held by the scaffold, and the scaffold by luck.
+        option Ask the scaffold -> scaff_wood
+        option Ask the master -> scaff_master
+        option Farewell -> end
+    end
+    entry cart_wheels
+        hours 1 4 7
+        theme farm village
+        place yard
+        text  A cart came in on three wheels and left on four.
+        text  Wheels are ash and axles are elm, and the two do not swap.
+        text  The harvest carts are in and the wheels are in pieces.
+        text  I have mended six wheels this month and sold none.
+        option Ask the spokes -> wheel_spoke
+        option Ask the axle -> wheel_axle
+        option Farewell -> end
+    end
+    node scaff_wood
+        text  Oak from the abbey wood, and it is still green.
+        text  Green oak, and every plank hung with space.
+        option Ask the green -> scaff_green
+        option Farewell -> end
+    end
+    node scaff_master
+        text  The master mason climbs once a day and says nothing.
+        text  He looks at the beams and then at the sky.
+        option Farewell -> end
+    end
+    node scaff_green
+        text  Green oak moves. Every plank must be hung with space.
+        option Farewell -> end
+    end
+    node wheel_spoke
+        text  Ash spokes, split and not sawn.
+        text  Ash bends and comes back, and that is a wheel.
+        option Ask the ash -> wheel_ash
+        option Farewell -> end
+    end
+    node wheel_axle
+        text  Elm for the axle, and it has to be dry two years.
+        text  Elm holds still, if it is dry.
+        option Ask the drying -> wheel_dry
+        option Farewell -> end
+    end
+    node wheel_ash
+        text  Split with the grain and it will not break across it.
+        option Farewell -> end
+    end
+    node wheel_dry
+        text  Two years under a roof or the first mud splits it.
+        option Farewell -> end
+    end
 end
 
 speaker tavern_keeper
@@ -778,6 +1084,70 @@ speaker tavern_keeper
     end
     node hearth_price
         text  A copper for a bed, and two with a blanket.
+        option Farewell -> end
+    end
+    say   The fire is lit and the pot is on it.
+    say   Bread, ale and a bench by the fire.
+    say   The house is full and the room is warm.
+    say   A penny for the bed and no charge for the fire.
+    entry night_guests
+        hours 2 4 5
+        theme tavern
+        place hearth
+        text  Two slept by the fire and one on the bench.
+        text  The guests are asleep and the fire is banked.
+        text  This hour is quiet, and quiet is how I like it.
+        text  A house of strangers sleeps well if the door is barred.
+        option Ask the beds -> guests_beds
+        option Ask the fire -> guests_fire
+        option Farewell -> end
+    end
+    entry water_fetch
+        hours 2 5
+        theme village tavern
+        place well
+        text  Two buckets a night from the well and the rest from the cellar.
+        text  The barrel is nearly empty and the night is young.
+        text  Water is the whole of this trade and nobody counts it.
+        text  The well is across the lane and the lane is dark.
+        option Ask the well -> water_depth
+        option Ask the barrel -> water_barrel
+        option Farewell -> end
+    end
+    node guests_beds
+        text  Two beds and a bench by the hearth. That is the house.
+        text  A penny a bed, and the bench is free.
+        option Ask the price -> guests_price
+        option Farewell -> end
+    end
+    node guests_fire
+        text  It burns till Compline and I bank it after.
+        text  A good fire keeps the room and the guests.
+        option Farewell -> end
+    end
+    node guests_price
+        text  A penny for the bed, and the fire is free.
+        text  A penny, and I do not ask who they are.
+        option Ask the penny -> guests_penny
+        option Farewell -> end
+    end
+    node guests_penny
+        text  A penny is a penny and I count them at night.
+        option Farewell -> end
+    end
+    node water_depth
+        text  Two buckets a night and the well keeps giving.
+        text  The water is sweet if the level holds.
+        option Ask the drought -> water_drought
+        option Farewell -> end
+    end
+    node water_barrel
+        text  The barrel wants scraping before the fair.
+        text  Scrape a barrel in spring or drink the wood in summer.
+        option Farewell -> end
+    end
+    node water_drought
+        text  A dry well would close this house. Ask the farmers.
         option Farewell -> end
     end
 end
@@ -899,6 +1269,69 @@ speaker monk
         text  One lamp and one sister, and they take turns.
         option Farewell -> end
     end
+    say   The bell keeps the hours and the hours keep us.
+    say   Pray, and work, and pray again.
+    say   The garden gives what the kitchen asks.
+    say   Peace on this house and on all who enter it.
+    entry vigil_hours
+        hours 1 2 6
+        theme abbey_dorm abbey_church
+        place dorm
+        text  The bell for Matins went before the brothers were up.
+        text  The dorm is cold and the hour is early.
+        text  The brothers are dressing in the dark as I speak.
+        text  Matins, and then the night is over for us.
+        option Ask Matins -> vigil_matins
+        option Ask the abbot -> vigil_abbot
+        option Farewell -> end
+    end
+    entry kitchen_garden
+        hours 4 8
+        theme abbey_kitchen abbey_garden abbey_refectory
+        place store
+        text  The garden gave mint and the kitchen took all of it.
+        text  The fast is fish and the fish is salted.
+        text  The kitchen is short of herbs and the beds are full.
+        text  What the kitchen asks the garden has already given.
+        option Ask the herbs -> kitchen_herbs
+        option Ask the fast -> kitchen_fast
+        option Farewell -> end
+    end
+    node vigil_matins
+        text  Matins at dark and the bell is a rope in tired hands.
+        text  The rope is long and the night is longer.
+        option Ask the cold -> vigil_cold
+        option Farewell -> end
+    end
+    node vigil_abbot
+        text  The abbot keeps the hours and forgets the meals.
+        text  He would pray through supper if no one said the bell.
+        option Farewell -> end
+    end
+    node vigil_cold
+        text  The stone holds the cold of the night till Sext.
+        option Farewell -> end
+    end
+    node kitchen_herbs
+        text  The garden gives mint and sage and the kitchen takes them.
+        text  Mint for the pot and sage for the fast.
+        option Ask the gardener -> kitchen_gardener
+        option Farewell -> end
+    end
+    node kitchen_fast
+        text  No meat in Advent, and the fish is salted.
+        text  Salt fish for forty days is a long penance.
+        option Ask the salt -> kitchen_salt
+        option Farewell -> end
+    end
+    node kitchen_gardener
+        text  She keeps the beds and does not suffer a weed.
+        option Farewell -> end
+    end
+    node kitchen_salt
+        text  From the market and dear this year.
+        option Farewell -> end
+    end
 end
 
 speaker nobleman
@@ -995,6 +1428,69 @@ speaker nobleman
         text  Written twice, and read at the door of the hall.
         option Farewell -> end
     end
+    say   The hall is the hall, and the valley answers to it.
+    say   The count rules, and the steward counts.
+    say   A seal is worth more than a sword here.
+    say   The plate is counted and the accounts are read.
+    entry gold_plate
+        hours 4 7
+        theme castle_treasury castle_feast
+        place hall
+        text  Nine salvers wait and eight are on the table.
+        text  The silver is fetched for the feast and counted twice.
+        text  The plate is counted at this hour and the count is short.
+        text  A salver does not walk, and yet we are one short.
+        option Ask the count -> plate_count
+        option Ask the silver -> plate_silver
+        option Farewell -> end
+    end
+    entry steward_hunt
+        hours 1 2 4
+        theme castle castle_guard
+        place gate
+        text  The steward asks when the count may hunt again.
+        text  The wood is fuller than a wood should be, they say.
+        text  The hunt waits on the weather and the abbey.
+        text  Deer in the deep wood, and no one has ridden out since spring.
+        option Ask the hunt -> hunt_game
+        option Ask the law -> hunt_law
+        option Farewell -> end
+    end
+    node plate_count
+        text  Nine salvers wait and eight are on the table.
+        text  The tally is read twice and it is short.
+        option Ask the missing -> plate_missing
+        option Farewell -> end
+    end
+    node plate_silver
+        text  The silver is fetched for the feast and counted twice.
+        text  It is locked again the same hour it is used.
+        option Farewell -> end
+    end
+    node plate_missing
+        text  A salver does not walk. Someone did.
+        option Farewell -> end
+    end
+    node hunt_game
+        text  Deer in the deep wood and the count has not hunted since spring.
+        text  The wood is fuller than a wood should be, they say.
+        option Ask the wood -> hunt_wood
+        option Farewell -> end
+    end
+    node hunt_law
+        text  The wood is the abbey's and the count remembers it at supper.
+        text  The abbey holds the wood and the count holds the wish.
+        option Ask the abbot -> hunt_abbot
+        option Farewell -> end
+    end
+    node hunt_wood
+        text  The keepers say the wood is fuller than any wood of that size.
+        option Farewell -> end
+    end
+    node hunt_abbot
+        text  He would sell a season of it for a roof.
+        option Farewell -> end
+    end
 end
 
 speaker gardener
@@ -1089,6 +1585,68 @@ speaker gardener
     end
     node shrine_flower
         text  Wild herbs, and they last a day at most.
+        option Farewell -> end
+    end
+    say   The beds are weeded and the wall is dry.
+    say   Water at Vespers and never at noon.
+    say   The roses came on early this year.
+    say   Herbs want air and the air wants moving.
+    entry orchard_seed
+        hours 1 3
+        theme garden abbey_garden castle_garden farm
+        text  The blossom came early and the frost did not take it.
+        text  The apples are few and sweet and half are promised.
+        text  I sat up with fires against the frost in the third week.
+        text  An orchard like this one is four seasons of patience.
+        option Ask the blossom -> orchard_blossom
+        option Ask the apples -> orchard_apple
+        option Farewell -> end
+    end
+    entry herb_drying
+        hours 4 8
+        theme garden abbey_garden
+        place well
+        text  The mint dries fast and keeps its smell a year.
+        text  A warm loft and a dark corner, and no sun on the herbs.
+        text  The herbs are in bunches and the loft is full of them.
+        text  Sage wants a week. Mint wants three days.
+        option Ask the drying -> drying_shelf
+        option Ask the mint -> drying_mint
+        option Farewell -> end
+    end
+    node orchard_blossom
+        text  The blossom came early and the frost did not take it.
+        text  White to the walls, and not a petal lost.
+        option Ask the frost -> orchard_frost
+        option Farewell -> end
+    end
+    node orchard_apple
+        text  The apples are few and sweet and half are promised.
+        text  Few and sweet, and half the tree is spoken for.
+        option Ask the promise -> orchard_promise
+        option Farewell -> end
+    end
+    node orchard_frost
+        text  One night in the third week. We sat up with fires.
+        option Farewell -> end
+    end
+    node orchard_promise
+        text  Half to the abbey kitchen and half to the market.
+        option Farewell -> end
+    end
+    node drying_shelf
+        text  A warm loft and a dark corner, and no sun on them.
+        text  Bunches tied and hung in the dark.
+        option Ask the loft -> drying_loft
+        option Farewell -> end
+    end
+    node drying_mint
+        text  Mint dries fast and keeps its smell a year.
+        text  Three days for mint and a week for sage.
+        option Farewell -> end
+    end
+    node drying_loft
+        text  The loft over the well is dry and nobody uses it.
         option Farewell -> end
     end
 end
@@ -1189,6 +1747,69 @@ speaker town_guard
         text  Sixty steps, and a man counts every one of them.
         option Farewell -> end
     end
+    say   Move along, and no trouble in the lane.
+    say   The gate is watched and the wall is walked.
+    say   The night is long and the lantern is short.
+    say   A quiet street is a watched street.
+    entry night_patrol
+        hours 2 5
+        theme village castle_guard castle
+        place gate
+        text  Two cut purses this month, both of them at the market.
+        text  The shutters are closed at Vespers and not before, they say.
+        text  The patrol is quiet. Quiet is not the same as safe.
+        text  The market is loud, and loud is where a hand goes.
+        option Ask the thieves -> patrol_thief
+        option Ask the shutters -> patrol_shutter
+        option Farewell -> end
+    end
+    entry watch_keys
+        hours 2 4 6
+        theme castle_guard castle_chamber
+        place tower
+        text  One key on the hook and one on the captain.
+        text  The lantern is lit and the oil is short.
+        text  Two keys and a lantern, and that is the whole watch.
+        text  The tower is locked and the lock is older than the guard.
+        option Ask the keys -> keys_where
+        option Ask the lantern -> keys_lantern
+        option Farewell -> end
+    end
+    node patrol_thief
+        text  Two cut purses this month and both at the market.
+        text  A light hand in a loud crowd, and gone.
+        option Ask the market -> patrol_market
+        option Farewell -> end
+    end
+    node patrol_shutter
+        text  Shutters closed at Vespers and not before, they say.
+        text  The rule is shutters at Vespers, and the rule is old.
+        option Farewell -> end
+    end
+    node patrol_market
+        text  The stalls are loud and loud is where a hand goes.
+        option Farewell -> end
+    end
+    node keys_where
+        text  One key on the hook and one on the captain.
+        text  The hook key turns twice and the other turns once.
+        option Ask the captain -> keys_captain
+        option Farewell -> end
+    end
+    node keys_lantern
+        text  A lantern on the wall and one in the hand.
+        text  Two lanterns and a night that needs four.
+        option Ask the oil -> keys_oil
+        option Farewell -> end
+    end
+    node keys_captain
+        text  He sleeps with it under the pillow, and well he might.
+        option Farewell -> end
+    end
+    node keys_oil
+        text  The oil is short and the dark is long.
+        option Farewell -> end
+    end
 end
 
 speaker castle_knight
@@ -1285,6 +1906,74 @@ speaker castle_knight
         text  Six men and a sergeant, and the gate to keep.
         option Farewell -> end
     end
+    say   The wall is walked and the hall is kept.
+    say   I have sworn and I keep to it.
+    say   The sword is the house's and I am only its hand.
+    say   Watch, and be seen to watch.
+    entry changing_guard
+        hours 2 4
+        theme castle castle_guard castle_chamber castle_feast
+        place hall
+        text  At the second bell the posts change and no word is said.
+        text  Six men for the wall and two for the hall.
+        text  The change is at the bell, and the bell is at the hour.
+        text  The guard changes and the hall hardly turns its head.
+        option Ask the change -> guard_change
+        option Ask the watch -> guard_watch
+        option Farewell -> end
+    end
+    entry chapel_oath
+        hours 2 4
+        theme castle_chapel abbey_church
+        place altar
+        text  The oath is sworn at the altar and not in the hall.
+        text  The blade lies on the stone while he swears.
+        text  The slab under the altar is older than the chapel.
+        text  An oath made here is kept or it is broken in front of God.
+        option Ask the oath -> chap_where
+        option Ask the blade -> chap_blade
+        option Farewell -> end
+    end
+    node guard_change
+        text  At the second bell the posts change and no word is said.
+        text  A nod, a step, and the post is his.
+        option Ask the word -> guard_word
+        option Farewell -> end
+    end
+    node guard_watch
+        text  Six men for the wall and two for the hall.
+        text  Six is short for the wall and the captain knows it.
+        option Ask the six -> guard_six
+        option Farewell -> end
+    end
+    node guard_word
+        text  A nod, a step, and the post is his. That is all of it.
+        option Farewell -> end
+    end
+    node guard_six
+        text  Six is short for the wall, and the captain knows it.
+        option Farewell -> end
+    end
+    node chap_where
+        text  The oath is sworn at the altar and not in the hall.
+        text  Here, with the stone under the knee and not the straw.
+        option Ask the stone -> chap_stone
+        option Farewell -> end
+    end
+    node chap_blade
+        text  The blade lies on the stone while he swears.
+        text  Flat on the slab, the hilt toward the door.
+        option Ask the hilt -> chap_hilt
+        option Farewell -> end
+    end
+    node chap_stone
+        text  The slab under the altar is older than the chapel.
+        option Farewell -> end
+    end
+    node chap_hilt
+        text  There is a name on the hilt that is not his.
+        option Farewell -> end
+    end
 end
 
 speaker prisoner
@@ -1303,15 +1992,6 @@ speaker prisoner
         text  I have counted these stones more than once.
         option Ask the wall -> wall_reply
         option Ask the key -> key_reply
-        option Farewell -> end
-    end
-    entry prisoner_old
-        text  The dark vaults keep me still.
-        text  They took me in the dark, and here I am.
-        text  The vaults are deep and my sentence is deeper.
-        text  No light reaches this far down.
-        option Ask vaults -> vaults_reply
-        option Ask freedom -> freedom_reply
         option Farewell -> end
     end
     node vaults_reply
@@ -1383,6 +2063,111 @@ speaker prisoner
     end
     node cell_door
         text  Iron, a hand thick, and the hinge is on the outside.
+        option Farewell -> end
+    end
+    say   The dark is patient and so am I.
+    say   I hear the stairs and count the steps.
+    say   The bread comes down at None, if it comes.
+    say   A lamp in the corridor is an hour of light.
+    entry gaoler_round
+        hours 1 3 4
+        theme catacombs prison
+        place cell
+        text  Vespers and Compline and once in the night, that is his round.
+        text  The gaoler is old and counts the doors wrong twice a week.
+        text  A heel of bread at None, if he remembers.
+        text  The night round is the one that misses a cell.
+        option Ask the round -> round_hours
+        option Ask the bread -> round_bread
+        option Farewell -> end
+    end
+    entry loose_stone
+        hours 1 4 8
+        theme ruins old_library catacombs
+        place crypt
+        text  A stone behind the bench turns and there is air behind it.
+        text  It taps at night and it is not the wind.
+        text  Cold air comes through the wall and it smells of the stairs.
+        text  Three taps and then none. A man could go mad on it.
+        option Ask the stone -> stone_loose
+        option Ask the noise -> stone_noise
+        option Farewell -> end
+    end
+    node round_hours
+        text  Vespers and Compline and once in the night.
+        text  Twice is a round. The third is a mercy.
+        option Ask the night -> round_night
+        option Farewell -> end
+    end
+    node round_bread
+        text  A heel at None, if the gaoler remembers.
+        text  Bread at None, and not every day.
+        option Ask the gaoler -> round_gaoler
+        option Farewell -> end
+    end
+    node round_night
+        text  The night round is the one that misses a cell.
+        option Farewell -> end
+    end
+    node round_gaoler
+        text  He is old and he counts the doors wrong twice a week.
+        option Farewell -> end
+    end
+    entry free_garden
+        theme castle_garden
+        text  I am free of the cells, and the garden air is better than the dark.
+        text  The chains are off, and I still walk softly.
+        text  A garden is a wide place for a man of the cells.
+        text  They set me loose, and I came here with the sun.
+        option Ask the garden -> free_where
+        option Ask the cell -> free_cell
+        option Farewell -> end
+    end
+    node free_where
+        text  The walled garden of the castle. I pull the weeds and I answer to nobody.
+        option Ask the wall -> free_wall
+        option Farewell -> end
+    end
+    node free_wall
+        text  A high wall with a gate that is open. I have looked at it twice.
+        option Farewell -> end
+    end
+    node free_cell
+        text  A stone bench, a barred door, and a bread at None if it came.
+        option Ask the door -> free_door
+        option Farewell -> end
+    end
+    node free_door
+        text  He broke the chains and I went by the door he showed me.
+        option Farewell -> end
+    end
+    entry prisoner_old
+        text  The dark vaults keep me still.
+        text  They took me in the dark, and here I am.
+        text  The vaults are deep and my sentence is deeper.
+        text  No light reaches this far down.
+        option Ask vaults -> vaults_reply
+        option Ask freedom -> freedom_reply
+        option Farewell -> end
+    end
+    node stone_loose
+        text  A stone behind the bench turns and there is air behind it.
+        text  Cold air, and it smells of the stairs.
+        option Ask the air -> stone_air
+        option Farewell -> end
+    end
+    node stone_noise
+        text  It taps at night and it is not the wind.
+        text  Three taps and then none.
+        option Ask the tapping -> stone_tap
+        option Farewell -> end
+    end
+    node stone_air
+        text  Cold air and the smell of the stairs, and I cannot follow it.
+        option Farewell -> end
+    end
+    node stone_tap
+        text  A man could go mad on three taps in the night.
         option Farewell -> end
     end
 end

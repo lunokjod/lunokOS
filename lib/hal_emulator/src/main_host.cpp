@@ -256,8 +256,8 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // **The window is what this build comes up with** (0.155.0): `LUNOK_GUI_BY_DEFAULT` in `platformio.ini` makes a
   // run open the glass in a window without being asked, and `--no-gui` is how the run that wants the console alone
   // takes it away. **A demand and a default are not the same thing**: what `--gui` asked for refuses what cannot be
-  // (`--no-delay`, `--no-ink`, a board with no glass and no key), and the default, which nobody asked for, steps
-  // aside with a line so that a script that says `--no-delay` still runs (docs/85).
+  // (`--no-ink`, a board with no glass and no key), and the default, which nobody asked for, steps aside with a
+  // line so that a script that says `--no-ink` still runs (docs/85).
   bool gui_asked = false;
   // **The window a build comes up with is a default of the build and not of the model** (0.183.0): the `test` environment
   // has no `LUNOK_GUI_BY_DEFAULT`, so the flag of `--no-gui` is taken and does nothing —a script that carries it keeps
@@ -897,24 +897,16 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
   // **The app's own code is CPU time**: the interpreter is priced at what it would cost on the board, and
   // `--lua-cpu` is where the model's number is changed or taken away (0) (docs/85).
   if (opts.lua_ns_160 < 0) opts.lua_ns_160 = kLuaInstructionNs;
-  // **The times of the hardware: paid by default, and off with one flag.** A window is for watching
-  // what a board costs, so it needs both the waits and the ink: a glass that switches pixels and
-  // charges nothing is a picture of a board that does not exist (docs/85).
+  // **The times of the hardware: paid by default, and off with one flag.** `--no-delay` is the speed of the
+  // run and nothing else: the window of a run that has not asked to be without one stays open, showing the
+  // page as fast as it is painted (30/12/2026, the owner: *«--no-delay se suposa que es perqué l'emulador vagi
+  // a la máxima velocitat, sense delays artificials... No te res a veure amb treure la finestra visible»*).
   opts.delays = !no_delay;
-  // **What cannot be a window goes, in the order a run asked for it**: a run that says `--no-delay` and not `--gui`
-  // is a measure of the model and keeps its console; a run that says `--gui` and `--no-delay` is a contradiction and
-  // is told so (docs/85).
-  // **A window is for watching what a board costs, except on the phone** (docs/85): the phone *is* the
-  // window and it is the board of `android-device`, where the times and the ink are not paid and the
-  // window is the only thing a person has.
-  if (opts.gui && no_delay && !android_device) {
-    if (gui_asked) {
-      fprintf(stderr, "--gui needs the times of the hardware: a window is for watching what a board costs\n");
-      return false;
-    }
-    fprintf(stderr, "gui: no window, --no-delay is an emulator without the times of the hardware\n");
-    opts.gui = false;
-  }
+  // **What cannot be a window goes**: the ink of the glass is what the window shows, so a glass that
+  // switches pixels and charges nothing is a picture of a board that does not exist (docs/85).
+  // **Except on the phone** (docs/85): the phone *is* the window and it is the board of
+  // `android-device`, where the times and the ink are not paid and the window is the only thing a
+  // person has.
   if (opts.gui && opts.ink < 0 && opts.display && !android_device) {
     if (gui_asked) {
       fprintf(stderr, "--gui needs the ink of the glass: --no-ink paints a page no panel has\n");

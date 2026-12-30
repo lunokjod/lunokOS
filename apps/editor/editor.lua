@@ -39,7 +39,7 @@ local kStatusH = 28
 local kNoteH = 24
 -- **One `du` per key and a single clean wash every four** (0.179.35): every key used to ask the glass for a `gld16` —four
 -- hundred and fifty milliseconds of a page painted for one letter, which is what a person writing felt as *«it all goes very
--- slow»*—. The quick pass is a hundred and twenty and keeps five sixteenths of what it finds, so four of them cost less
+-- slow»*—. The quick pass is a hundred and twenty and keeps an eighth of what it finds, so four of them cost less
 -- than one clean pass and the fifth key pays it: a letter costs a hundred and sixty on average and the page is washed
 -- clean often enough that the ghost of the letters before is not read (docs/50, docs/92).
 local kWashEvery = 4
@@ -666,7 +666,7 @@ box.on_change = function(self, text)
   -- moved the bar and then writes wants to see what they write (0.88.0, docs/30).
   self.top = -1
   say()
-  -- **The letters of the page go to the glass with a wash that cleans and does not blink**: a `du` keeps five sixteenths of
+  -- **The letters of the page go to the glass with a wash that cleans and does not blink**: a `du` keeps an eighth of
   -- the ink it finds and the text of the key before stays under the new one (docs/50, docs/92). The clean one comes every
   -- `kWashEvery` keys and not on each of them, which is the difference between a letter that costs four hundred and fifty
   -- milliseconds and one that costs a hundred and sixty (0.179.35).

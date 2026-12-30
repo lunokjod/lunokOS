@@ -880,7 +880,7 @@ bool list_draw(int16_t slot, uint8_t count, uint8_t rows, uint8_t page, uint8_t 
 // there**: the focus of a box is its edit mode, an editing box is a box whose words are being changed and the button that
 // empties it is a command of the control's other state (the owner, *«it cannot be pressed when it is in edit mode, so
 // better to hide it in this mode»*), so the caller passes `clear` false and the box paints no cross at all. **And hiding ink
-// on this panel is erasing it**: the quick pass paints and does not clean —it leaves the cross at five sixteenths, a command a
+// on this panel is erasing it**: the quick pass paints and does not clean —it leaves the cross at two sixteenths, a command a
 // person sees and cannot press— so the one frame that takes the cross away asks for the pass that cleans and the frames after
 // it are quick again (`Canvas::cross_on_the_glass`, measured on the emulator, docs/30, docs/50).
 bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, bool mask, uint8_t color,

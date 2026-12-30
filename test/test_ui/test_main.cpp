@@ -1225,7 +1225,9 @@ static void test_the_trace_of_a_rich_page_is_richer_than_a_flat_one(void) {
   }
   const uint8_t flat_spread = static_cast<uint8_t>(flat_high - flat_low);
 
-  TEST_ASSERT_TRUE_MESSAGE(rich_spread >= 4, "a page of sixteen levels left no shape in its trace");
+  // **Two levels of travel**: the `du` keeps two sixteenths of what it finds since the review of 30/12, and across
+  // sixteen bands that is two levels from the dark end to the light one (docs/85).
+  TEST_ASSERT_TRUE_MESSAGE(rich_spread >= 2, "a page of sixteen levels left no shape in its trace");
   TEST_ASSERT_TRUE_MESSAGE(flat_spread <= 1, "a flat page left a shape in its trace");
   TEST_ASSERT_TRUE(glass().set_ink(false));
 }
@@ -2797,9 +2799,9 @@ void test_the_foot_of_a_list_is_the_paginator_of_the_system() {
 // what the bar repaints a box with and what the band of the keyboard is washed with, and they are chosen **because they
 // do not blink** —the rule of this project is that nothing that flickers reaches the glass—. A waveform that does not
 // blink does not take the page back either: it lands close to the level and not on it, so a share of the page before
-// stays and the paint adds a little dirt. **The emulator said the opposite until now**, and with that the one choice this
-// system takes everywhere was free here —a page that never gets dirty no matter how many times it is painted—, which is
-// the one thing an emulator must not say (docs/85, docs/92).
+// stays; it neither adds dirt nor takes away what a quick pass left. **The emulator said the opposite until now**, and
+// with that the one choice this system takes everywhere was free here —a page that never gets dirty no matter how many
+// times it is painted—, which is the one thing an emulator must not say (docs/85, docs/92).
 void test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away(void) {
   fresh_view();
   TEST_ASSERT_TRUE(glass().set_ink(true));
@@ -2815,8 +2817,8 @@ void test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away(void) {
   const uint8_t left = glass().shown_at(20, 20);
   TEST_ASSERT_LESS_THAN_MESSAGE(15, left, "a gld16 left the page before it exactly as it was");
   TEST_ASSERT_GREATER_THAN_MESSAGE(9, left, "the trace of a gld16 is as dark as the one of a du");
-  // **And it leaves dirt**, which is what a page painted this way for an hour shows: the ghost of the hour before.
-  TEST_ASSERT_TRUE_MESSAGE(glass().dirt_at(20, 20) > 0, "a gld16 that does not blink adds no dirt");
+  // **And the dirt of the quick pass before is still there**: the everyday quality adds none and takes none away.
+  TEST_ASSERT_TRUE_MESSAGE(glass().dirt_at(20, 20) > 0, "the dirt of the quick pass before was lost");
 
   // **A `gc16` takes the trace all the way to the page**, because that is the whole difference between the two.
   TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 15, "gc16"));
@@ -3088,7 +3090,7 @@ void test_a_textbox_under_a_card_comes_back_when_the_card_goes() {
 // **The cross of a box goes away when the field is written into, and erasing it is the clean pass** (0.184.0, the owner:
 // *«it is not possible to press it when it is in editing mode, so better to hide it in that mode»*). A box hides its button
 // while it is being written into, and hiding ink on this panel is **erasing** it: `du` paints and does not clean —it leaves
-// the cross at five sixteenths, a command a person sees and cannot press— so the frame where the cross goes away asks for
+// the cross as a ghost, a command a person sees and cannot press— so the frame where the cross goes away asks for
 // `gc16` once and the box is quick again from the next frame. The flag lives on the canvas, because it is that box's ink
 // (docs/30, docs/50).
 void test_the_cross_of_a_text_box_goes_away_with_the_clean_pass(void) {
@@ -3649,7 +3651,7 @@ void test_a_card_of_three_short_values_is_one_column() {
 }
 
 // **A card cleans the paper it covers** (11/12, found on the screen): a card is drawn over what the page had —a line of help,
-// the fields under it— and the pass it painted itself with was the quick one, so almost a third of what was there was
+// the fields under it— and the pass it painted itself with was the quick one, so a share of what was there was
 // left: the body of the card came out grey and the words underneath could be read through it (seen in the clock, in the agenda and in the
 // board of life). The card says which ink it is, and its pass is one of those that leave every level where it belongs.
 void test_a_card_wipes_the_paper_it_covers(void) {

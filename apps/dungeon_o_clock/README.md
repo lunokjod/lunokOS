@@ -610,17 +610,27 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   reduida»*). **The counters stop where the book begins**: `hud.page` leaves the two keys of the corner out of the
   canvas of the numbers, because a canvas that reached under the book painted its paper over it every time the hour
   or a number of the run was rewritten. The key is unframed like the gear, and it opens the diary of the run
-  (`diary.lua`): one page for every day of the game, the index of the days that have something written and a
-  calendar of their real dates. **A swipe turns the
+  (`diary.lua`): one page for every day of the game, the index of the days that have something written, a calendar
+  of their real dates and the missions of the run. **A swipe turns the
   page** (left is what comes next, right what came before, like the pages of a list of the system): **first the pages
   of the day that is open and then the day itself** —a day whose sentences do not fit in the paper goes on in the next
   page, `diary.pages_of` measures them with the same breaking a `label` draws and the paginator of the system
   (`ui.dots`, the box of 37 px, docs/92 §27) stands at the foot of the day showing how many there are and which one is
-  on the glass; with one page it draws no ball at all— and the two bookmarks
-  under the header go to the index —a `ui.list` of the days, each row a `ui.list_entry` of 9 mm— and to the calendar,
-  a `ui.month` of the real month with a dot under every day that has a page; tapping a date of either opens the page
-  of that day, and swiping in the calendar turns the month. The back key goes back from the index or the calendar to
-  the page, and from the page to the game. **The game writes the book as the run goes**: the room a knight walks into
+  on the glass; with one page it draws no ball at all— and the three bookmarks
+  under the header go to the index —a `ui.list` of the days, each row a `ui.list_entry` of 9 mm—, to the calendar,
+  a `ui.month` of the real month with a dot under every day that has a page, and to the missions of the run. The
+  index and the calendar share the first row; the missions have the second one whole, because a word of eight
+  letters does not fit in a third of the paper at the scale a person reads (docs/93). Tapping a date of either of
+  the first two opens the page of that day, and swiping in the calendar turns the month. **The missions** (30/12/2026,
+  the owner: *«Crea sección nueva al diario, la lista de misiones (marcadas como completadas o no), el pas actual i
+  els passos que queden para completarla»*) are a page of their own: the heading `Missions` at scale 5 and, for
+  every mission the run carries (`missions.list`, oldest seed first), one sentence with the mark of done or not
+  (`The Rope of the Sign is done.` / `… is not done.`), the step it is on (`Now: Find the chest in the cellar.`) and
+  the steps left to do (`- Open the chest with the Iron key.`), all of them from `missions.steps` —the good the giver
+  asks for, the key out of his hand, the chest of its room and its lock—, wrapped and paged as the entries of a day
+  are (`diary.mission_pages`, the paginator of the system at the foot and the swipe turning the pages of the
+  missions); a mission with nothing left says `Nothing is left to do.` and a run with no mission yet says so. The
+  back key goes back from any of the three to the page, and from the page to the game. **The game writes the book as the run goes**: the room a knight walks into
   for the first time (`diary.place`, once per room and once per run), the first room of a new run as the opening line
   («The journey begins in the …»), the mission giver and the shopkeepers spoken with (`script.social.open`, once a
   day), the mission key received (`missions.give`) and the mission chest opened with what it held (`missions.tick`).
@@ -636,8 +646,69 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   clock of the run counts them and in seconds for `time.date` (a date asked in milliseconds lands some fifty thousand
   years ahead), so it follows the length of the day the settings have; a board without an hour has no dates and the
   calendar stays on the month of the day it is.
-  The view is in the `state` session as `page=diary` (layout `v16`) and the shape of the book —tab, day, page,
-  year and month— in the `diary=` line of the same block, so it comes back as it was left.
+  The view is in the `state` session as `page=diary` (layout `v16`) and the shape of the book —tab (day, index,
+  calendar or missions), day, page, year and month— in the `diary=` line of the same block, so it comes back as it
+  was left.
+- **The manuscripts do things and the books are read** (30/12/2026, the owner: *«Els pergamins poden fer coses.
+  Transportar al jugador, fer-lo tenir una visió. Matar tots els enemics de la sala. Omplir de vida... Cada manuscrit
+  te un "use" i un "read" que explica que fa»*): every scroll of the catalogue carries its `use` —the fire that burns
+  every enemy of the room the knight stands in (`items.lua`, `burn_room`), the ward that mends him to his full
+  health, the storm that carries him to the nearest door or stair of the room (`battle.lua`, `combat.carry`, which
+  starts the walk of a tap and takes the clock of the step back when he arrives), the frost that freezes the room
+  and the vision— and a `read` that says in one sentence what it does when it is read. **Every manuscript of the
+  catalogue has its `read` and all but the blank skin its `use`, and the scrolls of fire, frost, storm, ward,
+  wayfinding and the sealed one lie in the rooms** (`kOrder` in `items.lua`), not only the three of the draw of
+  before, so the effects are found in a run. **The menu of a drawer slot
+  carries a `Read` first** when the item has something written on it (`items.readable`), and a book of the
+  catalogue —`book_chronicle`, `book_bestiary`, `book_grimoire`, `book_journal`, `book_open`, `book_prayer`,
+  `books_stack`— is not spent by the reading: it opens as a **book of pages** in the view of the diary (`books.lua`
+  writes its passages out of pools of places, people, things and hours of the office, drawn by the id of the book
+  and the seed of the run, so the same book is the same twice in a run and two books and two runs tell other
+  things). **The leaf is the leaf of a book** and not a page of the diary: `diary.open_book` is the mode `book` of
+  the page, with the double rule of the cover, the spine at the left edge, the title in the head at scale 5 (a long
+  one takes two lines instead of being cut), the passage of the leaf, and at the foot `Page 2 of 5` at scale 3
+  over the paginator of the system; the swipe turns the leaf, the back key closes the book and no bookmark of the
+  diary lies over it. **The seven books lie in the rooms too** (30/12/2026): they are in the draw of the floor
+  (`kOrder` in `items.lua`), so every book of the catalogue is read in a run and not only the three the missions
+  hand out —the reward of two stories and the object of another—.
+- **The ring around the knight is picked up** (30/12/2026, the owner: *«Els objectes de la vora (1 quadrat) es
+  recullen automàticament, no cal passar just per sobre»*): `items.collect` takes his own cell first and then the
+  four cells at a square of distance, one per call, only the ones that are floor and in his own room, and a dropped
+  item stays until he steps away.
+- **The knight swings at no one of the house** (30/12/2026, the owner: *«No pots atacar a NPC amigables ni
+  neutres»*): `script.is_attackable` refuses every neutral or friendly character, so no tap, no auto attack and no
+  cycle of targets of the fight points at the townsfolk, the guards or the animals.
+- **The gaol of the run** (30/12/2026, the owner: *«Que els presoners es puguin alliberar i marxin corrents per
+  fugir de la sala a la porta mes propera. Cada presoner alliberat es trobarà als jardins del castell»*): the
+  conversation with a prisoner of the cells carries the reply **Break his chains** (`gaol.lua`, `gaol.option` and
+  `gaol.free`), the man is given the name he keeps from then on, and the flight of a fugitive takes him to the
+  nearest door of the room through `script.step`; the hour does not bring him back (`script.hour` keeps a freed
+  man out of his cell for good) and the record of the room read again (`gaol.mark`) keeps him out of it. **The
+  garden of the castle holds him** (`script.spawn`): the freed men walk there with their names, the story of the
+  garden (`free_garden` in `res/dialogues.txt`) is his, and the gaol keeps the names in the `freed=` line of the
+  save with the hour and the place of the freeing. **He tells what happened to him** (30/12/2026, the owner: *«que
+  no tingui rutines ok, però si que vull que expliqui el que li ha passat»*): the conversation of a man already set
+  free carries **What happened to you?** (`gaol.story`), three replies of a chain —the place the chains were in
+  (`gaol.where_of`, the theme of the room he was freed in), the hour the knight broke them (`minimap.hours`) and
+  the run to the door and the garden—, drawn by his name so two freed men do not tell it the same way.
+- **The visions** (30/12/2026, the owner: *«Que son les visions? escenes animátiques a les localitzacions del joc
+  on el jugador no es present… Si el jugador es queda quiet 60 segons, pot tenir visions de coses que passen al
+  mapa. Al canviar d'hora canónica, pots veure en una visió algun dels canvis de rutina dels NPC»* and *«Les
+  visions no han de ser de text, ha de veure's la sala on succeix l'acció, però la camera segueix a un NPC mentre
+  succeix»*): the knight still in the same cell for a minute (`visions.still_ms`) or the bell of the hour
+  (`mini.hour` changed) covers the page with **a room of the dungeon and its people** —a `ui.control` over the page
+  whose `on_draw` draws the floor and the walls of the zone with the tiles the room of the knight is drawn with
+  (`ctx.floor_at`, the palette of the theme in `roles.lua`), the names of the people of that room as their walking
+  figures, and the bar of the time the vision has left; **no word is written**—. **The camera walks after the
+  first figure**: it is centred on him, cell after cell (`visions.step_ms` a cell, `visions.frame_ms` a paint), and
+  kept inside the room, so the room scrolls while he goes and the second figure crosses him on the way. It lasts
+  twelve seconds (`visions.duration_ms`), takes no tap (`mini.swallow`), comes no closer than forty seconds of the
+  last one (`visions.rest_ms`) and comes not at all with a monster within five cells, from a view of the map, the
+  settings or the diary, with the knight dead or a fight running. **The scene is a panel and not the whole glass**:
+  a `du` of seven eighths of the page goes up as a `gc16` (docs/50), so the control of 508 x 720 px keeps a third
+  of the page clear and the frames of the vision are partial updates of the ink, with the frame of the panel and
+  the bar of its time drawn by the control itself. When its time is out the control is released, the
+  room comes back as it was and the run goes on.
 - **Difficulty and the generators.** The chosen difficulty reaches the generators: `dungeon_gen.make_world` and
   `make_catacombs` scale the room plan by `room_delta` (Debug −2, Easy −1, Normal 0, Hard +1, Insane +2),
   `room_gen.decorate` scales the carved shape of the room by `shape`, `script.enemy_wanted` shifts the monster
@@ -1439,22 +1510,25 @@ floor, a hand-made test world) falls back to the selection over the plan describ
   zone generator offers the giver requirement to the room of that role first and then to its other rooms, skipping
   the start clearing while another room can take it. In the fallback selection the candidates are ordered by BFS
   distance from `world.start` and room id.
-- **Story.** Each giver kind has its own list in `kStories` (`missions.lua`), and there are **twelve stories per
-  kind** (28/12/2026, the owner: *«genera moltes mes históries i dialegs per els personatges»*): seventy-four in
-  all. The farmer's are the bell, the seed, the scarecrow, the well bucket, the barley tithe, the damp tinderbox,
-  the lost flock, the harvest lantern, the cold spring, the rat riddle, the mill stone, the first apple and the
-  winter fodder; the gardener's are the herbs, the water, the clipped hedge, the dry beds, the broken bench, the
-  beds in the dark, the sweet linen, the sowing seed, the wilted vine, the snails and the salt, the dead bough and
-  the winter herbs; the monk's are the chronicle, the chapel bell, the last page, the copy room ink, the chapel
-  censer, the altar chalice, the empty reliquary, the wax of the seal, the missing grammar, the vigil candle, the
-  pilgrim font, the stray token and the cellarer ledger; the tavern keeper's are the hooded guest, the locked
-  room, the ale at dusk, the bread for supper, the cheese for the road, the stew at None, the flour for the
-  bread, the keeper accounts, the stair lantern, the sticky benches, something sweet and the onions for the pot;
-  the merchant's are the caravan, the salt, the carter compass, the second ledger, the sealed letter, the market
-  contract, the ford spyglass, the case of the papers, the ring for the lady, the salt for the feast, the lamp
-  after Vespers and the papers of trade; and the nobleman's are the vault lamp, the signet ring, the house deed,
-  the town charter, the seal to the north, the false seal, the ring of the heir, the orb of the house, the
-  sceptre to the hall, the great lamp, the two ledgers and the map of the valley.
+- **Story.** Each giver kind has its own list in `kStories` (`missions.lua`), and there are **eighteen or nineteen
+  stories per kind** (29/12/2026, the owner: *«implementa més missions i molts més diàlegs. Fes històries»*):
+  **one hundred and ten in all** — the seventy-four of 28/12/2026 and six new ones for every kind: the farmer's
+  fence post, mill powder, trough lid, faint shepherd, harvest takings and the cow deal; the gardener's tied vine,
+  cut roses, garden apron, small retort, fire of leaves and pea stakes; the monk's bell rope, copy for the bishop,
+  book of beasts, pilgrim staff, guest goblet and hourglass of the vigil; the tavern keeper's barley for the brew,
+  clean water, herbs for the pot, empty bottle, rope of the sign and fainting guest; the merchant's merchant
+  token, hourglass of the fair, bill of lading, wax of the pact, strongbox of the stall and silver to weigh; and
+  the nobleman's ring that is not mine, sword the captain swore on, gem of the collar, coins for the fine, staff of
+  the steward and letter to the north. The stories before them are the ones of 28/12/2026: the bell, the seed,
+  the scarecrow and the rest of the farmer's; the herbs, the water and the clipped hedge of the gardener; the
+  chronicle, the chapel bell and the cellarer ledger of the monk; the ale at dusk, the bread for supper and the
+  onions for the pot of the tavern keeper; the caravan, the salt and the papers of trade of the merchant; and the
+  vault lamp, the house deed and the map of the valley of the nobleman. Every story takes its needed good from the
+  catalogue (the new ones: `timber_beam`, `powder_pouch`, `smelling_salts`, `strongbox`, `parchment_folded`,
+  `rope_coil`, `bottle_empty`, `leather_roll`, `retort_small`, `tinderbox`, `staff`, `goblet`, `hourglass`,
+  `barley_sack`, `token_merchant`, `seal_wax`, `silver_ingot`, `signet_ring`, `sword`, `gem`, `coin_stack`,
+  `letter_folded`), and the mission record also keeps `giver_name`, the room of the giver, so the news of the
+  valley can say where the work is.
   A deterministic hash (`seed` with salt 17) picks one. A story carries `needs_item` (consume-on-give; the item
   is one of the catalogue goods: `bell_hand`, `seed_pouch`, `herb_bundle`, `water_flask`,
   `candle_blessed`, `prayer_beads`, `incense_bundle`, `lamp_oil`, `salt_pouch`, `signet_ring`, `bucket`,
@@ -1911,10 +1985,12 @@ end
   ones they always were.
 - **`speaker <kind>`**: one of the twelve speaking neutral kinds (`farmer`, `farmwoman`, `blacksmith`, `merchant`,
   `carpenter`, `tavern_keeper`, `monk`, `nobleman`, `gardener`, `town_guard`, `castle_knight`, `prisoner`). Every
-  one of them has **four or five openings** (28/12/2026): the two or three he had, each with its four ways of
-  saying it, and the two new ones of the places he walks into, with their own reply trees. The
+  one of them has **six or seven openings** (29/12/2026): the four or five of 28/12/2026 and two more per trade,
+  each with its four ways of saying it and its own reply tree three levels deep — seventy-four entries and two
+  hundred and thirteen nodes in all, and eight `say` lines per speaker instead of four. The
   four animals (`horse`, `sheep`, `dog` and `cat`) are silent and are not speakers. `title` is the name of the
-  dialogue panel and `say` the fallback line when no entry holds.
+  dialogue panel and `say` the fallback line when no entry holds; the number of the person picks one of the
+  `say` lines and one of the `text` lines of his entry (`M.voice`).
 - **`entry <id>`**: one opening of the conversation, picked in declaration order on the first `hours`, `theme` and
   `place` that match the current hour, room and generated story place. An entry without `hours` is open at every
   hour; an entry with `place` is open only when the map generator produced that place in the room. A speaker whose
@@ -1944,6 +2020,16 @@ end
   the option carries `mission_give`. The dialogue stays open on the reply; `Farewell` closes it. The option is
   not written in `res/dialogues.txt`: it is derived from the current mission so the file stays static and the
   old spoken entries keep their hours, branches and places.
+- **The news option** (29/12/2026, the owner: *«que la gent expliqui quines notícies hi ha»*): every conversation
+  carries an `Ask the news` key before the trailing `Farewell`, placed by `dialogue.root` (or where the text file
+  marks it with `option Ask the news -> news`, as the merchant's stall does) and built when the person is spoken
+  to by `news.lua`: a first line of the day and the hour — the day and the season of `minimap`, the office of the
+  hour —, `Ask of the work` (the state of the active mission: who wants a word and in which room, whose chest
+  waits for its key, or the chest that is open) and `Ask of the road` (the talk of the valley). Each trade has
+  three pieces of news of its own, chosen by `M.voice`, so a smith and a gardener do not say the same thing. A
+  person with no entry of the hour gets the key in his fallback `say` node as well. The branch is three keys
+  deep at most and its texts stay within the three lines the panel measures, so the sheet grows by one 83 px key
+  and no more.
 
 ## The arena
 
@@ -1953,6 +2039,13 @@ builder spends some 700 KB of garbage on the columns, the people and the props. 
 of 200 %, which only starts a cycle when the total reaches twice the live set: that is past the ceiling, so the room
 filled the arena and the emergency collection that followed died with `not enough memory` in `levels_text`. The app
 asks for `collectgarbage('incremental', 110, 300)` in its first lines, so the cycle comes round with room to spare.
+
+**The table a file was read into is let go once its tree is built** (30/12/2026): `dialogue.lua` kept the raw `entry`
+and `node` tables of `res/dialogues.txt` beside the nodes it had built from them, and with the longer text file of
+that day the Paper's arena filled up on the first open of the diary (`lua: not enough memory`, 2 096 148 of 2 097 152
+bytes). The parser drops the options, the text and the `texts` of each entry —the built node keeps the ones it
+needs— and the two raw lists of the speaker, which leaves the module at **453 KB** instead of **655 KB** (measured
+with the file on the host).
 
 ## The probe
 
@@ -2077,15 +2170,20 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
     carries no requirements; the quest key registration in
     `items.lua`, the chest placement on a free cell of the target room, the dialogue option and `give` (with
     the story lines and the item handed over), the chest-opening `tick`, the completed/possible mission count
-    for the HUD, and the optional `missions=` save line; loaded with `require('missions')` by the script, room
+    for the HUD, the list of the missions of the run and their steps (`list`, `steps`) that the missions page of
+    the diary draws, and the optional `missions=` save line; loaded with `require('missions')` by the script, room
     and entry modules.
 - `enemy.lua`: **the room's AI**: the line-of-sight checks, the breadth-first step towards the knight, the record of
   a character (pack, unpack, the visible and want_talk flags, and the friends and enemies lists), and the speech
   bubbles over the people who want to talk, with the `$` symbol of an idle shopkeeper and `:-(` of respect.
 - `dialogue.lua`: **the dialogue file and the story places**: the parser of `res/dialogues.txt` (`place`, `speaker`,
   `entry` and `node` blocks, comments), the `title`, `say`, `talks_at` and `root` lookups that pick an entry by hour,
-  room theme and generated place, and `place_room` that turns the theme's places into free floor cells of the room
-  and records them in `room_areas.places`.
+  room theme and generated place, the `news_option` key put before the `Farewell` of every conversation, and
+  `place_room` that turns the theme's places into free floor cells of the room and records them in
+  `room_areas.places`.
+- `news.lua`: **the news of the valley** — the lead of the day and the hour, the work in hand and the talk of the
+  road, with three pieces of news for each of the twelve trades; `news.label` is the name of the key and
+  `news.node(kind, ctx, pick)` builds the branch for the person and the hour, with `Farewell` closing it.
 - `res/dialogues.txt`: the text of every speaker, the talk hours, the story branches and the story place definitions;
   editable on the card or in the repository without touching a line of Lua.
 - `ROOMS.md`: the list of the possible rooms — the 22 fixed rooms of the four zones, the 18 fill themes and the
@@ -2096,7 +2194,7 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
   the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) and the
   `mission` line of the active surface mission — loaded with `require('probe')` so the entry file keeps a margin
-  under `kSourceCap` (the entry file is 98 075 bytes, a 227-byte margin under the 98 304-byte ceiling), and
+  under `kSourceCap` (the entry file is 98 252 bytes, a 52-byte margin under the 98 304-byte ceiling), and
   `page.lua` (1,423 bytes) is the cover of the hole the social panel leaves.
 - `page.lua`: the cover of a hole an overlay leaves on the page — paints paper over the old box of the social
   panel and invalidates every widget that overlaps it (the map canvas through `mark_partial`), all in `du`.
@@ -2139,14 +2237,36 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   `kSourceCap`.
 - `difficulty.lua`: the five difficulty profiles (`debug`, `easy`, `normal`, `hard`, `insane`), the current and
   plan difficulty values, and the helpers used by the generators and the hearts of a room.
-- `items.lua`: the coin purse, the four-slot drawer, the typed item catalogue with prices and effects (`use` and
-  `drop`), the dynamic registered items (`register`, `give`, `take`, `count`, `add_coins`, `space` and
+- `items.lua`: the coin purse, the four-slot drawer, the typed item catalogue with prices, effects (`use` and
+  `drop`) and readings (`read`, `readable`: the sentence of a manuscript and the book a book opens as), the
+  ring of the cells around the knight the floor pickup takes (`collect`) and the burn of a room of the scroll of
+  fire (`burn_room`), the dynamic registered items (`register`, `give`, `take`, `count`, `add_coins`, `space` and
   `droppable` for the quest keys), the deterministic floor pickups and persisted dropped items, the floor pickup
   that only takes an item the pack of the room can draw (`tile_anchors.box`, because the pack of the wood carries
   none of the tableware), the persisted `coins=`, `bag=`, `collected=`, `shops=` and `dropped=` lines, the change hook and sprite accessor, the
   `trade_quote` and `trade` two-sided exchanges with the shopkeeper purses, and the legacy Buy/Sell menu helpers of
   the three shopkeeper kinds (`merchant`, `blacksmith`, `tavern_keeper`); loaded with `require('items')` by the
   room, script, missions, settings and entry modules.
+- `books.lua`: **the passages of the books** — the title of every book of the catalogue and the pools of places,
+  people, things and hours of the office its sentences are made of, with `books.pages(id, seed)` drawing four or
+  five pages of two sentences each by the id of the book and the seed of the run, so the same book of a run is the
+  same twice and two books or two runs tell other things; loaded with `require('books')` by the settings view and
+  drawn as pages by the `book` mode of `diary.lua`.
+- `gaol.lua`: **the gaol of the run** — the `Break his chains` reply of a prisoner and the **What happened to you?**
+  of a man already free (`gaol.option`, `gaol.story`: the three replies of where the chains were, the hour and the
+  run to the door), the freeing that gives him his name and sends him running (`gaol.free`, with the hour and the
+  place of `gaol.where_of`), the mark of the freed in a room read again (`gaol.mark`), the list of the men set free
+  (`gaol.freed`, `gaol.count`), the `freed=` line of the save with `name|surname|hour|place` (`gaol.save_line`,
+  `gaol.load_save`) and `gaol.new_run`; loaded with `require('gaol')` by `script.lua`, which spawns the freed men in
+  the garden of the castle and keeps them out of the cells, and the entry calls it for the save of the run.
+- `visions.lua`: **the visions of the dungeon** — the room of the scene built out of the floor names of the room
+  the knight stands in and the walls of its theme (`roles.lua`), the figures of its people walking it cell by cell
+  on the tiles of the zone (`sprites.lua`), the camera that follows the first of them and stays inside the room,
+  and the control over the page that paints it with `on_draw`; `visions.play` (the kind of scene: `idle`, `hour`
+  or `scroll`), `visions.active`, `visions.scene` (the room and the camera, for the tests and the probe) and the
+  `visions.tick` that opens and closes them from the turn of the clock and the still knight, with the measures of
+  the time it needs (`still_ms`, `rest_ms`, `duration_ms`, `step_ms`, `frame_ms`); loaded with `require('visions')`
+  by `settings.tick`, which is the turn the entry runs of every loop, and by the use of a manuscript of a vision.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
 - **No `res/tiles/` in the repository**: the fifteen `TPK2` packs are looked for first in the app's own
   `res/tiles/` and then in `/sd/data/dungeon_o_clock/`: `creatures` (768 `CRP2` sprites cut in their `RLE2`

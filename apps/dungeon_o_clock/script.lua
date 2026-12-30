@@ -6,6 +6,10 @@ local kMissions = require('missions')
 local kDiary = require('diary')
 local kNames = require('names')
 local kKin = require('kin')
+local kGaol = require('gaol')
+
+-- **The gaol of the run**, reachable from the entry through this module (`script.gaol`).
+M.gaol = kGaol
 
 M.peaceful = {
   forest = true, forest_deep = true, garden = true, forest_stable = true,
@@ -237,8 +241,10 @@ function M.is_armed(e)
   return info ~= nil and info.armed == true
 end
 
+-- **The knight does not swing at the people of the world**: friendly and neutral characters are not targets.
 function M.is_attackable(e)
   if e == nil or not e.alive then return false end
+  if M.is_neutral(e) then return false end
   return M.is_character(e.variant)
 end
 
@@ -520,6 +526,21 @@ function M.spawn(E)
       end
     end
   end
+  -- **The freed prisoners live in the castle garden** (30/12/2026, the owner: *«Cada presoner alliberat es trobarà als
+  -- jardins del castell»*): each man the gaol of the run keeps walks in the garden with the name he was given the
+  -- hour he was set free.
+  if E.theme == 'castle_garden' then
+    local list = kGaol.freed()
+    for i = 1, #list do
+      if #cells == 0 then break end
+      local cell = table.remove(cells, prnd(#cells) + 1)
+      local ok, e = add('prisoner', cell.r, cell.c, 'se')
+      if ok and e ~= nil then
+        e.name, e.surname, e.freed = list[i].name, list[i].surname, true
+      end
+    end
+    if want > #list then want = want - #list else want = 0 end
+  end
   local before = made
   for _ = 1, want * 5 do
     if made >= want + before or #cells == 0 then break end
@@ -788,7 +809,8 @@ function M.hour(ctx, hour, turned)
       -- **The fugitive comes back**: two canonical hours after he went out of the room he is at the door he left
       -- by, and he is not seen before that.
       if e.gone_hour ~= nil then
-        if ((hour - e.gone_hour) % 8) < M.flee_hours then
+        if e.freed == true or ((hour - e.gone_hour) % 8) < M.flee_hours then
+          -- **The freed prisoner is gone for good** (30/12/2026): he does not come back to his cell two hours later.
           shown = false
         else
           local cell = free_near(ctx, e.r, e.c)
@@ -1445,6 +1467,7 @@ end
 
 function M.spawn_npcs(E)
   if E.rec.enemies == nil and M.spawn(E) > 0 then assign_patrol(E) end
+  kGaol.mark(E)
   -- **The bonds of the room** are drawn on every load: the record keeps the names and the relations, not the words
   -- of a bond, and the draw is the same one (`kin.apply`).
   kKin.apply(E)
@@ -1636,6 +1659,7 @@ do
     local kind = obj.variant ~= nil and tostring(obj.variant):match('^npc_(.+)$') or nil
     local base = kind ~= nil and kDialogue.root(kind, M.hour_ctx, voice) or nil
     local mission_opt = kind ~= nil and kMissions.option(kind, M.hour_ctx, obj) or nil
+    local gaol_opt = kind ~= nil and kGaol.option(kind, M.hour_ctx, obj) or nil
     local shop = kind ~= nil and kItems.shop(kind) ~= nil
     shop_kind = nil
     -- **The diary keeps who was worth talking to** (26/12/2026): the giver of the mission and the keepers of the
@@ -1654,7 +1678,12 @@ do
         farewell, last = given[last], last - 1
       end
       for i = 1, last do options[#options + 1] = given[i] end
+      if base == nil and kind ~= nil then
+        local news = kDialogue.news_option(kind, M.hour_ctx, voice)
+        if news ~= nil then options[#options + 1] = news end
+      end
       if mission_opt ~= nil then options[#options + 1] = mission_opt end
+      if gaol_opt ~= nil then options[#options + 1] = gaol_opt end
       if shop then
         options[#options + 1] = { label = 'Buy', shop = 'buy' }
         options[#options + 1] = { label = 'Sell', shop = 'sell' }
@@ -1666,8 +1695,11 @@ do
     -- **A named person without an entry of the hour** still opens the conversation: the greeting of his trade (or a
     -- plain good day) and the way out, so nobody stays without a word for want of a dialogue line.
     if node == nil and obj ~= nil and obj.name ~= nil then
-      node = { text = (kind ~= nil and kDialogue.say(kind, voice)) or kDialogue.hello(voice),
-               options = { { label = 'Farewell' } } }
+      local options = {}
+      local news = kind ~= nil and kDialogue.news_option(kind, M.hour_ctx, voice) or nil
+      if news ~= nil then options[#options + 1] = news end
+      options[#options + 1] = { label = 'Farewell' }
+      node = { text = (kind ~= nil and kDialogue.say(kind, voice)) or kDialogue.hello(voice), options = options }
     end
     if node ~= nil then text = node.text or text end
     if presented ~= nil then
@@ -1793,6 +1825,13 @@ do
         view.open_trade(kind, title, opt.shop)
       end
       return
+    end
+    if opt.gaol_free ~= nil then
+      local ok, said = kGaol.free(panel_obj, M.hour_ctx)
+      if said ~= nil then
+        if M.notify ~= nil then M.notify(said) end
+        if ok then kDiary.note(said, 'freed:' .. tostring(panel_obj ~= nil and panel_obj.name or '')) end
+      end
     end
     if opt.mission_give ~= nil then
       local ok, said = kMissions.give(opt.mission_give, panel_obj)

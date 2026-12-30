@@ -1481,7 +1481,7 @@ for reading a long file and much more expensive to draw, because every movement 
 
 **1. The caret drew every six hundred milliseconds for ever.** The blinking is the system's (`caret_poll`): every turn
 it put `caret` in the box and asked for **a `du` of the whole page**, and a page of this screen is a hundred and twenty
-milliseconds of panel and five sixteenths of what was there stay on it. With the document in the text box, that is ink
+milliseconds of panel and an eighth of what was there stays on it. With the document in the text box, that is ink
 nobody asked for and a mark that grows. Now the block blinks **six times** after the last thing that moved it —a focus,
 a key— and stays **on** until the next one (`kCaretMostBliks`, `luabind.cpp`).
 

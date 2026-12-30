@@ -7,6 +7,8 @@ local M = {}
 
 -- **The letters of the glass**: the chat gives `to_the_glass`, because the service answers in UTF-8 (docs/30, docs/50).
 local glass = function(text) return tostring(text or '') end
+-- **Whether the person stopped the turn**: the chat gives its flag, so a wait of a tool ends on the next tick (docs/30).
+local stopped = function() return false end
 local tools = nil
 
 local function a_cut(text, most)
@@ -144,8 +146,9 @@ end
 
 -- **The tools of the phone**: what each one is worth to the model, the schema of its arguments, and what it does
 -- (docs/30, docs/85).
-function M.tools(glass_of)
+function M.tools(glass_of, stopped_of)
   if glass_of ~= nil then glass = glass_of end
+  if stopped_of ~= nil then stopped = stopped_of end
   if tools ~= nil then return tools end
   tools = {
   {
@@ -189,12 +192,14 @@ function M.tools(glass_of)
       if launcher == nil then return 'this board is not a phone with a launcher' end
       local list = launcher.apps()
       if type(list) ~= 'table' then return 'the phone gave no apps' end
-      local query = tostring(the_field(args, 'query') or ''):lower()
+      -- **The names come from Java in UTF-8** and every result of this file is glass: the label is turned to the glass
+      -- and the query with it, so the search still meets the letters of the answer (docs/30, docs/50).
+      local query = glass(the_field(args, 'query')):lower()
       local out, total = {}, 0
       for i = 1, #list do
         local one = list[i]
         local id = tostring(one.id or '')
-        local label = tostring(one.label or '')
+        local label = glass(one.label or '')
         local hay = (id .. ' ' .. label):lower()
         if query == '' or hay:find(query, 1, true) ~= nil then
           total = total + 1
@@ -234,6 +239,7 @@ function M.tools(glass_of)
         waited = waited + 400
         local now = access.tree()
         if now ~= nil and tostring(now.window or '') == id then return 'opened ' .. id end
+        if stopped() then return 'stopped' end
       end
       local now = access.tree()
       return string.format('started %s, but the phone shows %s', id,

@@ -5,6 +5,8 @@ local kDifficulty = require('difficulty')
 local kItems = require('items')
 local minimap = require('minimap')
 local tile_anchors = require('tile_anchors')
+local kDiary = require('diary')
+local kBooks = require('books')
 
 local kPrefs = '/cfg/dungeon_o_clock.txt'
 local kThicknessMin, kThicknessMax = 0, 5
@@ -212,6 +214,9 @@ local function open_item_menu(mini, index, x, y)
   if id == nil then return end
   close_item_menu()
   local opts = {}
+  -- **A manuscript or a book has a Read first** (30/12/2026, the owner: *«Els llibres es poden llegir... Cada
+  -- manuscrit te un "use" i un "read" que explica que fa»*).
+  if kItems.readable(id) then opts[#opts + 1] = 'Read' end
   if kItems.usable(id) then opts[#opts + 1] = 'Use' end
   if kItems.droppable(id) then opts[#opts + 1] = 'Drop' end
   if #opts == 0 then return end
@@ -237,7 +242,9 @@ local function open_item_menu(mini, index, x, y)
     self:release()
     M.item_menu = nil
     if mini.dialog == self then mini.dialog = nil end
-    if pick == 'Use' then
+    if pick == 'Read' then
+      M.item_action = { action = 'read', slot = index }
+    elseif pick == 'Use' then
       M.item_action = { action = 'use', slot = index }
     elseif pick == 'Drop' then
       M.item_action = { action = 'drop', slot = index }
@@ -629,6 +636,18 @@ end
 
 function M.tick(mini)
   if mini == nil then return end
+  -- **The visions of the dungeon** (30/12/2026, the owner: *«Si el jugador es queda quiet 60 segons, pot tenir visions
+  -- de coses que passen al mapa. Al canviar d'hora canónica, pots veure en una visió algun dels canvis de rutina dels
+  -- NPC»*): the page is looked at every turn, which is where a vision comes in and where it closes itself.
+  local kVisions = require('visions')
+  if kVisions.active() then
+    kVisions.tick(mini, nil)
+  elseif mini.dialog == nil and mini.item_ctx ~= nil then
+    local ctx_now = mini.item_ctx()
+    local script_ok, kScript = pcall(require, 'script')
+    local social_open = script_ok and kScript ~= nil and kScript.social ~= nil and kScript.social.is_open()
+    if ctx_now ~= nil and not social_open then kVisions.tick(mini, ctx_now) end
+  end
   if M.item_action ~= nil then
     local req = M.item_action
     M.item_action = nil
@@ -638,10 +657,24 @@ function M.tick(mini)
       ok, said, effect = kItems.use(req.slot, ctx)
     elseif req.action == 'drop' then
       ok, said = kItems.drop(req.slot, ctx)
+    elseif req.action == 'read' then
+      local book
+      ok, said, effect, book = kItems.read(req.slot, ctx)
+      -- **A book opens as a book of pages** in the view of the diary: the book is not spent and its pages come from
+      -- the id of the manuscript and the run's own clock (`books.pages`).
+      if ok and effect == 'book' then
+        kDiary.open_book(kBooks.pages(book, (mini.day_at ~= nil) and mini.day_at or 0))
+        mini.settings_view = false
+        mini.open_diary = true
+        effect = nil
+      end
     end
     if ok and effect == 'map' then
       mini.settings_view = false
       mini.open_map = true
+    end
+    if ok and effect == 'vision' then
+      require('visions').play(mini, ctx)
     end
     if said ~= nil and mini.item_changed ~= nil then mini.item_changed(said) end
   end

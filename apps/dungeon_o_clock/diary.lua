@@ -1,6 +1,6 @@
 -- **The diary of the run** (26/12/2026, the owner: *«vull unaltre botó amb un llibre. Aquesta nova vista es el diari,
 -- allà s'apuntarà tot el que passa al joc»*): one page for every day of the game, the index of the days that have
--- something written and a calendar of their real dates. The game writes the page as the run goes, and a person reads
+-- something written, a calendar of their real dates and the missions of the run with the step they are on. The game writes the page as the run goes, and a person reads
 -- it from the button left of the gear: a swipe turns the page, the two bookmarks open the index and the calendar, and
 -- a date of either of them goes to the page of that day. **The entries belong to the run**, so they are in `game.txt`
 -- (`diary=day|text;...`) and a new game starts with an empty book.
@@ -45,6 +45,7 @@ M.page = 1
 M.pages = nil
 M.year, M.month = nil, nil
 M.fresh = false
+M.book = nil
 
 local function today()
   if M.mini == nil then return 1 end
@@ -149,7 +150,7 @@ end
 
 function M.restore(text)
   local mode, day, page, year, month = tostring(text or ''):match('^(%a+)|(%d*)|(%d+)|(%d*)|(%d*)$')
-  if mode == 'day' or mode == 'index' or mode == 'calendar' then M.mode = mode end
+  if mode == 'day' or mode == 'index' or mode == 'calendar' or mode == 'missions' then M.mode = mode end
   if tonumber(day) ~= nil then M.day = tonumber(day) end
   if tonumber(page) ~= nil and tonumber(page) >= 1 then M.page = tonumber(page) end
   if tonumber(year) ~= nil then M.year = tonumber(year) end
@@ -280,12 +281,14 @@ local function show_header(keep, mini, W, margin, title, on_back)
   return margin + mini.button_h + kGap
 end
 
--- **The two bookmarks**: the index of the days and the calendar of their real dates, each one a button of nine
--- millimetres, and the one of the page that is open is the primary door (docs/93).
+-- **The three bookmarks**: the index of the days, the calendar of their real dates and the missions of the run, each
+-- one a button of nine millimetres, and the one of the page that is open is the primary door (docs/93). The first two
+-- share a row; the missions have theirs whole, because a word of eight letters does not fit in a third of the paper
+-- at the scale a person reads (docs/93).
 local function show_bookmarks(keep, mini, W, margin, y)
   local wide = (W - 2 * margin - kGap) // 2
-  local function one(text, mode, x)
-    local key = ui.button(wide, mini.button_h)
+  local function one(text, mode, x, w, top)
+    local key = ui.button(w, mini.button_h)
     if key == nil then return end
     key.background = 15
     key.border = 0
@@ -296,30 +299,23 @@ local function show_bookmarks(keep, mini, W, margin, y)
     key.on_click = function()
       M.mode = mode
       if mode == 'calendar' then M.year, M.month = nil, nil end
+      if mode == 'missions' then M.page = 1 end
       again()
     end
-    key:place(x, y)
+    key:place(x, top)
     keep(key)
   end
-  one('Index', 'index', margin)
-  one('Calendar', 'calendar', margin + wide + kGap)
+  one('Index', 'index', margin, wide, y)
+  one('Calendar', 'calendar', margin + wide + kGap, wide, y)
+  y = y + mini.button_h + kGap
+  one('Missions', 'missions', margin, W - 2 * margin, y)
   return y + mini.button_h + kGap
 end
 
-local function show_day(keep, mini, W, H, margin, y)
-  local day = M.day or today()
-  local heading = page_label('Day ' .. tostring(day), margin, y, W - 2 * margin, kTitleLine, kTitle)
-  if heading ~= nil then keep(heading) end
-  y = y + kTitleLine + kGap
-  local words = long_of(day)
-  if words ~= '' then
-    local when = page_label(words, margin, y, W - 2 * margin, kLine, kText)
-    if when ~= nil then keep(when) end
-    y = y + kLine + kGap
-  end
+-- **The pages of the lines of a section**: the sentences of the day or of the missions, one page after another,
+-- and the paginator of the system at the foot (docs/92 §27).
+local function draw_pages(keep, W, H, margin, y, pages)
   local wide = W - 2 * margin
-  local foot = H - margin - kDotsH - kGap
-  local pages = M.pages_of(day, wide, y, foot)
   M.pages = pages
   if M.page == nil or M.page < 1 then M.page = 1 end
   if M.page > #pages then M.page = #pages end
@@ -338,6 +334,145 @@ local function show_day(keep, mini, W, H, margin, y)
     dots:place(margin, H - margin - kDotsH)
     keep(dots)
   end
+end
+
+local function show_day(keep, mini, W, H, margin, y)
+  local day = M.day or today()
+  local heading = page_label('Day ' .. tostring(day), margin, y, W - 2 * margin, kTitleLine, kTitle)
+  if heading ~= nil then keep(heading) end
+  y = y + kTitleLine + kGap
+  local words = long_of(day)
+  if words ~= '' then
+    local when = page_label(words, margin, y, W - 2 * margin, kLine, kText)
+    if when ~= nil then keep(when) end
+    y = y + kLine + kGap
+  end
+  local wide = W - 2 * margin
+  local foot = H - margin - kDotsH - kGap
+  draw_pages(keep, W, H, margin, y, M.pages_of(day, wide, y, foot))
+end
+
+-- **The missions of the run** (30/12/2026, the owner: *«Crea sección nueva al diario, la lista de misiones (marcadas
+-- como completadas o no), el pas actual i els passos que queden para completarla»*): a sentence for every mission
+-- with the mark of done or not, the step it is on and the steps that are left, wrapped and put into pages as the
+-- entries of a day are. The module of the missions is asked here and not at the top of the file, because that
+-- module asks the diary for its notes and the two would take each other by the neck.
+function M.mission_pages(wide, top, foot)
+  local rows = {}
+  local ok, kMissions = pcall(require, 'missions')
+  local list = (ok and kMissions ~= nil and kMissions.list ~= nil) and kMissions.list() or {}
+  for i = 1, #list do
+    local m = list[i]
+    rows[#rows + 1] = tostring(m.title or 'A mission of the valley') ..
+      ((m.state == 'done') and ' is done.' or ' is not done.')
+    local steps = (kMissions.steps ~= nil) and kMissions.steps(m) or {}
+    local now, left = nil, {}
+    for s = 1, #steps do
+      if not steps[s].done then
+        if now == nil then now = steps[s].text else left[#left + 1] = steps[s].text end
+      end
+    end
+    if now ~= nil then
+      rows[#rows + 1] = 'Now: ' .. now
+      for s = 1, #left do rows[#rows + 1] = '- ' .. left[s] end
+    elseif #steps > 0 then
+      rows[#rows + 1] = 'Nothing is left to do.'
+    end
+  end
+  if #rows == 0 then rows[1] = 'There is no mission yet.' end
+  local pages = { {} }
+  local used = top
+  for i = 1, #rows do
+    local height = ui.wrap_height(rows[i], wide, kText, 0) or kLine
+    if #pages[#pages] > 0 and used + height > foot then
+      pages[#pages + 1] = {}
+      used = top
+    end
+    local page = pages[#pages]
+    page[#page + 1] = { text = rows[i], height = height }
+    used = used + height + kGap
+  end
+  return pages
+end
+
+local function show_missions(keep, mini, W, H, margin, y)
+  local heading = page_label('Missions', margin, y, W - 2 * margin, kTitleLine, kTitle)
+  if heading ~= nil then keep(heading) end
+  y = y + kTitleLine + kGap
+  local wide = W - 2 * margin
+  local foot = H - margin - kDotsH - kGap
+  draw_pages(keep, W, H, margin, y, M.mission_pages(wide, y, foot))
+end
+
+-- **The page of a book** (30/12/2026, the owner: *«Els llibres es poden llegir (al fer "read" es va a una pantalla amb
+-- aspecte de llibre i es poden passar pàgines)»*): the leaf of the book and not a page of the diary — the double rule
+-- of the cover, the spine at the left, the title at the head in the face of a book (`kTitle`, scale 5), the passage
+-- of the leaf and, at the foot, the number of the page ('Page 2 of 5', the secondary line of scale 3) over the
+-- paginator of the system. The swipe turns the leaf.
+local function book_frame(x, y, w, h)
+  ui.rect(x, y, w, 2, 0)
+  ui.rect(x, y + h - 2, w, 2, 0)
+  ui.rect(x, y, 2, h, 0)
+  ui.rect(x + w - 2, y, 2, h, 0)
+  -- **The spine**: the line of the hinge inside the left edge, and the second rule of the cover behind it.
+  ui.rect(x + 8, y, 2, h, 0)
+  ui.rect(x + 16, y + 8, 2, h - 16, 0)
+end
+
+local function show_book(keep, mini, W, H, margin, y)
+  local book = M.book
+  if book == nil then return end
+  local fx, fy = margin, y + kGap
+  local fw, fh = W - 2 * margin, H - margin - fy
+  if fw < 80 or fh < 200 then return end
+  book_frame(fx, fy, fw, fh)
+  local inner_x, wide = fx + 28, fw - 44
+  local texts = book.pages or {}
+  local pages = {}
+  for i = 1, #texts do
+    pages[i] = { { text = texts[i], height = ui.wrap_height(texts[i], wide, kText, 0) or kLine } }
+  end
+  if #pages == 0 then pages[1] = {} end
+  M.pages = pages
+  if M.page == nil or M.page < 1 then M.page = 1 end
+  if M.page > #pages then M.page = #pages end
+  -- **The title of the book in the face of a book** (scale 5): a long one takes two lines of the head instead of
+  -- being cut at the right edge of the leaf.
+  local title = book.title or 'A book'
+  local title_h = kTitleLine
+  local need = ui.wrap_height ~= nil and ui.wrap_height(title, wide, kTitle, 0) or nil
+  if need ~= nil and need > title_h then title_h = need end
+  local heading = page_label(title, inner_x, fy + 16, wide, title_h, kTitle, 'left', 'top')
+  if heading ~= nil then
+    heading.lines = 0
+    keep(heading)
+  end
+  local top = fy + 16 + title_h + kGap
+  local marks = page_label('Page ' .. tostring(M.page) .. ' of ' .. tostring(#pages), inner_x,
+    fy + fh - kDotsH - 46, wide, 30, kSmall)
+  if marks ~= nil then keep(marks) end
+  local dots = ui.dots(wide, kDotsH)
+  if dots ~= nil then
+    dots.pages, dots.current = #pages, M.page
+    dots.level, dots.background = 0, 15
+    dots:place(inner_x, fy + fh - kDotsH - 10)
+    keep(dots)
+  end
+  local body = pages[M.page]
+  for i = 1, #body do
+    local line = page_label(body[i].text, inner_x, top, wide, body[i].height, kText, 'left', 'top')
+    if line == nil then break end
+    line.lines = 0
+    keep(line)
+    top = top + body[i].height + kGap
+  end
+end
+
+-- **Opening a book**: the book is a section of the diary, so the page that reads it is the page of the diary.
+function M.open_book(book)
+  if book == nil then return false end
+  M.book, M.mode, M.page = book, 'book', 1
+  return true
 end
 
 local function show_index(keep, mini, W, H, margin, y)
@@ -405,7 +540,7 @@ end
 function M.show(keep, mini, W, H, margin)
   ui.clear(15)
   local on_back = function()
-    if M.mode == 'day' then
+    if M.mode == 'day' or M.mode == 'book' then
       mini.close_diary = true
     else
       M.mode = 'day'
@@ -413,11 +548,17 @@ function M.show(keep, mini, W, H, margin)
     end
   end
   local top = show_header(keep, mini, W, margin, 'Diary', on_back)
-  local y = show_bookmarks(keep, mini, W, margin, top)
+  -- **A book is read alone**: its pages carry no bookmark of the diary over them.
+  local y = top
+  if M.mode ~= 'book' then y = show_bookmarks(keep, mini, W, margin, top) end
   if M.mode == 'index' then
     show_index(keep, mini, W, H, margin, y)
   elseif M.mode == 'calendar' then
     show_calendar(keep, mini, W, H, margin, y)
+  elseif M.mode == 'missions' then
+    show_missions(keep, mini, W, H, margin, y)
+  elseif M.mode == 'book' then
+    show_book(keep, mini, W, H, margin, y)
   else
     show_day(keep, mini, W, H, margin, y)
   end
@@ -442,6 +583,16 @@ local function swipe(step)
     if next_at < 1 or next_at > #days then return end
     M.day, M.page = days[next_at], 1
     again()
+  elseif M.mode == 'missions' then
+    local total = (M.pages ~= nil) and #M.pages or 1
+    local page = M.page or 1
+    if step > 0 and page < total then M.page = page + 1; again() return end
+    if step < 0 and page > 1 then M.page = page - 1; again() return end
+  elseif M.mode == 'book' then
+    local total = (M.pages ~= nil) and #M.pages or 1
+    local page = M.page or 1
+    if step > 0 and page < total then M.page = page + 1; again() return end
+    if step < 0 and page > 1 then M.page = page - 1; again() return end
   elseif M.mode == 'calendar' then
     local month = (M.month or 1) + step
     local year = M.year or 2000
@@ -465,7 +616,10 @@ function M.open(mini, W, H, margin, keep, save, fast, wait, release, quiet, prob
   M.W, M.H = W, H
   mini.diary_view = true
   local days = M.days()
-  if M.mode ~= 'day' and M.mode ~= 'index' and M.mode ~= 'calendar' then M.mode = 'day' end
+  if M.mode ~= 'day' and M.mode ~= 'index' and M.mode ~= 'calendar' and M.mode ~= 'missions' and
+     not (M.mode == 'book' and M.book ~= nil) then
+    M.mode = 'day'
+  end
   if M.page == nil or M.page < 1 then M.page = 1 end
   if M.day == nil and #days > 0 then M.day = days[#days] end
   save()
@@ -483,6 +637,7 @@ end
 function M.close(mini, save, build, sync, show)
   mini.diary_view = false
   release_page, keep_widget, present_page = nil, nil, nil
+  if M.mode == 'book' then M.mode, M.book, M.page = 'day', nil, 1 end
   save()
   build()
   sync()

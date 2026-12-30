@@ -76,7 +76,7 @@ page); the rest of the levels are for lines, backgrounds and borders.
 ### 4.1 Cards: the paper is cleaned by the widget
 
 A **card** (`ui.picker`, `ui.menu`, the dialog of the kernel) is drawn on top of what was there, and a quick pass
-leaves almost a third of what it covered: the body of the card came out **grey** and the words underneath could be
+leaves a share of what it covered: the body of the card came out **grey** and the words underneath could be
 read through it. Seen on the screen on 11 December in three apps at once (the clock, the agenda and the life
 dashboard) and with the menu text in the `dim` tone (the grey-letter trap, once again).
 

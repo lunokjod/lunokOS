@@ -4054,10 +4054,17 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
       "2\t0\t1\tandroid.widget.Button\t\tOpen settings\tcom.android.settings:id/open\t40\t400\t600\t120\tcleV\n";
   emu::set_accessibility_tree(kPhoneTree);
   emu::set_accessibility_enabled(true);
+  // **The label of an app comes from Java in UTF-8** (JNI `GetStringUTFChars`) and the answer of a tool is glass:
+  // `Configuració` travels as the 0xF3 byte to the log and back as UTF-8 to the model, never twice (docs/30, docs/50).
+  static const char* const kPhoneAppIds[] = {"com.android.settings", "com.android.camera"};
+  static const char* const kPhoneAppLabels[] = {"Configuraci\xC3\xB3", "Camera"};
+  emu::set_launcher_apps(kPhoneAppIds, kPhoneAppLabels, 2);
   static const char kPhoneCalls[] =
       "{\"id\":\"resp_9\",\"output\":["
       "{\"type\":\"function_call\",\"call_id\":\"call_51\",\"name\":\"android_tree\",\"arguments\":\"{}\"},"
-      "{\"type\":\"function_call\",\"call_id\":\"call_52\",\"name\":\"android_caps\",\"arguments\":\"{}\"}]}";
+      "{\"type\":\"function_call\",\"call_id\":\"call_52\",\"name\":\"android_caps\",\"arguments\":\"{}\"},"
+      "{\"type\":\"function_call\",\"call_id\":\"call_53\",\"name\":\"android_apps\","
+      "\"arguments\":\"{\\\"query\\\":\\\"configuraci\\\\u00f3\\\"}\"}]}";
   TEST_ASSERT_TRUE(write_text(storage, "/data/chat/settings",
                               "{\"url\":\"https://api.deepseek.com/chat/completions\",\"key\":\"sk-test\","
                               "\"prompt\":\"be brief\",\"agent\":1}"));
@@ -4081,13 +4088,18 @@ void test_the_agent_mode_of_the_chat_loads_a_tool_and_calls_it(void) {
       strstr(g_out, "chat: tool android_tree {} -> window com.android.settings (3 nodes)"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(
       strstr(g_out, "chat: tool android_caps {} -> present=true enabled=true bound=true"), g_out);
+  // **The name of the app is glass in the log** (one 0xF3, not two bytes of UTF-8) and **UTF-8 once for the model**:
+  // the query with the accent still finds the app (docs/30, docs/50).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "-> com.android.settings: Configuraci\xF3"), g_out);
   {
     const char* asked_phone = emu::http_asked_body();
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "#1 TextView \\\"Wi-Fi\\\" [click] @40,200 600x80"), asked_phone);
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "#2 Button \\\"Open settings\\\" [click,long_click]"), asked_phone);
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "present=true enabled=true bound=true tree=true"), asked_phone);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(asked_phone, "com.android.settings: Configuraci\xC3\xB3"), asked_phone);
   }
   emu::forget_accessibility();
+  emu::forget_launcher();
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
 
@@ -9556,7 +9568,7 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
     if (strstr(g_out, kMarket[i]) != nullptr) said_market = true;
   }
   TEST_ASSERT_TRUE_MESSAGE(said_market, g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social options 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social options 4"), g_out);
   // **A dialogue is a menu of answers**: the first key of the farmer leads to his reply, and the farewell key closes it.
   const int kChoiceMargin = 16;
   const int kChoicePad = 6;
@@ -9566,7 +9578,7 @@ void test_the_dungeon_o_clock_shows_a_sign_above_the_person_who_wants_to_talk(vo
                        static_cast<int>(view.width - 2 * kChoiceMargin - 2 * kChoicePad) / 2;
   const int choice_right = kChoiceMargin + kChoicePad +
                            static_cast<int>(view.width - 2 * kChoiceMargin - 2 * kChoicePad) - 20;
-  const int first_y = static_cast<int>(view.height) - kChoiceMargin - kChoicePad - 3 * kChoiceKey - 2 * kChoiceGap;
+  const int first_y = static_cast<int>(view.height) - kChoiceMargin - kChoicePad - 4 * kChoiceKey - 3 * kChoiceGap;
   // **The right side of the answer button lands over the war map**: the delayed tap of the same contact must not
   // reach the map when the chosen answer closes the dialogue (or shrinks the panel under the finger).
   capture_begin();
@@ -22370,6 +22382,632 @@ void test_the_dungeon_o_clock_items_floor_pickups_and_collection(void) {
   kernel::boot(hal::platform());
 }
 
+// **The manuscripts do things and the books are read** (30/12/2026): a scroll burns the enemies of the
+// room, mends the knight, carries him or shows a vision, and the reading of each one says what it does;
+// the pickup takes the ring around the knight and the knight swings at no one of the house.
+void test_the_dungeon_o_clock_manuscripts_books_and_the_pickup_ring(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "scrollprobe",
+                           "{\"title\":\"Scroll probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local items = require('items')\n"
+                           "local books = require('books')\n"
+                           "local script = require('script')\n"
+                           "local function index_of(r, c) return (r - 1) * 4 + c end\n"
+                           "local function make_room()\n"
+                           "  local floor_at, blocked, room_at, cell_obj, combat = {}, {}, {}, {}, { at = {}, pickup_at = {}, item_at = {} }\n"
+                           "  for i = 1, 16 do floor_at[i] = 1; room_at[i] = (i <= 8) and 1 or 2 end\n"
+                           "  return { seed = 42, index_of = index_of, floor_at = floor_at, blocked = blocked,\n"
+                           "    room_at = room_at, cell_obj = cell_obj, combat = combat,\n"
+                           "    player_r = 1, player_c = 1, rows = 4, cols = 4, enemies = {} }, combat\n"
+                           "end\n"
+                           "items.new_run()\n"
+                           "items.load_save({ coins = '0', bag = 'spell_scroll_fire,book_chronicle,potion,spell_scroll_ward', collected = '' })\n"
+                           "print('readable ' .. tostring(items.readable('spell_scroll_fire')) .. ' ' ..\n"
+                           "  tostring(items.readable('potion')) .. ' ' .. tostring(items.readable('book_chronicle')))\n"
+                           "local ok, said, effect = items.read(1)\n"
+                           "print('read ' .. tostring(ok) .. ' ' .. tostring(effect) .. ' ' .. said)\n"
+                           "local bok, bsaid, beffect, bid = items.read(2)\n"
+                           "print('readbook ' .. tostring(bok) .. ' ' .. tostring(beffect) .. ' ' .. tostring(bid) .. ' ' .. #items.bag())\n"
+                           "items.load_save({ coins = '0', bag = 'spell_scroll_fire', collected = '' })\n"
+                           "local ctx, combat = make_room()\n"
+                           "local e1 = { variant = 'skeleton_sword', r = 2, c = 2, hp = 2, alive = true, neutral = false }\n"
+                           "local e2 = { variant = 'npc_farmer', r = 2, c = 3, hp = 2, alive = true, neutral = true }\n"
+                           "local far = { variant = 'skeleton_sword', r = 4, c = 4, hp = 2, alive = true, neutral = false }\n"
+                           "combat.at[index_of(2, 2)] = e1\n"
+                           "ctx.enemies = { e1, e2, far }\n"
+                           "local fok, fsaid = items.use(1, ctx)\n"
+                           "print('fire ' .. tostring(fok) .. ' ' .. tostring(e1.alive) .. ' ' .. tostring(e2.alive) .. ' ' ..\n"
+                           "  tostring(far.alive) .. ' ' .. tostring(combat.at[index_of(2, 2)] == nil) .. ' ' .. #items.bag())\n"
+                           "print('firetext ' .. fsaid)\n"
+                           "items.load_save({ coins = '0', bag = 'spell_scroll_ward', collected = '' })\n"
+                           "combat.hp, combat.max_hp = 2, 6\n"
+                           "local wok = items.use(1, ctx)\n"
+                           "print('ward ' .. tostring(wok) .. ' ' .. combat.hp .. ' ' .. #items.bag())\n"
+                           "items.load_save({ coins = '0', bag = 'spell_scroll_storm', collected = '' })\n"
+                           "combat.carry = function() return false end\n"
+                           "local cok = items.use(1, ctx)\n"
+                           "print('carnone ' .. tostring(cok) .. ' ' .. #items.bag())\n"
+                           "local rides = 0\n"
+                           "combat.carry = function() rides = rides + 1 return true end\n"
+                           "local cok2 = items.use(1, ctx)\n"
+                           "print('carry ' .. tostring(cok2) .. ' ' .. rides .. ' ' .. #items.bag())\n"
+                           "items.load_save({ coins = '0', bag = 'spell_scroll_light', collected = '' })\n"
+                           "local vok, vsaid, veffect = items.use(1, ctx)\n"
+                           "print('vision ' .. tostring(vok) .. ' ' .. tostring(veffect) .. ' ' .. #items.bag())\n"
+                           // the ring around the knight: a pickup of the floor at a square of distance is taken
+                           "local function ring_room()\n"
+                           "  local floor_at, blocked, protected_cells, portal_at, cell_obj = {}, {}, {}, {}, {}\n"
+                           "  local combat = { at = {}, pickup_at = {}, item_at = {} }\n"
+                           "  local function idx(r, c) return (r - 1) * 5 + c end\n"
+                           "  for r = 1, 5 do for c = 1, 5 do floor_at[idx(r, c)] = 1 end end\n"
+                           "  return { seed = 77, theme = 'forest', oy = 0, ox = 0, rw = 5, rh = 5, index_of = idx,\n"
+                           "    floor_at = floor_at, blocked = blocked, protected_cells = protected_cells,\n"
+                           "    portal_at = portal_at, cell_obj = cell_obj, combat = combat }, idx, cell_obj, combat\n"
+                           "end\n"
+                           "items.new_run()\n"
+                           "items.load_save({ coins = '0', bag = '', collected = '' })\n"
+                           "local RE, ridx, rcell, rcombat = ring_room()\n"
+                           "items.populate(RE)\n"
+                           "local at = nil\n"
+                           "for i = 1, 25 do if rcell[i] ~= nil then at = i break end end\n"
+                           "local rr, rc = (at - 1) // 5 + 1, (at - 1) % 5 + 1\n"
+                           "local pr, pc = rr, rc\n"
+                           "if rc > 1 then pc = rc - 1 elseif rr > 1 then pr = rr - 1 else pc = rc + 1 end\n"
+                           "local rctx = { seed = 77, index_of = ridx, floor_at = RE.floor_at, cell_obj = rcell,\n"
+                           "  combat = rcombat, player_r = pr, player_c = pc, rows = 5, cols = 5 }\n"
+                           "local left_before = 0\n"
+                           "for i = 1, 25 do if rcell[i] ~= nil then left_before = left_before + 1 end end\n"
+                           "local ring = items.collect(rctx)\n"
+                           "local left_after = 0\n"
+                           "for i = 1, 25 do if rcell[i] ~= nil then left_after = left_after + 1 end end\n"
+                           "print('ring ' .. tostring(ring) .. ' ' .. (left_before - left_after) .. ' ' ..\n"
+                           "  tostring(left_before >= 2) .. ' ' .. #items.bag())\n"
+                           // what the knight drops is not of the ring: it stays where it was left
+                           "items.new_run()\n"
+                           "items.load_save({ coins = '0', bag = 'goblet', collected = '' })\n"
+                           "local dctx, dcombat = make_room()\n"
+                           "dctx.player_r, dctx.player_c = 2, 2\n"
+                           "local dok = items.drop(1, dctx)\n"
+                           "dctx.player_r, dctx.player_c = 2, 3\n"
+                           "local stay = items.collect(dctx)\n"
+                           "print('drop ' .. tostring(dok) .. ' ' .. tostring(stay) .. ' ' .. #items.bag())\n"
+                           "dctx.player_r, dctx.player_c = 2, 2\n"
+                           "local back = items.collect(dctx)\n"
+                           "print('back ' .. tostring(back) .. ' ' .. #items.bag())\n"
+                           // the pages of a book: the same book twice, another book and another run tell other things
+                           "local a = books.pages('book_chronicle', 5)\n"
+                           "local b = books.pages('book_chronicle', 5)\n"
+                           "local c = books.pages('book_chronicle', 6)\n"
+                           "local d = books.pages('book_bestiary', 5)\n"
+                           "local same = #a.pages == #b.pages and a.pages[1] == b.pages[1] and a.title == b.title\n"
+                           "print('pages ' .. a.title .. ' ' .. tostring(same) .. ' ' ..\n"
+                           "  tostring(a.pages[1] ~= c.pages[1] or #a.pages ~= #c.pages) .. ' ' ..\n"
+                           "  tostring(a.pages[1] ~= d.pages[1]) .. ' ' .. tostring(#a.pages >= 4))\n"
+                           // the knight swings at no one friendly or neutral
+                           "print('attack ' .. tostring(script.is_attackable({ variant = 'skeleton_sword', alive = true, neutral = false })) .. ' ' ..\n"
+                           "  tostring(script.is_attackable({ variant = 'npc_farmer', alive = true, neutral = true })) .. ' ' ..\n"
+                           "  tostring(script.is_attackable({ variant = 'npc_prisoner', alive = true, neutral = true })) .. ' ' ..\n"
+                           "  tostring(script.is_attackable({ variant = 'npc_farmer', alive = true })) .. ' ' ..\n"
+                           "  tostring(script.is_attackable({ variant = 'skeleton_sword', alive = false })))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/scrollprobe"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/scrollprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/scrollprobe/res/dialogues.txt"));
+  pump_captured(200, g_out, sizeof(g_out), "run scrollprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "readable true false true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "read true read It burns every enemy of the room."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "readbook true book book_chronicle 4"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fire true false true true true 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "firetext The fire takes the room: 1 enemies burn."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ward true 6 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "carnone false 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "carry true 1 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "vision true vision 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ring true 1 true 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "drop true false 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back true 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pages The Abbey Chronicle true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "attack true false false false false"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/scrollprobe");
+  storage->remove("/apps/scrollprobe/res/dialogues.txt");
+  storage->remove("/apps/scrollprobe/res");
+  storage->remove("/apps/scrollprobe/app.lua");
+  storage->remove("/apps/scrollprobe/manifest.json");
+  storage->remove("/apps/scrollprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The prisoners are set free** (30/12/2026): the chains fall in the conversation, the man runs for the door
+// of the room, the hour does not bring him back, and the garden of the castle has him with the name he was
+// given that hour.
+void test_the_dungeon_o_clock_prisoners_are_freed_and_live_in_the_garden(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "gaolprobe",
+                           "{\"title\":\"Gaol probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local gaol = require('gaol')\n"
+                           "local script = require('script')\n"
+                           "local dialogue = require('dialogue')\n"
+                           "gaol.new_run()\n"
+                           "print('empty ' .. gaol.count())\n"
+                           "local man = { variant = 'npc_prisoner', r = 2, c = 2, hp = 2, alive = true, neutral = true, visible = true }\n"
+                           "local opt = gaol.option('prisoner', {}, man)\n"
+                           "print('offer ' .. tostring(opt ~= nil) .. ' ' .. tostring(opt ~= nil and opt.label) .. ' ' ..\n"
+                           "  tostring(opt ~= nil and opt.gaol_free == true) .. ' ' ..\n"
+                           "  tostring(gaol.option('farmer', {}, man) == nil))\n"
+                           "local ok, said = gaol.free(man, { theme = 'prison', hour = 4 })\n"
+                           "print('free ' .. tostring(ok) .. ' ' .. tostring(man.freed) .. ' ' .. tostring(man.fleeing) .. ' ' ..\n"
+                           "  tostring(man.name ~= nil) .. ' ' .. tostring(man.want_talk) .. ' ' .. gaol.count())\n"
+                           "local second = gaol.option('prisoner', {}, man)\n"
+                           "print('again ' .. tostring(second == nil) .. ' ' .. tostring(second ~= nil and second.gaol_free == nil) ..\n"
+                           "  ' ' .. tostring(gaol.free(man)))\n"
+                           // the hour does not bring the freed man back, and a fugitive of the gaol is still out
+                           "local function index_of(r, c) return (r - 1) * 4 + c end\n"
+                           "local floor_at, blocked, room_at = {}, {}, {}\n"
+                           "for i = 1, 16 do floor_at[i] = 1; room_at[i] = 1 end\n"
+                           "local freed = { variant = 'npc_prisoner', r = 2, c = 2, hp = 2, alive = true, neutral = true,\n"
+                           "  visible = true, freed = true, gone_hour = 0 }\n"
+                           "local g = { enemies = { freed }, at = {}, blocked = blocked, room_at = room_at,\n"
+                           "  floor_at = floor_at, protected_cells = {}, portal_at = {}, index_of = index_of,\n"
+                           "  is_floor = function() return true end, areas = {}, cols = 4, rows = 4, hour = 2,\n"
+                           "  player_r = 4, player_c = 4, theme = 'castle_garden' }\n"
+                           "script.hour(g, 3)\n"
+                           "print('hour3 ' .. tostring(freed.visible))\n"
+                           "script.hour(g, 4)\n"
+                           "print('hour4 ' .. tostring(freed.visible) .. ' ' .. tostring(g.at[index_of(2, 2)] == freed))\n"
+                           // the record of a room read again marks the man of the gaol
+                           "local rec = { variant = 'npc_prisoner', r = 2, c = 2, hp = 2, alive = true, neutral = true,\n"
+                           "  visible = true, name = man.name, surname = man.surname }\n"
+                           "print('mark ' .. gaol.mark({ combat = { enemies = { rec } } }) .. ' ' .. tostring(rec.freed) .. ' ' ..\n"
+                           "  tostring(rec.visible))\n"
+                           // the garden of the castle keeps him, and other rooms do not
+                           "local line = gaol.save_line()\n"
+                           "gaol.new_run()\n"
+                           "gaol.load_save({ freed = line:match('freed=(.*)') })\n"
+                           "print('reload ' .. gaol.count() .. ' ' .. tostring(gaol.freed()[1].name == man.name))\n"
+                           // **The man set free explains what happened to him** (30/12/2026, the owner: *«que no tingui
+                           // rutines ok, però si que vull que expliqui el que li ha passat»*): the place of the chains,
+                           // the hour the knight broke them and the run to the door, in the garden and after the save.
+                           "local talk = { variant = 'npc_prisoner', freed = true, name = man.name }\n"
+                           "local kept = gaol.option('prisoner', { theme = 'castle_garden' }, talk)\n"
+                           "local one = kept ~= nil and kept.next or nil\n"
+                           "local two = one ~= nil and one.options[1].next or nil\n"
+                           "local three = two ~= nil and two.options[1].next or nil\n"
+                           "print('story ' .. tostring(kept ~= nil) .. ' ' .. tostring(kept ~= nil and kept.label) .. ' ' ..\n"
+                           "  tostring(kept ~= nil and kept.gaol_story == true) .. ' ' ..\n"
+                           "  tostring(one ~= nil and one.text:find('the cells', 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(two ~= nil and two.text:find('Terce', 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(three ~= nil and three.text:find('door', 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(three ~= nil and three.options[1].label) .. ' ' ..\n"
+                           "  tostring(gaol.option('prisoner', {}, { variant = 'npc_prisoner', freed = true,\n"
+                           "    name = 'Nobody' }) == nil))\n"
+                           "local function garden(theme)\n"
+                           "  local floor_at, blocked, protected_cells, portal_at, cell_obj, at = {}, {}, {}, {}, {}, {}\n"
+                           "  local enemies = {}\n"
+                           "  local function index_of(r, c) return (r - 1) * 10 + c end\n"
+                           "  for r = 1, 8 do for c = 1, 10 do floor_at[index_of(r, c)] = 1 end end\n"
+                           "  return { theme = theme, seed = 5, rw = 10, rh = 8, oy = 0, ox = 0, cols = 10, rows = 8,\n"
+                           "    index_of = index_of, floor_at = floor_at, blocked = blocked, protected_cells = protected_cells,\n"
+                           "    portal_at = portal_at, cell_obj = cell_obj, stepx = 32, stepy = 16, areas = {},\n"
+                           "    rec = { room = 7 }, combat = { at = at, enemies = enemies, pickup_at = {} },\n"
+                           "    path_exists = function() return true end }\n"
+                           "end\n"
+                           "local E = garden('castle_garden')\n"
+                           "script.spawn(E)\n"
+                           "local in_garden = 0\n"
+                           "for i = 1, #E.combat.enemies do\n"
+                           "  local e = E.combat.enemies[i]\n"
+                           "  if e.variant == 'npc_prisoner' and e.freed == true and e.name == man.name then in_garden = in_garden + 1 end\n"
+                           "end\n"
+                           "local E2 = garden('castle')\n"
+                           "script.spawn(E2)\n"
+                           "local elsewhere = 0\n"
+                           "for i = 1, #E2.combat.enemies do\n"
+                           "  if E2.combat.enemies[i].variant == 'npc_prisoner' then elsewhere = elsewhere + 1 end\n"
+                           "end\n"
+                           "print('garden ' .. in_garden .. ' ' .. elsewhere)\n"
+                           // the freed man has his word in the garden
+                           "local cells = dialogue.root('prisoner', { hour = 4, theme = 'castle_cells', areas = { places = {} } })\n"
+                           "local yard = dialogue.root('prisoner', { hour = 4, theme = 'castle_garden', areas = { places = {} } })\n"
+                           "print('dialogue ' .. tostring(yard ~= nil and yard.text ~= cells.text) .. ' ' ..\n"
+                           "  tostring(yard ~= nil and yard.text:find('free of the cells', 1, true) ~= nil))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/gaolprobe"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/gaolprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/gaolprobe/res/dialogues.txt"));
+  pump_captured(200, g_out, sizeof(g_out), "run gaolprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "empty 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "offer true Break his chains true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "free true true true true false 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again false true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hour3 false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hour4 false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mark 1 true false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reload 1 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "story true What happened to you? true true true true Farewell true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "garden 1 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dialogue true true"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/gaolprobe");
+  storage->remove("/apps/gaolprobe/res/dialogues.txt");
+  storage->remove("/apps/gaolprobe/res");
+  storage->remove("/apps/gaolprobe/app.lua");
+  storage->remove("/apps/gaolprobe/manifest.json");
+  storage->remove("/apps/gaolprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The visions** (30/12/2026, the owner: *«Les visions no han de ser de text, ha de veure's la sala on succeix
+// l'acció, però la camera segueix a un NPC mentre succeix»*): the knight still for a minute or the turn of the bell
+// opens a room of the dungeon drawn with the floor and the walls of the zone and its figures walking it, the camera
+// walking after the first of them; it lasts its time and closes itself, and no vision comes with a monster near,
+// from a view of the diary or with the knight dead.
+void test_the_dungeon_o_clock_visions_come_and_go(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "visionprobe",
+                           "{\"title\":\"Vision probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local visions = require('visions')\n"
+                           "local sprites = require('sprites')\n"
+                           "local now = 100000\n"
+                           "local shown, closed, frames = 0, 0, 0\n"
+                           "local ctrl = { focusable = true }\n"
+                           "ctrl.place = function() end\n"
+                           "ctrl.invalidate = function() frames = frames + 1 end\n"
+                           "ctrl.release = function() closed = closed + 1 end\n"
+                           "local made = ui.control\n"
+                           "ui.control = function() shown = shown + 1 return ctrl end\n"
+                           "local real_present = ui.present\n"
+                           "ui.present = function() end\n"
+                           "local sys_time = sys.time_ms\n"
+                           "sys.time_ms = function() return now end\n"
+                           "sprites.setup({ thickness = 0 }, {}, function() end, '')\n"
+                           "local drawn = {}\n"
+                           "local whole = true\n"
+                           "sprites.tile = function(canvas, cx, cy, name)\n"
+                           "  if cx % 1 ~= 0 or cy % 1 ~= 0 then whole = false end\n"
+                           "  drawn[#drawn + 1] = name\n"
+                           "  return true\n"
+                           "end\n"
+                           "local screen = { clear = function() end, rect = function() end, line = function() end,\n"
+                           "  text = function() end }\n"
+                           "local changes = 0\n"
+                           "local floor_at, room_at = {}, {}\n"
+                           "local function idx(r, c) return (r - 1) * 8 + c end\n"
+                           "for i = 1, 40 do\n"
+                           "  floor_at[i] = (i % 2 == 0) and 'floor_slab_a' or 'floor_slab_c'\n"
+                           "  room_at[i] = 1\n"
+                           "end\n"
+                           "local mini = { hour = 2, swallow = false, day_at = 0 }\n"
+                           "local ctx = { seed = 42, player_r = 3, player_c = 4, rows = 5, cols = 8, index_of = idx,\n"
+                           "  floor_at = floor_at, room_at = room_at, view_room = 1, theme = 'castle',\n"
+                           "  enemies = { { variant = 'npc_farmer', r = 2, c = 2, alive = true, neutral = true },\n"
+                           "    { variant = 'npc_monk', r = 4, c = 5, alive = true, neutral = true } },\n"
+                           "  combat = { hp = 6, max_hp = 6 } }\n"
+                           "mini.item_ctx = function() return ctx end\n"
+                           "mini.item_changed = function() changes = changes + 1 end\n"
+                           "print('consts ' .. visions.still_ms .. ' ' .. visions.duration_ms .. ' ' .. visions.rest_ms ..\n"
+                           "  ' ' .. visions.step_ms .. ' ' .. visions.frame_ms)\n"
+                           "local first = visions.tick(mini, ctx)\n"
+                           "print('still ' .. tostring(first) .. ' ' .. tostring(visions.active()))\n"
+                           "now = now + visions.still_ms + 10\n"
+                           "print('idle ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()) .. ' ' .. shown)\n"
+                           "local scene = visions.scene()\n"
+                           "local floors, walls = 0, 0\n"
+                           "for i = 1, scene.cols * scene.rows do\n"
+                           "  if scene.floors[i] ~= nil then floors = floors + 1 end\n"
+                           "  if scene.walls_ne[i] ~= nil or scene.walls_nw[i] ~= nil then walls = walls + 1 end\n"
+                           "end\n"
+                           "print('scene ' .. scene.cols .. 'x' .. scene.rows .. ' ' .. floors .. ' ' .. walls .. ' ' ..\n"
+                           "  #scene.actors .. ' ' .. scene.actors[1].base .. ' ' ..\n"
+                           "  tostring(scene.actors[2] ~= nil and scene.actors[2].base))\n"
+                           "ctrl.on_draw(screen)\n"
+                           "local painted_scene, painted_person, painted_wall = 0, 0, 0\n"
+                           "for i = 1, #drawn do\n"
+                           "  if drawn[i] == 'floor_slab_a' or drawn[i] == 'floor_slab_c' then painted_scene = painted_scene + 1\n"
+                           "  elseif drawn[i]:find('^wall_') then painted_wall = painted_wall + 1\n"
+                           "  else painted_person = painted_person + 1 end\n"
+                           "end\n"
+                           "print('painted ' .. tostring(painted_scene > 0) .. ' ' .. tostring(painted_wall > 0) .. ' ' ..\n"
+                           "  painted_person .. ' ' .. tostring(scene.cam_x))\n"
+                           "local cam_x0, at0, walked = scene.cam_x, scene.actors[1].at, 0\n"
+                           "for i = 1, 14 do\n"
+                           "  now = now + 260\n"
+                           "  visions.tick(mini, nil)\n"
+                           "  ctrl.on_draw(screen)\n"
+                           "end\n"
+                           "walked = scene.actors[1].at - at0\n"
+                           "print('followed ' .. tostring(walked > 0) .. ' ' .. tostring(scene.cam_x ~= cam_x0) .. ' ' ..\n"
+                           "  tostring(frames > 0) .. ' ' .. tostring(whole))\n"
+                           "now = now + visions.duration_ms\n"
+                           "print('end ' .. tostring(visions.tick(mini, nil)) .. ' ' .. tostring(visions.active()) .. ' ' ..\n"
+                           "  closed .. ' ' .. changes)\n"
+                           "now = now + 1000\n"
+                           "print('rest ' .. tostring(visions.tick(mini, ctx)))\n"
+                           "now = now + visions.rest_ms\n"
+                           "mini.hour = 3\n"
+                           "print('hour ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
+                           "now = now + visions.duration_ms\n"
+                           "visions.tick(mini, nil)\n"
+                           "now = now + visions.rest_ms\n"
+                           "ctx.enemies = { { variant = 'skeleton_sword', r = 3, c = 5, alive = true, neutral = false } }\n"
+                           "mini.hour = 4\n"
+                           "print('danger ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
+                           "ctx.enemies = {}\n"
+                           "print('nodanger ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
+                           "local wild = visions.scene()\n"
+                           "print('wild ' .. tostring(wild ~= nil and wild.actors[1].base))\n"
+                           "now = now + visions.duration_ms\n"
+                           "visions.tick(mini, nil)\n"
+                           "now = now + visions.rest_ms\n"
+                           "mini.hour = 5\n"
+                           "mini.diary_view = true\n"
+                           "print('view ' .. tostring(visions.tick(mini, ctx)) .. ' ' .. tostring(visions.active()))\n"
+                           "mini.diary_view = false\n"
+                           "ctx.combat.hp = 0\n"
+                           "print('dead ' .. tostring(visions.tick(mini, ctx)))\n"
+                           "ctx.combat.hp = 6\n"
+                           "visions.new_run()\n"
+                           "print('newrun ' .. tostring(visions.active()))\n"
+                           "ui.control, ui.present, sys.time_ms = made, real_present, sys_time\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/visionprobe"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/visionprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/visionprobe/res/dialogues.txt"));
+  pump_captured(200, g_out, sizeof(g_out), "run visionprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "consts 60000 12000 40000 900 300"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "still false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle true true 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "scene 8x5 40 12 2 npc_"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "painted true true 2 "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "followed true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "end true false 1 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rest false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hour true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "danger false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nodanger true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wild npc_farmer"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "view false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dead false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "newrun false"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/visionprobe");
+  storage->remove("/apps/visionprobe/res/dialogues.txt");
+  storage->remove("/apps/visionprobe/res");
+  storage->remove("/apps/visionprobe/app.lua");
+  storage->remove("/apps/visionprobe/manifest.json");
+  storage->remove("/apps/visionprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+
+// **The storm carries the knight** (30/12/2026, the owner: *«Els pergamins poden fer coses. Transportar al jugador»*):
+// `combat.carry` resolves the walk of a tap to the nearest foot of a door of the room —breadth-first over the room
+// and never through a blocked cell—, starts the first step with the clock of the step shortened so the ride is quick,
+// and gives the clock of the walk back when the ride is over. The last cell of the path is the foot, which is the one
+// the entry opens the portal on.
+void test_the_dungeon_o_clock_the_scroll_of_storm_carries_the_knight(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  static const char kScript[] =
+      "local battle = require('battle')\n"
+      "local kWalk = { step_ms = 375, paints = 3 }\n"
+      "local walk = { moving = false }\n"
+      "local combat = { hp = 6, queue = {}, at = {} }\n"
+      "battle.install({ combat = combat, walk = walk, kWalk = kWalk, kAnim = 100,\n"
+      "  paint_partial = function() end, box_union = function(a, b) return a or b end,\n"
+      "  current_box = function() return { 0, 0, 10, 10 } end, update_texts = function() end,\n"
+      "  enemy_ai = { dir_to = function() return 'se' end },\n"
+      "  index_of = function(r, c) return (r - 1) * 6 + c end,\n"
+      "  cell_world = function(r, c) return (c - r) * 64, (c + r - 2) * 32 end,\n"
+      "  cache = { minimap_mark = function() end, page_has_damage = function() return false end },\n"
+      "  kMini = { dirty = false },\n"
+      "  ui = { idle = function() return true end, present = function() return true end },\n"
+      "  perf = { present_n = 0, call = function(k, fn, ...) return fn(...) end },\n"
+      "  kProbe = false, kFastMode = nil, view = function() return 500, 300, nil end,\n"
+      "  in_view = function() return true end })\n"
+      "local function idx(r, c) return (r - 1) * 6 + c end\n"
+      "local function room()\n"
+      "  local floor_at, room_at, portal_at, blocked = {}, {}, {}, {}\n"
+      "  for r = 1, 5 do for c = 1, 6 do\n"
+      "    floor_at[idx(r, c)] = 'floor_slab_c'\n"
+      "    room_at[idx(r, c)] = 1\n"
+      "  end end\n"
+      "  return { index_of = idx, floor_at = floor_at, room_at = room_at, portal_at = portal_at,\n"
+      "    blocked = blocked, protected_cells = {}, cols = 6, rows = 5, player_r = 4, player_c = 3 }\n"
+      "end\n"
+      "local ctx = room()\n"
+      "ctx.portal_at[idx(1, 6)] = { r = 1, c = 6, foot_r = 2, foot_c = 6, kind = 'door' }\n"
+      "ctx.portal_at[idx(5, 2)] = { r = 5, c = 2, foot_r = 5, foot_c = 5, kind = 'door' }\n"
+      "local ok = combat.carry(ctx)\n"
+      "print('carry ' .. tostring(ok) .. ' ' .. tostring(walk.moving) .. ' ' .. #walk.path .. ' ' ..\n"
+      "  walk.path[#walk.path].r .. ',' .. walk.path[#walk.path].c .. ' ' ..\n"
+      "  walk.path[1].r .. ',' .. walk.path[1].c .. ' ' .. tostring(kWalk.step_ms))\n"
+      "print('from ' .. walk.from_x .. ',' .. walk.from_y .. ' ' .. walk.to_x .. ',' .. walk.to_y .. ' ' ..\n"
+      "  tostring(walk.step_wide) .. ' ' .. tostring(walk.action))\n"
+      "print('again ' .. tostring(combat.carry(ctx)) .. ' ' .. tostring(walk.moving))\n"
+      "walk.moving = false\n"
+      "combat.update(1000)\n"
+      "print('done ' .. tostring(kWalk.step_ms))\n"
+      // a blocked cell is not crossed, and the ride ends on the foot of the door all the same
+      "walk.moving, walk.path = false, nil\n"
+      "local solid = room()\n"
+      "solid.portal_at[idx(5, 2)] = { r = 5, c = 2, foot_r = 5, foot_c = 5, kind = 'door' }\n"
+      "solid.blocked[idx(5, 3)] = true\n"
+      "print('solid ' .. tostring(combat.carry(solid)) .. ' ' .. #walk.path .. ' ' ..\n"
+      "  walk.path[1].r .. ',' .. walk.path[1].c .. ' ' .. walk.path[#walk.path].r .. ',' .. walk.path[#walk.path].c)\n"
+      "walk.moving = false\n"
+      "combat.update(2000)\n"
+      // no door in the room, and a knight already standing on the only foot of it
+      "walk.moving, walk.path = false, nil\n"
+      "print('nodoors ' .. tostring(combat.carry(room())))\n"
+      "local here = room()\n"
+      "here.portal_at[idx(5, 2)] = { r = 5, c = 2, foot_r = 4, foot_c = 3, kind = 'door' }\n"
+      "print('atfoot ' .. tostring(combat.carry(here)))\n"
+      "while true do sys.delay(20):await() end\n";
+  TEST_ASSERT_TRUE(add_app(storage, "carryprobe",
+                           "{\"title\":\"Carry probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           kScript));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/battle.lua",
+                                    "/apps/carryprobe/battle.lua"));
+  pump_captured(160, g_out, sizeof(g_out), "run carryprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "carry true true 3 5,5 5,3 70"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "from -64,160 -128,192 true walk"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again false true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "done 375"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "solid true 3 4,4 5,5"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nodoors false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "atfoot false"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/carryprobe");
+  storage->remove("/apps/carryprobe/manifest.json");
+  storage->remove("/apps/carryprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **A scroll of a vision used from the drawer** (30/12/2026, the owner: *«Els pergamins poden fer coses… fer-lo tenir
+// una visió. Cada manuscrit te un "use" i un "read"»*): the menu of the slot of the scroll of light carries `Read`
+// first and `Use` after it, the Use spends the scroll and the effect `vision` of `items.use` opens the vision on the
+// page that `settings.tick` runs of every turn.
+void test_the_dungeon_o_clock_a_scroll_used_from_the_drawer_opens_a_vision(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "visionuse",
+                           "{\"title\":\"Vision use probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local items = require('items')\n"
+                           "local settings = require('settings')\n"
+                           "local visions = require('visions')\n"
+                           "local sprites = require('sprites')\n"
+                           "sprites.setup({ thickness = 0 }, {}, function() end, '')\n"
+                           "items.new_run()\n"
+                           "items.load_save({ coins = '0', bag = 'spell_scroll_light', collected = '' })\n"
+                           "local caps = ui.caps()\n"
+                           "local W, H = caps.width, caps.height\n"
+                           "local margin, bw, bh, gap = 16, 84, 84, 8\n"
+                           "local line = ui.line_height(4) or 44\n"
+                           "local mini = { size = 224, x = W - margin - 224, y = H - margin - 224,\n"
+                           "  button_w = bw, button_h = bh, gap = gap, hint_lines = 3,\n"
+                           "  settings_view = false, open_settings = false, close_settings = false, swallow = false }\n"
+                           "local widgets = {}\n"
+                           "local function keep(w)\n"
+                           "  if w ~= nil then widgets[#widgets + 1] = w end\n"
+                           "  return w\n"
+                           "end\n"
+                           "local said = ''\n"
+                           "local ctx = { combat = { hp = 6, max_hp = 6 }, enemies = {}, player_r = 2, player_c = 2,\n"
+                           "  seed = 7, theme = 'castle', rows = 4, cols = 4, hour = 2, view_room = 1,\n"
+                           "  index_of = function(r, c) return (r - 1) * 4 + c end, floor_at = {}, room_at = {} }\n"
+                           "mini.item_ctx = function() return ctx end\n"
+                           "mini.item_changed = function(what) said = what end\n"
+                           "settings.main_button(keep, mini, W, margin, margin + line + gap, function() return true end)\n"
+                           "ui.present('du')\n"
+                           "local g = settings.grid_rect\n"
+                           "ui.tap(g.x + g.cell // 2, g.y + g.cell // 2)\n"
+                           "local im = settings.item_menu\n"
+                           "print('menu ' .. tostring(im ~= nil) .. ' ' .. tostring(im ~= nil and #im.items) .. ' ' ..\n"
+                           "  tostring(im ~= nil and im.items[1]) .. ' ' .. tostring(im ~= nil and im.items[2]) .. ' ' ..\n"
+                           "  tostring(im ~= nil and im.items[3]))\n"
+                           "local okey = im ~= nil and im.on_pick ~= nil\n"
+                           "if okey then im.on_pick(im, 2) end\n"
+                           "print('use ' .. tostring(okey) .. ' ' .. #items.bag() .. ' ' .. tostring(visions.active()))\n"
+                           "settings.tick(mini)\n"
+                           "print('played ' .. tostring(visions.active()) .. ' ' .. #items.bag() .. ' ' .. said)\n"
+                           "settings.tick(mini)\n"
+                           "print('stays ' .. tostring(visions.active()))\n"
+                           "visions.new_run()\n"
+                           "print('closed ' .. tostring(visions.active()))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/visionuse"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/visionuse/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/visionuse/res/dialogues.txt"));
+  pump_captured(240, g_out, sizeof(g_out), "run visionuse");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "menu true 3 Read Use Drop"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "use true 1 false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "played true 0 The scroll shows a vision of what happens elsewhere."),
+                               g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stays true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "closed false"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/visionuse");
+  storage->remove("/apps/visionuse/res/dialogues.txt");
+  storage->remove("/apps/visionuse/res");
+  storage->remove("/apps/visionuse/app.lua");
+  storage->remove("/apps/visionuse/manifest.json");
+  storage->remove("/apps/visionuse");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **A collected item is not part of the cached ground**: the view block keeps floors, rugs and props, and the
 // pickup is painted over it, so its cell is clean after walking away and after the room returns from its cache.
 void test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view(void) {
@@ -23240,7 +23878,7 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
   pump_captured(240, g_out, sizeof(g_out), "run dialogshop probe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "merchant true true true true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "root Ask news,Ask wares,Buy,Farewell,Sell"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "root Ask the news,Ask wares,Buy,Farewell,Sell"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buyopen true false merchant true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "buykept 30 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sellopen true true merchant true"), g_out);
@@ -23261,7 +23899,7 @@ void test_the_dungeon_o_clock_shop_dialogue_buttons(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Smith"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Keeper"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social open Farmer"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social options 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "social options 4"), g_out);
   close_any_app();
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/dialogshop");
   storage->remove("/apps/dialogshop/res/dialogues.txt");
@@ -23762,6 +24400,86 @@ void test_the_dungeon_o_clock_diary_is_the_book_of_the_run(void) {
                            "print('known ' .. tostring(diary.save_line():find('known=r16i9', 1, true) ~= nil))\n"
                            "diary.load_save({ diary = '', known = 'r16i9' })\n"
                            "print('reknown ' .. tostring(diary.knows(bob)))\n"
+                           // **The missions of the run in the book** (30/12/2026, the owner: *«Crea sección nueva al
+                           // diario, la lista de misiones (marcadas como completadas o no), el pas actual i els passos
+                           // que queden para completarla»*): the mark of done or not, the step the mission is on and
+                           // the steps left, and the tab in the shape of the book.
+                           "local items = require('items')\n"
+                           "local missions = require('missions')\n"
+                           "items.new_run()\n"
+                           "missions.new_run()\n"
+                           "local world = { start = 1, rooms = {\n"
+                           "  [1] = { id = 1, role = 'tavern', name = 'tavern', w = 8, h = 8,\n"
+                           "    door_list = { { to_room = 2 } } },\n"
+                           "  [2] = { id = 2, role = 'kitchen', name = 'cellar', w = 8, h = 8,\n"
+                           "    door_list = { { to_room = 1 } } } } }\n"
+                           "local m = missions.enter_world(world, 7, 'surface')\n"
+                           "local function page_text()\n"
+                           "  local pages = diary.mission_pages(508, 360, 900)\n"
+                           "  local out = {}\n"
+                           "  for p = 1, #pages do\n"
+                           "    for i = 1, #pages[p] do out[#out + 1] = pages[p][i].text end\n"
+                           "  end\n"
+                           "  return table.concat(out, ' | ')\n"
+                           "end\n"
+                           "print('missions ' .. #missions.list() .. ' ' .. m.title .. ' ' .. m.state)\n"
+                           "print('offered ' .. page_text())\n"
+                           "items.give(m.needs_item)\n"
+                           "missions.give(m.id)\n"
+                           "print('given ' .. page_text())\n"
+                           "m.state = 'done'\n"
+                           "print('done ' .. page_text())\n"
+                           "m.state = 'given'\n"
+                           "diary.mode, diary.day = 'missions', 3\n"
+                           "local shape = diary.shape()\n"
+                           "diary.mode = 'day'\n"
+                           "diary.restore(shape)\n"
+                           "print('tab ' .. diary.mode .. ' ' .. shape)\n"
+                           "local mini = { button_w = 84, button_h = 84, gap = 8, close_diary = false }\n"
+                           "local kept = {}\n"
+                           "diary.open(mini, 540, 892, 16, function(w) kept[#kept + 1] = w end, function() end,\n"
+                           "  'du', function() end, function() end, true, false, {})\n"
+                           "local keys, texts = {}, {}\n"
+                           "for i = 1, #kept do\n"
+                           "  if type(kept[i].title) == 'string' and kept[i].title ~= '' then\n"
+                           "    keys[#keys + 1] = kept[i].title\n"
+                           "  end\n"
+                           "  if type(kept[i].text) == 'string' and kept[i].text ~= '' then\n"
+                           "    texts[#texts + 1] = kept[i].text\n"
+                           "  end\n"
+                           "end\n"
+                           "print('book ' .. table.concat(keys, ',') .. ' ' .. table.concat(texts, ' | '))\n"
+                           // **A book opens as a book of pages** (30/12/2026, the owner: *«Els llibres es poden llegir
+                           // (al fer "read" es va a una pantalla amb aspecte de llibre i es poden passar pàgines)»*):
+                           // the title of the book, the passages of the book, no bookmark of the diary over it and
+                           // the paginator of the system at the foot.
+                           "local books = require('books')\n"
+                           "local bk = books.pages('book_chronicle', 5)\n"
+                           "print('bookopen ' .. tostring(diary.open_book(bk)) .. ' ' .. diary.mode .. ' ' .. bk.title ..\n"
+                           "  ' ' .. #bk.pages)\n"
+                           "local kept2 = {}\n"
+                           "diary.open(mini, 540, 892, 16, function(w) kept2[#kept2 + 1] = w end, function() end,\n"
+                           "  'du', function() end, function() end, true, false, {})\n"
+                           "local title2, sent2, marks, pager, numbered = '', false, 0, '', false\n"
+                           "for i = 1, #kept2 do\n"
+                           "  local w = kept2[i]\n"
+                           "  if type(w.title) == 'string' then\n"
+                           "    if w.title == bk.title then title2 = w.title end\n"
+                           "    if w.title == 'Index' or w.title == 'Calendar' or w.title == 'Missions' then\n"
+                           "      marks = marks + 1\n"
+                           "    end\n"
+                           "  end\n"
+                           "  if type(w.text) == 'string' then\n"
+                           "    if w.text == bk.title then title2 = bk.title end\n"
+                           "    if w.text == 'Page 1 of 5' then numbered = true end\n"
+                           "    if w.text:find(bk.pages[1], 1, true) then sent2 = true end\n"
+                           "  end\n"
+                           "  if type(w.pages) == 'number' then pager = tostring(w.pages) .. '/' .. tostring(w.current) end\n"
+                           "end\n"
+                           "print('bookpage ' .. title2 .. ' ' .. tostring(sent2) .. ' ' .. marks .. ' ' .. pager ..\n"
+                           "  ' ' .. tostring(numbered))\n"
+                           "diary.close(mini, function() end, function() end, function() end, function() end)\n"
+                           "print('bookclosed ' .. diary.mode .. ' ' .. tostring(diary.book == nil))\n"
                            "while true do sys.delay(20):await() end\n"));
   TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/diaryprobe"),
                            "every Lua module of the app must be on the disk");
@@ -23781,6 +24499,26 @@ void test_the_dungeon_o_clock_diary_is_the_book_of_the_run(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "met true false true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "known true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reknown true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "missions 1 The Rope of the Sign offered"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "offered The Rope of the Sign is not done. | Now: Bring the Rope coil to the tavern keeper. | "
+                    "- Ask the tavern keeper for the Iron key. | - Find the chest in the cellar. | "
+                    "- Open the chest with the Iron key."),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "given The Rope of the Sign is not done. | Now: Find the chest in the cellar. | "
+                    "- Open the chest with the Iron key."),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "done The Rope of the Sign is done. | Nothing is left to do."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tab missions missions|3|1||"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "book Index,Calendar,Missions Diary | Missions | The Rope of the Sign is not done. | "
+                    "Now: Find the chest in the cellar. | - Open the chest with the Iron key."),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bookopen true book The Abbey Chronicle "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bookpage The Abbey Chronicle true 0 5/1 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bookclosed day true"), g_out);
   close_any_app();
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/diaryprobe");
   storage->remove("/apps/diaryprobe/app.lua");
@@ -24216,7 +24954,7 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
   pump_captured(200, g_out, sizeof(g_out), "run dialogprobe");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "titles Farmer Merchant nil"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmroot The market opens at Terce. 3 Ask crops Ask road"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmroot The market opens at Terce. 4 Ask crops Ask road"), g_out);
   // **Many patterns for the same person** (26/12/2026, the owner: *«more phrases, especially of presentation, which
   // seems to be only one ... I want unique conversations and many patterns so as not to fall into repetition»*): the
   // number of a person chooses among the texts of his trade, the ways he introduces himself and the ways of a good
@@ -24228,7 +24966,7 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "hello A good day to you, sir knight. | Good morrow to you."), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "voice true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "crops Wheat and apples, if the weather holds. 1 Farewell"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmstory The furrows were disturbed before dawn. 3 Follow tracks"),
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "farmstory The furrows were disturbed before dawn. 4 Follow tracks"),
                                g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "track Small prints circle the old scarecrow post. 3 Ask the prints"),
                                g_out);
@@ -24236,7 +24974,7 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "talks true false false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "noplace false false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "village true false true true false"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "market The stalls are quiet before the bells. 3 Ask caravan"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "market The stalls are quiet before the bells. 4 Ask caravan"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "places 8 clearing,forge,gate,hearth,market,well,workshop,yard"),
                                g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "script true true false"), g_out);
@@ -24257,6 +24995,87 @@ void test_the_dungeon_o_clock_dialogues_come_from_the_text_file(void) {
 // **The map generator opens the story places of a room**: the farm carries the field, the well, the workshop
 // and the yard, the forest the field and the clearing, and every one of them sits on a free floor cell of
 // the generated room instead of only existing as a line of the dialogue file.
+// **The news of the day is asked of any person**: every conversation carries the answer, built from the day, the
+// hour and the task in hand, and the branch of the work names the giver of the mission and his room. A person with
+// no line of the hour still answers it.
+void test_the_dungeon_o_clock_any_person_gives_the_news_of_the_day(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL + 4320000));
+  TEST_ASSERT_TRUE(add_app(storage, "newsprobe",
+                           "{\"title\":\"News probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local dialogue = require('dialogue')\n"
+                           "local items = require('items')\n"
+                           "local missions = require('missions')\n"
+                           "local diary = require('diary')\n"
+                           "local minimap = require('minimap')\n"
+                           "items.new_run()\n"
+                           "missions.new_run()\n"
+                           "diary.new_run()\n"
+                           "minimap.day_hours = 3\n"
+                           "diary.mini = { hour = 4, day_at = time.now_ms() - 2 * 3 * 60 * 60 * 1000 - 1000 }\n"
+                           "local world = { start = 1, rooms = {\n"
+                           "  [1] = { id = 1, role = 'tavern', name = 'tavern', w = 8, h = 8,\n"
+                           "    door_list = { { to_room = 2 } } },\n"
+                           "  [2] = { id = 2, role = 'kitchen', name = 'cellar', w = 8, h = 8,\n"
+                           "    door_list = { { to_room = 1 } } } } }\n"
+                           "local m = missions.enter_world(world, 7, 'surface')\n"
+                           "local ctx = { hour = 6, theme = 'farm', areas = { places = {} } }\n"
+                           "local root = dialogue.root('farmer', ctx, 1)\n"
+                           "local labels = {}\n"
+                           "for i = 1, #root.options do labels[#labels + 1] = root.options[i].label end\n"
+                           "print('keys ' .. #root.options .. ' ' .. table.concat(labels, ','))\n"
+                           "local news = root.options[#root.options - 1]\n"
+                           "print('news ' .. news.label .. ' ' .. news.next.text)\n"
+                           "print('branches ' .. #news.next.options .. ' ' .. news.next.options[1].label .. ' ' ..\n"
+                           "  news.next.options[2].label .. ' ' .. news.next.options[3].label)\n"
+                           "local work = news.next.options[1].next\n"
+                           "print('work ' .. tostring(m.giver_kind ~= nil and\n"
+                           "  work.text:find(m.giver_kind:gsub('_', ' '), 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(m.giver_name ~= nil and work.text:find(m.giver_name, 1, true) ~= nil) .. ' ' ..\n"
+                           "  #work.options)\n"
+                           "local road = news.next.options[2].next\n"
+                           "print('road ' .. #road.options .. ' ' .. tostring(#road.text > 10))\n"
+                           "local quiet = dialogue.root('farmer', { hour = 5, theme = 'forest', areas = { places = {} } }, 1)\n"
+                           "print('quiet ' .. #quiet.options .. ' ' .. quiet.options[1].label)\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/newsprobe"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/newsprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/newsprobe/res/dialogues.txt"));
+  pump_captured(200, g_out, sizeof(g_out), "run newsprobe probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keys 4 Ask crops,Ask road,Ask the news,Farewell"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "news Ask the news It is the third day of autumn, and None has struck."), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "branches 3 Ask of the work Ask of the road Farewell"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "work true true 2"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "road 2 true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "quiet 2 Ask the news"), g_out);
+  close_any_app();
+  storage->remove("/apps/newsprobe/res/dialogues.txt");
+  storage->remove("/apps/newsprobe/res");
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/newsprobe");
+  storage->remove("/apps/newsprobe/app.lua");
+  storage->remove("/apps/newsprobe/manifest.json");
+  storage->remove("/apps/newsprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 void test_the_dungeon_o_clock_story_places_are_generated(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
@@ -24364,7 +25183,7 @@ void test_the_dungeon_o_clock_social_story_dialogue_uses_places(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social open Farmer"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social say The furrows were disturbed before dawn."),
                                g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social options 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social options 4"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pick1 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social pick Follow tracks"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] social say Small prints circle the old scarecrow post."),
@@ -41312,9 +42131,15 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_difficulty_changes_the_generators);
   RUN_TEST(test_the_dungeon_o_clock_items_coins_drawer_and_shops);
   RUN_TEST(test_the_dungeon_o_clock_dialogues_come_from_the_text_file);
+  RUN_TEST(test_the_dungeon_o_clock_any_person_gives_the_news_of_the_day);
   RUN_TEST(test_the_dungeon_o_clock_story_places_are_generated);
   RUN_TEST(test_the_dungeon_o_clock_social_story_dialogue_uses_places);
   RUN_TEST(test_the_dungeon_o_clock_items_floor_pickups_and_collection);
+  RUN_TEST(test_the_dungeon_o_clock_manuscripts_books_and_the_pickup_ring);
+  RUN_TEST(test_the_dungeon_o_clock_prisoners_are_freed_and_live_in_the_garden);
+  RUN_TEST(test_the_dungeon_o_clock_visions_come_and_go);
+  RUN_TEST(test_the_dungeon_o_clock_the_scroll_of_storm_carries_the_knight);
+  RUN_TEST(test_the_dungeon_o_clock_a_scroll_used_from_the_drawer_opens_a_vision);
   RUN_TEST(test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view);
   RUN_TEST(test_the_dungeon_o_clock_caches_a_view_per_camera_and_a_minimap_ground);
   RUN_TEST(test_the_dungeon_o_clock_combat_queue_paints_and_order);

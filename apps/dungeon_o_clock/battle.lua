@@ -215,6 +215,96 @@ function M.install(e)
   end
   combat.update = function(now)
     combat.queue_run(now)
+    combat.carry_tick()
+  end
+
+  -- **The storm carries the knight** (30/12/2026, the owner: *«Els pergamins poden fer coses. Transportar al jugador»*):
+  -- the scroll starts the same walk of a tap to the nearest door or stair of the room, one step after another with
+  -- the clock of the step shortened, and the room takes him when the last step lands on it. The first step is set up
+  -- here as the entry sets up a tap; the steps after it are the entry's own. The walk of the knight takes its clock
+  -- back as soon as the ride is over.
+  local kCarryStepMs = 70
+  combat.carrying = nil
+  combat.carry_ms = nil
+  local function carry_path(ctx, goal, start)
+    local index_of, floor_at, cols, rows = ctx.index_of, ctx.floor_at, ctx.cols, ctx.rows
+    if index_of == nil or floor_at == nil or cols == nil or rows == nil then return nil end
+    local goal_idx = index_of(goal.r, goal.c)
+    local prev, seen, queue, head = {}, { [start] = true }, { start }, 1
+    local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+    while head <= #queue do
+      local at = queue[head]
+      head = head + 1
+      if at == goal_idx then break end
+      local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
+      for i = 1, 4 do
+        local nr, nc = r + dirs[i][1], c + dirs[i][2]
+        if nr >= 1 and nr <= rows and nc >= 1 and nc <= cols then
+          local n = index_of(nr, nc)
+          if not seen[n] and floor_at[n] ~= nil and not (ctx.blocked ~= nil and ctx.blocked[n]) and
+             not (ctx.protected_cells ~= nil and ctx.protected_cells[n]) and
+             (n == goal_idx or ctx.portal_at == nil or ctx.portal_at[n] == nil) and
+             (ctx.room_at == nil or ctx.room_at[n] == ctx.room_at[start]) then
+            seen[n] = true
+            prev[n] = at
+            queue[#queue + 1] = n
+          end
+        end
+      end
+    end
+    if prev[goal_idx] == nil then return nil end
+    local cells, at = {}, goal_idx
+    while at ~= nil and at ~= start do
+      local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
+      table.insert(cells, 1, { r = r, c = c })
+      at = prev[at]
+    end
+    if #cells == 0 then return nil end
+    return cells
+  end
+  combat.carry = function(ctx)
+    if ctx == nil or walk.moving or ctx.portal_at == nil or ctx.index_of == nil then return false end
+    local pr, pc = ctx.player_r, ctx.player_c
+    if pr == nil or pc == nil then return false end
+    local start = ctx.index_of(pr, pc)
+    local here = ctx.room_at ~= nil and ctx.room_at[start] or nil
+    local best, bestd = nil, nil
+    for _, p in pairs(ctx.portal_at) do
+      if p.foot_r ~= nil and p.foot_c ~= nil and not (p.foot_r == pr and p.foot_c == pc) then
+        local fi = ctx.index_of(p.foot_r, p.foot_c)
+        if ctx.room_at == nil or here == nil or ctx.room_at[fi] == here then
+          local d = math.abs(p.foot_r - pr) + math.abs(p.foot_c - pc)
+          if bestd == nil or d < bestd then best, bestd = { r = p.foot_r, c = p.foot_c }, d end
+        end
+      end
+    end
+    if best == nil then return false end
+    local path = carry_path(ctx, best, start)
+    if path == nil then return false end
+    local to = path[1]
+    walk.path, walk.index, walk.moving = path, 1, true
+    walk.from_x, walk.from_y = cell_world(pr, pc)
+    walk.to_x, walk.to_y = cell_world(to.r, to.c)
+    walk.step_start = sys.time_ms()
+    walk.step_t0 = kProbe and walk.step_start or nil
+    walk.step_p0 = perf.present_n
+    walk.paint = 0
+    walk.action = 'walk'
+    walk.step_wide = true
+    walk.shown_box = current_box()
+    if combat.carrying == nil then
+      combat.carrying = true
+      combat.carry_ms = kWalk.step_ms
+      kWalk.step_ms = kCarryStepMs
+    end
+    return true
+  end
+  combat.carry_tick = function()
+    if combat.carrying and not walk.moving then
+      combat.carrying = nil
+      if combat.carry_ms ~= nil then kWalk.step_ms = combat.carry_ms end
+      combat.carry_ms = nil
+    end
   end
 end
 

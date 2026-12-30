@@ -804,7 +804,9 @@ local function the_field(args, key)
 end
 
 local android = require('android')
-local android_tools = android.tools(to_the_glass)
+-- **The flag of the stop goes to the tools too**: the wait of `android_open` is up to eight seconds and ends on the
+-- next tick of the page when the person stopped the model (docs/30).
+local android_tools = android.tools(to_the_glass, function() return llm_stop end)
 
 -- **The tools**: what each one is worth to the model, the schema of its arguments, and what it does. The words of a
 -- description are the ones a search of the model looks for, so they say what the tool touches: a file, a folder, the

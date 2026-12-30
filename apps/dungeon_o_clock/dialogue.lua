@@ -2,6 +2,11 @@
 
 local M = {}
 
+-- **The news is asked of any person** (`news.lua`): the answers are built when the person is spoken to, from the
+-- day, the hour and the task in hand, so the option is placed here and not written out in the text file.
+local news_ok, kNews = pcall(require, 'news')
+if not news_ok then kNews = nil end
+
 local kRoots = { '/res/dialogues.txt', '/sd/data/dungeon_o_clock/dialogues.txt' }
 
 local places = {}
@@ -125,7 +130,12 @@ local function parse(text)
     end
   end
   while #stack > 0 do close_block() end
-  local function build(sp, resolved, name)
+  local build
+  local function option_of(sp, resolved, opt)
+    if opt.target == 'news' then return { label = opt.label, news = true } end
+    return { label = opt.label, next = build(sp, resolved, opt.target) }
+  end
+  build = function(sp, resolved, name)
     if name == nil or name == '' or name == 'end' then return nil end
     if resolved[name] ~= nil then return resolved[name] end
     local raw = sp.nodes[name]
@@ -133,8 +143,7 @@ local function parse(text)
     local node = { text = raw.text or '', texts = raw.texts, options = {} }
     resolved[name] = node
     for i = 1, #raw.options do
-      local opt = raw.options[i]
-      node.options[#node.options + 1] = { label = opt.label, next = build(sp, resolved, opt.target) }
+      node.options[#node.options + 1] = option_of(sp, resolved, raw.options[i])
     end
     return node
   end
@@ -146,12 +155,16 @@ local function parse(text)
       local entry = sp.entries[i]
       local node = { text = entry.text or sp.say or '', texts = entry.texts, options = {} }
       for j = 1, #entry.options do
-        local opt = entry.options[j]
-        node.options[#node.options + 1] = { label = opt.label, next = build(sp, resolved, opt.target) }
+        node.options[#node.options + 1] = option_of(sp, resolved, entry.options[j])
       end
       if #node.options == 0 then node.options[1] = { label = 'Farewell' } end
+      -- **The table of the file is let go once the tree is built** (30/12/2026): the words are the ones of the
+      -- built nodes and the options of the entry are no longer read, so keeping both copies of every entry and
+      -- every node spent a third of the arena on the Paper for nothing (`mem lua`, 2 MB on the 4 MB of that board).
+      entry.options, entry.text, entry.texts = nil, nil, nil
       sp.tree[#sp.tree + 1] = { spec = entry, node = node }
     end
+    sp.entries, sp.nodes = nil, nil
   end
 end
 
@@ -235,13 +248,50 @@ function M.talks_at(kind, hour, ctx)
   return false
 end
 
+-- **The option of the news**, with its branch built now: nil when the app carries no `news.lua`, so a dialogue
+-- still opens without an answer it cannot give.
+function M.news_option(kind, ctx, pick)
+  if kNews == nil or kNews.node == nil then return nil end
+  local node = kNews.node(kind, ctx, pick)
+  if node == nil then return nil end
+  return { label = kNews.label or 'Ask the news', next = node }
+end
+
+-- **Every conversation may be asked the news**: the option is put before the farewell, or where the text file
+-- marks it with `-> news`, and its branch is built for the person and the hour being spoken to.
+local function with_news(kind, ctx, pick, node)
+  if node == nil then return nil end
+  local out, farewell, placed = {}, nil, false
+  local opts = node.options or {}
+  for i = 1, #opts do
+    local opt = opts[i]
+    if opt.news then
+      local live = M.news_option(kind, ctx, pick)
+      if live ~= nil then
+        out[#out + 1], placed = live, true
+      end
+    elseif opt.next == nil and i == #opts then
+      farewell = opt
+    else
+      out[#out + 1] = opt
+    end
+  end
+  if not placed then
+    local live = M.news_option(kind, ctx, pick)
+    if live ~= nil then out[#out + 1] = live end
+  end
+  if farewell ~= nil then out[#out + 1] = farewell end
+  return { text = node.text, options = out }
+end
+
 function M.root(kind, ctx, pick)
   local sp = speakers[alias(kind)]
   if sp == nil then return nil end
   local hour = (ctx ~= nil) and ctx.hour or nil
   local function said(node)
     if node == nil then return nil end
-    return { text = one_of(node.texts, pick) or node.text, options = node.options }
+    return with_news(kind, ctx, pick,
+                     { text = one_of(node.texts, pick) or node.text, options = node.options })
   end
   if #sp.tree > 0 then
     if ctx == nil then return said(sp.tree[1].node) end
@@ -251,7 +301,11 @@ function M.root(kind, ctx, pick)
   end
   local line = one_of(sp.says, pick) or sp.say
   if line ~= nil and line ~= '' then
-    return { text = line, options = { { label = 'Farewell' } } }
+    local options = {}
+    local news = M.news_option(kind, ctx, pick)
+    if news ~= nil then options[#options + 1] = news end
+    options[#options + 1] = { label = 'Farewell' }
+    return { text = line, options = options }
   end
   return nil
 end
