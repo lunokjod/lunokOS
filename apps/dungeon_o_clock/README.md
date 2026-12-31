@@ -633,7 +633,8 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   the steps left to do (`- Open the chest with the Iron key.`), all of them from `missions.steps` —the good the giver
   asks for, the key out of his hand, the chest of its room and its lock—, wrapped and paged as the entries of a day
   are (`diary.mission_pages`, the paginator of the system at the foot and the swipe turning the pages of the
-  missions); a mission with nothing left says `Nothing is left to do.` and a run with no mission yet says so. The
+  missions); a mission with nothing left says `Nothing is left to do.`, one known only by its saved state says
+  `Walk into its room to see what is asked.` unless it is already done, and a run with no mission yet says so. The
   back key goes back from any of the three to the page, and from the page to the game. **The game writes the book as the run goes**: the room a knight walks into
   for the first time (`diary.place`, once per room and once per run), the first room of a new run as the opening line
   («The journey begins in the …»), the mission giver and the shopkeepers spoken with (`script.social.open`, once a
@@ -689,16 +690,26 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
 - **The gaol of the run** (30/12/2026, the owner: *«Que els presoners es puguin alliberar i marxin corrents per
   fugir de la sala a la porta mes propera. Cada presoner alliberat es trobarà als jardins del castell»*): the
   conversation with a prisoner of the cells carries the reply **Break his chains** (`gaol.lua`, `gaol.option` and
-  `gaol.free`), the man is given the name he keeps from then on, and the flight of a fugitive takes him to the
-  nearest door of the room through `script.step`; the hour does not bring him back (`script.hour` keeps a freed
-  man out of his cell for good) and the record of the room read again (`gaol.mark`) keeps him out of it. **The
-  garden of the castle holds him** (`script.spawn`): the freed men walk there with their names, the story of the
-  garden (`free_garden` in `res/dialogues.txt`) is his, and the gaol keeps the names in the `freed=` line of the
-  save with the hour and the place of the freeing. **He tells what happened to him** (30/12/2026, the owner: *«que
-  no tingui rutines ok, però si que vull que expliqui el que li ha passat»*): the conversation of a man already set
-  free carries **What happened to you?** (`gaol.story`), three replies of a chain —the place the chains were in
-  (`gaol.where_of`, the theme of the room he was freed in), the hour the knight broke them (`minimap.hours`) and
-  the run to the door and the garden—, drawn by his name so two freed men do not tell it the same way.
+  `gaol.free`), the man is given the name he keeps from then on, and the road of the freed runs **room by room and
+  in real time** (`31/12/2026`, the owner: *«els Presoners alliberats van del lloc on estàn al jardí del castell.
+  Poden atravessar sales, i ho fan a temps real mentre el joc avança, si el jugador es queda quiet podrà tenir la
+  visió de com arriben a destí. Si durant una visió es toca la pantalla la visió desapareix.»*): `gaol.free`
+  draws a route of doors from the room of the chains to the castle garden (`gaol.route_to`), `gaol.tick` moves
+  the man every `gaol.room_ms` (12 s) from one room of the route to the next —in the room the knight stands in he
+  is a live prisoner who walks out by the door through `script.step` and `travel.move_to_room`, and in a room the
+  knight is not in his record moves to the record of the next room (`levels`) or is put on a landing cell of the
+  door—, and `gaol.entered` keeps the step of the road when he crosses a door of the knight's room. The hour does
+  not bring him back (`script.hour` keeps a freed man out of his cell for good) and the record of the room read
+  again (`gaol.mark`) keeps him out of it while showing him where his road is now. **The garden of the castle
+  holds him** (`script.spawn` with `gaol.at_garden`): the freed men whose road has arrived walk there with their
+  names, the story of the garden (`free_garden` in `res/dialogues.txt`) is his, and the gaol keeps the names in
+  the `freed=` line of the save with the hour, the place of the freeing and, for a man on the road, his seed,
+  step, route, arrival and whether the arrival vision was already shown. **He tells what happened to him**
+  (30/12/2026, the owner: *«que no tingui rutines ok, però si que vull que expliqui el que li ha passat»*): the
+  conversation of a man already set free carries **What happened to you?** (`gaol.story`), three replies of a
+  chain —the place the chains were in (`gaol.where_of`, the theme of the room he was freed in), the hour the
+  knight broke them (`minimap.hours`) and the run to the door and the garden—, drawn by his name so two freed men
+  do not tell it the same way.
 - **The visions** (30/12/2026, the owner: *«Que son les visions? escenes animátiques a les localitzacions del joc
   on el jugador no es present. Suceeixen dialegs, personatges movent-se entre sales. Lluites...»*, *«També sales
   d'altres nivells o de les catacumbes»*, *«de diferents tipus, normalment un event rellevant a l'historia de la
@@ -716,7 +727,10 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   three (`make_plan`): a **talk** (`plan_talk`) of two of its people, with the bubbles of their `dialogues.txt`
   entries (`kDialogue.root`) and the news of the day (`kNews.node`); a **crossing** (`plan_cross`) of one of them
   who goes out by a door, and the room of the other side —also a room of the run— comes behind him; or a
-  **fight** (`plan_fight`) of two of its beasts, that strike and take the blow in turns. **A vision of the bell is
+  **fight** (`plan_fight`) of two of its beasts, that strike and take the blow in turns. **An arrival of a freed
+  man** (`plan_arrival`, `garden_place`) is the first scene when one has just reached the castle garden: the man
+  walks in by the garden door of the room he came from to the middle of the garden, saying `I came out by the
+  door and walked here.`, and `gaol.told` marks the arrival shown. **A vision of the bell is
   a change of routine** (`plan_routine`): a person of a room the knight is not in who takes the task of the hour
   and leaves the one of before (`script.act` between the two hours) —out to the fields, home, to pray, to
   sleep— and walks for it inside the room or towards its door, with the words in the bubble (`kRoutineWord`).
@@ -725,8 +739,9 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   in hand in his room, with his hour and the step the mission is on (`missions.steps`). The camera walks after
   the first figure and stays inside the room; the bubble of a talk is a box of paper ruled in ink at the foot of
   the panel, the words at scale 4 (`ui.text_width` breaks the lines) under the name of the speaker, and the place
-  has its name written at the head. It lasts twelve seconds (`visions.duration_ms`), takes no tap
-  (`mini.swallow`), comes no closer than forty seconds of the last one (`visions.rest_ms`) and comes not at all
+  has its name written at the head. It lasts twelve seconds (`visions.duration_ms`), **a tap on the screen during
+  the vision closes it** (`mini.swallow` is false in that frame, `visions.tick` calls `close` and the room comes
+  back) (`31/12/2026`), comes no closer than forty seconds of the last one (`visions.rest_ms`) and comes not at all
   with a monster within five cells, from a view of the map, the settings or the diary, with the knight dead or a
   fight running. **The scene is a panel and not the whole glass**: a `du` of seven eighths of the page goes up as
   a `gc16` (docs/50), so the control of 508 x 720 px keeps a third of the page clear and the frames of the vision
@@ -811,14 +826,14 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   with zero coins, an empty drawer and the three default purses; **New game** clears the purse, drawer, collected
   pickups and resets the purses.
 - **Missions and the map.** Each surface dungeon generates one deterministic mission from its plan and seed
-  (`missions.lua`, described under *The mission generator*). An existing NPC in a reachable room is the giver;
-  while the mission is offered or given and that NPC is awake, its talk bubble stays visible even outside its
+  (`missions.lua`, described under *The mission generator*). An existing NPC in a reachable room is the giver,
+  and when the room holds several people of that kind the one on the first cell is the keeper of the mission —
+  the only one with the `?` and the option — while the others only talk; while the mission is offered or given and that NPC is awake, its talk bubble stays visible even outside its
   usual dialogue window, and the dialogue gains an `Ask for the chest key` (or `Ask about the task` / `Ask for
   the key again`) option before `Farewell` and, on a shopkeeper, before `Buy` and `Sell`. Choosing it hands over
   the mission key if the drawer has room; a story with a `needs_item` first asks the player to bring that item
-  (`Bring me <item> first.`) and consumes it when the key changes hands; a full drawer leaves the mission offered
-  and says so in the reply. The story text of the mission (its title, ask, give, remind and open lines) rides in
-  those replies, so the mission tells a small tale about the giver's room and the item it wants. The target room
+  (`Bring me <item> first.`) and consumes it when the key changes hands — a full drawer with the good in it still makes the exchange, because the good leaves its slot. The story text of the mission (its title, ask, give, remind and open lines) rides in
+  those replies, shown whole by the social sheet sized to the reply node, so the mission tells a small tale about the giver's room and the item it wants. The target room
   holds a `chest` cell object placed on a free floor cell, drawn dynamically so the cached ground
   never keeps it. **The key is read in the drawer**: it is a quest item, so it can be neither dropped nor sold,
   and it carries `use = 'quest'` and the name of its chest's room — tapping its cell opens the menu with `Use`,
@@ -826,10 +841,26 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   loaded in the catacombs asks the surface world for the mission again (`missions.restore_key`) and registers
   the key with its room before the drawings of the room are made. Walking onto the chest without the key says it
   is locked; with the key it consumes the key, opens the chest, grants its reward (coins or a catalogue item,
-  depending on the story) and marks the mission done; the chest open line adds the story's `open` sentence. A
-  chest whose item reward cannot fit in the drawer stays closed until space is free. Mission state and chest
+  depending on the story) and marks the mission done; the chest open line adds the story's `open` sentence. The
+  key leaves the drawer before the reward enters it, so an item reward always finds its slot. Mission state and chest
   cell are saved in `game.txt` as the optional
   `missions=seed:state,r,c;...` line; old saves without it generate a fresh mission when their room is built.
+- **The people who cross the doors** (31/12/2026, the owner: *«Els NPC amigables poden canviar d'habitació durant el
+  joc»*): a friendly (neutral, non-monster, walking) character of the room can take a *travel goal* to a
+  neighbouring room the run already knows (`levels` keeps its record). He walks to the door that opens onto that
+  room and, at the portal cell, leaves the room: `travel.move_to_room` puts his record (`enemy.record`) into the
+  target room record at a free landing cell of its door (the band the room decorator reserves, not the portal or
+  its foot) and marks him `moved_to`; `script.step` hides him at the door and the entry file takes the crossed
+  ones out of the room list with `script.take_crossed`. The trip is saved with the run (`levels.txt`), so the room
+  of the other side holds the person when the knight walks in. **Who travels**: at a turn of the hour
+  (`script.hour(..., true)` → `travel.plan`), in a peaceful room up to two armed soldiers (`town_guard`,
+  `castle_knight`) march to a neighbouring room whose record has a living monster; a room in conflict
+  (`travel.incoming`, called by `script.populate`) calls the armed neighbours of its doors (up to two) into its own
+  landing cells; and at some turns one other person of a peaceful room (not a sentry, not a shopkeeper, not the
+  giver of a mission still offered, which `travel.pinned` keeps at his post) takes an errand to a safe neighbour,
+  preferring a theme of his trade, or visits any safe neighbour. There is no other event: a person already
+  travelling, fleeing, hiding (`gone_hour`), sleeping (`visible` false) or an enemy of the knight is not sent, and
+  a room already in conflict keeps its people there.
 - **The card of the person** (26/12/2026, the owner: *«s'ha de mostrar una imatge del interlocutor... a l'esquerra a
   dalt, al costat el nom i a la linia seguent la professió»*): the dialogue opens with a **card** at the head of the
   sheet — the **portrait** of the kind of person (`/res/npc_<kind>.png`, a picture of 16 greys of `96 x 128 px`,
@@ -845,9 +876,8 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   (`dungeon_o_clock.lua`) runs `respect_tick`, `combat.update`, `update_walk`, `auto_attack` and the bell of the hour
   only when `social.is_open()` is false, so the knight, the people of the room and the office stand still until the
   conversation ends.
-- **The social panel.** **Tapping a person's bubble opens a dialogue with a menu of answers**: a full-width bottom sheet with the card of the person, the NPC's line wrapped in up to three
-  lines and one `ui.button` of 83 px (9 mm, docs/93) per reply from the dialogue files of `res/dialogues.txt`
-  (`dialogue.lua`). A reply with a next node replaces the line and its keys with the NPC's answer, and a reply
+- **The social panel.** **Tapping a person's bubble opens a dialogue with a menu of answers**: a full-width bottom sheet with the card of the person, the NPC's line wrapped to the lines the screen holds for the node in front —its keys and its whole text, never taller than the screen— and one `ui.button` of 83 px (9 mm, docs/93) per reply from the dialogue files of `res/dialogues.txt`
+  (`dialogue.lua`). A reply with a next node replaces the line and its keys with the NPC's answer and resizes the sheet to that node, and a reply
   without a next node closes the dialogue (the `Farewell` key). The entries of a speaker are chosen by hour, room
   theme and generated story place; a speaker with no matching entry has nothing to say in that hour, and when a
   room holds several people of the same kind only one of them carries the bubble at a time. A quiet (idle, settled)
@@ -1532,7 +1562,9 @@ floor, a hand-made test world) falls back to the selection over the plan describ
   already guarantees and the abbey, the castle chapel, the castle chamber and the tavern all come into play. The
   zone generator offers the giver requirement to the room of that role first and then to its other rooms, skipping
   the start clearing while another room can take it. In the fallback selection the candidates are ordered by BFS
-  distance from `world.start` and room id.
+  distance from `world.start` and room id. When the room spawns several people of that kind (the monks of the
+  abbey rooms), the first of them by seat (`uid`, the cell when there is no seat) is the keeper of the mission:
+  the only one with the `?` bubble and the key option.
 - **Story.** Each giver kind has its own list in `kStories` (`missions.lua`), and there are **eighteen or nineteen
   stories per kind** (29/12/2026, the owner: *«implementa més missions i molts més diàlegs. Fes històries»*):
   **one hundred and ten in all** — the seventy-four of 28/12/2026 and six new ones for every kind: the farmer's
@@ -1546,7 +1578,8 @@ floor, a hand-made test world) falls back to the selection over the plan describ
   the scarecrow and the rest of the farmer's; the herbs, the water and the clipped hedge of the gardener; the
   chronicle, the chapel bell and the cellarer ledger of the monk; the ale at dusk, the bread for supper and the
   onions for the pot of the tavern keeper; the caravan, the salt and the papers of trade of the merchant; and the
-  vault lamp, the house deed and the map of the valley of the nobleman. Every story takes its needed good from the
+  vault lamp, the house deed and the map of the valley of the nobleman. All but two stories (`hooded_guest` and
+  `locked_room`, of the tavern keeper, which hand over the key at once) take a needed good from the
   catalogue (the new ones: `timber_beam`, `powder_pouch`, `smelling_salts`, `strongbox`, `parchment_folded`,
   `rope_coil`, `bottle_empty`, `leather_roll`, `retort_small`, `tinderbox`, `staff`, `goblet`, `hourglass`,
   `barley_sack`, `token_merchant`, `seal_wax`, `silver_ingot`, `signet_ring`, `sword`, `gem`, `coin_stack`,
@@ -2021,8 +2054,9 @@ end
   `option <label> -> <node|end>` is one of its keys; `end` closes the dialogue with the `Farewell` name of the key.
 - **`node <id>`**: a reply tree of the speaker, with its `text` and its own options, reachable from an entry or
   from another node; a node can have several options and follow-ups (`tracks` -> `prints` -> `wood`), and a node
-  without options gets a `Farewell` key. The panel measures the whole tree once when opening and lays out one
-  83 px key per option of the widest node.
+  without options gets a `Farewell` key. The panel measures the whole tree when opening to lay out one
+  83 px key per option of the widest node, and sizes the sheet to the node in front: its keys and its whole text
+  up to the height of the screen.
 - **The routines and the talk windows.** The hours of the entries are staggered across kinds (the farmer has the
   market at Terce and None, the guard keeps Vespers, the smith moves between the forge and the village, and the
   animals never speak), and the schedules of the smith, merchant, carpenter, tavern keeper and
@@ -2051,8 +2085,7 @@ end
   waits for its key, or the chest that is open) and `Ask of the road` (the talk of the valley). Each trade has
   three pieces of news of its own, chosen by `M.voice`, so a smith and a gardener do not say the same thing. A
   person with no entry of the hour gets the key in his fallback `say` node as well. The branch is three keys
-  deep at most and its texts stay within the three lines the panel measures, so the sheet grows by one 83 px key
-  and no more.
+  deep at most and its texts stay within three lines, so the sheet grows by one 83 px key and no more.
 
 ## The arena
 
@@ -2217,7 +2250,7 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   draw, the blits, `combat.draw`, the minimap, the saves, the loading and map presents, the presents and waits,
   the `canvas:image` calls, the walk steps and the turns, plus `mapbytes`, blocks and session bytes) and the
   `mission` line of the active surface mission — loaded with `require('probe')` so the entry file keeps a margin
-  under `kSourceCap` (the entry file is 98 252 bytes, a 52-byte margin under the 98 304-byte ceiling), and
+  under `kSourceCap` (the entry file is 98 282 bytes, a 22-byte margin under the 98 304-byte ceiling), and
   `page.lua` (1,423 bytes) is the cover of the hole the social panel leaves.
 - `page.lua`: the cover of a hole an overlay leaves on the page — paints paper over the old box of the social
   panel and invalidates every widget that overlaps it (the map canvas through `mark_partial`), all in `du`.
@@ -2230,6 +2263,10 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   plan of the world, `roomdraw.key` is the name of a record, and `roomdraw.level` writes into it the people and
   the things on the floor of the room the knight is in (the save); it lives in a module of its own so the entry
   keeps its margin under `kSourceCap`.
+- `travel.lua`: **the friendly people who change room** — `travel.plan` at the turn of the hour, `travel.incoming`
+  for the armed neighbours of a room in conflict, `travel.move_to_room` across the door and
+  `travel.take_crossed` at the end of the turn; it reads `levels` and the world plan from the context, so it needs
+  no globals of its own.
 - `hud.lua`: the head of the page — the role of the room, the two rows of counters with the marks of
   `res/marks.ttf` and the purse over the bag box — loaded with `require('hud')`; `hud.height` says how tall it is,
   `hud.page` builds its widgets, `hud.update` sets the numbers and `hud.words` says the counters in words when the

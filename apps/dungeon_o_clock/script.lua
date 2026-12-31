@@ -7,6 +7,8 @@ local kDiary = require('diary')
 local kNames = require('names')
 local kKin = require('kin')
 local kGaol = require('gaol')
+local kTravel = require('travel')
+M.take_crossed = kTravel.take_crossed
 
 -- **The gaol of the run**, reachable from the entry through this module (`script.gaol`).
 M.gaol = kGaol
@@ -528,22 +530,30 @@ function M.spawn(E)
   end
   -- **The freed prisoners live in the castle garden** (30/12/2026, the owner: *«Cada presoner alliberat es trobarà als
   -- jardins del castell»*): each man the gaol of the run keeps walks in the garden with the name he was given the
-  -- hour he was set free.
+  -- hour he was set free; only the ones whose road has reached the garden are there.
   if E.theme == 'castle_garden' then
-    local list = kGaol.freed()
-    local placed = 0
+    local list = kGaol.at_garden and kGaol.at_garden() or {}
+    local have = {}
+    for i = 1, #E.combat.enemies do
+      local e = E.combat.enemies[i]
+      if e ~= nil and e.name ~= nil then have[e.name] = true end
+    end
+    local present = 0
     for i = 1, #list do
-      if #cells == 0 then break end
-      local cell = table.remove(cells, prnd(#cells) + 1)
-      local ok, e = add('prisoner', cell.r, cell.c, 'se')
-      if ok and e ~= nil then
-        e.name, e.surname, e.freed = list[i].name, list[i].surname, true
-        placed = placed + 1
+      if have[list[i].name] then
+        present = present + 1
+      elseif #cells > 0 then
+        local cell = table.remove(cells, prnd(#cells) + 1)
+        local ok, e = add('prisoner', cell.r, cell.c, 'se')
+        if ok and e ~= nil then
+          e.name, e.surname, e.freed = list[i].name, list[i].surname, true
+          present = present + 1
+        end
       end
     end
     -- **The crowd of the room gives way to the freed who are really there** (30/12/2026): a garden with no free
     -- cell keeps its crowd at the `want` of the theme.
-    want = want - placed
+    want = want - present
     if want < 0 then want = 0 end
   end
   local before = made
@@ -632,7 +642,7 @@ end
 function M.talks_at(variant, hour, ctx, e)
   local info = M.npcs[M.canonical_variant(variant)]
   if info == nil or info.animal then return false end
-  if not kMissions.talks_at(info.kind, ctx) and not kDialogue.talks_at(info.kind, hour, ctx) then
+  if not kMissions.talks_at(info.kind, ctx, e) and not kDialogue.talks_at(info.kind, hour, ctx) then
     return false
   end
   return chosen_of_kind(variant, hour, ctx, e)
@@ -644,10 +654,10 @@ function M.trades_at(variant, hour, ctx, e)
 end
 
 -- **The mission the person of the room has to offer**, for the sign over his head (`enemy.bubble_symbol`).
-local function offers_at(variant, ctx)
+local function offers_at(variant, ctx, e)
   local info = M.npcs[M.canonical_variant(variant)]
   if info == nil or info.animal then return false end
-  return kMissions.offers_at(info.kind, ctx)
+  return kMissions.offers_at(info.kind, ctx, e)
 end
 
 local function prnd(e, n, seed)
@@ -840,10 +850,11 @@ function M.hour(ctx, hour, turned)
         e.want_talk = (act ~= 'sleep') and available
         -- **A mission to offer has its own sign**: the keeper of the mission of the room says with a `?` that he has
         -- something to give, and not only that he has a word like anybody else (26/12/2026).
-        e.mission_offer = (act ~= 'sleep') and e.want_talk == true and offers_at(e.variant, ctx) or false
+        e.mission_offer = (act ~= 'sleep') and e.want_talk == true and offers_at(e.variant, ctx, e) or false
       end
     end
   end
+  if turned then kTravel.plan(ctx, hour) end
 end
 
 local function now_ms()
@@ -1014,6 +1025,7 @@ function M.respect_tick(ctx, now)
   local mission_changed, mission_said = kMissions.tick(ctx)
   if mission_changed then changed, spots = true, true end
   if mission_said ~= nil and M.notify ~= nil then M.notify(mission_said) end
+  if kGaol.tick(ctx, now) then changed, spots = true, true end
   for i = 1, #ctx.enemies do
     local e = ctx.enemies[i]
     if e.respect_dirty then e.respect_dirty, changed = nil, true end
@@ -1021,7 +1033,7 @@ function M.respect_tick(ctx, now)
       if not e.alive or now >= e.respect_until then
         e.respect_until, e.bubble_text = nil, nil
         e.want_talk = talk_available(ctx, e)
-        e.mission_offer = e.want_talk == true and offers_at(e.variant, ctx) or false
+        e.mission_offer = e.want_talk == true and offers_at(e.variant, ctx, e) or false
         changed = true
       elseif e.bubble_text == ':-(' then
         e.want_talk = true
@@ -1111,6 +1123,35 @@ function M.step(ctx, e, step)
       e.want_talk = talk_available(ctx, e)
     end
     if M.pauses_for_respect(ctx, e, ctx.player_r, ctx.player_c) then return nil end
+    if e.travel_room ~= nil then
+      local door, bestd = nil, nil
+      for _, p in pairs(ctx.portal_at or {}) do
+        if p.kind == 'door' and p.to_room == e.travel_room and p.r ~= nil and p.c ~= nil then
+          local d = math.abs(p.r - e.r) + math.abs(p.c - e.c)
+          if bestd == nil or d < bestd then door, bestd = p, d end
+        end
+      end
+      if door == nil then
+        e.travel_room = nil
+        if e.wander == 'travel' then e.wander = nil end
+      elseif e.r == door.r and e.c == door.c then
+        if kTravel.move_to_room(ctx, e, e.travel_room) then
+          e.bubble_text, e.want_talk, e.mission_offer = nil, false, false
+          show(ctx, e, false)
+          return nil
+        end
+        e.travel_room = nil
+        if e.wander == 'travel' then e.wander = nil end
+      else
+        local nr, nc = step(ctx, e, door.r, door.c)
+        if nr ~= nil then
+          if ctx.player_r ~= nil and nr == ctx.player_r and nc == ctx.player_c then return nil end
+          return nr, nc
+        end
+        e.travel_room = nil
+        if e.wander == 'travel' then e.wander = nil end
+      end
+    end
     -- **The hunt of the knight**: an armed one that has him for an enemy goes for him even without a line of sight —
     -- the blow and the alarm have said where he is.
     if M.is_armed(e.variant) and M.is_enemy(e, M.PLAYER) and ctx.player_r ~= nil and ctx.player_c ~= nil then
@@ -1338,49 +1379,50 @@ function M.populate(E)
       jail[E.index_of(jc.r, jc.c)] = { r = jc.r, c = jc.c }
     end
   end
-  if rec.enemies ~= nil then
-    for i = 1, #rec.enemies do
-      local s = rec.enemies[i]
-      local r, c = tonumber(s.r), tonumber(s.c)
-      if r ~= nil and c ~= nil and r >= oy + 1 and r <= oy + rh and c >= ox + 1 and c <= ox + rw then
-        local idx = index_of(r, c)
-        local free = floor_at[idx] ~= nil and not blocked[idx] and not protected_cells[idx]
-        if (free or jail[idx] ~= nil) and portal_at[idx] == nil and at[idx] == nil and
-           combat.pickup_at[idx] == nil then
-          local variant = M.canonical_variant(s.variant)
-          local neutral = M.is_npc(variant) and not M.is_monster_npc(variant)
-          if not neutral and not M.is_character(variant) then variant = 'npc_skeleton_unarmed' end
-          local info = M.stats_for(variant)
-          local hp = tonumber(s.hp) or info.hp
-          local max_hp = info.hp
-          local alive = s.alive ~= false
-          local e = {
-            variant = variant, r = r, c = c, room = 1,
-            hp = alive and hp or 0, max_hp = max_hp, attack = info.attack, dir = 'se',
-            action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
-            draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
-            alive = alive, alerted = false, neutral = neutral, visible = s.visible ~= false,
-            want_talk = s.want_talk == true, slain = s.slain == true, name = s.name, surname = s.surname,
-            mission_offer = false,
-            uid = 'r' .. tostring((rec ~= nil and rec.room) or 0) .. 'i' .. tostring(i),
-          }
-          e.known = kDiary.knows(e)
-          M.apply_relations(e, s.friends, s.enemies)
-          combat.enemies[#combat.enemies + 1] = e
-          if alive and e.visible ~= false then
-            at[idx] = e
-            local was_blocked = blocked[idx]
-            blocked[idx] = true
-            local ok = E.path_exists()
-            blocked[idx] = was_blocked
-            if not ok then
-              at[idx] = nil
-              combat.enemies[#combat.enemies] = nil
-            end
-          end
-        end
+  local function admit_record(s, i)
+    if s == nil then return nil end
+    local r, c = tonumber(s.r), tonumber(s.c)
+    if r == nil or c == nil or r < oy + 1 or r > oy + rh or c < ox + 1 or c > ox + rw then return nil end
+    local idx = index_of(r, c)
+    local free = floor_at[idx] ~= nil and not blocked[idx] and not protected_cells[idx]
+    if not ((free or jail[idx] ~= nil) and portal_at[idx] == nil and at[idx] == nil and
+            combat.pickup_at[idx] == nil) then return nil end
+    local variant = M.canonical_variant(s.variant)
+    local neutral = M.is_npc(variant) and not M.is_monster_npc(variant)
+    if not neutral and not M.is_character(variant) then variant = 'npc_skeleton_unarmed' end
+    local info = M.stats_for(variant)
+    local hp = tonumber(s.hp) or info.hp
+    local max_hp = info.hp
+    local alive = s.alive ~= false
+    local e = {
+      variant = variant, r = r, c = c, room = 1,
+      hp = alive and hp or 0, max_hp = max_hp, attack = info.attack, dir = 'se',
+      action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
+      draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
+      alive = alive, alerted = false, neutral = neutral, visible = s.visible ~= false,
+      want_talk = s.want_talk == true, slain = s.slain == true, name = s.name, surname = s.surname,
+      mission_offer = false,
+      uid = 'r' .. tostring((rec ~= nil and rec.room) or 0) .. 'i' .. tostring(i),
+    }
+    e.known = kDiary.knows(e)
+    M.apply_relations(e, s.friends, s.enemies)
+    combat.enemies[#combat.enemies + 1] = e
+    if alive and e.visible ~= false then
+      at[idx] = e
+      local was_blocked = blocked[idx]
+      blocked[idx] = true
+      local ok = E.path_exists()
+      blocked[idx] = was_blocked
+      if not ok then
+        at[idx] = nil
+        combat.enemies[#combat.enemies] = nil
+        return nil
       end
     end
+    return e
+  end
+  if rec.enemies ~= nil then
+    for i = 1, #rec.enemies do admit_record(rec.enemies[i], i) end
   elseif not M.is_peaceful(rec.theme) then
     local variants = monsters[E.zone or 'catacombs'] or monsters.catacombs
     local cells = {}
@@ -1464,6 +1506,19 @@ function M.populate(E)
           at[cell.idx] = nil
           combat.enemies[#combat.enemies] = nil
         end
+      end
+    end
+  end
+  -- **The soldiers of the neighbours come to the conflict** (31/12/2026): the armed men of the rooms behind the
+  -- doors leave their records and stand in the landing of the door that opens here.
+  local arrivals = kTravel.incoming(E)
+  for i = 1, #arrivals do
+    local a = arrivals[i]
+    local e = admit_record(a.rec, 1000 + i)
+    if e ~= nil then
+      local from = a.from
+      for j = 1, #from do
+        if from[j] == a.original then table.remove(from, j); break end
       end
     end
   end
@@ -1601,10 +1656,34 @@ do
   end
   local function show_node(title, text)
     local opts = (node ~= nil and node.options) or {}
-    local maxlines = social.max_lines or math.floor((social.h - 2 * pad - kPhotoH - gap) / social.l4)
+    local l4 = social.l4 or 28
+    local maxlines = social.max_lines or math.floor((social.h - 2 * pad - kPhotoH - gap) / l4)
     if maxlines < 1 then maxlines = 1 end
-    local lines = wrap(text, social.w - 2 * pad, maxlines)
-    social.title, social.text, social.lines = title, text, lines
+    if node ~= nil and social.screen_h ~= nil then
+      -- **The sheet sizes to the node in front** (31/12/2026): its keys and its whole text, up to the height of the
+      -- screen; a mission reply of several lines is shown whole instead of cut at the third line.
+      local n = #opts
+      local keys = (n > 0) and (n * btn_h + (n - 1) * gap) or 0
+      local base = pad + kPhotoH + gap + gap + keys + pad
+      maxlines = math.floor((social.screen_h - kMargin - base) / l4)
+      if maxlines < 1 then maxlines = 1 end
+      local lines = wrap(text, social.w - 2 * pad, maxlines)
+      social.h = base + #lines * l4
+      social.h = social.h - (social.h % 2)
+      social.y0 = social.screen_h - kMargin - social.h
+      if panel ~= nil then
+        local caps_now = panel:caps()
+        if caps_now ~= nil and (caps_now.width ~= social.w or caps_now.height ~= social.h) then
+          panel:resize(social.w, social.h)
+        end
+        panel:place(kMargin, social.y0)
+      end
+      social.title, social.text, social.lines = title, text, lines
+    else
+      local lines = wrap(text, social.w - 2 * pad, maxlines)
+      social.title, social.text, social.lines = title, text, lines
+    end
+    social.max_lines = maxlines
     place_buttons(opts)
     if panel ~= nil then panel:invalidate() end
   end
@@ -1755,6 +1834,7 @@ do
     local caps = ui.caps()
     local W = (caps ~= nil and caps.width) or 540
     local H = (caps ~= nil and caps.height) or 892
+    social.screen_h = H
     local l4 = ui.line_height(kScale) or 28
     social.l4 = l4
     if node ~= nil then

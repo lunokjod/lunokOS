@@ -5,9 +5,9 @@
 -- props it was built with, and the figures are the people and the beasts that live in it: a talk with the bubbles
 -- of their office (`dialogues.txt`), a man who crosses a door to the room of the other side, two beasts that
 -- fight, or the change of a duty when the hour turns. The most of the time the scene is one of the run's own
--- stories: the freed man of the gaol in the garden of the castle, or the giver of the mission in hand in his
--- room. No tap reaches the scene (`mini.swallow`) and it closes itself, leaving the room where the knight is as it
--- was.
+-- stories: the freed man of the gaol arriving in the garden of the castle, or the giver of the mission in hand in
+-- his room. A tap closes the scene (`mini.swallow` is false in that frame) and it also closes itself, leaving the
+-- room where the knight is as it was.
 
 local sprites = require('sprites')
 local kRole = require('roles')
@@ -492,12 +492,38 @@ local function plan_cross(ev, ctx, seed, room)
            crossing = { room = there, place = to.place, path = path2 } }
 end
 
+local function plan_arrival(ev, ctx, seed, room)
+  local one = ev.who
+  if one == nil then return nil end
+  local cells = walk_cells(room)
+  local mid = near_middle(room, cells)
+  if mid == nil then return nil end
+  local prev = (one.route ~= nil and #one.route >= 2) and one.route[#one.route - 1] or nil
+  local door = nil
+  for i = 1, #room.doors do
+    if prev ~= nil and room.doors[i].to_room == prev then door = room.doors[i] break end
+  end
+  if door == nil and #room.doors > 0 then door = room.doors[1] end
+  local path = nil
+  if door ~= nil then
+    path = path_between(room, room.index_of(door.r, door.c), mid.idx)
+  end
+  if path == nil then path = { line_at(mid.r, mid.c) } end
+  local name = tostring(one.name or 'A freed man')
+  if one.surname ~= nil and one.surname ~= '' then name = name .. ' ' .. tostring(one.surname) end
+  local actor = actor_of('npc_prisoner', path[1].r, path[1].c, path[1].dir, name)
+  actor.path, actor.at, actor.t = path, 1, 0
+  return { kind = 'arrival', arrival = one, event = 'gaol_arrive', room = room, actors = { actor },
+           lines = { { who = 1, at = 0, title = name, text = 'I came out by the door and walked here.' } } }
+end
+
 local function build_plan(ev, ctx, seed)
   local room = make_room(ev.rec, ev.place)
   local plan = nil
   if ev.kind == 'talk' then plan = plan_talk(ev, ctx, seed, room)
   elseif ev.kind == 'fight' then plan = plan_fight(ev, ctx, seed, room)
-  elseif ev.kind == 'cross' then plan = plan_cross(ev, ctx, seed, room) end
+  elseif ev.kind == 'cross' then plan = plan_cross(ev, ctx, seed, room)
+  elseif ev.kind == 'arrival' then plan = plan_arrival(ev, ctx, seed, room) end
   if plan == nil then return nil end
   plan.place, plan.room = ev.place, room
   return plan
@@ -564,23 +590,57 @@ end
 -- **The event of the vision**: the stories of the run first — the freed man of the gaol, the mission in hand — and
 -- then what the rooms hold: a talk of its people, a fight of its beasts, a man who goes out by a door to a room of
 -- the run that is on the other side.
+local function garden_place(ctx)
+  if ctx == nil or ctx.world == nil or ctx.world.rooms == nil then return nil, nil end
+  local castle, other = nil, nil
+  for _, room in pairs(ctx.world.rooms) do
+    if room.role == 'castle_garden' then castle = room
+    elseif room.role == 'garden' and other == nil then other = room end
+  end
+  local garden = castle or other
+  if garden == nil or garden.id == ctx.room_id then return nil, nil end
+  local rec = (ctx.levels ~= nil and ctx.levels[tostring(ctx.game_seed) .. ':' .. tostring(garden.id)]) or nil
+  if rec == nil then
+    rec = { seed = ctx.game_seed, room = garden.id, theme = garden.role, w = garden.w, h = garden.h,
+            room_seed = garden.seed, enemies = {} }
+  end
+  local place = { id = garden.id, role = garden.role, seed = garden.seed, own_level = true,
+                  doors = garden.door_list, flags = garden.doors, world = ctx.world }
+  return place, rec
+end
+
 local function make_plan(ctx, seed, want, from_hour, to_hour)
   if ctx == nil then return nil end
   if want == 'routine' and from_hour ~= nil and to_hour ~= nil then
     local routine = plan_routine(ctx, seed, from_hour, to_hour)
     if routine ~= nil then return routine end
   end
+  local arriving = (kGaol ~= nil and kGaol.arrival_pending ~= nil) and kGaol.arrival_pending() or nil
+  if arriving ~= nil then
+    local place, rec = garden_place(ctx)
+    if place ~= nil then
+      local plan = build_plan({ kind = 'arrival', event = 'gaol_arrive', place = place, rec = rec,
+                                who = arriving }, ctx, seed)
+      if plan ~= nil then return plan end
+    end
+  end
   local places, by_key = places_of(ctx)
   if #places == 0 then return nil end
   local story, generic = {}, {}
   local freed = (kGaol ~= nil and kGaol.freed ~= nil) and kGaol.freed() or nil
   if freed ~= nil and #freed > 0 then
-    for i = 1, #places do
-      local role = places[i].place.role
-      if role == 'castle_garden' or role == 'garden' or role == 'abbey_garden' then
-        story[#story + 1] = { kind = 'talk', event = 'gaol', place = places[i].place,
-                              rec = places[i].rec, who = freed[#freed] }
-        break
+    local who = nil
+    for i = #freed, 1, -1 do
+      if freed[i].route == nil or freed[i].arrived == true then who = freed[i] break end
+    end
+    if who ~= nil then
+      for i = 1, #places do
+        local role = places[i].place.role
+        if role == 'castle_garden' or role == 'garden' or role == 'abbey_garden' then
+          story[#story + 1] = { kind = 'talk', event = 'gaol', place = places[i].place,
+                                rec = places[i].rec, who = who }
+          break
+        end
       end
     end
   end
@@ -787,6 +847,7 @@ local function close(mini)
   state.control, state.scene = nil, nil
   if ctrl ~= nil then ctrl:release() end
   local m = mini or state.mini
+  if m ~= nil then m.swallow = false end
   if m ~= nil and m.item_changed ~= nil then m.item_changed(nil) end
 end
 
@@ -823,6 +884,8 @@ function M.play(mini, ctx, kind, from_hour)
   ctrl.on_draw = function(canvas) paint(canvas) end
   ctrl:place(px, py)
   ctrl:invalidate()
+  if mini ~= nil then mini.swallow = true end
+  if scene.arrival ~= nil and kGaol.told ~= nil then kGaol.told(scene.arrival) end
   ui.present('du')
   return true
 end
@@ -880,7 +943,14 @@ function M.tick(mini, ctx)
       state.last_end = now
       return true
     end
-    if mini ~= nil then mini.swallow = true end
+    if mini ~= nil then
+      if mini.swallow == false then
+        close(mini)
+        state.last_end = now
+        return true
+      end
+      mini.swallow = true
+    end
     local dt = math.max(0, now - state.frame_at)
     state.frame_at = now
     for i = 1, #scene.actors do

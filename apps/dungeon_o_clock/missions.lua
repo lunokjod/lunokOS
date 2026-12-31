@@ -1210,20 +1210,52 @@ local function kind_of(kind)
   return kind
 end
 
-function M.talks_at(kind, ctx)
+local function kind_of_variant(variant)
+  local k = tostring(variant or ''):match('^npc_(.+)$') or tostring(variant or '')
+  return kind_of(k)
+end
+
+-- **One of the people of the room keeps the mission** (31/12/2026): when a room holds several people of the giver's
+-- kind, the one with the first seat (`uid`, the cell when there is none) is the giver and the others neither
+-- offer the mission nor hand over the key.
+local function person_key(e)
+  if e.uid ~= nil and e.uid ~= '' then return tostring(e.uid) end
+  return string.format('%06d,%06d', e.r or 0, e.c or 0)
+end
+
+local function is_giver(m, ctx, obj)
+  if obj == nil then return true end
+  local list = (ctx ~= nil and ctx.enemies) or nil
+  if list == nil then return true end
+  local pick = nil
+  for i = 1, #list do
+    local e = list[i]
+    if e ~= nil and e.alive ~= false and e.variant ~= nil and kind_of_variant(e.variant) == m.giver_kind then
+      if pick == nil or person_key(e) < person_key(pick) then pick = e end
+    end
+  end
+  if pick == nil or pick == obj then return true end
+  if pick.uid ~= nil and obj.uid ~= nil then return pick.uid == obj.uid end
+  return pick.r == obj.r and pick.c == obj.c
+end
+
+function M.talks_at(kind, ctx, obj)
   local m = active_mission()
   if m == nil or ctx == nil or ctx.room_id == nil then return false end
   if ctx.room_id ~= m.giver_room or kind_of(kind) ~= m.giver_kind or m.state == 'done' then return false end
-  return true
+  return is_giver(m, ctx, obj)
 end
 
 -- **Whether the person has a mission to offer right now** (26/12/2026, the owner: *«una altra bombolla de text per
 -- indicar els NPC que tenen una missió que oferir al jugador»*): the offer stands until the knight takes the key, and
 -- it is the sign of `?` over the giver and not the `!` of any word (`enemy.bubble_symbol`).
-function M.offers_at(kind, ctx)
+function M.offers_at(kind, ctx, obj)
   local m = active_mission()
   if m == nil or ctx == nil or ctx.room_id == nil then return false end
-  return m.state == 'offered' and ctx.room_id == m.giver_room and kind_of(kind) == m.giver_kind
+  if not (m.state == 'offered' and ctx.room_id == m.giver_room and kind_of(kind) == m.giver_kind) then
+    return false
+  end
+  return is_giver(m, ctx, obj)
 end
 
 -- **The words of a mission carry variables** (26/12/2026, the owner: *«els textos han de tenir variables, per poder
@@ -1240,14 +1272,17 @@ end
 function M.option(kind, ctx, obj)
   local m = active_mission()
   if m == nil or ctx == nil or ctx.room_id == nil then return nil end
-  if ctx.room_id ~= m.giver_room or kind_of(kind) ~= m.giver_kind or m.state == 'done' then return nil end
+  if ctx.room_id ~= m.giver_room or kind_of(kind) ~= m.giver_kind or m.state == 'done' or
+     not is_giver(m, ctx, obj) then return nil end
   local story = kStoryById[m.story]
   local needs = m.needs_item
   local paid = m.state == 'given'
   local has_needs = paid or needs == nil or kItems.count(needs) > 0
   local has_key = kItems.count(m.key_id) > 0
   if m.state == 'offered' or (m.state == 'given' and not has_key) then
-    local can_give = has_needs and kItems.space() > 0
+    -- **The good the giver takes frees its own slot**: a full drawer still makes the exchange (31/12/2026).
+    local takes_needs = (not paid) and needs ~= nil and kItems.count(needs) > 0
+    local can_give = has_needs and (takes_needs or kItems.space() > 0)
     local text
     if not has_needs then
       text = string.format('Bring me %s first.', kItems.label(needs))
@@ -1285,9 +1320,15 @@ function M.give(id, obj)
   if not paid and m.needs_item ~= nil and kItems.count(m.needs_item) == 0 then
     return false, string.format('Bring me %s first.', kItems.label(m.needs_item))
   end
+  local taken = nil
+  if not paid and m.needs_item ~= nil then
+    taken = kItems.take(m.needs_item) and m.needs_item or nil
+  end
   local ok, said = kItems.give(m.key_id)
-  if not ok then return false, said end
-  if not paid and m.needs_item ~= nil then kItems.take(m.needs_item) end
+  if not ok then
+    if taken ~= nil then kItems.give(taken) end
+    return false, said
+  end
   m.state = 'given'
   -- **The diary keeps the milestone** (26/12/2026): the key of a chest changes hands once, and the page of the day
   -- says whose chest it opens.
@@ -1316,9 +1357,7 @@ function M.tick(ctx)
     return true, (story ~= nil and story.locked) or 'The chest is locked. You need its key.'
   end
   local reward = m.reward or { kind = 'coins', amount = 10 }
-  if reward.kind == 'item' and kItems.space() < 1 then
-    return true, 'Your drawer is full. Make room and open the chest again.'
-  end
+  -- **The key leaves the drawer first**: its slot is the one the reward takes, so a full drawer still opens.
   if not kItems.take(m.key_id) then return false end
   local said
   if reward.kind == 'item' then
@@ -1401,10 +1440,6 @@ function M.item_for_room(room_id)
   if m == nil or m.state ~= 'offered' or room_id == nil then return nil end
   if m.needs_item ~= nil and m.giver_room == room_id then return m.needs_item end
   return nil
-end
-
-function M.for_seed(seed)
-  return state.missions[seed]
 end
 
 function M.counts(seed)

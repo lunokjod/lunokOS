@@ -168,7 +168,7 @@ local function npc_ctx()
     player_r = player_r, player_c = player_c, enemies = combat.enemies, areas = room_areas,
     theme = room_list[1] and room_list[1].role or nil, combat = combat,
     seed = (room_list[1] ~= nil) and room_list[1].seed or 0, view_room = view_room, map_canvas = map_canvas,
-    levels = levels, game_seed = game_seed }
+    levels = levels, world = world, game_seed = game_seed }
 end
 kMini.item_ctx = npc_ctx
 local make_world = architect.make_world
@@ -538,6 +538,7 @@ local function build_room(room_id)
     landing = rooms.portal_landing(portals, index_of, cols, rows),
     combat = combat, path_exists = path_exists, rnd = rnd,
     stepx = kStepX, stepy = kStepY, difficulty = kDifficulty.current(),
+    world = world, levels = levels,
   }
   script.populate(populate_ctx)
   local function place_heart(r, c)
@@ -2398,6 +2399,7 @@ combat.start_enemy_turn = function()
     combat.walk_moves(moves)
     -- **A character that left the room** (30/12/2026, the freed prisoner at the door): his box goes back to the base.
     if gone ~= nil then mark_partial(gone); perf.call('present', ui.present, kFastMode) end
+    if script.take_crossed(combat.enemies) then cache.minimap_mark() end
     combat.finish_enemy_turn()
   end
   act_next(1)

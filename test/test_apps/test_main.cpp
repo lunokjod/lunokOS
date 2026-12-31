@@ -24320,6 +24320,12 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "print('offers ' .. tostring(missions.offers_at(m.giver_kind, ctx)) .. ' ' ..\n"
                            "  tostring(missions.offers_at(m.giver_kind, { room_id = m.target_room })) .. ' ' ..\n"
                            "  tostring(missions.offers_at('nobody', ctx)))\n"
+                           "local ga = { variant = 'npc_' .. m.giver_kind, r = 2, c = 2, alive = true, uid = 'r1i1' }\n"
+                           "local gb = { variant = 'npc_' .. m.giver_kind, r = 3, c = 2, alive = true, uid = 'r1i2' }\n"
+                           "local gctx = { room_id = m.giver_room, hour = 4, enemies = { gb, ga } }\n"
+                           "print('giver ' .. tostring(missions.offers_at(m.giver_kind, gctx, ga)) .. ' ' ..\n"
+                           "  tostring(missions.offers_at(m.giver_kind, gctx, gb)) .. ' ' ..\n"
+                           "  tostring(missions.option(m.giver_kind, gctx, gb) == nil))\n"
                            "local opt = missions.option(m.giver_kind, ctx)\n"
                            "print('option ' .. tostring(opt ~= nil and opt.mission_give == m.id and opt.next ~= nil))\n"
                            "items.load_save({ coins = '0', bag = 'potion,scroll,key,goblet', collected = '' })\n"
@@ -24346,6 +24352,8 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "print('locked ' .. tostring(locked) .. ' ' .. tostring(lsaid ~= nil and lsaid:find('locked', 1, true) ~= nil) ..\n"
                            "  ' ' .. tostring(cell_obj[chestidx] == 'chest') .. ' ' .. m.state)\n"
                            "if m.needs_item ~= nil then items.give(m.needs_item) end\n"
+                           "local preopt = missions.option(m.giver_kind, ctx)\n"
+                           "local want_text = (preopt ~= nil and preopt.next ~= nil) and preopt.next.text or ''\n"
                            "script.social.open({ variant = 'npc_' .. m.giver_kind, want_talk = true })\n"
                            "local function find(title)\n"
                            "  for _, c in ipairs(ui.tree()) do\n"
@@ -24359,6 +24367,9 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "  script.social.tick()\n"
                            "end\n"
                            "print('givenui ' .. m.state .. ' ' .. items.count(m.key_id) .. ' ' .. tostring(script.social.is_open()))\n"
+                           "print('panelshown ' .. tostring(script.social.text == want_text) .. ' ' ..\n"
+                           "  tostring(table.concat(script.social.lines or {}, ' ') == want_text) .. ' ' ..\n"
+                           "  tostring(#want_text > 60))\n"
                            "print('offersgiven ' .. tostring(missions.offers_at(m.giver_kind, ctx)))\n"
                            "local farewell = find('Farewell')\n"
                            "if farewell ~= nil then\n"
@@ -24444,6 +24455,41 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
                            "  tostring(mneed ~= nil and items.count(mneed.key_id) == 1) .. ' ' ..\n"
                            "  tostring(mneed ~= nil and mneed.title ~= nil) .. ' ' ..\n"
                            "  tostring(mneed ~= nil and tostring(mneed.key_sprite):find('^item_key_') ~= nil))\n"
+                           "items.new_run()\n"
+                           "missions.new_run()\n"
+                           "local mswap = missions.enter_world(dungeon.make_world(1), 1, 'surface')\n"
+                           "local sctx = { room_id = mswap ~= nil and mswap.giver_room or 0, hour = 4, enemies = {} }\n"
+                           "local bagswap = (mswap ~= nil and mswap.needs_item ~= nil) and ('potion,scroll,key,' .. mswap.needs_item) or ''\n"
+                           "items.load_save({ coins = '0', bag = bagswap, collected = '' })\n"
+                           "local sopt = mswap ~= nil and missions.option(mswap.giver_kind, sctx) or nil\n"
+                           "local sgive = mswap ~= nil and missions.give(mswap.id) or false\n"
+                           "print('swap ' .. tostring(mswap ~= nil and mswap.needs_item ~= nil) .. ' ' ..\n"
+                           "  tostring(sopt ~= nil and sopt.mission_give == mswap.id) .. ' ' .. tostring(sgive) .. ' ' ..\n"
+                           "  tostring(mswap ~= nil and items.count(mswap.key_id) == 1) .. ' ' ..\n"
+                           "  tostring(mswap ~= nil and items.count(mswap.needs_item) == 0))\n"
+                           "items.new_run()\n"
+                           "missions.new_run()\n"
+                           "local mchest = missions.enter_world(dungeon.make_world(1), 1, 'surface')\n"
+                           "local bagchest = 'potion,scroll,key,' .. tostring(mchest ~= nil and mchest.key_id or 'none')\n"
+                           "items.load_save({ coins = '0', bag = bagchest, collected = '' })\n"
+                           "local placedchest = false\n"
+                           "if mchest ~= nil then\n"
+                           "  mchest.state = 'given'\n"
+                           "  mchest.reward = { kind = 'item', id = 'goblet' }\n"
+                           "  mchest.chest = nil\n"
+                           "  E.rec.room = mchest.target_room\n"
+                           "  E.cell_obj = {}\n"
+                           "  E.combat.item_at = {}\n"
+                           "  cctx.room_id = mchest.target_room\n"
+                           "  cctx.cell_obj = E.cell_obj\n"
+                           "  placedchest = missions.place_chest(E)\n"
+                           "  if mchest.chest ~= nil then cctx.player_r, cctx.player_c = mchest.chest.r, mchest.chest.c end\n"
+                           "end\n"
+                           "local openedchest = placedchest and missions.tick(cctx) or false\n"
+                           "print('fullchest ' .. tostring(openedchest) .. ' ' ..\n"
+                           "  tostring(mchest ~= nil and mchest.state == 'done') .. ' ' ..\n"
+                           "  tostring(mchest ~= nil and items.count(mchest.key_id) == 0) .. ' ' ..\n"
+                           "  tostring(items.count('goblet') == 1))\n"
                            "while true do sys.delay(20):await() end\n"));
   TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/missionprobe"),
                            "every Lua module of the app must be on the disk");
@@ -24472,8 +24518,12 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "under true true 1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "underkey true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "offers true false false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "giver true false true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "offersgiven false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "panelshown true true true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stories true true true true true true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "swap true true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fullchest true true true true"), g_out);
   close_any_app();
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/missionprobe");
   dungeon_remove_room_files(storage, "/apps/missionprobe");
@@ -24482,6 +24532,259 @@ void test_the_dungeon_o_clock_missions_generator_and_chest(void) {
   storage->remove("/apps/missionprobe/app.lua");
   storage->remove("/apps/missionprobe/manifest.json");
   storage->remove("/apps/missionprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The friendly people cross the doors of the dungeon** (31/12/2026, the owner: *«Els NPC amigables poden canviar
+// d'habitació durant el joc»*): a friendly character with a travel goal walks to the door and leaves the room into
+// the record of the room of the other side; soldiers march to a neighbour in conflict, the room in conflict calls
+// the armed neighbours, and a turn of the hour sends one person of a peaceful room on an errand.
+void test_the_dungeon_o_clock_friendly_people_cross_doors(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "travelprobe",
+                           "{\"title\":\"Travel probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local script = require('script')\n"
+                           "local travel = require('travel')\n"
+                           "local missions = require('missions')\n"
+                           "local function ix(r, c) return (r - 1) * 6 + c end\n"
+                           "local floor, room_at, blocked, protected_cells, at = {}, {}, {}, {}, {}\n"
+                           "for r = 1, 5 do for c = 1, 6 do local i = ix(r, c); floor[i] = 1; room_at[i] = 1 end end\n"
+                           "local world = { rooms = {\n"
+                           "  [1] = { id = 1, w = 5, h = 5, doors = {}, door_list = {} },\n"
+                           "  [2] = { id = 2, w = 6, h = 6, doors = { left = true },\n"
+                           "    door_list = { { side = 'left', r = 2, to_room = 1 } } } } }\n"
+                           "local levels = { ['7:2'] = { seed = 7, room = 2, theme = 'forest', w = 6, h = 6,\n"
+                           "  room_seed = 1, enemies = {}, hearts = {} } }\n"
+                           "local e = { variant = 'npc_town_guard', r = 1, c = 3, hp = 3, alive = true, neutral = true,\n"
+                           "  visible = true, friends = {}, enemies = {}, name = 'Aldric', uid = 'r1i1' }\n"
+                           "local portal = { kind = 'door', idx = ix(1, 3), r = 1, c = 3, foot_r = 1, foot_c = 4, to_room = 2 }\n"
+                           "local portal_at = { [ix(1, 3)] = portal }\n"
+                           "at[ix(1, 3)] = e\n"
+                           "local ctx = { index_of = ix, is_floor = function(r, c) return floor[ix(r, c)] ~= nil end,\n"
+                           "  cols = 6, rows = 5, room_at = room_at, floor_at = floor, blocked = blocked,\n"
+                           "  protected_cells = protected_cells, portal_at = portal_at, at = at, enemies = { e },\n"
+                           "  room_id = 1, player_r = nil, player_c = nil, levels = levels, world = world, game_seed = 7 }\n"
+                           "e.travel_room = 2\n"
+                           "local moved = script.step(ctx, e, function() return nil end)\n"
+                           "local copy = levels['7:2'].enemies[1]\n"
+                           "print('cross ' .. tostring(moved == nil) .. ' ' .. tostring(e.moved_to == 2) .. ' ' ..\n"
+                           "  tostring(e.visible == false) .. ' ' .. tostring(ctx.at[ix(1, 3)] == nil) .. ' ' ..\n"
+                           "  tostring(copy ~= nil and copy.variant == 'npc_town_guard') .. ' ' ..\n"
+                           "  tostring(copy ~= nil and copy.name == 'Aldric') .. ' ' ..\n"
+                           "  tostring(copy ~= nil and copy.r >= 1 and copy.r <= 6 and copy.c >= 2 and copy.c <= 7))\n"
+                           "print('took ' .. tostring(script.take_crossed(ctx.enemies)) .. ' ' .. tostring(#ctx.enemies == 0))\n"
+                           "missions.new_run()\n"
+                           "levels['7:2'].enemies = { { variant = 'npc_skeleton_unarmed', r = 3, c = 3, hp = 2, alive = true } }\n"
+                           "local g = { variant = 'npc_town_guard', r = 2, c = 3, hp = 3, alive = true, neutral = true,\n"
+                           "  visible = true, friends = {}, enemies = {}, name = 'Bert', uid = 'r1i2' }\n"
+                           "local gctx = { index_of = ix, is_floor = function(r, c) return floor[ix(r, c)] ~= nil end,\n"
+                           "  cols = 6, rows = 5, room_at = room_at, floor_at = floor, blocked = blocked,\n"
+                           "  protected_cells = protected_cells, portal_at = portal_at, at = { [ix(2, 3)] = g },\n"
+                           "  enemies = { g }, room_id = 1, levels = levels, world = world, game_seed = 7, hour = 3 }\n"
+                           "print('conflict ' .. tostring(travel.plan(gctx, 3) == 1) .. ' ' .. tostring(g.travel_room == 2))\n"
+                           "levels['7:2'].enemies = {}\n"
+                           "local f = { variant = 'npc_farmer', r = 2, c = 3, hp = 2, alive = true, neutral = true,\n"
+                           "  visible = true, friends = {}, enemies = {}, name = 'Aldwin', uid = 'r16i1' }\n"
+                           "local fctx = { index_of = ix, is_floor = function(r, c) return floor[ix(r, c)] ~= nil end,\n"
+                           "  cols = 6, rows = 5, room_at = room_at, floor_at = floor, blocked = blocked,\n"
+                           "  protected_cells = protected_cells, portal_at = portal_at, at = { [ix(2, 3)] = f },\n"
+                           "  enemies = { f }, room_id = 16, levels = levels, world = world, game_seed = 7, hour = 6 }\n"
+                           "print('errand ' .. tostring(travel.plan(fctx, 6) == 1) .. ' ' .. tostring(f.travel_room == 2))\n"
+                           "local shop = { variant = 'npc_tavern_keeper', r = 2, c = 3, hp = 2, alive = true,\n"
+                           "  neutral = true, visible = true, friends = {}, enemies = {}, name = 'Hob', uid = 'r16i2' }\n"
+                           "local sctx = { index_of = ix, is_floor = function(r, c) return floor[ix(r, c)] ~= nil end,\n"
+                           "  cols = 6, rows = 5, room_at = room_at, floor_at = floor, blocked = blocked,\n"
+                           "  protected_cells = protected_cells, portal_at = portal_at, at = { [ix(2, 3)] = shop },\n"
+                           "  enemies = { shop }, room_id = 16, levels = levels, world = world, game_seed = 7, hour = 6 }\n"
+                           "print('shoppinned ' .. tostring(travel.plan(sctx, 6) == 0) .. ' ' .. tostring(shop.travel_room == nil))\n"
+                           "local guard = { variant = 'npc_town_guard', r = 2, c = 2, hp = 3, alive = true, visible = true,\n"
+                           "  friends = {}, enemies = {}, name = 'Cedric' }\n"
+                           "levels['7:2'].enemies = { guard }\n"
+                           "local monster = { variant = 'npc_skeleton_unarmed', r = 2, c = 2, hp = 2, alive = true,\n"
+                           "  neutral = false, visible = true }\n"
+                           "local landing = { [ix(1, 5)] = true }\n"
+                           "local E = { rec = { seed = 7, room = 1 }, combat = { enemies = { monster }, at = {} },\n"
+                           "  world = world, levels = levels, portal_at = portal_at, oy = 0, ox = 0, rw = 5, rh = 5,\n"
+                           "  index_of = ix, floor_at = floor, blocked = blocked, protected_cells = protected_cells,\n"
+                           "  cell_obj = {}, landing = landing }\n"
+                           "local arr = travel.incoming(E)\n"
+                           "print('incoming ' .. tostring(#arr == 1) .. ' ' ..\n"
+                           "  tostring(arr[1] ~= nil and arr[1].rec.variant == 'npc_town_guard') .. ' ' ..\n"
+                           "  tostring(arr[1] ~= nil and arr[1].rec.r == 1 and arr[1].rec.c == 5) .. ' ' ..\n"
+                           "  tostring(arr[1] ~= nil and arr[1].original == guard))\n"
+                           "E.combat.enemies[1].neutral = true\n"
+                           "print('noconflict ' .. tostring(#travel.incoming(E) == 0))\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/travelprobe"),
+                           "every Lua module of the app must be on the disk");
+  dungeon_copy_room_files(storage, "/apps/travelprobe");
+  storage->mkdir("/apps/travelprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/travelprobe/res/dialogues.txt"));
+  pump_captured(240, g_out, sizeof(g_out), "run travelprobe probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cross true true true true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "took true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "conflict true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "errand true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "shoppinned true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "incoming true true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "noconflict true"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/travelprobe");
+  dungeon_remove_room_files(storage, "/apps/travelprobe");
+  storage->remove("/apps/travelprobe/res/dialogues.txt");
+  storage->remove("/apps/travelprobe/res");
+  storage->remove("/apps/travelprobe/app.lua");
+  storage->remove("/apps/travelprobe/manifest.json");
+  storage->remove("/apps/travelprobe");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The freed man walks to the garden in real time** (31/12/2026, the owner: *«els Presoners alliberats van del lloc
+// on estàn al jardí del castell. Poden atravessar sales, i ho fan a temps real mentre el joc avança, si el jugador
+// es queda quiet podrà tenir la visió de com arriben a destí. Si durant una visió es toca la pantalla la visió
+// desapareix.»*): freeing a prisoner draws a route of rooms to the castle garden, `gaol.tick` advances the road
+// every `gaol.room_ms`, the record of the room of the road holds him, the garden keeps the arrived ones, the idle
+// vision shows the arrival, and a tap closes the vision.
+void test_the_dungeon_o_clock_freed_prisoners_reach_the_garden_in_real_time(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "gaolroadprobe",
+                           "{\"title\":\"Gaol road probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local gaol = require('gaol')\n"
+                           "local travel = require('travel')\n"
+                           "local visions = require('visions')\n"
+                           "local now = 100000\n"
+                           "local sys_time = sys.time_ms\n"
+                           "sys.time_ms = function() return now end\n"
+                           "gaol.new_run()\n"
+                           "local function ix(r, c) return (r - 1) * 6 + c end\n"
+                           "local world = { rooms = {\n"
+                           "  [1] = { id = 1, role = 'prison', seed = 11, w = 5, h = 5, doors = { right = true },\n"
+                           "    door_list = { { side = 'right', r = 2, c = 6, fr = 2, fc = 5, to_room = 2,\n"
+                           "      edge = 'nw', variant = 'door' } } },\n"
+                           "  [2] = { id = 2, role = 'cellblock', seed = 12, w = 6, h = 5, doors = { left = true, right = true },\n"
+                           "    door_list = { { side = 'left', r = 2, c = 1, fr = 2, fc = 2, to_room = 1, edge = 'nw',\n"
+                           "        variant = 'door' },\n"
+                           "      { side = 'right', r = 2, c = 7, fr = 2, fc = 6, to_room = 3, edge = 'nw',\n"
+                           "        variant = 'door' } } },\n"
+                           "  [3] = { id = 3, role = 'castle_garden', seed = 13, w = 6, h = 5, doors = { left = true },\n"
+                           "    door_list = { { side = 'left', r = 2, c = 1, fr = 2, fc = 2, to_room = 2, edge = 'nw',\n"
+                           "      variant = 'door' } } } } }\n"
+                           "local levels = {\n"
+                           "  ['7:1'] = { seed = 7, room = 1, theme = 'prison', w = 5, h = 5, room_seed = 11, enemies = {}, hearts = {} },\n"
+                           "  ['7:2'] = { seed = 7, room = 2, theme = 'cellblock', w = 6, h = 5, room_seed = 12, enemies = {}, hearts = {} },\n"
+                           "  ['7:3'] = { seed = 7, room = 3, theme = 'castle_garden', w = 6, h = 5, room_seed = 13, enemies = {}, hearts = {} } }\n"
+                           "local floor, room_at, blocked, protected_cells, at = {}, {}, {}, {}, {}\n"
+                           "for r = 1, 5 do for c = 1, 6 do local i = ix(r, c); floor[i] = 1; room_at[i] = 1 end end\n"
+                           "local man = { variant = 'npc_prisoner', r = 3, c = 3, hp = 2, alive = true, neutral = true,\n"
+                           "  visible = true, want_talk = false }\n"
+                           "local portal = { kind = 'door', idx = ix(2, 6), r = 2, c = 6, foot_r = 2, foot_c = 5, to_room = 2 }\n"
+                           "local ctx = { index_of = ix, is_floor = function(r, c) return floor[ix(r, c)] ~= nil end,\n"
+                           "  cols = 6, rows = 5, room_at = room_at, floor_at = floor, blocked = blocked,\n"
+                           "  protected_cells = protected_cells, portal_at = { [ix(2, 6)] = portal }, at = at,\n"
+                           "  enemies = { man }, room_id = 1, theme = 'prison', hour = 4, world = world, levels = levels,\n"
+                           "  game_seed = 7, seed = 5, player_r = 4, player_c = 4 }\n"
+                           "at[ix(3, 3)] = man\n"
+                           "local ok = gaol.free(man, ctx)\n"
+                           "local one = gaol.freed()[1]\n"
+                           "print('route ' .. tostring(ok) .. ' ' .. tostring(man.travel_room) .. ' ' ..\n"
+                           "  tostring(man.fleeing) .. ' ' .. tostring(one ~= nil and #one.route) .. ' ' ..\n"
+                           "  tostring(one ~= nil and one.route[1]) .. ' ' .. tostring(one ~= nil and one.route[3]) ..\n"
+                           "  ' ' .. tostring(#gaol.at_garden()))\n"
+                           "local moved = travel.move_to_room(ctx, man, 2)\n"
+                           "local copy = levels['7:2'].enemies[1]\n"
+                           "print('step1 ' .. tostring(moved) .. ' ' .. tostring(man.moved_to) .. ' ' ..\n"
+                           "  tostring(one.at) .. ' ' .. tostring(one.arrived) .. ' ' .. tostring(#levels['7:2'].enemies) ..\n"
+                           "  ' ' .. tostring(copy ~= nil and copy.name == man.name) .. ' ' .. tostring(#gaol.at_garden()))\n"
+                           "now = now + gaol.room_ms + 1\n"
+                           "local changed = gaol.tick(ctx, now)\n"
+                           "print('step2 ' .. tostring(changed) .. ' ' .. tostring(one.at) .. ' ' .. tostring(one.arrived) ..\n"
+                           "  ' ' .. tostring(#levels['7:2'].enemies) .. ' ' .. tostring(#levels['7:3'].enemies) ..\n"
+                           "  ' ' .. tostring(gaol.arrival_pending() == one) .. ' ' .. tostring(#gaol.at_garden()))\n"
+                           "local line = gaol.save_line()\n"
+                           "gaol.new_run()\n"
+                           "local before = gaol.arrival_pending()\n"
+                           "gaol.load_save({ freed = line:match('freed=(.*)') })\n"
+                           "local back = gaol.freed()[1]\n"
+                           "print('save ' .. tostring(#gaol.freed()) .. ' ' ..\n"
+                           "  tostring(back ~= nil and back.route ~= nil and #back.route) .. ' ' .. tostring(back.at) .. ' ' ..\n"
+                           "  tostring(back.arrived) .. ' ' .. tostring(back.told) .. ' ' .. tostring(before == nil) .. ' ' ..\n"
+                           "  tostring(gaol.arrival_pending() == back))\n"
+                           "local shown = 0\n"
+                           "local ctrl = { focusable = true }\n"
+                           "ctrl.place = function() end\n"
+                           "ctrl.invalidate = function() end\n"
+                           "ctrl.release = function() end\n"
+                           "local made = ui.control\n"
+                           "ui.control = function() shown = shown + 1 return ctrl end\n"
+                           "local real_present = ui.present\n"
+                           "ui.present = function() end\n"
+                           "local mini = { swallow = false }\n"
+                           "local played = visions.play(mini, ctx, 'idle')\n"
+                           "local sc = visions.scene()\n"
+                           "print('vision ' .. tostring(played) .. ' ' .. tostring(sc ~= nil and sc.kind) .. ' ' ..\n"
+                           "  tostring(sc ~= nil and sc.place.role) .. ' ' .. tostring(sc ~= nil and #sc.actors) .. ' ' ..\n"
+                           "  tostring(sc ~= nil and sc.actors[1].variant) .. ' ' ..\n"
+                           "  tostring(sc ~= nil and sc.lines[1].text:find('walked here', 1, true) ~= nil) .. ' ' ..\n"
+                           "  tostring(mini.swallow) .. ' ' .. tostring(gaol.arrival_pending() == nil) .. ' ' ..\n"
+                           "  tostring(sc ~= nil and sc.actors[1].path ~= nil))\n"
+                           "now = now + 100\n"
+                           "local stay = visions.tick(mini, nil)\n"
+                           "print('stay ' .. tostring(stay) .. ' ' .. tostring(visions.active()))\n"
+                           "mini.swallow = false\n"
+                           "now = now + 100\n"
+                           "local gone = visions.tick(mini, nil)\n"
+                           "print('tap ' .. tostring(gone) .. ' ' .. tostring(visions.active()) .. ' ' ..\n"
+                           "  tostring(mini.swallow))\n"
+                           "ui.control, ui.present, sys.time_ms = made, real_present, sys_time\n"
+                           "while true do sys.delay(20):await() end\n"));
+  TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/gaolroadprobe"),
+                           "every Lua module of the app must be on the disk");
+  storage->mkdir("/apps/gaolroadprobe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/gaolroadprobe/res/dialogues.txt"));
+  pump_captured(200, g_out, sizeof(g_out), "run gaolroadprobe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "route true 2 nil 3 1 3 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "step1 true 2 2 false 1 true 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "step2 true 3 true 0 1 true 1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "save 1 3 3 true false true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "vision true arrival castle_garden 1 npc_prisoner true true true true"),
+                               g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stay true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tap true false false"), g_out);
+  close_any_app();
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/gaolroadprobe");
+  storage->remove("/apps/gaolroadprobe/res/dialogues.txt");
+  storage->remove("/apps/gaolroadprobe/res");
+  storage->remove("/apps/gaolroadprobe/app.lua");
+  storage->remove("/apps/gaolroadprobe/manifest.json");
+  storage->remove("/apps/gaolroadprobe");
   opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
@@ -24641,6 +24944,10 @@ void test_the_dungeon_o_clock_diary_is_the_book_of_the_run(void) {
                            "  ' ' .. tostring(numbered))\n"
                            "diary.close(mini, function() end, function() end, function() end, function() end)\n"
                            "print('bookclosed ' .. diary.mode .. ' ' .. tostring(diary.book == nil))\n"
+                           "missions.new_run()\n"
+                           "missions.load_save({ missions = '99:done:0,0' })\n"
+                           "local savedpages = page_text()\n"
+                           "print('saveddone ' .. tostring(savedpages:find('Walk into', 1, true) == nil) .. ' ' .. savedpages)\n"
                            "while true do sys.delay(20):await() end\n"));
   TEST_ASSERT_TRUE_MESSAGE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/diaryprobe"),
                            "every Lua module of the app must be on the disk");
@@ -24680,6 +24987,7 @@ void test_the_dungeon_o_clock_diary_is_the_book_of_the_run(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bookopen true book The Abbey Chronicle "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bookpage The Abbey Chronicle true 0 5/1 true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "bookclosed day true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "saveddone true A mission of the valley is done."), g_out);
   close_any_app();
   remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/diaryprobe");
   storage->remove("/apps/diaryprobe/app.lua");
@@ -42299,6 +42607,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_manuscripts_books_and_the_pickup_ring);
   RUN_TEST(test_the_dungeon_o_clock_prisoners_are_freed_and_live_in_the_garden);
   RUN_TEST(test_the_dungeon_o_clock_visions_come_and_go);
+  RUN_TEST(test_the_dungeon_o_clock_freed_prisoners_reach_the_garden_in_real_time);
   RUN_TEST(test_the_dungeon_o_clock_the_scroll_of_storm_carries_the_knight);
   RUN_TEST(test_the_dungeon_o_clock_a_scroll_used_from_the_drawer_opens_a_vision);
   RUN_TEST(test_the_dungeon_o_clock_a_collected_item_leaves_no_ghost_in_the_view);
@@ -42311,6 +42620,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_shop_dialogue_buttons);
   RUN_TEST(test_the_dungeon_o_clock_drawer_trade_page);
   RUN_TEST(test_the_dungeon_o_clock_missions_generator_and_chest);
+  RUN_TEST(test_the_dungeon_o_clock_friendly_people_cross_doors);
   RUN_TEST(test_the_dungeon_o_clock_diary_is_the_book_of_the_run);
   RUN_TEST(test_the_dungeon_o_clock_the_book_of_the_diary_survives_the_counters);
   RUN_TEST(test_the_dungeon_o_clock_the_people_have_names_and_bonds);

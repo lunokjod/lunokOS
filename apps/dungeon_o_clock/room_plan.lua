@@ -56,7 +56,6 @@ local function accept(room, req, E)
   if req.kind == 'character' then
     if kMissions.giver_kind(room.role) ~= req.giver_kind then return false end
     if E.start ~= nil and room.id == E.start then return false end
-    room.story = { story = req.story, role = 'giver', giver_kind = req.giver_kind }
     req.room = room.id
     return true
   end
@@ -64,7 +63,6 @@ local function accept(room, req, E)
     if room.role == 'corridor' then return false end
     if E.giver_room ~= nil and room.id == E.giver_room then return false end
     if (room.w or 0) * (room.h or 0) < (E.min_area or 0) then return false end
-    room.story = { story = req.story, role = 'chest' }
     req.room = room.id
     return true
   end

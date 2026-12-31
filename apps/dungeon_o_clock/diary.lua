@@ -377,9 +377,10 @@ function M.mission_pages(wide, top, foot)
       for s = 1, #left do rows[#rows + 1] = '- ' .. left[s] end
     elseif #steps > 0 then
       rows[#rows + 1] = 'Nothing is left to do.'
-    elseif m.title == nil then
+    elseif m.title == nil and m.state ~= 'done' then
       -- **A mission of a room not walked into yet is only its state in the save** (30/12/2026): the title and the
-      -- steps are known when its room is built, so the page says what it can and no more.
+      -- steps are known when its room is built, so the page says what it can and no more; one already done says no
+      -- word about walking into its room (31/12/2026).
       rows[#rows + 1] = 'Walk into its room to see what is asked.'
     end
   end
