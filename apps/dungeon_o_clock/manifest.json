@@ -1,7 +1,7 @@
 {
   "title": "Dungeon o'clock",
   "author": "@lunokjod",
-  "version": "0.19.7",
+  "version": "0.20.0",
   "entry": "dungeon_o_clock.lua",
   "boards": [
     "lilygo-t5s3-epaper-pro",

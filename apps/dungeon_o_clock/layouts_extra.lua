@@ -358,6 +358,9 @@ local function layout_workshop(E)
   E.fill_side('bottom', { 'barrel', 'crate' }, 3, 1, 2)
   E.fill_side('right', { 'barrel', 'crate', 'sack' }, 3, 2, 2)
   E.rug(E.cy, E.cx, 'rug_straw')
+  if E.areas ~= nil then
+    E.areas.table = { y0 + 1, x0 + 1, y1 - 1, x1 - 1 }
+  end
   local hang = E.wall_list('ne', { 'banner', 'chains' })
   local light = E.wall_list('ne', { 'torch', 'sconce', 'lantern' })
   local hang_nw = E.wall_list('nw', { 'banner', 'chains' })
@@ -1484,6 +1487,13 @@ local function layout_forge(E)
     if E.place(cell.r, cell.c, clutter[(placed % #clutter) + 1]) then placed = placed + 1 end
   end
   E.rug(E.cy, E.cx, 'rug_straw')
+  if E.areas ~= nil then
+    if forge ~= nil then
+      E.areas.hearth = { math.max(y0, forge.r - 1), math.max(x0, forge.c - 1),
+                         math.min(y1, forge.r + 1), math.min(x1, forge.c + 1) }
+    end
+    E.areas.table = { y0 + 1, x0 + 1, y1 - 1, x1 - 1 }
+  end
   local ne_hang = E.wall_list('ne', { 'weapon_rack', 'skull', 'fireplace', 'banner' })
   local ne_light = E.wall_list('ne', { 'torch', 'sconce', 'lantern' })
   local nw_hang = E.wall_list('nw', { 'weapon_rack', 'skull', 'fireplace', 'banner' })

@@ -540,6 +540,10 @@ local kRoutineWord = {
   kneel = 'kneels to pray', walk = 'walks the aisle', sweep = 'goes to sweep', clean = 'goes to clean',
   wash = 'goes to wash', lay_table = 'goes to lay the table', serve = 'goes to serve', chop = 'goes to chop',
   cook = 'goes to cook', bake = 'goes to bake', make_bed = 'goes to make the bed',
+  mend = 'goes to mend the fence', feed = 'goes to feed the animals', prune = 'goes to prune the beds',
+  graze = 'goes to graze', forge = 'goes to the forge', tidy = 'tidies the forge',
+  trade = 'goes to trade', count = 'counts the takings', craft = 'goes to the workbench',
+  brew = 'goes to brew', court = 'walks the court', inspect = 'inspects the hall',
   wander = 'walks about the room', stand = 'takes his place',
 }
 
@@ -567,7 +571,8 @@ local function plan_routine(ctx, seed, from_hour, hour)
   local door = nil
   if #room.doors > 0 then door = room.doors[(math.abs(seed) % #room.doors) + 1] end
   local enters = (pick.from == 'sleep' or pick.from == 'rest')
-  local leaves = (pick.to == 'sleep' or pick.to == 'rest' or pick.to == 'field' or pick.to == 'home')
+  local leaves = (pick.to == 'sleep' or pick.to == 'rest' or pick.to == 'field' or pick.to == 'home' or
+                  pick.to == 'graze' or pick.to == 'feed' or pick.to == 'prune' or pick.to == 'mend')
   local path = nil
   if enters and door ~= nil then
     path = path_between(room, room.index_of(door.r, door.c), mid.idx)

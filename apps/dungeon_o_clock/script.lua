@@ -8,6 +8,7 @@ local kNames = require('names')
 local kKin = require('kin')
 local kGaol = require('gaol')
 local kTravel = require('travel')
+local kRoutines = require('routines')
 M.take_crossed = kTravel.take_crossed
 
 -- **The gaol of the run**, reachable from the entry through this module (`script.gaol`).
@@ -61,27 +62,9 @@ function M.canonical_variant(variant)
   return legacy_monster[variant] or variant
 end
 
--- **The eight hours of the office** (1 Matins .. 8 Compline) and what each kind of person does in each one:
--- `sleep` is out of sight, `stand` keeps its cell, `field` walks to the field the room marked, `home` to the
--- yard, `patrol` walks the route of the room and `wander` goes from cell to cell all over it.
-M.schedules = {
-  farmer = { 'sleep', 'stand', 'field', 'field', 'field', 'field', 'home', 'sleep' },
-  farmwoman = { 'sleep', 'stand', 'field', 'field', 'field', 'field', 'home', 'sleep' },
-  gardener = { 'sleep', 'stand', 'field', 'field', 'field', 'field', 'stand', 'sleep' },
-  blacksmith = { 'sleep', 'stand', 'wander', 'stand', 'wander', 'stand', 'stand', 'sleep' },
-  merchant = { 'sleep', 'wander', 'stand', 'wander', 'stand', 'wander', 'stand', 'sleep' },
-  carpenter = { 'sleep', 'stand', 'wander', 'stand', 'stand', 'wander', 'stand', 'sleep' },
-  tavern_keeper = { 'sleep', 'stand', 'stand', 'wander', 'stand', 'stand', 'wander', 'sleep' },
-  monk = { 'pray', 'pray', 'work', 'work', 'eat', 'work', 'pray', 'rest' },
-  nobleman = { 'sleep', 'stand', 'wander', 'stand', 'wander', 'stand', 'stand', 'sleep' },
-  town_guard = { 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand' },
-  castle_knight = { 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand' },
-  horse = { 'home', 'stand', 'wander', 'wander', 'wander', 'wander', 'wander', 'home' },
-  sheep = { 'home', 'wander', 'wander', 'wander', 'wander', 'wander', 'home', 'home' },
-  dog = { 'wander', 'wander', 'wander', 'wander', 'wander', 'wander', 'wander', 'wander' },
-  cat = { 'wander', 'wander', 'wander', 'wander', 'wander', 'wander', 'wander', 'wander' },
-  prisoner = { 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand' },
-}
+-- **The routines of the cast** live in `routines.lua`: each kind has his own row of the eight hours of the office
+-- and each action has the places it looks for in the room.
+M.schedules = kRoutines.schedules
 local monster_route = { 'patrol', 'patrol', 'patrol', 'patrol', 'patrol', 'patrol', 'patrol', 'patrol' }
 for variant, info in pairs(M.npcs) do
   if info.monster then M.schedules[info.kind] = monster_route end
@@ -106,45 +89,9 @@ end
 M.hour_ctx = nil
 M.notify = nil
 
--- **The abbey in each hour**: the church keeps the office, the scriptorium reads and copies, the refectory
--- lays and clears the tables, the kitchen cooks and washes, the dormitory makes the beds and sweeps, and the
--- cloister prays and works the beds. Each slot holds two acts so two monks of the same room do different things.
-local church_hours = {
-  { 'pray', 'sing' }, { 'pray', 'sing' }, { 'kneel', 'pray' }, { 'pray', 'walk' },
-  { 'pray', 'kneel' }, { 'walk', 'pray' }, { 'pray', 'sing' }, { 'pray', 'kneel' },
-}
-M.monk_hours = {
-  abbey_church = church_hours,
-  castle_chapel = church_hours,
-  chapel = church_hours,
-  abbey_scriptorium = {
-    { 'read', 'copy' }, { 'shelve', 'read' }, { 'copy', 'read' }, { 'read', 'shelve' },
-    { 'copy', 'shelve' }, { 'read', 'copy' }, { 'shelve', 'read' }, { 'copy', 'read' },
-  },
-  abbey_refectory = {
-    { 'clean', 'sweep' }, { 'lay_table', 'sweep' }, { 'lay_table', 'wash' }, { 'serve', 'lay_table' },
-    { 'eat', 'serve' }, { 'wash', 'clean' }, { 'eat', 'serve' }, { 'clean', 'sweep' },
-  },
-  abbey_kitchen = {
-    { 'sleep', 'sleep' }, { 'wash', 'chop' }, { 'cook', 'bake' }, { 'cook', 'chop' },
-    { 'chop', 'cook' }, { 'wash', 'clean' }, { 'cook', 'bake' }, { 'clean', 'wash' },
-  },
-  abbey_dorm = {
-    { 'sleep', 'sleep' }, { 'rest', 'make_bed' }, { 'make_bed', 'sweep' }, { 'sweep', 'rest' },
-    { 'rest', 'make_bed' }, { 'sweep', 'make_bed' }, { 'rest', 'sweep' }, { 'sleep', 'sleep' },
-  },
-  abbey_garden = {
-    { 'pray', 'work' }, { 'pray', 'work' }, { 'work', 'garden' }, { 'garden', 'work' },
-    { 'work', 'pray' }, { 'garden', 'work' }, { 'pray', 'work' }, { 'pray', 'walk' },
-  },
-  -- **The library** keeps the reading: some read and copy at the tables, some shelve in the store, some pray at
-  -- the lectern and some walk the aisle.
-  library = {
-    { 'read', 'shelve', 'pray' }, { 'copy', 'pray', 'shelve' }, { 'read', 'copy', 'shelve' },
-    { 'pray', 'read', 'shelve' }, { 'shelve', 'read', 'pray' }, { 'copy', 'shelve', 'pray' },
-    { 'read', 'copy', 'pray' }, { 'pray', 'shelve', 'read' },
-  },
-}
+-- **The abbey in each hour** lives with the routines of the cast (`routines.lua`): each room has its own roll of
+-- two or three acts, shared by the monks of the room.
+M.monk_hours = kRoutines.monk_hours
 
 M.zones = {
   forest = { 'farmer', 'dog' },
@@ -588,35 +535,13 @@ end
 function M.act(variant, hour, theme, e, roll)
   local v = M.canonical_variant(variant)
   local info = M.npcs[v]
-  local name = info ~= nil and info.kind or v
-  if name == 'monk' and theme ~= nil and M.monk_hours[theme] ~= nil then
-    local tasks = M.monk_hours[theme][hour] or M.monk_hours[theme][1]
-    if type(tasks) == 'table' then
-      local slot = 1
-      if e ~= nil then
-        -- **The monks of a room split the acts**: each one takes the next act of the hour in the room's roll, so
-        -- a library with three monks in it has one reading, one shelving and one at the lectern.
-        slot = (((roll or 0) + (e.slot or 0)) % #tasks) + 1
-      end
-      return tasks[slot]
-    end
-    return tasks
-  end
-  local hours = M.schedules[name]
-  return (hours ~= nil and hours[hour]) or 'stand'
+  return kRoutines.act(variant, hour, theme, e, roll, info ~= nil and info.kind or nil)
 end
 
--- **The visible pose of a monk at the end of its task**: praying at the altar, sitting at the table or
--- resting at the bed; the sprite only changes its action row when the walk has ended.
+-- **The visible pose of a monk at the end of its task**, only when his routine has taken him to the place and the
+-- walk is over; a monk who wanders or walks carries no pose.
 function M.pose(e)
-  if e == nil or e.goal ~= nil or e.action ~= 'idle' then return nil end
-  local info = M.npcs[M.canonical_variant(e.variant)]
-  if info == nil or info.kind ~= 'monk' then return nil end
-  local act = e.act
-  if act == 'pray' or act == 'sing' or act == 'kneel' then return 'pray' end
-  if act == 'eat' or act == 'read' or act == 'copy' then return 'sit' end
-  if act == 'rest' then return 'sleep' end
-  return nil
+  return kRoutines.pose(e)
 end
 
 local function chosen_of_kind(variant, hour, ctx, e)
@@ -660,129 +585,14 @@ local function offers_at(variant, ctx, e)
   return kMissions.offers_at(info.kind, ctx, e)
 end
 
-local function prnd(e, n, seed)
-  local state = e.rng
-  if state == nil then
-    state = ((seed or 1) * 2654435761 + e.r * 73856093 + e.c * 19349663) % 4294967296
-    if state == 0 then state = 1 end
-  end
-  state = (state * 1664525 + 1013904223) % 4294967296
-  e.rng = state
-  return (state // 65536) % n
-end
+local area_cell = kRoutines.area_cell
+local wander_cell = kRoutines.wander_cell
+M.task_areas = kRoutines.task_areas
 
--- A cell of the area the room marked, taken by a walk over its box so the same room always picks the same one.
--- The fifth field of an area is the set of substrings the tile name must hold, e.g. 'floor_crops floor_plowed'.
-local function area_cell(ctx, e, key)
-  local a = ctx.areas ~= nil and ctx.areas[key] or nil
-  if a == nil then return nil end
-  local wanted = nil
-  if a[5] ~= nil then
-    wanted = {}
-    for part in a[5]:gmatch('%S+') do wanted[#wanted + 1] = part end
-  end
-  local best, count = nil, 0
-  for r = a[1], a[3] do
-    for c = a[2], a[4] do
-      local idx = ctx.index_of(r, c)
-      local name = ctx.floor_at[idx]
-      local fits = name ~= nil
-      if fits and wanted ~= nil then
-        fits = false
-        for i = 1, #wanted do
-          if name:find(wanted[i], 1, true) then fits = true; break end
-        end
-      end
-      if fits and not ctx.blocked[idx] and
-         not ctx.protected_cells[idx] and ctx.portal_at[idx] == nil and
-         (ctx.at[idx] == nil or ctx.at[idx] == e) then
-        count = count + 1
-        if prnd(e, count, ctx.seed) == 0 then best = { r = r, c = c } end
-      end
-    end
-  end
-  return best
-end
-
--- **The seat of a reader**: the stools the library marks beside its tables (`areas.seats`), taken the same way
--- as an area cell so the same room always seats the monk in the same stool.
-local function seat_cell(ctx, e)
-  local seats = ctx.areas ~= nil and ctx.areas.seats or nil
-  if seats == nil or #seats == 0 then return nil end
-  local best, count = nil, 0
-  for i = 1, #seats do
-    local s = seats[i]
-    local idx = ctx.index_of(s.r, s.c)
-    local taken = false
-    if ctx.enemies ~= nil then
-      for j = 1, #ctx.enemies do
-        local o = ctx.enemies[j]
-        if o ~= e and o.goal ~= nil and o.goal.r == s.r and o.goal.c == s.c then taken = true; break end
-      end
-    end
-    if not taken and ctx.floor_at[idx] ~= nil and not ctx.blocked[idx] and not ctx.protected_cells[idx] and
-       ctx.portal_at[idx] == nil and (ctx.at[idx] == nil or ctx.at[idx] == e) then
-      count = count + 1
-      if prnd(e, count, ctx.seed) == 0 then best = { r = s.r, c = s.c } end
-    end
-  end
-  return best
-end
-
-local function wander_cell(ctx, e)
-  local cells = {}
-  for r = 1, ctx.rows do
-    for c = 1, ctx.cols do
-      if ctx.is_floor(r, c) then
-        local idx = ctx.index_of(r, c)
-        if not ctx.blocked[idx] and ctx.portal_at[idx] == nil and ctx.at[idx] == nil then
-          cells[#cells + 1] = { r = r, c = c }
-        end
-      end
-    end
-  end
-  if #cells == 0 then return nil end
-  return cells[prnd(e, #cells, ctx.seed) + 1]
-end
-
--- **The area a task walks to**, or nil when the room has no such place.
-M.task_areas = {
-  pray = 'altar', sing = 'altar', kneel = 'altar',
-  read = 'table', copy = 'table', lay_table = 'table', serve = 'table', eat = 'table',
-  shelve = 'shelf',
-  cook = 'hearth', bake = 'hearth', chop = 'hearth',
-  wash = 'wash', clean = 'wash',
-  sweep = 'aisle', walk = 'aisle',
-  rest = 'bed', make_bed = 'bed',
-  work = 'field', garden = 'field',
-}
-
--- **The task of the hour on a person**: what it walks to, what it walks round, or nothing at all.
+-- **The task of the hour on a person**: walk to the place of the task, work it, keep a pose or walk the room when
+-- the place does not exist; a crossed door never leaves a person without something to do.
 function M.task(ctx, e, act)
-  e.act, e.goal, e.wander = act, nil, nil
-  -- **The sentry of a door stands**: its schedule is the room's, but the post is not left at any hour.
-  if e.sentry then e.act = 'stand' return e.act end
-  if act == 'field' or act == 'home' then
-    -- **The sheep sleep in the pen**: what the yard is to the farmhands, the fenced court is to the flock.
-    local key = act
-    if act == 'home' and e.variant == 'npc_sheep' and ctx.areas ~= nil and ctx.areas.pen ~= nil then key = 'pen' end
-    e.goal = area_cell(ctx, e, key)
-    if e.goal == nil and key ~= act then e.goal = area_cell(ctx, e, act) end
-    if e.goal == nil then e.act = 'stand' end
-  elseif act == 'patrol' then
-    if e.patrol ~= nil and #e.patrol > 0 then e.wander = 'patrol' else e.act = 'stand' end
-  elseif act == 'wander' then
-    e.wander = 'wander'
-  elseif M.task_areas[act] ~= nil then
-    local key = M.task_areas[act]
-    if key == 'table' then e.goal = seat_cell(ctx, e) end
-    if e.goal == nil then e.goal = area_cell(ctx, e, key) end
-    if e.goal == nil then e.wander = 'wander' end
-  end
-  -- **Already there is arrived**: a person the hour finds on the cell of his task does not walk a turn to know it,
-  -- and wears the sign of his talk at once.
-  if e.goal ~= nil and e.goal.r == e.r and e.goal.c == e.c then e.goal = nil end
-  return e.act
+  return kRoutines.task(ctx, e, act)
 end
 
 -- **A character holds its cell in `at` and does not block it**: `blocked` is the furniture and the walls, and the
@@ -1188,7 +998,18 @@ function M.step(ctx, e, step)
       e.goal = nil
     else
       nr, nc = step(ctx, e, goal.r, goal.c)
-      if nr == nil then e.goal = nil end
+      if nr == nil then
+        e.goal = nil
+        e.work_area = nil
+        if e.wander == nil then e.wander = 'wander' end
+      end
+    end
+  elseif e.work_area ~= nil then
+    local cell = area_cell(ctx, e, e.work_area)
+    if cell ~= nil then
+      nr, nc = step(ctx, e, cell.r, cell.c)
+    else
+      e.work_area, e.wander = nil, 'wander'
     end
   elseif e.wander == 'round' then
     -- **The round of a guardian**: the waypoints of the room and then its own cell, once; there it stands again.
@@ -1213,6 +1034,28 @@ function M.step(ctx, e, step)
         nr, nc = step(ctx, e, e.patrol[at].r, e.patrol[at].c)
       end
     end
+  elseif e.wander == 'companion' then
+    local target, bestd = nil, nil
+    for i = 1, #ctx.enemies do
+      local o = ctx.enemies[i]
+      if o ~= e and o.alive and o.visible ~= false and o.moved_to == nil and
+         not M.is_animal(o.variant) and not M.is_monster_npc(o.variant) then
+        local d = math.abs(o.r - e.r) + math.abs(o.c - e.c)
+        if bestd == nil or d < bestd then target, bestd = o, d end
+      end
+    end
+    if target ~= nil then
+      if bestd > 1 then nr, nc = step(ctx, e, target.r, target.c) end
+    else
+      local cell = wander_cell(ctx, e)
+      if cell ~= nil then nr, nc = step(ctx, e, cell.r, cell.c) end
+    end
+  elseif e.wander == 'prowl' then
+    local cell = area_cell(ctx, e, 'hearth') or area_cell(ctx, e, 'home') or wander_cell(ctx, e)
+    if cell ~= nil then nr, nc = step(ctx, e, cell.r, cell.c) end
+  elseif e.wander == 'graze' then
+    local cell = area_cell(ctx, e, 'field') or area_cell(ctx, e, 'home') or wander_cell(ctx, e)
+    if cell ~= nil then nr, nc = step(ctx, e, cell.r, cell.c) end
   elseif e.wander == 'wander' then
     local cell = wander_cell(ctx, e)
     if cell ~= nil then nr, nc = step(ctx, e, cell.r, cell.c) end
@@ -1401,7 +1244,7 @@ function M.populate(E)
       draw_x = (c - r) * 64, draw_y = (c + r - 2) * 32,
       alive = alive, alerted = false, neutral = neutral, visible = s.visible ~= false,
       want_talk = s.want_talk == true, slain = s.slain == true, name = s.name, surname = s.surname,
-      mission_offer = false,
+      sentry = s.sentry == true, mission_offer = false,
       uid = 'r' .. tostring((rec ~= nil and rec.room) or 0) .. 'i' .. tostring(i),
     }
     e.known = kDiary.knows(e)

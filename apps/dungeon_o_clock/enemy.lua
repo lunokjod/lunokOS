@@ -209,20 +209,29 @@ function M.pack(e)
                              e.alive and '1' or '0', M.shown(e) and 1 or 0, e.want_talk == true and 1 or 0)
   local friends, enemies = script.ensure_relations(e)
   local killed = e.slain and '1' or ''
+  local out
   if #friends == 0 and #enemies == 0 then
-    if killed == '' then return pack_name(e, base) end
-    return pack_name(e, base .. ',,,' .. killed)
+    if killed == '' then out = pack_name(e, base)
+    else out = pack_name(e, base .. ',,,' .. killed) end
+  else
+    local rel = script.relation_text(friends) .. ',' .. script.relation_text(enemies)
+    if killed == '' then out = pack_name(e, base .. ',' .. rel)
+    else out = pack_name(e, base .. ',' .. rel .. ',' .. killed) end
   end
-  local rel = script.relation_text(friends) .. ',' .. script.relation_text(enemies)
-  if killed == '' then return pack_name(e, base .. ',' .. rel) end
-  return pack_name(e, base .. ',' .. rel .. ',' .. killed)
+  if e.sentry == true then
+    local commas = 0
+    for _ in out:gmatch(',') do commas = commas + 1 end
+    while commas < 11 do out = out .. ','; commas = commas + 1 end
+    out = out .. ',1'
+  end
+  return out
 end
 
 function M.record(e)
   local friends, enemies = script.ensure_relations(e)
   return { variant = script.canonical_variant(e.variant), r = e.r, c = e.c, hp = e.hp, alive = e.alive,
            visible = M.shown(e), want_talk = e.want_talk == true, friends = friends, enemies = enemies,
-           slain = e.slain == true, name = e.name, surname = e.surname }
+           slain = e.slain == true, name = e.name, surname = e.surname, sentry = e.sentry == true }
 end
 
 function M.unpack(item, into)
@@ -243,7 +252,8 @@ function M.unpack(item, into)
                       visible = parts[6] ~= '0', want_talk = parts[7] == '1',
                       friends = friends, enemies = enemies, slain = parts[10] == '1',
                       name = (parts[11] ~= nil and parts[11] ~= '') and parts[11] or nil,
-                      surname = (parts[12] ~= nil and parts[12] ~= '') and parts[12] or nil }
+                      surname = (parts[12] ~= nil and parts[12] ~= '') and parts[12] or nil,
+                      sentry = parts[13] == '1' }
 end
 
 function M.npc_step(ctx, e)

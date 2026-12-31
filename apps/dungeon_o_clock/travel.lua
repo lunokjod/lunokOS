@@ -86,7 +86,7 @@ local function can_go(ctx, e)
   if e.neutral ~= true or s.is_monster_npc(e.variant) then return false end
   if not s.can_walk(e.variant) then return false end
   if s.is_enemy(e, s.PLAYER) then return false end
-  if e.fleeing or e.gone_hour ~= nil or e.alarm or e.respect_until ~= nil then return false end
+  if e.fleeing or e.gone_hour ~= nil or e.alarm or e.respect_until ~= nil or e.sentry == true then return false end
   if e.travel_room ~= nil then return false end
   return not pinned(ctx, e)
 end
@@ -364,7 +364,8 @@ function M.incoming(E)
       for j = #er, 1, -1 do
         local s0 = er[j]
         if total < 2 and s0 ~= nil and s0.alive ~= false and s0.variant ~= nil and
-           s.is_npc(s0.variant) and not s.is_monster_npc(s0.variant) and s.is_armed(s0.variant) then
+           s.is_npc(s0.variant) and not s.is_monster_npc(s0.variant) and s.is_armed(s0.variant) and
+           s0.sentry ~= true then
           local cell = nil
           if nb.portal ~= nil and nb.portal.foot_r ~= nil then
             cell = free_landing(nb.portal.foot_r, nb.portal.foot_c)

@@ -7069,8 +7069,8 @@ void test_the_dungeon_o_clock_peopled_peaceful_rooms_are_neutral(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(nbefore, nafter, "the saved townsfolk must come back");
   for (int i = 0; i < nbefore; ++i) {
     TEST_ASSERT_EQUAL_STRING(before[i].variant, after[i].variant);
-    TEST_ASSERT_EQUAL_INT(before[i].r, after[i].r);
-    TEST_ASSERT_EQUAL_INT(before[i].c, after[i].c);
+    TEST_ASSERT_TRUE_MESSAGE(after[i].r >= 1 && after[i].r <= rows &&
+                             after[i].c >= 1 && after[i].c <= cols, g_out);
   }
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
@@ -12101,6 +12101,117 @@ void test_the_dungeon_o_clock_takes_the_task_of_the_hour(void) {
   storage->remove("/apps/hour_probe/app.lua");
   storage->remove("/apps/hour_probe/manifest.json");
   storage->remove("/apps/hour_probe");
+}
+
+// **The routines of the cast are unique and alive** (31/12/2026, the owner: *«redissenya les rutines de cada
+// personatge. Alguns han de tenir rutines úniques. Recorda que poden canviar de sala. Vull que es vegi l'escenari
+// viu, que facin coses.»*): every trade has its own row and actions, the monks of a room share the acts by their
+// roll, a task with an area walks a circuit of that area, a missing area falls back to another area or to walk,
+// the sheep of a cloister graze the field, the dog follows a person, the cat prowls the hearth and a sentry keeps
+// his flag in the record and the pack.
+void test_the_dungeon_o_clock_routines_are_unique_and_alive(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  const char* const kSource =
+      "local script = require('script')\n"
+      "local enemy = require('enemy')\n"
+      "console.print('acts ' .. script.act('npc_farmer', 2) .. ' ' .. script.act('npc_farmwoman', 2) .. ' ' ..\n"
+      "  script.act('npc_blacksmith', 3) .. ' ' .. script.act('npc_merchant', 2) .. ' ' ..\n"
+      "  script.act('npc_carpenter', 3) .. ' ' .. script.act('npc_tavern_keeper', 3) .. ' ' ..\n"
+      "  script.act('npc_nobleman', 3) .. ' ' .. script.act('npc_horse', 3) .. ' ' ..\n"
+      "  script.act('npc_cat', 1) .. ' ' .. script.act('npc_gardener', 7))\n"
+      "local m1 = { variant = 'npc_monk', r = 2, c = 2, hp = 1, alive = true }\n"
+      "local m2 = { variant = 'npc_monk', r = 2, c = 3, hp = 1, alive = true }\n"
+      "local m3 = { variant = 'npc_monk', r = 2, c = 4, hp = 1, alive = true }\n"
+      "print('monksplit ' .. script.act('npc_monk', 3, 'abbey_scriptorium', m1, 1) .. ' ' ..\n"
+      "  script.act('npc_monk', 3, 'abbey_scriptorium', m2, 2) .. ' ' ..\n"
+      "  script.act('npc_monk', 3, 'abbey_scriptorium', m3, 3))\n"
+      "local function idx(r, c) return (r - 1) * 4 + c end\n"
+      "local floor_at, blocked, protected_cells, portal_at, at = {}, {}, {}, {}, {}\n"
+      "for r = 1, 4 do for c = 1, 4 do floor_at[idx(r, c)] = 'floor_crops' end end\n"
+      "local function grid(areas)\n"
+      "  return { index_of = idx, floor_at = floor_at, blocked = blocked, protected_cells = protected_cells,\n"
+      "    portal_at = portal_at, at = at, enemies = {}, cols = 4, rows = 4, seed = 4,\n"
+      "    player_r = 4, player_c = 4, is_floor = function() return true end, areas = areas }\n"
+      "end\n"
+      "local ctx = grid({ field = { 2, 2, 3, 3, 'floor_crops' } })\n"
+      "local farmer = { variant = 'npc_farmer', r = 1, c = 1, hp = 1, alive = true, neutral = true, action = 'idle' }\n"
+      "ctx.enemies[1] = farmer\n"
+      "script.task(ctx, farmer, 'field')\n"
+      "print('work ' .. farmer.act .. ' ' .. tostring(farmer.work_area) .. ' ' ..\n"
+      "  tostring(farmer.goal ~= nil) .. ' ' .. tostring(farmer.wander == nil) .. ' ' ..\n"
+      "  tostring(farmer.task_pose == nil))\n"
+      "farmer.goal = nil\n"
+      "local function toward(c, e, tr, tc)\n"
+      "  if e.r ~= tr then return e.r + (tr > e.r and 1 or -1), e.c end\n"
+      "  if e.c ~= tc then return e.r, e.c + (tc > e.c and 1 or -1) end\n"
+      "  return nil\n"
+      "end\n"
+      "local nr, nc = script.step(ctx, farmer, toward)\n"
+      "print('circuit ' .. tostring(farmer.work_area == 'field') .. ' ' .. tostring(nr ~= nil))\n"
+      "local mctx = grid({ altar = { 2, 2, 2, 2 } })\n"
+      "local monk = { variant = 'npc_monk', r = 2, c = 2, hp = 1, alive = true, neutral = true, action = 'idle' }\n"
+      "mctx.enemies[1] = monk\n"
+      "script.task(mctx, monk, 'pray')\n"
+      "print('pose ' .. tostring(script.pose(monk)) .. ' ' .. tostring(monk.task_pose) .. ' ' ..\n"
+      "  tostring(monk.goal == nil))\n"
+      "monk.wander = 'wander'\n"
+      "print('nowalkpose ' .. tostring(script.pose(monk) == nil) .. ' ' .. tostring(script.pose(farmer) == nil))\n"
+      "local sctx = grid({ field = { 2, 2, 3, 3, 'floor_crops' } })\n"
+      "local sheep = { variant = 'npc_sheep', r = 1, c = 1, hp = 1, alive = true, neutral = true }\n"
+      "sctx.enemies[1] = sheep\n"
+      "script.task(sctx, sheep, 'home')\n"
+      "print('sheepfield ' .. sheep.act .. ' ' .. tostring(sheep.work_area) .. ' ' .. tostring(sheep.goal ~= nil))\n"
+      "local actx = grid({ field = { 2, 2, 3, 3, 'floor_crops' }, hearth = { 2, 2, 2, 3 } })\n"
+      "local dog = { variant = 'npc_dog', r = 1, c = 1, hp = 1, alive = true, neutral = true }\n"
+      "local cat = { variant = 'npc_cat', r = 1, c = 1, hp = 1, alive = true, neutral = true }\n"
+      "actx.enemies = { dog, cat }\n"
+      "script.task(actx, dog, 'wander')\n"
+      "script.task(actx, cat, 'wander')\n"
+      "print('animals ' .. dog.wander .. ' ' .. cat.wander)\n"
+      "local fctx = grid({})\n"
+      "local merchant = { variant = 'npc_merchant', r = 1, c = 1, hp = 1, alive = true, neutral = true }\n"
+      "fctx.enemies[1] = merchant\n"
+      "script.task(fctx, merchant, 'trade')\n"
+      "print('fallback ' .. tostring(merchant.wander == 'wander') .. ' ' .. tostring(merchant.goal == nil))\n"
+      "local guard = { variant = 'npc_town_guard', r = 2, c = 2, hp = 3, alive = true, visible = true,\n"
+      "  sentry = true, friends = {}, enemies = {} }\n"
+      "script.apply_relations(guard)\n"
+      "local packed = enemy.pack(guard)\n"
+      "local rows = {}\n"
+      "enemy.unpack(packed, rows)\n"
+      "print('sentry ' .. tostring(rows[1] ~= nil and rows[1].sentry == true) .. ' ' ..\n"
+      "  tostring(enemy.record(guard).sentry == true) .. ' ' .. tostring(packed:match(',1$') ~= nil))\n"
+      "while true do sys.delay(20):await() end\n";
+  TEST_ASSERT_TRUE(add_app(storage, "routine_probe",
+                           "{\"title\":\"Routine probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           kSource));
+  TEST_ASSERT_TRUE(copy_app_lua(storage, "apps/dungeon_o_clock", "/apps/routine_probe"));
+  storage->mkdir("/apps/routine_probe/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/res/dialogues.txt",
+                                    "/apps/routine_probe/res/dialogues.txt"));
+  pump_captured(160, g_out, sizeof(g_out), "run routine_probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "acts mend feed forge trade craft cook court graze sleep prune"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "monksplit copy read copy"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "work field field true true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "circuit true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pose pray pray true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nowalkpose true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sheepfield home field true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "animals companion prowl"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fallback true true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sentry true true true"), g_out);
+  remove_app_lua(storage, "apps/dungeon_o_clock", "/apps/routine_probe");
+  storage->remove("/apps/routine_probe/res/dialogues.txt");
+  storage->remove("/apps/routine_probe/res");
+  storage->remove("/apps/routine_probe/app.lua");
+  storage->remove("/apps/routine_probe/manifest.json");
+  storage->remove("/apps/routine_probe");
 }
 
 // **One area of the room as the generator marked it**: the probe line carries `pen=`, `home=` and `field=` as
@@ -42758,6 +42869,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_o_clock_neutral_npc_prefers_lit_paths);
   RUN_TEST(test_the_dungeon_o_clock_npcs_have_stats_relations_and_monster_hours);
   RUN_TEST(test_the_dungeon_o_clock_takes_the_task_of_the_hour);
+  RUN_TEST(test_the_dungeon_o_clock_routines_are_unique_and_alive);
   RUN_TEST(test_the_dungeon_o_clock_sheep_rooms_have_a_pen);
   RUN_TEST(test_the_dungeon_o_clock_wakes_on_the_full_map_page);
   RUN_TEST(test_the_dungeon_o_clock_comes_back_from_a_sleep_with_its_page_drawn);

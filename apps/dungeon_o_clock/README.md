@@ -470,42 +470,53 @@ shows the counters of cleared dungeons, discovered rooms, killed monsters and mi
   bell that repaints the counters anyway.
 - **The hours of the office rule the townsfolk and the night.** The clock's eight hours — Matins, Lauds, Prime,
   Terce, Sext, None, Vespers, Compline, one every twenty-two and a half minutes of wall time — each give every
-  person of the room the task of its own schedule (`script.schedules`, one row of eight per kind): `sleep` is out of
-  sight, `stand` keeps its cell, `field` walks to the field the room marked, `home` walks to the yard, `patrol`
-  walks the route of the room and `wander` goes from cell to cell all over it. The farmer and the farmwoman sleep
-  at Matins and Compline, are at the field from Prime to None and go home at Vespers; the gardener works the beds;
-  the smith, the merchant, the carpenter, the tavern keeper and the nobleman stand at their place and sleep at
-  Compline; **the monk reads the room he is in** (`script.monk_hours`): the church keeps the office with pray, sing,
-  kneel and walk around the altar and aisle, the scriptorium reads, copies and shelves books at its tables, the
-  refectory lays and serves the tables, eats and washes, the kitchen cooks, bakes, chops, washes and cleans, the
-  dormitory rests, makes the beds and sweeps, the cloister prays and works the beds, and the library reads, copies
-  and shelves books, prays at the lecterns and walks the aisle; two monks of the same room
-  take the two acts of the hour, and where the hour lists three the monks of the room take them in turn by their
-  roll in the room (`M.act`), so a library of four monks has one reading on a stool, one kneeling at the lectern
-  and the others at the shelves; **the soldiers keep their cell and only leave it for a threat**: the town guard
-  and the castle knight have `stand` at every hour of the schedule, and the sentries — a guard the layout posts at a
-  door in `E.areas.guards` or in the court of the hall in `E.areas.court` (`script.spawn` marks both `sentry`) —
-  take no route of the room, stand at every hour and do not walk to a body (`script.guardians` is who the cast
-  brings); **the guardians of the cast make one round of the whole room at every hour of the office that turns**
-  (`script.hour(ctx, hour, true)` from the bell of the hour): the waypoints of the room's route and then their own
-  cell, walked once, so they end where they were and stand there until the next hour (a page built again in the
-  same hour is not a turn, and a waypoint they cannot reach is skipped); the horse grazes and wanders by day and goes back to the yard at Compline; **the sheep live in the
-  pen**: they leave it at Lauds, wander the whole room from Lauds to None and walk back to it at Vespers, to stand
-  there through Compline and Matins; the dog and
-  the cat wander at every hour. The cloister has no pen: its flock grazes the herb beds of the `field`. Every sheep searches for its way from another corner of the four sides it can walk
-  (`enemy_ai.step_toward`), so two of them taking the same length go by lines that are not the same line. A person that walks to a point stays there until the next hour turns, and the
-  **areas** it walks to are marked by the generator: the crop beds of the farm (`layout_farm`) and the herb beds
-  of the abbey cloister (`layouts_extra.cloister`) as the `field`, the barn corner of the farm as the `home`, the pen
-  of the sheep as the `pen`, and the altar, aisle, tables, shelves, hearth, wash tubs and beds of the abbey rooms
-  (`altar`, `aisle`, `table`, `shelf`, `hearth`, `wash`, `bed`) as the places of the task of the hour
-  (`script.task_areas`); an optional fifth field of an area is the set of substrings of the tile name that
-  belong to it — `floor_crops` `floor_plowed` — so a farmer works a planted cell and never the dirt path.
-  **The pen is a ring of fence round a court of four free cells with one cell open for the gate**
-  (`layouts_extra.pen`), in the front left of the room when it fits: the farm places it on a clear four-by-four
-  block, the court stays reserved from later props, and a cell the layout cannot take (a path, a door, another
-  prop) only opens the ring further. The cloister places no pen, because a ring of fence in the garth would cut the cross and the hedge. The bell of the hour applies the
-  whole schedule at once (`enemy_ai.hour`, also run when a room is built and when the page is rebuilt), and a
-  room with no marked area leaves the person standing. The
+  person the task of his own schedule (`routines.lua`, `script.schedules`, one row of eight per kind): `sleep` is
+  out of sight, `stand` keeps its cell, actions with an area walk to the first place the room marks and work there,
+  `patrol` walks the route of the room and `wander` goes from cell to cell. **Every trade has its own day**:
+  the farmer works the field from Prime to None, goes home at Vespers and mends at Lauds; the farmwoman feeds the
+  animals at Lauds and Sext, works the field the rest of the day and goes home at Vespers; the gardener prunes at
+  Vespers and works the beds from Prime to None; the blacksmith forges at Prime and Sext and tidies at Vespers; the
+  merchant trades at Lauds, Terce and None and counts the takings at Vespers; the carpenter crafts at Prime, None
+  and Vespers; the tavern keeper cooks at Prime, serves at Terce and None and brews at Vespers; the nobleman walks
+  the court at Prime and Sext and inspects the hall at Vespers; all of them sleep at Matins and Compline.
+  **The monk reads the room he is in** (`script.monk_hours`): the church keeps the office with pray, sing, kneel and
+  walk around the altar and aisle, the scriptorium reads, copies and shelves books at its tables, the refectory lays
+  and serves the tables, eats and washes, the kitchen cooks, bakes, chops, washes and cleans, the dormitory rests,
+  makes the beds and sweeps, the cloister prays and works the beds, and the library reads, copies and shelves books,
+  prays at the lecterns and walks the aisle; the monks of a room share the acts of the hour by their roll in the room
+  (`routines.act`, the index of the person in the room), where a room has two or three acts, and a monk keeps his
+  pray, sit or sleep pose only at the place of the task. **A task with an area is a visible piece of work**
+  (`routines.activities`): a working person walks to the first area the room marks — a fallback list follows it — and
+  once there walks a circuit of free cells of that same area, step by step, so the room is alive; a still task
+  (prayer, reading, eating, rest) stays on the cell and takes the monk's pose. **When the room has no marked area,
+  the task falls back to another area and finally to `wander`: someone who crossed a door keeps moving and doing in
+  a room that is not his own**. **The soldiers keep their cell and only leave it for a threat**: the town guard and
+  the castle knight have `stand` at every hour, and the sentries — a guard the layout posts at a door in
+  `E.areas.guards` or in the court of the hall in `E.areas.court` (`script.spawn` marks both `sentry`, a flag the
+  record and the pack keep and `travel.can_go`/`travel.incoming` respect) — take no route, stand at every hour, do
+  not walk to a body and never leave the room; **the guardians of the cast make one round of the whole room at every
+  hour that turns** (`script.hour(ctx, hour, true)`): the waypoints of the room's route and then their own cell,
+  walked once, so they end where they were and stand there until the next hour (a page built again in the same hour
+  is not a turn, and a waypoint they cannot reach is skipped). **The horse** stays at the yard at Matins, grazes from
+  Lauds to None and goes home at Vespers and Compline; **the sheep live in the pen**: they leave it at Lauds, graze
+  the `field` from Lauds to None and walk back to the pen at Vespers, to stand there through Compline and Matins;
+  the cloister has no pen, so its flock grazes the herb beds of the `field` in the same hours. **The dog follows
+  the nearest person of the room** (`companion`), and **the cat prowls the hearth and the home** by day
+  (`prowl`) and sleeps at Matins and Compline. Every sheep searches for its way from another corner of the four
+  sides it can walk (`enemy_ai.step_toward`), so two of them taking the same length go by lines that are not the
+  same line. **The areas** are marked by the generator: the crop beds of the farm (`layout_farm`), the forest
+  clearing's vegetable garden (`layouts_extra.layout_forest`), the walled garden's parterre (`layout_walled_garden`),
+  the castle parterre (`room_gen.layout_garden`), the herb beds of the abbey cloister (`layouts_extra.cloister`) as
+  the `field`, the barn corner of the farm as the `home`, the pen of the sheep as the `pen`, the altar, aisle,
+  tables, shelves, hearth, wash tubs and beds of the abbey rooms (`altar`, `aisle`, `table`, `shelf`, `hearth`,
+  `wash`, `bed`) and the forge (`hearth`, `table`) and the workshop (`table`) as the places of the task of the hour;
+  an optional fifth field of an area is the set of substrings of the tile name that belong to it — `floor_crops`
+  `floor_plowed`, `floor_flower` — so a farmer works a planted cell and never the dirt path. **The pen is a ring of
+  fence round a court of four free cells with one cell open for the gate** (`layouts_extra.pen`), in the front left
+  of the room when it fits: the farm places it on a clear four-by-four block, the court stays reserved from later
+  props, and a cell the layout cannot take (a path, a door, another prop) only opens the ring further. The cloister
+  places no pen, because a ring of fence in the garth would cut the cross and the hedge. The bell of the hour applies
+  the whole schedule at once (`enemy_ai.hour`, also run when a room is built and when the page is rebuilt). The
   giant bat is out only at Matins and the wolf only at Vespers (dusk). **From Matins until Lauds the whole view is drawn inverted** — every present
   paints ink on paper and paper on ink over the map canvas only, with the labels, the minimap and the hour sign
   left positive (`canvas:invert` at the end of the map draw, which the kernel clips to the rectangle it is
@@ -2267,6 +2278,12 @@ target=<room>/<kind> state=<offered|given|done> chest=<r>,<c> reward=<kind>:<id-
   for the armed neighbours of a room in conflict, `travel.move_to_room` across the door and
   `travel.take_crossed` at the end of the turn; it reads `levels` and the world plan from the context, so it needs
   no globals of its own.
+- `routines.lua`: **the routines of every character** — `routines.schedules` (one row of eight hours per kind),
+  `routines.monk_hours` (the abbey, the chapel and the library), `routines.activities` (the area list and the work
+  or still mode of every action) and `routines.act`, `routines.task`, `routines.pose`, `routines.area_cell`,
+  `routines.seat_cell` and `routines.wander_cell`; a task with an area walks its work circuit, a monk keeps his
+  pose only at his place and a missing area falls back to another place or to `wander`, so a person who crossed a
+  door keeps the room alive.
 - `hud.lua`: the head of the page — the role of the room, the two rows of counters with the marks of
   `res/marks.ttf` and the purse over the bag box — loaded with `require('hud')`; `hud.height` says how tall it is,
   `hud.page` builds its widgets, `hud.update` sets the numbers and `hud.words` says the counters in words when the

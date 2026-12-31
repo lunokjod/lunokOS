@@ -567,6 +567,9 @@ local function layout_garden(E)
   end
 
   if not E.place(cy, cx, 'well_open') then E.place(cy, cx, 'castle_floor_basin') end
+  if E.areas ~= nil then
+    E.areas.field = { y0 + 1, x0 + 1, y1 - 1, x1 - 1, 'floor_flower' }
+  end
 
   local columns = { { cy - 2, cx - 2 }, { cy - 2, cx + 2 },
                     { cy + 2, cx - 2 }, { cy + 2, cx + 2 } }
